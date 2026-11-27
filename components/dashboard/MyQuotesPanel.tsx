@@ -119,6 +119,9 @@ const lastDay = (y: number, mm: number) => new Date(y, mm, 0).getDate()
 const PERIODS = [
   { key: 'month', label: '이번 달' },
   { key: 'quarter', label: '이번 분기' },
+  // 「반기」를 되살렸다(2026-11-28, 야간5 4) — 야간4 2-3 에서 다섯 갈래로 줄이며 빠졌는데,
+  // 상·하반기로 끊어 보는 일이 남아 있었다. **이번 반기**다(고르는 칸을 더 두지 않는다).
+  { key: 'half', label: '이번 반기' },
   { key: 'thisFy', label: 'FY' },
   { key: 'prevFy', label: 'FY' },
   { key: 'all', label: '전체' },
@@ -127,7 +130,7 @@ type Period = typeof PERIODS[number]['key']
 
 /** 기간 → **나눔수**. 연간·전체는 나누지 않는다(÷1). */
 const PERIOD_DIVISOR: Record<Period, number> = {
-  month: UNIT_DIVISOR.month, quarter: UNIT_DIVISOR.quarter,
+  month: UNIT_DIVISOR.month, quarter: UNIT_DIVISOR.quarter, half: UNIT_DIVISOR.half,
   thisFy: UNIT_DIVISOR.year, prevFy: UNIT_DIVISOR.year, all: UNIT_DIVISOR.year,
 }
 
@@ -154,6 +157,8 @@ function periodRange(fy: number, unit: PeriodUnit, sel: number): { start: string
 function periodDates(period: Period, curFy: number, cm: number, curQuarter: number): { start: string; end: string } {
   if (period === 'month') return periodRange(cm >= 4 ? curFy : curFy, 'month', cm)
   if (period === 'quarter') return periodRange(curFy, 'quarter', curQuarter)
+  // 상반기 4~9월 · 하반기 10~3월(회계연도 기준).
+  if (period === 'half') return periodRange(curFy, 'half', cm >= 4 && cm <= 9 ? 1 : 2)
   if (period === 'thisFy') return periodRange(curFy, 'year', 1)
   if (period === 'prevFy') return periodRange(curFy - 1, 'year', 1)
   return { start: '1900-01-01', end: '2999-12-31' }
@@ -165,6 +170,17 @@ function periodLabel(period: Period, curFy: number): string {
   if (period === 'prevFy') return `FY${curFy - 1}`
   return PERIODS.find(x => x.key === period)!.label
 }
+
+/**
+ * **「견적중(유효)」** — 상태가 견적중이면서 유효기간이 아직 안 지난 건(2026-11-28, 야간5 4).
+ *
+ * 야간4 2-3 에서 기간의 「유효 견적」 갈래가 빠졌다. 그런데 「아직 살아 있는 견적만」을
+ * 보는 일은 남아 있었다 — 기간이 아니라 **상태** 쪽에 두는 편이 맞다. 기간은 「언제」를
+ * 묻고 이것은 「어떤 것」을 묻기 때문이다. 둘을 함께 걸 수도 있다(이번 달 × 견적중(유효)).
+ *
+ * 유효기간 판정은 lib/quoteStatus.ts 한 곳이다 — 되돌린 건은 **되돌린 날**부터 다시 센다.
+ */
+export const PENDING_LIVE = '견적중(유효)'
 
 /** 검색이 보는 품목 글자 — 줄에 적는 것과 **같은 규칙**이다(할인 줄은 뺀다). */
 function itemsTextOf(q: { quote_items?: QuoteItem[] | null }): string {
@@ -295,7 +311,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
   const [period, setPeriod] = useState<Period>('thisFy')
   // 모르는 값이 오면 「전체」로 떨어뜨린다(주소로 들어오는 값이라 무엇이든 올 수 있다).
   const [statusFilter, setStatusFilter] = useState(
-    initialStatus && STATUS_TABS.includes(initialStatus) ? initialStatus : '전체')
+    initialStatus && (STATUS_TABS.includes(initialStatus) || initialStatus === PENDING_LIVE) ? initialStatus : '전체')
   // 대필 알림(/dashboard?quote=견적번호)으로 들어오면 그 견적이 바로 보이도록 검색어로 시작한다.
   // 이 패널은 me 를 받은 뒤에야 붙어 서버 렌더에는 존재하지 않으므로 window 를 읽어도 안전하다.
   const [search, setSearch] = useState(() => {
@@ -521,7 +537,11 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
     // 회사 쪽은 공용 함수가 본다(lib/companySearch.ts). 이 자리가 더 보는 것:
     // **견적번호와 품목**이다(2026-11-28, 야간4 2-3) — 「S-NEX」로 찾는 손이 있었다.
     const matchSearch = matchesCompany({ company_name: q.company_name }, search, [q.quote_number, itemsTextOf(q)])
-    return matchSearch && (statusFilter === '전체' || q.status === statusFilter)
+    const matchStatus = statusFilter === '전체' ? true
+      // 「견적중(유효)」 — 견적중이면서 **만료되지 않은** 건. isOverdue 가 그 판정이다.
+      : statusFilter === PENDING_LIVE ? (q.status === PENDING_STATUS && !isOverdue(q))
+        : q.status === statusFilter
+    return matchSearch && matchStatus
   })
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const pageSafe = Math.min(page, totalPages)
@@ -803,6 +823,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
         {STATUS_TABS.map(st => (
           <option key={st} value={st}>{st === '전체' ? '상태: 전체' : salesStatusLabel(st)}</option>
         ))}
+        {/* 「견적중(유효)」는 저장된 상태가 아니라 **거르는 눈**이다 — 목록 끝에 따로 둔다. */}
+        <option value={PENDING_LIVE}>{PENDING_LIVE}</option>
       </select>
       <input value={search} onChange={e => { setSearch(e.target.value); setPage(1) }}
         placeholder="번호 · 고객사 · 품목" aria-label="검색"

@@ -56,7 +56,8 @@ const ok = (name, got, want = true) => {
 }
 
 console.log('── ① 기간 — 드롭다운 하나, 다섯 갈래 ──')
-ok('다섯 갈래다', (BODY.match(/\{ key: '(month|quarter|thisFy|prevFy|all)'/g) || []).length, 5)
+// 2026-11-28(야간5 4) — 「이번 반기」를 되살려 **여섯** 갈래다.
+ok('여섯 갈래다', (BODY.match(/\{ key: '(month|quarter|half|thisFy|prevFy|all)'/g) || []).length, 6)
 ok('기본은 올해다', /useState<Period>\('thisFy'\)/.test(BODY))
 ok('셀렉트는 **기간 하나**다 — 회계연도·단위·칸 셋이 걷혔다',
   !/fyOptions/.test(BODY) && !/MONTHS_FISCAL/.test(BODY) && !/setSel\(/.test(BODY) && !/changeUnit/.test(BODY))
@@ -81,7 +82,7 @@ const cut = (name) => {
 const pad = n => String(n).padStart(2, '0')
 const lastDay = (y, mm) => new Date(y, mm, 0).getDate()
 const PERIODS = [
-  { key: 'month', label: '이번 달' }, { key: 'quarter', label: '이번 분기' },
+  { key: 'month', label: '이번 달' }, { key: 'quarter', label: '이번 분기' }, { key: 'half', label: '이번 반기' },
   { key: 'thisFy', label: 'FY' }, { key: 'prevFy', label: 'FY' }, { key: 'all', label: '전체' },
 ]
 const dates = new Function('pad', 'lastDay', 'PERIODS',
@@ -96,9 +97,11 @@ ok('이번 분기(10~12월)', [r('quarter').start, r('quarter').end], ['2026-10-
 ok('FY2026 = 2026-04-01 ~ 2027-03-31', [r('thisFy').start, r('thisFy').end], ['2026-04-01', '2027-03-31'])
 ok('FY2025 = 2025-04-01 ~ 2026-03-31', [r('prevFy').start, r('prevFy').end], ['2025-04-01', '2026-03-31'])
 ok('전체는 모든 날을 담는다', [r('all').start, r('all').end], ['1900-01-01', '2999-12-31'])
+// 상반기 4~9월 · 하반기 10~3월. 2026-11 은 **하반기**다.
+ok('이번 반기(10~3월)', [r('half').start, r('half').end], ['2026-10-01', '2027-03-31'])
 ok('글자는 FY 두 갈래만 해가 들어간다',
   PERIODS.map(x => dates.periodLabel(x.key, CUR_FY)),
-  ['이번 달', '이번 분기', 'FY2026', 'FY2025', '전체'])
+  ['이번 달', '이번 분기', '이번 반기', 'FY2026', 'FY2025', '전체'])
 
 console.log('── ③ 요약과 목록이 같은 범위 ──')
 ok('범위를 내는 자리가 하나다', (BODY.match(/periodDates\(period, curFy, cm, curQuarter\)/g) || []).length, 1)
@@ -111,7 +114,13 @@ console.log('── ④ 상태 — 칩 줄 걷고 드롭다운 ──')
 ok('상태 칩 줄이 없다', /STATUS_TABS\.map\(s => \(/.test(BODY), false)
 ok('상태 드롭다운이 있다', /STATUS_TABS\.map\(st => \(/.test(BODY))
 ok('「전체」가 맨 위다', /st === '전체' \? '상태: 전체'/.test(BODY))
-ok('주소로 들어온 상태를 그대로 받는다', /initialStatus && STATUS_TABS\.includes\(initialStatus\)/.test(BODY))
+ok('주소로 들어온 상태를 그대로 받는다', BODY.includes('initialStatus && (STATUS_TABS.includes(initialStatus)'))
+
+// 2026-11-28(야간5 4) — 「견적중(유효)」는 저장된 상태가 아니라 **거르는 눈**이다.
+ok('상태 목록 끝에 「견적중(유효)」가 있다', /<option value=\{PENDING_LIVE\}>/.test(BODY))
+ok('그 갈래는 만료된 건을 뺀다',
+  /statusFilter === PENDING_LIVE \? \(q\.status === PENDING_STATUS && !isOverdue\(q\)\)/.test(BODY))
+ok('주소로 들어온 그 값도 받는다', /initialStatus === PENDING_LIVE/.test(BODY))
 
 console.log('── ⑤ 검색 — 번호·고객사·품목 ──')
 ok('품목까지 본다', /\[q\.quote_number, itemsTextOf\(q\)\]/.test(BODY))
