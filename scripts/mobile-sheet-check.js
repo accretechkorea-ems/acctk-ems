@@ -67,8 +67,12 @@ ok('폰 폭은 768 로 가른다', /max-width:\s*\$\{SHEET_MAX_W\}px/.test(SELEC
 ok('창 크기가 바뀌면 따라 바뀐다', /matchMedia[\s\S]{0,300}addEventListener\('change'/.test(SELECT))
 
 ok('시트는 body 로 포털한다(모달 안에서도 안 잘린다)', /createPortal\(/.test(code(SELECT)))
-ok('좌우 꽉 찬다', /position: 'fixed', left: 0, right: 0, bottom: 0/.test(SELECT))
-ok('높이는 최대 70dvh', /maxHeight: '70dvh'/.test(SELECT))
+// 2026-11-28(야간5 2-1) — 바닥에 **못 박지 않는다**. 키보드가 가린 만큼 띄우고(bottom),
+// 높이도 보이는 영역 안으로 자른다. 키보드가 없으면 bottom 0 · 70dvh 로 종전과 같다
+// (lib/sheetViewport.ts · scripts/sheet-viewport-check.js 가 그 셈을 못 박는다).
+ok('좌우 꽉 찬다', /position: 'fixed', left: 0, right: 0, zIndex/.test(SELECT))
+ok('바닥은 키보드가 가린 만큼 띄운다', /bottom: box.keyboardInset,/.test(SELECT))
+ok('키보드가 없으면 높이는 종전 70dvh', SELECT.includes("box.maxHeight > 0 ? box.maxHeight : '70dvh'"))
 ok('속에서 구른다', /overflowY: 'auto', flex: '1 1 auto'/.test(SELECT))
 ok('맨 위에 검색칸이 그대로 있다', /autoFocus[\s\S]{0,400}placeholder=\{placeholder\}/.test(SELECT))
 ok('그 검색칸은 16px 이다(iOS 가 확대하지 않는다)', /fontSize: 16/.test(SELECT))

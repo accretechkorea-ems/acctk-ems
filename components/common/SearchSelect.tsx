@@ -28,6 +28,7 @@ import { useOverlayEsc } from '@/components/common/overlayStack'
 import { BORDER, CARD_BG, MUTED, NEUTRAL_BG, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 import { Z } from '@/lib/zIndex'
+import { readViewport, sheetBox, type SheetBox } from '@/lib/sheetViewport'
 import { PICK_CLASS } from '@/lib/focusRing'
 
 /**
@@ -291,6 +292,42 @@ export default function SearchSelect<T>({
  * 바깥(어둑한 바탕)을 누르면 닫히고, Esc 는 부르는 쪽의 쌓임이 이미 받는다.
  * 바닥에는 safe-area 만큼 여백을 둔다 — 홈 인디케이터에 마지막 줄이 가리지 않게.
  */
+/**
+ * **키보드를 피해 서는 자리** (2026-11-28, 야간5 2-1).
+ *
+ * 시트는 `position: fixed; bottom: 0` 인데, 키보드는 **시각 뷰포트만** 줄이고 레이아웃
+ * 뷰포트는 그대로 둔다 — 그래서 바닥에 붙은 시트가 키보드 **뒤로 들어갔다**. 검색칸에
+ * 글자를 치면 목록이 하나도 보이지 않았다.
+ *
+ * 가린 높이만큼 띄우고, 높이는 보이는 영역 안으로 자른다(lib/sheetViewport.ts).
+ * visualViewport 가 없는 브라우저에서는 값이 그대로라 **종전과 같다**.
+ */
+function useSheetBox(open: boolean): SheetBox {
+  const [box, setBox] = useState<SheetBox>(() => ({ bottom: 0, maxHeight: 0, keyboardInset: 0 }))
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return
+    const vv = window.visualViewport
+    const measure = () => {
+      const v = readViewport()
+      if (v) setBox(prev => {
+        const next = sheetBox(v)
+        // 같은 값이면 그대로 둔다 — 키보드가 뜨는 동안 resize 가 수십 번 온다.
+        return prev.bottom === next.bottom && prev.maxHeight === next.maxHeight ? prev : next
+      })
+    }
+    measure()
+    vv?.addEventListener('resize', measure)
+    vv?.addEventListener('scroll', measure)
+    window.addEventListener('orientationchange', measure)
+    return () => {
+      vv?.removeEventListener('resize', measure)
+      vv?.removeEventListener('scroll', measure)
+      window.removeEventListener('orientationchange', measure)
+    }
+  }, [open])
+  return box
+}
+
 function Sheet({
   onClose, sheetRef, query, onQueryChange, onKeyDown, placeholder, label, note, children,
 }: {
@@ -304,6 +341,7 @@ function Sheet({
   note: ReactNode
   children: ReactNode
 }) {
+  const box = useSheetBox(true)
   if (typeof document === 'undefined') return null
   return createPortal(
     <>
@@ -318,14 +356,18 @@ function Sheet({
         role="dialog"
         aria-label={label ?? placeholder ?? '고르기'}
         style={{
-          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: Z.popover + 1,
+          position: 'fixed', left: 0, right: 0, zIndex: Z.popover + 1,
+          // 키보드가 가린 만큼 띄운다. 키보드가 없으면 0 이라 바닥에 붙는다.
+          bottom: box.keyboardInset,
           display: 'flex', flexDirection: 'column',
-          maxHeight: '70dvh',
+          // 아직 재기 전(0)에는 종전 값으로 둔다 — 첫 그림이 깜빡이지 않게.
+          maxHeight: box.maxHeight > 0 ? box.maxHeight : '70dvh',
           background: CARD_BG,
           borderTopLeftRadius: R.modal, borderTopRightRadius: R.modal,
           borderTop: `1px solid ${BORDER}`,
           boxShadow: '0 -8px 30px rgba(0,0,0,0.18)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          // 홈 인디케이터 자리 — 키보드가 떠 있으면 그 자리를 키보드가 덮으므로 두지 않는다.
+          paddingBottom: box.keyboardInset > 0 ? 0 : 'env(safe-area-inset-bottom, 0px)',
         }}
       >
         <div style={{ padding: '10px 14px 8px', borderBottom: `1px solid ${BORDER}`, flex: '0 0 auto' }}>
