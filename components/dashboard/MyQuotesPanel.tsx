@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import Icon from '@/components/common/Icon'
 import { createPortal } from 'react-dom'
 import { useMe } from '@/lib/appData/MeProvider'
 import { useRouter } from 'next/navigation'
@@ -1329,13 +1330,13 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                 style={{ border: `2px dashed ${poIsDragging ? '#7c3aed' : poFile ? '#7c3aed' : BORDER}`, borderRadius: R.tile, padding: '18px 12px', textAlign: 'center', cursor: 'pointer', background: poIsDragging ? '#f5f3ff' : poFile ? '#faf5ff' : '#fafafa', transition: 'all 0.15s' }}>
                 {poFile ? (
                   <>
-                    <div style={{ fontSize: 20, marginBottom: 4 }}>📄</div>
+                    <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'center', color: '#7c3aed' }}><Icon name="file" size="lg" /></div>
                     <div style={{ fontSize: 12, color: '#7c3aed', fontWeight: 700 }}>{poFile.name}</div>
                     <div style={{ fontSize: 10, color: MUTED, marginTop: 3 }}>클릭하여 다시 선택</div>
                   </>
                 ) : (
                   <>
-                    <div style={{ fontSize: 22, marginBottom: 6 }}>📁</div>
+                    <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'center', color: GRAY }}><Icon name="folder" size="lg" /></div>
                     <div style={{ fontSize: 12, color: GRAY, fontWeight: 600 }}>PDF를 여기에 드래그하거나</div>
                     <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>클릭하여 파일 선택</div>
                   </>

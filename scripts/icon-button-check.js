@@ -20,7 +20,13 @@ const path = require('path')
 const ROOT = path.resolve(__dirname, '..')
 const SRC = ['components', 'app', 'lib', 'hooks'].map(d => path.join(ROOT, d))
 /** 원본이 있는 곳 — 여기서는 직접 그려야 한다. */
-const ALLOW = [path.join(ROOT, 'components', 'common', 'IconButton.tsx')]
+// 연필을 그려도 되는 자리 — **공용 부품 둘**뿐이다.
+//   IconButton.tsx  단추 한 벌(EditIconButton 이 쓴다)
+//   Icon.tsx        아이콘 한 곳(2026-11-28, 야간5 7-2 — 단추가 아닌 자리가 쓴다)
+const ALLOW = [
+  path.join(ROOT, 'components', 'common', 'IconButton.tsx'),
+  path.join(ROOT, 'components', 'common', 'Icon.tsx'),
+]
 
 /** 연필 아이콘의 손잡이 — 모양이 조금씩 달라도 이 두 꼴 중 하나다. */
 const PENCIL = [/M18\.5 2\.5a2\.121/, /M16\.5 3\.5a2\.1/]

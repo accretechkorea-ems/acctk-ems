@@ -21,7 +21,7 @@ for (const ext of ['.ts', '.tsx']) {
     mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
-        esModuleInterop: true, jsx: ts.JsxEmit.React,
+        esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX,
       }, fileName: filename,
     }).outputText, filename)
   }

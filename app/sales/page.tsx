@@ -2,6 +2,7 @@
 'use client'
 
 import React, { useEffect, useState, useRef } from 'react'
+import Icon from '@/components/common/Icon'
 import { createClient } from '@/lib/supabase/client'
 import { loadMe } from '@/lib/appData/me'
 import { loadEngineers } from '@/lib/appData/engineers'
@@ -1031,7 +1032,11 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                               <span style={{ fontSize: 10, cursor: 'help', display: 'flex', alignItems: 'center', gap: 3 }}>
                                 <span style={{ color: MUTED, fontWeight: 600 }}>출하예정</span>
                                 <span style={{ color: '#0369a1', fontWeight: 700 }}>{q.shipping_date || '미정'}</span>
-                                {(q.order_memo || q.order_request_memo) && <span style={{ fontSize: 9 }}>📋</span>}
+                                {(q.order_memo || q.order_request_memo) && (
+                                  <span title="메모가 있습니다" style={{ display: 'inline-flex', color: MUTED }}>
+                                    <Icon name="memo" size="sm" label="메모 있음" />
+                                  </span>
+                                )}
                               </span>
                               {hoveredMemoId === q.quote_id && (() => {
                                 const rawProcessor = q.tax_completed_by || q.order_completed_by
@@ -1236,13 +1241,13 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                   style={{ border: `2px dashed ${poIsDragging ? '#7c3aed' : poFile ? '#7c3aed' : BORDER}`, borderRadius: R.tile, padding: '18px 12px', textAlign: 'center', cursor: 'pointer', background: poIsDragging ? '#f5f3ff' : poFile ? '#faf5ff' : '#fafafa', transition: 'all 0.15s' }}>
                   {poFile ? (
                     <>
-                      <div style={{ fontSize: 20, marginBottom: 4 }}>📄</div>
+                      <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'center', color: '#7c3aed' }}><Icon name="file" size="lg" /></div>
                       <div style={{ fontSize: 12, color: '#7c3aed', fontWeight: 700 }}>{poFile.name}</div>
                       <div style={{ fontSize: 10, color: MUTED, marginTop: 3 }}>클릭하여 다시 선택</div>
                     </>
                   ) : (
                     <>
-                      <div style={{ fontSize: 22, marginBottom: 6 }}>📁</div>
+                      <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'center', color: GRAY }}><Icon name="folder" size="lg" /></div>
                       <div style={{ fontSize: 12, color: GRAY, fontWeight: 600 }}>PDF를 여기에 드래그하거나</div>
                       <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>클릭하여 파일 선택</div>
                     </>

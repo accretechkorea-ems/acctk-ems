@@ -27,7 +27,7 @@ for (const ext of ['.ts', '.tsx']) {
       // jsx — 모델 칸 시험이 PDF 파일의 stripModelSuffix 를 그대로 불러온다(.tsx 라서 필요하다).
       compilerOptions: {
         module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
-        esModuleInterop: true, jsx: ts.JsxEmit.React,
+        esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX,
       },
       fileName: filename,
     }).outputText

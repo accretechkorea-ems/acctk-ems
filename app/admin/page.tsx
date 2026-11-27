@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import Icon from '@/components/common/Icon'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { canViewMenu, isSuperAdmin } from '@/lib/permissions'
@@ -1217,7 +1218,7 @@ function AdminPageInner() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>🎯</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="target" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>목표 금액 관리</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>연간 목표 금액을 개인별 / 팀별로 설정하고 수정합니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1227,7 +1228,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>🗑️</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="trash" size="lg" /></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: TEXT }}>견적서 삭제</div>
             </div>
@@ -1239,7 +1240,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>👥</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="users" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>직원 관리</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>직원 등록, 정보 수정, 관리자 권한, 계정 삭제를 관리합니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1253,7 +1254,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>🏢</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="building" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>사무실 관리</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>사무실 주소와 좌표를 관리합니다. 길찾기 출발지·동선 지도·직원 소속이 이 값을 함께 씁니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1267,7 +1268,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>🏷️</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="tag" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>팀 관리</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>팀을 추가하거나 삭제합니다. 직원 등록·수정 시 팀 목록에 즉시 반영됩니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1281,7 +1282,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>📢</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="megaphone" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>공지 관리</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>로그인 후 팝업으로 뜨는 공지를 작성하고 게시 기간을 관리합니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1299,7 +1300,7 @@ function AdminPageInner() {
               /api/parent-company 는 그대로 쓴다 — 자식 이름 재생성과 서버 재집계가 거기 있다. */}
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>🧾</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="receipt" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>부대비용 단가</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>견적서 서비스비의 부대비용 표준 항목과 단가를 관리합니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1353,7 +1354,7 @@ function AdminPageInner() {
           </div>
 
           <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>📊</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="chart" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>가격표 등록</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>본사 가격표 엑셀을 종류별로 올려 가격표를 갱신합니다. 같은 품번은 덮어쓰고, 파일에 없는 품목과 지난 견적의 금액은 그대로 둡니다.</div>
             {/* 설명 길이가 카드마다 달라 남는 높이를 여기서 먹는다 — 같은 행의 버튼이 나란해진다. */}
@@ -1370,7 +1371,7 @@ function AdminPageInner() {
               리뉴얼 때 휴지통으로 흡수한다. */}
           {isSuperAdmin(currentEngineer) && (
             <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 28, marginBottom: 12 }}>🗂</div>
+              <div style={{ marginBottom: 12, color: TEXT }}><Icon name="folders" size="lg" /></div>
               <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>
                 삭제된 회사{deletedRows ? ` ${deletedRows.length}건` : ''}
               </div>
@@ -1384,7 +1385,7 @@ function AdminPageInner() {
           )}
 
  <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 28, marginBottom: 12 }}>📋</div>
+            <div style={{ marginBottom: 12, color: TEXT }}><Icon name="clipboard" size="lg" /></div>
             <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>다운로드 로그</div>
             <div style={{ fontSize: 13, color: GRAY, marginBottom: 20, lineHeight: 1.6 }}>견적서 PDF 다운로드 이력을 조회합니다.</div>
             <div style={{ flex: 1 }} />
@@ -1440,7 +1441,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>🎯 목표 금액 관리</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="target" size="lg" />목표 금액 관리</span></div>
               <button onClick={() => setShowTargetModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
@@ -1587,7 +1588,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>🗑️ 견적서 삭제</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="trash" size="lg" />견적서 삭제</span></div>
               <button onClick={closeQuoteModal} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
             <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.tile, padding: '14px 16px' }}>
@@ -1623,7 +1624,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>📋 다운로드 로그</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="clipboard" size="lg" />다운로드 로그</span></div>
               <button onClick={() => setShowLogModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
             <div style={{ overflowY: 'auto', flex: 1 }}>
@@ -1685,7 +1686,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-             <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>👥 직원 관리</div>
+             <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="users" size="lg" />직원 관리</span></div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setShowAddEngineer(true)}
                   style={{ padding: '7px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>+ 직원 등록</button>
@@ -1976,7 +1977,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>🧾 부대비용 단가</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="receipt" size="lg" />부대비용 단가</span></div>
               <button onClick={() => { setShowPresetModal(false); setEditingPreset(null) }} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
@@ -2071,7 +2072,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>📢 공지 관리</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="megaphone" size="lg" />공지 관리</span></div>
               <button onClick={() => { setShowNoticeModal(false); setNoticeEditing(null) }}
                 style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
@@ -2226,7 +2227,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>🏢 사무실 관리</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="building" size="lg" />사무실 관리</span></div>
               <button onClick={() => { setShowOfficeModal(false); closeOfficeForm() }} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
@@ -2348,7 +2349,7 @@ function AdminPageInner() {
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>🏷️ 팀 관리</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="tag" size="lg" />팀 관리</span></div>
               <button onClick={closeTeamModal} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
