@@ -9,10 +9,19 @@
 // 올리는 일만 서비스 롤 라우트가 한다 — 파일 이름을 서버가 정해야 남의 견적 번호로
 // 덮어쓰는 길이 막힌다.
 
-import { pdf } from '@react-pdf/renderer'
+/**
+ * **PDF 엔진은 누를 때 가져온다** (2026-11-28, 야간5 9-2).
+ *
+ * `@react-pdf/renderer` 와 그것을 쓰는 문서 둘은 **1.4MB** 다(gzip 전). 맨 위에서
+ * 가져오면 이 파일을 지나는 화면이 전부 그 1.4MB 를 **처음부터** 받는다 —
+ * 실적·홈·수리 세 화면이 그랬다(docs/bundle-20261128.md).
+ *
+ * 그런데 그 셋에서 PDF 를 만드는 것은 **줄의 아이콘을 눌렀을 때뿐**이다. 누를 때
+ * 가져오면 첫 화면에서 1.4MB 가 빠지고, 누른 사람만 그때 한 번 받는다(그 뒤로는 캐시).
+ * 사람이 느끼는 변화: 처음 누를 때 **0.2~0.5초** 더 걸린다. 그 사이 이 함수를 부른 쪽은
+ * 이미 「만드는 중」을 보여 주고 있다(components/quote/QuoteRowIcons.tsx).
+ */
 import { createElement } from 'react'
-import TransactionPDFDoc from '@/components/pdf/TransactionPDFDoc'
-import RepairReportPDFDoc from '@/components/pdf/RepairReportPDFDoc'
 import {
   DOC_LABEL, contactLine, docNumber, officeTel, partRows, personLabel, transactionLines,
   workPeriod, modelOf, type DocItem, type DocRepair, type QuoteDocKind,
@@ -92,6 +101,13 @@ export async function generateQuoteDoc(quoteId: number, kind: QuoteDocKind): Pro
   const contact = contactLine(d.contact?.name, d.contact?.position, d.contact?.phone)
     // 담당자 FK 가 없는 옛 견적은 적혀 있던 글자를 그대로 쓴다(lib/quoteRecipient.ts 와 같은 규칙).
     || (d.quote.recipient ?? '')
+
+  // PDF 엔진과 문서를 **이 자리에서** 가져온다(위 머리말). 한 번 받으면 캐시가 든다.
+  const [{ pdf }, { default: TransactionPDFDoc }, { default: RepairReportPDFDoc }] = await Promise.all([
+    import('@react-pdf/renderer'),
+    import('@/components/pdf/TransactionPDFDoc'),
+    import('@/components/pdf/RepairReportPDFDoc'),
+  ])
 
   // pdf() 는 <Document> 하나를 받는다 — 두 문서가 서로 다른 props 라 여기서 한 꼴로 눕힌다.
   let element: React.ReactElement
