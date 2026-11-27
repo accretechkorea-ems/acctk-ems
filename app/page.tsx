@@ -237,6 +237,12 @@ useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     if (q.get('view') === 'list') setView('list')
     /**
+     * 폰의 「업체 목록 | 지도」 세그먼트도 **주소를 따른다**(2026-11-28, 야간5 8).
+     * 전에는 mobileTab 이 늘 list 로 시작해, `?view=map` 으로 들어와도 폰에서는
+     * **목록이 떴다** — 지도 링크를 폰에서 열면 지도가 안 나왔다는 뜻이다.
+     */
+    if (q.get('view') === 'map') setMobileTab('map')
+    /**
      * 사업장 화면의 회사명을 눌러 들어온 길(`?company=`) — 목록 보기로 서면서 **그 회사가
      * 골라진 채** 열린다(components/customer/CompanyLink.tsx).
      *

@@ -71,10 +71,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
           지도 팝업과 **같은 규칙**이다(lib/mapPopup.ts) — 두 자리가 같은 업체를 서로 다르게
           부르면 같은 곳인지 매번 맞춰 봐야 한다. 회사명은 점선 밑줄 링크다. */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
-        <div style={{
-          fontWeight: 800, color: '#111827', fontSize: 17, letterSpacing: '-0.3px',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1,
-        }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, flex: 1, minWidth: 0 }}>
           {companyUrl
             ? (
               <a
@@ -82,16 +79,30 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
                 onClick={e => { e.stopPropagation() }}
                 title={`${title.company} 회사 화면으로`}
                 style={{
-                  color: '#111827', textDecoration: 'underline',
-                  textDecorationStyle: 'dotted', textUnderlineOffset: 3,
+                  fontWeight: 800, color: '#111827', fontSize: 17, letterSpacing: '-0.3px',
+                  textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 3,
+                  minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}
               >
                 {title.company}
               </a>
             )
-            : (title.company || '-')}
+            : (
+              <span style={{
+                fontWeight: 800, color: '#111827', fontSize: 17, letterSpacing: '-0.3px',
+                minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>{title.company || '-'}</span>
+            )}
           {title.site && (
-            <span style={{ color: '#6b7280', fontWeight: 600 }}>{' » '}{title.site}</span>
+            <span
+              title={title.site}
+              style={{
+                color: '#6b7280', fontWeight: 600, fontSize: 17, letterSpacing: '-0.3px',
+                flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}
+            >
+              {' » '}{title.site}
+            </span>
           )}
         </div>
         <span style={{
