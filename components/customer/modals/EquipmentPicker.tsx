@@ -18,9 +18,8 @@
 
 import { useEffect, useId, useState } from 'react'
 import SearchSelect from '@/components/common/SearchSelect'
-import {
-  EMPTY_MASTER, filterByQuery, loadEquipmentMaster,
-  type EquipmentMaster, type MasterConfig, type MasterLineup, type MasterModel,
+import { configsFor, modelsFor, EMPTY_MASTER, filterByQuery, loadEquipmentMaster,
+  type EquipmentMaster, type MasterConfig, type MasterLineup, type MasterModelWithLineup,
 } from '@/lib/equipmentMaster'
 import { BLUE, MUTED } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
@@ -78,8 +77,10 @@ export default function EquipmentPicker({
 
   const lu = master.lineups.find(l => l.name === lineup.trim()) ?? null
   const mo = lu?.models.find(m => m.name === model.trim()) ?? null
-  const models: MasterModel[] = lu ? lu.models : master.lineups.flatMap(l => l.models)
-  const configs: MasterConfig[] = mo ? mo.configs : models.flatMap(m => m.configs)
+  // 목록 규칙은 lib/equipmentMaster.ts 한 곳이다(2026-11-28, 야간5 3) —
+  // 라인업을 고르기 전 모델에는 라인업 이름을 붙이고, 모델을 고르기 전 옵션은 이름으로 접는다.
+  const models = modelsFor(master, lu)
+  const configs = configsFor(lu ? lu.models : master.lineups.flatMap(l => l.models), mo)
 
   const box = (invalid?: boolean): CSSProperties => ({
     ...fieldStyle,
@@ -118,11 +119,20 @@ export default function EquipmentPicker({
       </div>
       <div className="eqp-cell">
       <label className="eqp-label" htmlFor={`${uid}-model`} style={labelStyle}>모델명</label>
-      <SearchSelect<MasterModel>
+      <SearchSelect<MasterModelWithLineup>
         inputId={`${uid}-model`}
         items={filterByQuery(models, qM || model)}
         itemKey={m => m.id}
-        renderItem={m => <span style={{ fontSize: 13 }}>{m.name}</span>}
+        renderItem={m => (
+          <span style={{ fontSize: 13 }}>
+            {m.name}
+            {/* 라인업을 고르기 전에는 **어느 라인업 것인지**를 붙인다 — 모델 이름이
+                맨 숫자라(35·200·300) 그것만으로는 무엇인지 알 수 없다. */}
+            {m.lineupName && (
+              <span style={{ color: MUTED, marginLeft: 6, fontSize: 11 }}>{m.lineupName}</span>
+            )}
+          </span>
+        )}
         onSelect={m => { onChange({ model: m.name, config: '' }); setQM(''); setQC('') }}
         query={qM || model}
         onQueryChange={v => { setQM(v); onChange({ model: v }) }}

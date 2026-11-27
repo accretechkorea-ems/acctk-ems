@@ -70,6 +70,50 @@ export function loadEquipmentMaster(): Promise<EquipmentMaster> {
   return cache
 }
 
+/**
+ * **라인업을 고르기 전**의 모델 목록 — 어느 라인업 것인지 붙여 돌려준다
+ * (2026-11-28, 야간5 3).
+ *
+ * ── 무엇이 잘못됐나 ──────────────────────────────────────────────────────
+ *   모델 이름은 **맨 숫자**다 — 「35」·「40」·「45」·「200」·「300」. 라인업을 고르기 전에는
+ *   75개를 통째로 늘어놓으므로, 목록이 「35 40 45 200 300 200 …」처럼 **숫자만 줄줄이**
+ *   보였다(같은 숫자가 다섯 번 나오기도 한다 — 「200」이 라인업 다섯 곳에 있다).
+ *   무엇을 고르는 것인지 알 수가 없다.
+ *
+ *   라인업을 고르고 나면 그 안에서는 이름이 **겹치지 않는다**(조회로 확인: 0건).
+ *   그때는 맨 이름이 맞다 — 라인업은 바로 왼쪽 칸에 적혀 있다.
+ */
+export type MasterModelWithLineup = MasterModel & { lineupName?: string }
+
+export function modelsFor(master: EquipmentMaster, lineup: MasterLineup | null): MasterModelWithLineup[] {
+  if (lineup) return lineup.models
+  return master.lineups.flatMap(l => l.models.map(m => ({ ...m, lineupName: l.name })))
+}
+
+/**
+ * **모델을 고르기 전**의 옵션 목록 — 이름이 같은 것은 하나로 접는다(2026-11-28, 야간5 3).
+ *
+ *   옵션은 543줄인데 **고유한 이름은 60개**다. 모델마다 같은 옵션을 다시 적어 두었기
+ *   때문이다(「DX2-12」가 16번, 「SD2-22」가 16번…). 고르면 그 **이름이 칸에 들어갈 뿐**이라
+ *   같은 이름 열여섯 줄은 고르는 사람에게 아무 뜻이 없다 — 한 줄로 접는다.
+ *
+ *   모델을 고르고 나면 그 모델의 옵션만 남고, 그 안에서는 이름이 겹치지 않는다(조회: 0건).
+ */
+export function configsFor(models: readonly MasterModel[], model: MasterModel | null): MasterConfig[] {
+  if (model) return model.configs
+  const seen = new Set<string>()
+  const out: MasterConfig[] = []
+  for (const m of models) {
+    for (const c of m.configs) {
+      const key = c.name.trim()
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(c)
+    }
+  }
+  return out
+}
+
 /** 적은 글자에 맞는 것만(비면 전부). 고르는 칸이 처음부터 목록을 보여 준다. */
 export const filterByQuery = <T extends { name: string }>(items: T[], q: string): T[] => {
   const s = q.trim().toLowerCase()
