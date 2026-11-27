@@ -7,7 +7,7 @@
 
 import { useRef, useState } from 'react'
 import { openPdf, pdfNameOf } from '@/lib/pdfViewer'
-import { createClient } from '@/lib/supabase/client'
+import { logDownload } from '@/lib/downloadLog'
 import { useToast } from '@/components/common/Toast'
 import type { Customer, Quote } from '@/components/customer/types'
 
@@ -16,8 +16,8 @@ type Args = {
   engineerId: number | null
 }
 
-export function useQuotePdf({ customer, engineerId }: Args) {
-  const supabase = createClient()
+export function useQuotePdf({ customer, engineerId: _engineerId }: Args) {
+  // engineer_id 는 **서버가** 넣는다(2026-11-28, 야간5 6) — 받는 자리는 남겨 두되 쓰지 않는다.
   const toast = useToast()
   // 여는 중인 견적 id. 서명 URL 왕복이 0.5초 안팎이라 그동안 아무 반응이 없으면 다시 누르게 된다.
   // 0 은 pdf_url 만 있고 id 를 모르는 호출(openQuotePdfByUrl)의 표식이다.
@@ -39,11 +39,11 @@ export function useQuotePdf({ customer, engineerId }: Args) {
       const json = await res.json()
       if (!json.signedUrl) { toast.error(json.error || '견적서를 열 수 없습니다'); return }
       openPdf({ url: json.signedUrl, name: pdfNameOf(json.signedUrl, '견적서.pdf') })
-      await supabase.from('download_logs').insert({
-        engineer_id: engineerId,
-        quote_id: q.quote_id,
-        quote_number: q.quote_number,
-        company_name: customer?.company_name ?? null,
+      // 기록은 **서버가 쓴다**(2026-11-28, 야간5 6).
+      await logDownload({
+        quoteId: q.quote_id,
+        quoteNumber: q.quote_number,
+        companyName: customer?.company_name ?? null,
         action: 'view',
       })
     } finally {

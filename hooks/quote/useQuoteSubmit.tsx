@@ -14,6 +14,7 @@
 // 어디서 부르든 page.tsx 의 effect 순서는 변하지 않는다.
 
 import { useState } from 'react'
+import { logDownload } from '@/lib/downloadLog'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { ExpenseRow, PriceItem, QuoteRow } from '@/app/quote/types'
@@ -277,13 +278,8 @@ export function useQuoteSubmit({
     a.click()
     URL.revokeObjectURL(url)
 
-    await supabase.from('download_logs').insert({
-      engineer_id: engineer?.engineer_id ?? null,
-      quote_id: null,
-      quote_number: finalQuoteNo,
-      company_name: companyName,
-      action: 'download',
-    })
+    // 기록은 **서버가 쓴다**(2026-11-28, 야간5 6).
+    await logDownload({ quoteId: null, quoteNumber: finalQuoteNo, companyName, action: 'download' })
   }
 
   // 저장 결과 — 검증·저장 실패({ ok: false })와 저장 성공을 호출부가 구분할 수 있게 한다.

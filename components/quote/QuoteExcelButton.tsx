@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { logDownload } from '@/lib/downloadLog'
 import { useToast } from '@/components/common/Toast'
 import { fetchQuotesForExcel, buildQuoteSheet } from '@/lib/quoteExcel'
 import { todayKST } from '@/lib/date'
@@ -27,8 +27,8 @@ type Props = {
 // PDF 다운로드와 동일한 금칙문자 처리
 const safeFileName = (s: string) => s.replace(/[\\/:*?"<>|]/g, '')
 
-export default function QuoteExcelButton({ quoteIds, engineerId, size, onDone }: Props) {
-  const supabase = createClient()
+export default function QuoteExcelButton({ quoteIds, engineerId: _engineerId, size, onDone }: Props) {
+  // engineer_id 는 **서버가** 넣는다(2026-11-28, 야간5 6) — 받는 자리는 남겨 두되 쓰지 않는다.
   const toast = useToast()
   const [loading, setLoading] = useState(false)
   const disabled = loading || quoteIds.length === 0
@@ -65,15 +65,13 @@ export default function QuoteExcelButton({ quoteIds, engineerId, size, onDone }:
       URL.revokeObjectURL(url)
 
       // 견적 1건당 1행. 실패해도 다운로드 자체는 이미 끝났으므로 막지 않는다.
-      await supabase.from('download_logs').insert(
-        quotes.map(q => ({
-          engineer_id: engineerId,
-          quote_id: q.quote_id,
-          quote_number: q.quote_number,
-          company_name: q.customers?.company_name ?? null,
-          action: 'excel_export',
-        }))
-      )
+      // 기록은 **서버가 쓴다**(2026-11-28, 야간5 6) — engineer_id 도 서버가 넣는다.
+      await logDownload(quotes.map(q => ({
+        quoteId: q.quote_id,
+        quoteNumber: q.quote_number,
+        companyName: q.customers?.company_name ?? null,
+        action: 'excel_export' as const,
+      })))
 
       toast.success(`엑셀 ${quotes.length}건을 내보냈습니다`)
       onDone?.()

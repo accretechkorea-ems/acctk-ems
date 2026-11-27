@@ -13,7 +13,7 @@
 // 열람 범위는 서버 한 곳이다(lib/approval/quotePdfAccess.ts) — 견적 열람 권한 또는 그 견적의
 // 결재 문서 열람 권한. 결재자·참조자가 결재 화면에서 열 수 있는 것이 그 두 번째 줄이다.
 
-import { createClient } from '@/lib/supabase/client'
+import { logDownload } from '@/lib/downloadLog'
 import { openPdf, pdfNameOf } from '@/lib/pdfViewer'
 
 export type OpenResult = { ok: true } | { ok: false; error: string }
@@ -44,21 +44,18 @@ const pickMark = (fromServer: ViewMark | undefined, fallback: ViewMark): ViewMar
  *
  * 실패해도 열기를 막지 않는다.
  */
-async function logView(quoteId: number, engineerId: number | null, mark: ViewMark = {}) {
+/**
+ * 기록은 **서버가 쓴다**(2026-11-28, 야간5 6) — engineer_id 도 서버가 자기가 아는
+ * 사람으로 넣으므로 부르는 쪽이 적어 보내지 않는다. 실패해도 열기를 막지 않는 것은 그대로다.
+ */
+async function logView(quoteId: number, _engineerId: number | null, mark: ViewMark = {}) {
   if (quoteId <= 0) return
-  try {
-    const supabase = createClient()
-    const { error } = await supabase.from('download_logs').insert({
-      engineer_id: engineerId,
-      quote_id: quoteId,
-      quote_number: mark.quoteNumber ?? null,
-      company_name: mark.companyName ?? null,
-      action: 'view',
-    })
-    if (error) console.error('[quotePdf] 열람 기록 실패', { quoteId, error })
-  } catch (e) {
-    console.error('[quotePdf] 열람 기록 실패', { quoteId, error: e })
-  }
+  await logDownload({
+    quoteId,
+    quoteNumber: mark.quoteNumber ?? null,
+    companyName: mark.companyName ?? null,
+    action: 'view',
+  })
 }
 
 /**

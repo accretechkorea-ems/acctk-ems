@@ -59,6 +59,20 @@ export async function POST(req: Request) {
   if (!(pdf instanceof File)) return bad('PDF 를 첨부해주세요')
   if (pdf.size > PDF_MAX) return bad('PDF 는 20MB까지 올릴 수 있습니다')
   if (!/\.pdf$/i.test(pdf.name)) return bad('PDF 파일만 올릴 수 있습니다')
+  /**
+   * **앞머리 네 바이트로 진짜 PDF 인지 본다** (2026-11-28, 야간5 6).
+   *
+   * 전에는 크기와 **파일 이름의 끝글자**만 봤다. 그런데 올린 뒤에는
+   * `contentType: 'application/pdf'` 로 저장하므로, 이름만 .pdf 로 바꾼 아무 파일이
+   * **PDF 로 둔갑해** 버킷에 들어갔다(docs/security-audit-20261127.md ⑥).
+   * 이미지 업로드는 이미 이 검사를 한다(lib/imageUpload.ts) — 같은 눈을 PDF 에도 둔다.
+   *
+   * 사람이 느끼는 변화는 **없다** — 진짜 PDF 는 늘 `%PDF-` 로 시작한다.
+   */
+  const head = new Uint8Array(await pdf.slice(0, 5).arrayBuffer())
+  const isPdf = head.length >= 4
+    && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 // %PDF
+  if (!isPdf) return bad('PDF 파일만 올릴 수 있습니다 — 내용이 PDF 가 아닙니다')
   if (!isFormKind(form.formKind)) return bad('양식을 골라주세요')
 
   // ── 사업장·담당자가 실제로 있는 줄인가 ────────────────────────────────
