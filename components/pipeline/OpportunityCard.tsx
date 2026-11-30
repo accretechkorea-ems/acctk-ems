@@ -156,8 +156,11 @@ export default function OpportunityCard({
 
       {/* 4행 — 예정월 ····· 담당 이니셜 + 마지막 활동 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, minWidth: 0 }}>
+        {/* 「예정」은 **dueLabelOf 가 들고 있다**(lib/forecastBoard.ts) — 여기서 한 번 더
+            적어 「예정 예정 2026 12월」이 되어 있었다(2026-11-30, 단건 5). 아래 194줄의
+            title 은 처음부터 함수 값만 쓰고 있었다. 말은 한 곳에서만 만든다. */}
         <span style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', flexShrink: 0 }}>
-          예정 {dueLabelOf(opp.expected_close)}
+          {dueLabelOf(opp.expected_close)}
         </span>
         {quoteCount > 0 && (
           <span

@@ -146,7 +146,10 @@ ok('1행 회사 » 사업장', /company=\{customerCompanyName\(o\.customers\)\}/
 // 두 글자로는 누구인지 알아맞혀야 했고, 같은 성씨가 둘이면 알 수도 없었다.
 ok('1행 오른쪽에 담당자 이름', /const ownerLabel = /.test(CARD) && /{ownerLabel || .담당 없음.}/.test(CARD))
 ok('이니셜 동그라미는 없다', !/initialsOf(owner)/.test(CARD))
-ok('4행은 예정 · 마지막 활동 둘뿐', CARD.includes('예정 {dueLabelOf(opp.expected_close)}') && CARD.includes('마지막 활동 {idleLabel(idleDays)}'))
+// 2026-11-30(단건 5) — 「예정」을 **두 번** 적고 있었다(「예정 예정 2026 12월」).
+// 그 말은 dueLabelOf 가 들고 있다(lib/forecastBoard.ts:173) — 카드는 값만 쓴다.
+ok('4행은 예정 · 마지막 활동 둘뿐', CARD.includes('{dueLabelOf(opp.expected_close)}') && CARD.includes('마지막 활동 {idleLabel(idleDays)}'))
+ok('「예정」을 카드가 또 적지 않는다', !CARD.includes('예정 {dueLabelOf('))
 ok('5행 다음 할 일 띠', /nextTaskLabel\(nextTask\)/.test(CARD) && /isTaskLate\(nextTask, today\)/.test(CARD))
 ok('늦은 할 일은 빨간 바탕 + ⚠(이모지 아님, 인라인 SVG)',
   /background: late \? LATE_BG/.test(CARD) && /\{late && \(/.test(CARD) && /<svg/.test(CARD))
