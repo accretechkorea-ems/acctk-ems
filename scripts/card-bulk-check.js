@@ -526,9 +526,14 @@ const PAGE = read('app/cards/page.tsx')
 const FORM = read('components/cards/CardFormModal.tsx')
 // 2026-11-25 — 「여러 장 등록」 버튼을 걷고 방식 고르기의 **네 번째 항목**으로 옮겼다.
 ok('목록에 여러 장 등록 버튼이 없다', !/onClick={() => setBulkOpen(true)}>여러 장 등록/.test(PAGE))
-ok('방식 고르기에 네 번째가 있다', /여러 장 등록/.test(FORM) && /PDF·사진 여러 장을 한 번에/.test(FORM))
-ok('그 자리에서 건너간다', PAGE.includes('onBulk={() => { setFormOpen(false)'))
-ok('파일 올리기로 이름이 바뀌었다', FORM.includes('파일 올리기') && FORM.includes('(jpg · png · pdf)'))
+// 2026-11-30(단건 6) — 넷을 셋으로. 「파일로 등록」 하나가 파일을 보고 길을 정한다.
+ok('「파일로 등록」 하나로 합쳤다', FORM.includes('파일로 등록') && FORM.includes('jpg · png · pdf'))
+ok('여러 장도 고를 수 있다', FORM.includes('accept="image/*,application/pdf" multiple'))
+ok('여럿이면 검토 화면으로', FORM.includes('if (files.length > 1) {') && FORM.includes('onBulk(files); return'))
+ok('PDF 2쪽 이상이면 검토 화면으로', FORM.includes('pages !== null && pages >= 2'))
+ok('쪽수는 pdf-lib 로 센다(새 패키지 없음)', FORM.includes("await import('pdf-lib')"))
+ok('못 세면 이 창에서 읽는다(깨진 PDF·암호)', FORM.includes('PDF 쪽수를 세지 못했다') && FORM.includes('return null'))
+ok('고른 파일을 들려 보낸다', PAGE.includes('onBulk={files =>') && PAGE.includes('initialFiles={bulkFiles}'))
 ok('확인 전 칩이 사라졌다', !/확인 전/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)

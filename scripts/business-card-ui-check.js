@@ -106,10 +106,15 @@ ok('폰 우하단에 고정 버튼', /position: 'fixed', right: 16, bottom: 16[\
 ok('전화·이메일은 바로 걸고 보낸다', PAGE.includes('tel:') && PAGE.includes('mailto:'))
 // 나이 꼬리표(● 오늘)는 2026-11-25에 걷었다 — 표에도, 폰 카드에도 없다.
 ok('나이 꼬리표가 없다', !/AgeTag/.test(PAGE))
-ok('방식 셋', ['사진 촬영', '사진 올리기', '직접 입력'].every(t => FORM.includes(t)))
+// 2026-11-30(단건 6) — 「파일 올리기」와 「여러 장 등록」을 **「파일로 등록」 하나로** 합쳤다.
+// 길은 둘 다 있다: 파일을 보고 한 장이면 그 자리에서, 여러 장·여러 쪽이면 검토 화면으로.
+ok('방식 셋', ['사진 촬영', '파일로 등록', '직접 입력'].every(t => FORM.includes(t)))
+ok('넷째 단추는 없다', !FORM.includes('여러 장 등록</span>'))
 // 디자인 규칙 — 이모지를 아이콘으로 쓰지 않는다. 셋 다 인라인 SVG 다.
+// ⚠ 범위는 **좁게** 본다(2026-11-30) — ☀-➿ 로 잡으면 주석의 ⚠·✕·✓ 까지
+//   걸린다(야간5 7 에서 icon-unify-check 가 겪은 그 함정이다). 그림 글자만 본다.
 ok('방식 아이콘은 이모지가 아니라 인라인 SVG',
-  /ICON = \{/.test(FORM) && /<svg /.test(FORM) && !/[\u{1F300}-\u{1FAFF}\u{2700}-\u{27BF}\u{2600}-\u{26FF}]/u.test(FORM),
+  /ICON = \{/.test(FORM) && /<svg /.test(FORM) && !/[\u{1F300}-\u{1FAFF}\u{2705}\u{270F}]/u.test(FORM),
   '이모지가 남아 있다')
 ok('폰에서는 촬영이 바로 카메라', /capture="environment"/.test(FORM))
 eq('입력 칸 높이 44', /const INPUT_H = (\d+)/.exec(FORM)?.[1], '44')

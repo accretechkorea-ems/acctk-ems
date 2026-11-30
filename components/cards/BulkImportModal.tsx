@@ -133,7 +133,7 @@ async function flip(file: File): Promise<File | null> {
   }
 }
 
-export default function BulkImportModal({ division, resume, onClose, onDone }: {
+export default function BulkImportModal({ division, resume, initialFiles, onClose, onDone }: {
   /** 담을 사업부 — 목록 화면이 보고 있는 값. */
   division: string
   /**
@@ -142,13 +142,19 @@ export default function BulkImportModal({ division, resume, onClose, onDone }: {
    * 앞서 담은 줄과 한 묶음으로 남는다(되돌리기 한 번에 전부 지워진다).
    */
   resume?: { batchId: string; pieces: Piece[]; pageFrom: number; total: number; fileName: string; usage: { input: number; output: number } } | null
+  /**
+   * 등록 창(CardFormModal)에서 **이미 고른 파일** — 2026-11-30(단건 6).
+   * 「파일로 등록」이 여러 장·여러 쪽을 보고 이리로 보낼 때 들려 보낸다.
+   * 다시 고르게 하지 않는다. 여기서 더 얹을 수는 있다(아래 add).
+   */
+  initialFiles?: File[] | null
   onClose: () => void
   /** 한 장이라도 담겼으면 목록을 다시 읽게 알린다. */
   onDone: (tally: BulkTally) => void
 }) {
   const confirmDialog = useConfirm()
   const router = useRouter()
-  const [files, setFiles] = useState<File[]>([])
+  const [files, setFiles] = useState<File[]>(() => (initialFiles ?? []).slice(0, MAX_FILES))
   const [phase, setPhase] = useState<'pick' | 'running' | 'finished'>('pick')
   const [total, setTotal] = useState(0)
   const [tally, setTally] = useState<BulkTally>(EMPTY_TALLY)

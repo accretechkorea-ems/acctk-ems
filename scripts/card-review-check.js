@@ -155,7 +155,9 @@ eq('한 번에 스무 쪽', V.REVIEW_CHUNK, 20)
 ok('화면이 그만큼만 읽는다', MODAL.includes('pieces.slice(0, REVIEW_CHUNK)'))
 ok('읽고 나면 검토 화면으로', MODAL.includes("router.push('/cards/import')"))
 ok('쪽 이미지를 들고 간다', MODAL.includes('putSession({') && MODAL.includes('blob: p.file'))
-ok('폰에는 여러 장 등록이 없다', read(FORM_PATH).includes('{onBulk && !narrow && ('))
+// 2026-11-30(단건 6) — 단추가 아니라 **길**로 가린다. 좁은 화면에서는 검토 화면으로
+// 보내지 않고(그 화면이 PC 전용이다) 그 자리에서 첫 쪽을 읽는다.
+ok('폰에서는 검토 화면으로 보내지 않는다', read(FORM_PATH).includes('const toBulk = onBulk && !narrow'))
 
 console.log('\n── ⑦ 목록 위의 띠 ──')
 ok('대기가 있으면 띠', PAGE.includes('pendingBannerLabel(drafts.length)'))

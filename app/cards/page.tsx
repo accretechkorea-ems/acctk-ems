@@ -148,6 +148,8 @@ function CardsPageInner() {
    * 새로고침했으면 메모리가 비어 있다 — 그때는 창을 열지 않고 종전 안내만 남는다.
    */
   const [bulkResume, setBulkResume] = useState<ResumeInput | null>(null)
+  /** 등록 창에서 고른 파일 — 검토 화면이 그대로 받는다(2026-11-30, 단건 6). */
+  const [bulkFiles, setBulkFiles] = useState<File[] | null>(null)
   useEffect(() => {
     if (params.get('resume') !== '1') return
     const next = resumeFromSession()
@@ -704,7 +706,8 @@ function CardsPageInner() {
           onSave={save}
           onOpenExisting={c => { setEditing(c) }}
           onDelete={() => { if (editing) void deleteOne(editing) }}
-          onBulk={() => { setFormOpen(false); setEditing(null); setBulkOpen(true) }}
+          /* 고른 파일을 **그대로** 들려 보낸다(2026-11-30, 단건 6) — 검토 화면에서 다시 고르게 하지 않는다. */
+          onBulk={files => { setFormOpen(false); setEditing(null); setBulkFiles(files); setBulkOpen(true) }}
           onClose={() => { setFormOpen(false); setEditing(null) }}
         />
       )}
@@ -713,7 +716,8 @@ function CardsPageInner() {
         <BulkImportModal
           division={filter.division || teamDivisionOf(me)}
           resume={bulkResume}
-          onClose={() => { setBulkOpen(false); setBulkResume(null) }}
+          initialFiles={bulkFiles}
+          onClose={() => { setBulkOpen(false); setBulkResume(null); setBulkFiles(null) }}
           onDone={t => { if (t.saved > 0) void load() }}
         />
       )}

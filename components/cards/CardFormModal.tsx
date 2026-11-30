@@ -3,7 +3,14 @@
 /**
  * 명함 등록·수정 창 — 보드 「명함 시안 · 모바일」의 ②③ 그대로 (2026-11-23).
  *
- *   ② 방식 고르기 — 사진 촬영 / 사진 올리기 / 직접 입력 (아이콘은 인라인 SVG)
+ *   ② 방식 고르기 — 사진 촬영 / 파일로 등록 / 직접 입력 (아이콘은 인라인 SVG)
+ *      2026-11-30(단건 6) — 「파일 올리기」와 「여러 장 등록」을 **하나로 합쳤다**.
+ *      고르는 사람이 「내 파일이 한 장인가 여러 장인가」를 먼저 정해야 했는데, 그것은
+ *      파일을 보면 **기계가 알 수 있는 것**이다. 길은 그대로 둘 다 있다:
+ *        파일 하나 · 사진      → 그 자리에서 칸을 채운다(종전 「파일 올리기」)
+ *        파일 하나 · 1쪽 PDF   → 같다
+ *        파일 하나 · 2쪽 이상  → 검토 화면으로 넘긴다(종전 「여러 장 등록」)
+ *        파일 여럿            → 검토 화면
  *   ③ 확인·저장   — 셋 다 **같은 폼**이다. 사진에서 읽은 칸만 파랗게(.in.auto) 칠하고
  *                   위에 「사진에서 읽음 · 확인 필요」 칩을 단다.
  *
@@ -29,6 +36,21 @@ import {
 import { OCR_NOTICE, mergeBack, type OcrFields } from '@/lib/businessCardOcr'
 import { useCardOcr } from '@/components/cards/useCardOcr'
 import { R } from '@/lib/radius'
+
+/**
+ * PDF 가 **몇 쪽인가**. 셀 수 없으면(사진·깨진 파일·암호 걸린 PDF) null 이다.
+ * pdf-lib 는 누를 때 불러온다 — BulkImportModal 이 쪼갤 때 쓰는 바로 그 라이브러리다.
+ */
+async function pdfPageCount(file: File): Promise<number | null> {
+  try {
+    const { PDFDocument } = await import('pdf-lib')
+    const doc = await PDFDocument.load(await file.arrayBuffer())
+    return doc.getPageCount()
+  } catch (e) {
+    console.warn('[명함] PDF 쪽수를 세지 못했다 — 이 창에서 읽는다', e)
+    return null
+  }
+}
 
 /** 폰에서 한 손으로 — 칸 높이 44(보드 값). */
 const INPUT_H = 44
@@ -79,7 +101,7 @@ const ICON = {
   camera: svg(<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" /><circle cx="12" cy="13" r="3" /></>),
   image: svg(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></>),
   pen: svg(<><path d="M12 20h9" /><path d="M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.8.8a.5.5 0 0 1-.6-.6l.8-2.8a2 2 0 0 1 .5-.9Z" /></>),
-  stack: svg(<><rect x="7" y="3" width="14" height="14" rx="2" /><path d="M3 7v12a2 2 0 0 0 2 2h12" /></>),
+  // stack(여러 장) 아이콘은 2026-11-30(단건 6)에 걷었다 — 그 단추가 「파일로 등록」에 합쳐졌다.
 }
 
 type Mode = 'pick' | 'form'
@@ -104,7 +126,11 @@ export default function CardFormModal({
   onOpenExisting: (card: BusinessCard) => void
   onDelete?: () => void
   /** 「여러 장 등록」으로 건너간다 — 방식 고르기의 네 번째 항목. */
-  onBulk?: () => void
+  /**
+   * 검토 화면(여러 장 등록)으로 넘긴다 — 고른 파일을 **그대로** 들려 보낸다
+   * (2026-11-30, 단건 6). 다시 고르게 하지 않는다.
+   */
+  onBulk?: (files: File[]) => void
   onClose: () => void
 }) {
   const editing = initial != null
@@ -153,6 +179,40 @@ export default function CardFormModal({
       return next
     })
     setAutoFilled(prev => new Set([...prev, ...filled]))
+  }
+
+  /**
+   * 「파일로 등록」 — 고른 것을 보고 **갈 길을 기계가 정한다** (2026-11-30, 단건 6).
+   *
+   *   여럿            → 검토 화면
+   *   하나 · 2쪽 이상 PDF → 검토 화면
+   *   그 밖            → 이 창에서 바로 읽어 칸을 채운다
+   *
+   * 쪽수는 pdf-lib 로 센다 — **이미 쓰는 것**이고(BulkImportModal 이 쪼갤 때 쓴다),
+   * 누를 때 불러온다(명함 화면을 열기만 한 사람에게 내리지 않는다).
+   * 못 세면(깨진 PDF·암호) **이 창에서 읽는 쪽**으로 떨어진다 — 그쪽이 되돌리기 쉽다.
+   *
+   * ⚠ 좁은 화면에서는 검토 화면으로 보내지 않는다 — 그 화면이 PC 전용이다(종전 그대로).
+   *   여러 쪽 PDF 를 폰에서 고르면 첫 쪽을 읽어 칸을 채운다. 지금과 같은 동작이다.
+   */
+  const pickFiles = async (list: FileList | null | undefined) => {
+    const files = Array.from(list ?? [])
+    if (files.length === 0) return
+    const toBulk = onBulk && !narrow
+
+    if (files.length > 1) {
+      if (toBulk) { onBulk(files); return }
+      await pickPhoto(files[0], 'upload')
+      return
+    }
+
+    const one = files[0]
+    const isPdf = /pdf$/i.test(one.type) || /\.pdf$/i.test(one.name)
+    if (toBulk && isPdf) {
+      const pages = await pdfPageCount(one)
+      if (pages !== null && pages >= 2) { onBulk(files); return }
+    }
+    await pickPhoto(one, 'upload')
   }
 
   const pickPhoto = async (file: File | null | undefined, method: 'camera' | 'upload') => {
@@ -211,28 +271,27 @@ export default function CardFormModal({
               <span style={{ fontSize: 12, color: SUB, fontWeight: 400 }}>명함을 찍으면 글자를 읽어 칸을 채웁니다 · 사진은 저장하지 않습니다</span>
             </button>
             <button type="button" style={bigBtn} onClick={() => uploadRef.current?.click()}>
-              <span style={bigBtnHead}>{ICON.image}파일 올리기</span>
-              <span style={{ fontSize: 12, color: SUB, fontWeight: 400 }}>이미 찍어 둔 사진에서 읽기 (jpg · png · pdf)</span>
+              <span style={bigBtnHead}>{ICON.image}파일로 등록</span>
+              <span style={{ fontSize: 12, color: SUB, fontWeight: 400 }}>
+                jpg · png · pdf — 한 장이면 바로 칸을 채우고,
+                {onBulk && !narrow ? ' 여러 장이거나 PDF 가 2쪽 이상이면 검토 화면으로 넘어갑니다' : ' 첫 쪽을 읽습니다'}
+              </span>
             </button>
             <button type="button" style={bigBtn} onClick={() => { setFromPhoto(false); setMode('form') }}>
               <span style={bigBtnHead}>{ICON.pen}직접 입력</span>
               <span style={{ fontSize: 12, color: SUB, fontWeight: 400 }}>명함을 보고 칸에 입력</span>
             </button>
-            {/* 네 번째 길 — 수십·수백 장을 한 번에. 검토 화면이 PC 전용이라 **넓은 화면에서만** 둔다. */}
-            {onBulk && !narrow && (
-              <button type="button" style={bigBtn} onClick={onBulk}>
-                <span style={bigBtnHead}>{ICON.stack}여러 장 등록</span>
-                <span style={{ fontSize: 12, color: SUB, fontWeight: 400 }}>PDF·사진 여러 장을 한 번에</span>
-              </button>
-            )}
+            {/* 「여러 장 등록」 단추는 2026-11-30(단건 6)에 걷었다 — 길이 사라진 것이
+                아니라 「파일로 등록」이 **파일을 보고** 그 길로 보낸다. 넷을 셋으로. */}
             <div style={{ fontSize: 12, color: SUB, padding: '4px 2px', lineHeight: 1.7 }}>
               사진으로 읽은 값은 틀릴 수 있으니 저장 전에 꼭 확인해 주세요.
             </div>
             {/* 폰에서는 capture 가 바로 카메라를 연다. PC 에서는 파일 고르기로 떨어진다. */}
             <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
               onChange={e => void pickPhoto(e.target.files?.[0], 'camera')} />
-            <input ref={uploadRef} type="file" accept="image/*,application/pdf" hidden
-              onChange={e => void pickPhoto(e.target.files?.[0], 'upload')} />
+            {/* 여럿을 고를 수 있다 — 고르고 나서 갈 길은 pickFiles 가 정한다. */}
+            <input ref={uploadRef} type="file" accept="image/*,application/pdf" multiple hidden
+              onChange={e => { void pickFiles(e.target.files); e.target.value = '' }} />
           </div>
         </ModalCard>
       </ModalOverlay>
