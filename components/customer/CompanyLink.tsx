@@ -18,6 +18,7 @@
 
 import Link from 'next/link'
 import { companyHref } from '@/lib/mapPopup'
+import { BLUE } from '@/components/common/ui'
 
 const TEXT = '#111827'
 const MUTED = '#6b7280'
@@ -33,7 +34,7 @@ export function companyListHref(companyId: number): string {
 }
 
 export default function CompanyLink({
-  name, companyId, onOpen, fontSize = 20,
+  name, companyId, onOpen, fontSize = 20, tone = 'ink',
 }: {
   /** 보이는 글자 — 회사 이름(없으면 업체 이름). */
   name: string
@@ -42,11 +43,19 @@ export default function CompanyLink({
   /** 분할 보기 안이면 pane 을 갈아 끼우는 일. 있으면 이쪽을 쓴다(주소를 바꾸지 않는다). */
   onOpen?: () => void
   fontSize?: number
+  /**
+   * 글자 색 (2026-11-30).
+   *   'ink'  — 검은 글자 + 점선 밑줄. 분할 보기·상세 페이지의 제목 줄이 쓰는 기본값이다
+   *            (그 자리에서는 회사명이 **제목의 일부**라 파랑이면 제목이 두 색으로 갈린다).
+   *   'link' — **링크 파랑** + 점선 밑줄. 포캐스트 상세 모달의 머리줄이 쓴다 —
+   *            거기서는 회사명이 제목이 아니라 **나가는 길**이다(시안 .head .t .co).
+   */
+  tone?: 'ink' | 'link'
 }) {
   const text: React.CSSProperties = {
-    fontSize, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px',
+    fontSize, fontWeight: 700, color: tone === 'link' ? BLUE : TEXT, letterSpacing: '-0.3px',
   }
-  const linked: React.CSSProperties = { ...text, borderBottom: `1px dashed ${MUTED}` }
+  const linked: React.CSSProperties = { ...text, borderBottom: `1px dashed ${tone === 'link' ? BLUE : MUTED}` }
 
   if (onOpen) {
     return (

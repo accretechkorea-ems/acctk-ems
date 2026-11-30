@@ -59,8 +59,8 @@ export const COMPOSE_HINT = '날짜가 오늘 이후면 「예정」으로 올�
 // ── 시안에서 가져온 값 ──────────────────────────────────────────────────────
 /** 모달 — min(1400px, 96vw) × 92vh (시안 .modal). */
 export const DEAL_MODAL_WIDTH = 1400
-/** 좌 칸 (시안 .body 의 grid-template-columns: 420px 1fr). */
-export const DEAL_LEFT_WIDTH = 420
+/** 좌 칸 (시안 .body 의 grid-template-columns: 380px 1fr). */
+export const DEAL_LEFT_WIDTH = 380
 
 /**
  * 좌 칸 2열의 **키 글자**. 시안은 흐림(MUTED)인데 여기서는 TEXT_LABEL 을 쓴다 —
@@ -83,7 +83,11 @@ const headAction: CSSProperties = {
   marginLeft: 'auto', color: BLUE, fontWeight: LABEL_WEIGHT, fontSize: 12,
   background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit',
 }
-const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: TEXT_LABEL, minWidth: 0 }
+/**
+ * 카드 한 줄 — **값 글자는 진한 것**(TEXT)이다(2026-11-30). 보조 글자로 눕히면 카드 넷이
+ * 전부 흐려져 「읽을 것」과 「거드는 말」이 갈리지 않는다. 라벨만 TEXT_LABEL 이다.
+ */
+const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: TEXT, minWidth: 0 }
 const linkStyle: CSSProperties = {
   color: BLUE, fontWeight: LABEL_WEIGHT, background: 'none', border: 'none', padding: 0,
   cursor: 'pointer', fontFamily: 'inherit', fontSize: 12,
@@ -184,6 +188,21 @@ type Props = {
   onOpenCompany?: () => void
 }
 
+/**
+ * 칸 사이 화살표의 **크기 칸** — 지금 단계에서 멀어질수록 작아진다(시안 .arr.l/.m/.s).
+ *
+ *   l  22px · 지금 단계의 **양옆** (i === now-1 또는 i === now). 여기에만 빛이 흐른다.
+ *   m  17px · 그 바깥 한 칸
+ *   s  13px · 그 나머지
+ *
+ * `now` 가 -1 이면(실주처럼 바에 없는 단계) 전부 작은 것으로 둔다 — 가리킬 곳이 없다.
+ */
+export function arrowTier(index: number, now: number): 's' | 'm' | 'l' {
+  if (now < 0) return 's'
+  const d = Math.min(Math.abs(index - now), Math.abs(index - (now - 1)))
+  return d === 0 ? 'l' : d === 1 ? 'm' : 's'
+}
+
 /** 「2026-11-30」 → 「11/30」. 단계 줄의 날짜. */
 const slashDay = (d: string): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d)
@@ -198,7 +217,10 @@ const dashDay = (d: string): string => (/^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(5
  * ⚠ **렌더 안에서 만들지 않는다.** 함수 안에 두면 렌더마다 다른 컴포넌트가 되어 React 가
  *   통째로 다시 그리고, 고치던 입력칸이 포커스를 잃는다(eslint react-hooks/static-components).
  */
-function EditCell({ text, editing, canEdit, onStart, children }: {
+/** 비어 있는 칸이 말하는 것 — 눌러서 채우라는 뜻이다. */
+export const NEEDS_INPUT = '입력 필요'
+
+function EditCell({ text, editing, canEdit, onStart, needsInput, children }: {
   /**
    * 평소에 **보이는 글자**. 고칠 때 입력칸에 넣는 값과 **다를 수 있다** —
    * 금액은 「1,234만」으로 보이고 고칠 때는 숫자만, 담당 영업은 이름으로 보이고 고칠 때는 번호다.
@@ -207,6 +229,12 @@ function EditCell({ text, editing, canEdit, onStart, children }: {
   editing: boolean
   canEdit: boolean
   onStart: () => void
+  /**
+   * 비었을 때 **「입력 필요」를 빨갛게** 세운다(2026-11-30). 금액·마감처럼 비어 있으면
+   * 포캐스트가 집계에 들어가지 못하는 칸에 준다 — 「—」는 비었다는 것만 말하고
+   * 채워야 한다는 것은 말하지 않는다.
+   */
+  needsInput?: boolean
   children?: ReactNode
 }) {
   if (editing) return <>{children}</>
@@ -220,7 +248,9 @@ function EditCell({ text, editing, canEdit, onStart, children }: {
       className={canEdit ? 'deal-kv' : undefined}
       style={valueStyle(canEdit)}
     >
-      {text || <span style={{ color: FAINT }}>—</span>}
+      {text || (needsInput
+        ? <span style={{ color: DANGER, fontWeight: LABEL_WEIGHT }}>{NEEDS_INPUT}</span>
+        : <span style={{ color: FAINT }}>—</span>)}
     </div>
   )
 }
@@ -251,6 +281,14 @@ export default function DealDetailModal({
 
   const nameOf = useMemo(() => {
     const m = new Map(engineers.map(e => [e.engineer_id, (e.name ?? '').trim()]))
+    return (id: number | null | undefined) => (id == null ? '' : m.get(id) ?? '')
+  }, [engineers])
+  /**
+   * 「박상욱 책임」 — 이름 뒤에 직급. 칸반 카드·끝난 건 표와 **같은 규칙**이다
+   * (components/pipeline/OpportunityCard.tsx 의 ownerLabel). 직급이 없으면 이름만.
+   */
+  const ownerLabelOf = useMemo(() => {
+    const m = new Map(engineers.map(e => [e.engineer_id, [(e.name ?? '').trim(), (e.position ?? '').trim()].filter(Boolean).join(' ')]))
     return (id: number | null | undefined) => (id == null ? '' : m.get(id) ?? '')
   }, [engineers])
 
@@ -359,7 +397,7 @@ export default function DealDetailModal({
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, width: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', minWidth: 0, flex: 1 }}>
-              <CompanyLink name={headCompany} companyId={deal.customers?.parent_customer_id ?? null} onOpen={onOpenCompany} fontSize={17} />
+              <CompanyLink name={headCompany} companyId={deal.customers?.parent_customer_id ?? null} onOpen={onOpenCompany} fontSize={17} tone="link" />
               {headSite && (
                 <>
                   <span aria-hidden style={{ fontSize: 17, color: MUTED, fontWeight: 400, margin: '0 6px' }}>»</span>
@@ -399,7 +437,7 @@ export default function DealDetailModal({
         </>}
       >
         {/* ── 단계 줄 — 배경 없이 글자만, 가로를 다섯으로 ─────────────────── */}
-        <div className="deal-stages" style={{ padding: '10px 18px 8px', borderBottom: `1px solid ${BORDER}` }}>
+        <div className="deal-stages" style={{ padding: '4px 18px 3px', borderBottom: `1px solid ${BORDER}` }}>
           {BAR_STAGES.map((s, i) => {
             const done = barIndex >= 0 && i < barIndex
             const now = deal.stage === s
@@ -416,7 +454,11 @@ export default function DealDetailModal({
               >
                 <span>{s}</span>
                 {day && (done || now) && <span className="deal-stg-d" style={{ color: FAINT }}>{slashDay(day)}</span>}
-                {i < BAR_STAGES.length - 1 && <span aria-hidden className="deal-arr"><i>›</i><i>›</i><i>›</i></span>}
+                {/* 화살표는 **지금 단계에서 멀어질수록 작아진다**(시안 .arr.l/.m/.s).
+                    지금 칸의 양옆 둘만 큰 것(.l)이고 거기에만 빛이 흐른다. */}
+                {i < BAR_STAGES.length - 1 && (
+                  <span aria-hidden className={`deal-arr ${arrowTier(i, barIndex)}`}><i>›</i><i>›</i><i>›</i></span>
+                )}
               </button>
             )
           })}
@@ -431,7 +473,7 @@ export default function DealDetailModal({
             {/* 기본 정보 — 2열(시안 .kv: 72px 1fr 72px 1fr) */}
             <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr 72px 1fr', gap: '4px 8px', alignItems: 'center' }}>
               <span style={labelStyle}>예상 금액</span>
-              <EditCell text={deal.expected_amount != null ? krwShort(deal.expected_amount) : ''}
+              <EditCell text={deal.expected_amount != null ? krwShort(deal.expected_amount) : ''} needsInput
                 editing={editing === 'expected_amount'} canEdit={canEdit}
                 onStart={() => startEdit('expected_amount', deal.expected_amount != null ? String(deal.expected_amount) : '')}>
                 <input ref={el => { inputRef.current = el }} value={draft} inputMode="numeric"
@@ -440,7 +482,7 @@ export default function DealDetailModal({
               </EditCell>
 
               <span style={labelStyle}>예상 마감</span>
-              <EditCell text={dateToMonth(deal.expected_close)} editing={editing === 'expected_close'} canEdit={canEdit}
+              <EditCell text={dateToMonth(deal.expected_close)} needsInput editing={editing === 'expected_close'} canEdit={canEdit}
                 onStart={() => startEdit('expected_close', dateToMonth(deal.expected_close))}>
                 <input ref={el => { inputRef.current = el }} type="month" value={draft}
                   onChange={e => setDraft(e.target.value)} onBlur={() => void commit('expected_close')}
@@ -448,7 +490,7 @@ export default function DealDetailModal({
               </EditCell>
 
               <span style={labelStyle}>담당 영업</span>
-              <EditCell text={nameOf(deal.engineer_id)} editing={editing === 'engineer_id'} canEdit={canEdit}
+              <EditCell text={ownerLabelOf(deal.engineer_id)} editing={editing === 'engineer_id'} canEdit={canEdit}
                 onStart={() => startEdit('engineer_id', deal.engineer_id != null ? String(deal.engineer_id) : '')}>
                 <select ref={el => { inputRef.current = el }} value={draft}
                   onChange={e => setDraft(e.target.value)} onBlur={() => void commit('engineer_id')}
@@ -473,7 +515,7 @@ export default function DealDetailModal({
               </EditCell>
 
               <span style={labelStyle}>만든 날</span>
-              <span style={{ gridColumn: '2 / 5', fontSize: 13, color: MUTED, padding: '3px 6px' }}>
+              <span style={{ gridColumn: '2 / 5', fontSize: 13, color: TEXT, padding: '3px 6px' }}>
                 {[String(deal.created_at ?? '').slice(0, 10) || '—', createdBy].filter(Boolean).join(' · ')}
               </span>
             </div>
@@ -608,7 +650,7 @@ export default function DealDetailModal({
                       tabIndex={canEdit ? 0 : undefined}
                       onClick={() => startEdit('memo', memo)}
                       onKeyDown={e => { if (canEdit && e.key === 'Enter') { e.preventDefault(); startEdit('memo', memo) } }}
-                      style={{ fontSize: 12, color: TEXT_NOTE, lineHeight: 1.6, whiteSpace: 'pre-wrap', flex: 1, minHeight: 0, overflowY: 'auto', cursor: canEdit ? 'text' : 'default' }}
+                      style={{ fontSize: 12, color: TEXT, lineHeight: 1.6, whiteSpace: 'pre-wrap', flex: 1, minHeight: 0, overflowY: 'auto', cursor: canEdit ? 'text' : 'default' }}
                     >
                       {memo || <span style={{ color: FAINT }}>눌러서 적습니다</span>}
                     </div>

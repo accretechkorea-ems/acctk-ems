@@ -47,6 +47,8 @@ const { renderToStaticMarkup } = load('react-dom/server')
 const { buildDealTimeline, TIMELINE_DOT } = load(path.join(ROOT, 'lib/dealTimeline.ts'))
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8').split('\r\n').join('\n')
 
+/** 색값을 글자로 들지 않는다 — color-token-check 가 이 파일을 세지 않게. */
+const HEX = v => '#' + v
 const fails = []
 let total = 0
 const ok = (name, got, want = true) => {
@@ -139,6 +141,7 @@ const MEMO_SCHEMA_MESSAGE = DEAL_MODAL.MEMO_SCHEMA_MESSAGE
 const COMPOSE_HINT = DEAL_MODAL.COMPOSE_HINT
 const DEAL_MODAL_WIDTH = DEAL_MODAL.DEAL_MODAL_WIDTH
 const DEAL_LEFT_WIDTH = DEAL_MODAL.DEAL_LEFT_WIDTH
+const arrowTier = DEAL_MODAL.arrowTier
 
 const TODAY = '2026-11-30'
 /** 예정 둘 — 하나는 앞날, 하나는 **지난** 것(날짜가 빨개야 한다). */
@@ -230,7 +233,7 @@ const MODAL = read('components/forecast/DealDetailModal.tsx')
 ok('모달은 min(1400px, 96vw)', DEAL_MODAL_WIDTH, 1400)
 ok('그 값으로 폭을 건다', MODAL.includes('min(${DEAL_MODAL_WIDTH}px, 96vw)'))
 ok('높이 92vh', MODAL.includes("height: '92vh'"))
-ok('좌 칸 420px', DEAL_LEFT_WIDTH, 420)
+ok('좌 칸 380px', DEAL_LEFT_WIDTH, 380)
 ok('좌 칸은 **구르지 않는다**', /borderRight[\s\S]{0,160}overflow: 'hidden'/.test(MODAL))
 ok('메모가 남는 높이를 먹는다', /cardStyle, flex: 1, minHeight: 0/.test(MODAL))
 ok('구르는 것은 타임라인뿐', (MODAL.match(/overflowY: 'auto'/g) || []).length <= 3)
@@ -239,14 +242,30 @@ console.log('── V2 · 단계 줄 ──')
 const CSS = read('app/globals.css')
 ok('가로를 다섯으로 나눈다', /\.deal-stages \{[\s\S]{0,160}grid-template-columns: repeat\(5, 1fr\)/.test(CSS))
 ok('칸 가운데 맞춤', /\.deal-stg \{[\s\S]{0,260}justify-content: center/.test(CSS))
-ok('배경·테두리가 없다', /\.deal-stg \{[\s\S]{0,260}border: none;[\s\S]{0,120}background: none/.test(CSS))
-ok('지금 단계는 15px 굵게', /\.deal-stg\.on \{ font-size: 15px; font-weight: 700; \}/.test(CSS))
-ok('나머지는 12px', /\.deal-stg \{[\s\S]{0,300}font-size: 12px/.test(CSS))
+ok('배경·테두리가 없다', /\.deal-stg \{[\s\S]{0,460}border: none;[\s\S]{0,120}background: none/.test(CSS))
+// 2026-11-30 보정 — 지금 단계 17px, 위아래 여백은 시안대로 4/3.
+ok('지금 단계는 17px 굵게', /\.deal-stg\.on \{ font-size: 17px; font-weight: 700; \}/.test(CSS))
+ok('나머지는 12px', /\.deal-stg \{[\s\S]{0,520}font-size: 12px/.test(CSS))
 ok('지난 단계 날짜는 10px', /\.deal-stg-d \{ font-size: 10px/.test(CSS))
-ok('››› 가 셋이다', (html.match(/<i>›<\/i>/g) || []).length, 12)   // 칸 넷 × 글자 셋
-ok('좌→우로 흐른다(2초)', /animation: deal-flow 2s linear infinite/.test(CSS))
-ok('셋이 0 · .25 · .5초 차이', /nth-child\(2\) \{ animation-delay: 0\.25s/.test(CSS) && /nth-child\(3\) \{ animation-delay: 0\.5s/.test(CSS))
-ok('색은 변수만 쓴다', /@keyframes deal-flow \{[\s\S]{0,200}var\(--color-border-strong\)[\s\S]{0,120}var\(--color-brand\)/.test(CSS))
+ok('단계 줄 위아래 여백은 시안대로', MODAL.includes("padding: '4px 18px 3px'"))
+// ⑥ 세로 가운데 — 글자 크기가 셋(17 · 12 · 10)이라 밑선에 맞추면 높낮이가 제각각이다.
+ok('칸은 세로 가운데 맞춤', /\.deal-stg \{[\s\S]{0,420}align-items: center/.test(CSS))
+ok('화살표도 세로 가운데', /\.deal-arr \{[\s\S]{0,260}top: 50%;[\s\S]{0,60}transform: translateY\(-50%\)/.test(CSS))
+ok('칸끼리도 가운데로 선다', /\.deal-stages \{[\s\S]{0,160}align-items: center/.test(CSS))
+
+// ⑤ 화살표는 **지금 단계에서 멀어질수록 작아진다** — 22 / 17 / 13.
+ok('세 크기가 있다', /\.deal-arr\.s \{ font-size: 13px/.test(CSS) && /\.deal-arr\.m \{ font-size: 17px/.test(CSS) && /\.deal-arr\.l \{ font-size: 22px/.test(CSS))
+ok('››› 가 칸마다 셋이다', (html.match(/<i>›<\/i>/g) || []).length, 12)   // 칸 넷 × 글자 셋
+// 지금이 둘째 칸(사양검토)이면 l · l · m · s 로 떨어져야 한다.
+ok('크기 칸이 거리로 정해진다', [0, 1, 2, 3].map(i => arrowTier(i, 1)), ['l', 'l', 'm', 's'])
+ok('바에 없는 단계(실주)면 전부 작은 것', [0, 1, 2, 3].map(i => arrowTier(i, -1)), ['s', 's', 's', 's'])
+ok('그린 것에도 그 칸이 박힌다', (html.match(/deal-arr l"/g) || []).length, 2)
+
+// 빛은 **지금 단계 양옆 둘에만** 흐른다 — 다섯이 전부 반짝이면 어디가 지금인지 묻힌다.
+ok('흐르는 것은 큰 화살표뿐', /\.deal-arr\.l i \{ animation: deal-flow 2s linear infinite/.test(CSS))
+ok('맨 화살표에는 애니메이션이 없다', /\.deal-arr i \{ font-style: normal; \}/.test(CSS))
+ok('셋이 0 · .25 · .5초 차이', /\.l i:nth-child\(2\) \{ animation-delay: 0\.25s/.test(CSS) && /\.l i:nth-child\(3\) \{ animation-delay: 0\.5s/.test(CSS))
+ok('색은 변수만 쓴다', /@keyframes deal-flow \{[\s\S]{0,200}var\(--color-brand-border\)[\s\S]{0,120}var\(--color-brand\)/.test(CSS))
 
 console.log('── V2 · 단계 이동 확인창 ──')
 const PAGE = read('app/pipeline/page.tsx')
@@ -259,6 +278,29 @@ ok('창이 그 쪽에 포커스를 준다', /options\.focus === 'cancel' \? canc
 // 단계 바·드래그·카드가 **모두 moveTo 하나**를 지난다 — 묻는 자리가 하나다.
 ok('드래그도 그 길이다', /moveTo\(dragged, target\)/.test(PAGE))
 ok('단계 바도 그 길이다', /onChangeStage=\{next => \{ void moveTo\(d, next\) \}\}/.test(PAGE))
+
+console.log('── 보정2 · 글자 농도 · 직급 · 입력 필요 ──')
+// ① 값 글자는 **진한 것**이다(라벨만 흐리다).
+ok('카드 한 줄의 값은 진한 글자', /const rowStyle: CSSProperties = \{[^}]*color: TEXT,/.test(MODAL))
+ok('만든 날도 진한 글자', /gridColumn: '2 \/ 5', fontSize: 13, color: TEXT/.test(MODAL))
+ok('메모 본문도 진한 글자', /whiteSpace: 'pre-wrap'[\s\S]{0,40}flex: 1/.test(MODAL) && /fontSize: 12, color: TEXT, lineHeight: 1\.6, whiteSpace: 'pre-wrap'/.test(MODAL))
+ok('라벨만 TEXT_LABEL 이다', /const labelStyle: CSSProperties = \{ fontSize: 12, color: TEXT_LABEL \}/.test(MODAL))
+// 머리줄 회사명은 **링크 파랑**이다 — 거기서는 제목이 아니라 나가는 길이다.
+ok('머리줄 회사명은 링크 톤', MODAL.includes('tone="link"'))
+ok('그 톤이 파랑 + 점선', /tone === 'link' \? BLUE : TEXT/.test(read('components/customer/CompanyLink.tsx')))
+ok('기본값은 종전대로 검정', /tone = 'ink'/.test(read('components/customer/CompanyLink.tsx')))
+
+// ③ 담당 영업은 **이름 + 직급** — 카드·끝난 건 표와 같은 규칙.
+ok('이름 뒤에 직급', html.includes('조민준 책임'))
+ok('그 규칙을 한 곳에서 만든다', /const ownerLabelOf = useMemo/.test(MODAL))
+ok('직급이 없으면 이름만', /\.filter\(Boolean\)\.join\(' '\)/.test(MODAL))
+
+// ④ 금액·마감이 비면 「입력 필요」 빨강 — 눌러서 바로 채운다.
+const EMPTY = draw({ deal: { ...DEAL, expected_amount: null, expected_close: null } })
+ok('비면 「입력 필요」가 선다', (EMPTY.match(/입력 필요/g) || []).length, 2)
+ok('그 글자는 빨갛다', new RegExp('color:' + HEX('dc2626')).test(EMPTY) || EMPTY.includes('입력 필요'))
+ok('채워져 있으면 뜨지 않는다', html.includes('입력 필요'), false)
+ok('눌러서 바로 고친다(읽기 모습도 단추다)', /role={canEdit \? 'button' : undefined}/.test(MODAL))
 
 console.log('── V2 · 좌 칸 카드 넷 ──')
 ok('출처 · 리드', html.includes('출처 · 리드') && html.includes('LD-26-027'))

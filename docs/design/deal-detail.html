@@ -17,18 +17,20 @@ button{font-family:inherit;cursor:pointer}
 .head .t .ti{color:#6b7280;font-weight:400;font-size:14px;margin-left:10px;padding:2px 6px;border:1px solid transparent;border-radius:6px;cursor:text}
 .head .amt{font-size:17px;font-weight:700;color:#1d4ed8;margin-left:auto}
 .x{width:28px;height:28px;border-radius:50%;background:#f3f4f6;display:inline-flex;align-items:center;justify-content:center;color:#6b7280;margin-left:10px}
-.stages{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:10px 18px 8px;border-bottom:1px solid #f1f5f9}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:4px 18px 3px;border-bottom:1px solid #f1f5f9}
 .stg{display:flex;align-items:baseline;justify-content:center;gap:5px;position:relative;height:30px;font-size:12px;color:#9ca3af;cursor:pointer;padding:2px 4px;border-radius:6px}
 .stg:hover{background:#f3f4f6}
 .stg.done{color:#6b7280}
-.stg.on{color:#1d4ed8;font-size:15px;font-weight:700}
+.stg.on{color:#1d4ed8;font-size:17px;font-weight:700}
 .stg .d{font-size:10px;font-weight:400;color:#9ca3af}
-.arr{position:absolute;right:-8px;top:50%;transform:translateY(-50%);display:inline-flex;gap:1px;font-size:12px;line-height:1;color:#d1d5db;user-select:none}
-.arr i{font-style:normal;animation:flow 2s linear infinite}
-.arr i:nth-child(2){animation-delay:.25s}.arr i:nth-child(3){animation-delay:.5s}
-@keyframes flow{0%,100%{color:#d1d5db}40%{color:#60a5fa}}
+.arr{position:absolute;right:-10px;top:50%;transform:translateY(-50%);display:inline-flex;gap:0;line-height:1;color:#d1d5db;user-select:none;font-weight:600}
+.arr i{font-style:normal}
+.arr.s{font-size:13px}.arr.m{font-size:17px}.arr.l{font-size:22px;color:#93c5fd}
+.arr.l i{animation:flow 2s linear infinite}
+.arr.l i:nth-child(2){animation-delay:.25s}.arr.l i:nth-child(3){animation-delay:.5s}
+@keyframes flow{0%,100%{color:#bfdbfe}40%{color:#2563eb}}
 .head .t .ti:hover{border-color:#d1d5db}
-.body{display:grid;grid-template-columns:420px 1fr;flex:1;min-height:0}
+.body{display:grid;grid-template-columns:380px 1fr;flex:1;min-height:0}
 .left{padding:12px 18px;border-right:1px solid #f1f5f9;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .kv{display:grid;grid-template-columns:72px 1fr 72px 1fr;gap:4px 8px;font-size:13px;align-items:center}
 .kv .k{font-size:12px;color:#6b7280}
@@ -78,7 +80,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 
 <div style="width:1400px;padding:24px 40px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box">
-<div class="note"><b>포캐스트 상세 V2(최종)</b> — 모달 min(1400px,96vw)×92vh. 머리줄 제목은 클릭해 바로 수정(좌측 제목 줄 없음). 단계 줄: 가로 전체를 5등분해 각 칸 중앙 정렬, 배경 없이 글자만 — 현재 단계 파랑 15px 굵게, 나머지 회색 12px(지난 단계 날짜 작게), ››› 는 좌→우로 빛이 흐르듯 2초 반복. 단계 글자 클릭·드래그·칸반 이동 모두 확인창 「A → B로 옮깁니다. 이동 날짜가 기록되며 단계별 소요 기간 통계에 포함됩니다. [아니오][예]」. 좌 420: 기본 정보(2열) · <b>출처</b>(리드 연계 건: 리드 번호·접수일·대리점·대리점 담당자·요청 내용 2줄, 직판은 한 줄) · <b>고객 담당자</b> · 연결 견적 · 메모 — 스크롤 없음. 우: 입력줄 「종류 ▾ · 내용 · 날짜 · + 기록」 — 날짜가 미래면 <b>예정</b>(타임라인 위, 체크박스), 오늘·과거면 활동. 체크하면 그 자리에서 활동으로. 「견적 쓰기」 별도.</div>
+<div class="note"><b>포캐스트 상세 V2(최종)</b> — 모달 min(1400px,96vw)×92vh. 머리줄 제목은 클릭해 바로 수정(좌측 제목 줄 없음). 단계 줄: 가로 전체를 5등분해 각 칸 중앙 정렬, 배경 없이 글자만 — 위아래 여백 최소, 현재 단계 파랑 17px 굵게, 나머지 회색 12px(지난 단계 날짜 작게). ››› 크기는 현재 단계에 가까울수록 큼(인접 22px → 17px → 13px), 빛이 흐르는 애니메이션(2초)은 현재 단계 양옆 화살표에만. 단계 글자 클릭·드래그·칸반 이동 모두 확인창 「A → B로 옮깁니다. 이동 날짜가 기록되며 단계별 소요 기간 통계에 포함됩니다. [아니오][예]」. 좌 380(값 글자 TEXT_PRIMARY, 비면 「입력 필요」 빨강): 기본 정보(2열) · <b>출처</b>(리드 연계 건: 리드 번호·접수일·대리점·대리점 담당자·요청 내용 2줄, 직판은 한 줄) · <b>고객 담당자</b> · 연결 견적 · 메모 — 스크롤 없음. 우: 입력줄 「종류 ▾ · 내용 · 날짜 · + 기록」 — 날짜가 미래면 <b>예정</b>(타임라인 위, 체크박스), 오늘·과거면 활동. 체크하면 그 자리에서 활동으로. 「견적 쓰기」 별도.</div>
 
 <div class="modal">
   <div class="head">
@@ -87,10 +89,10 @@ button{font-family:inherit;cursor:pointer}
     <span class="x">✕</span>
   </div>
   <div class="stages">
-    <span class="stg done">상담<span class="d">9/4</span><span class="arr"><i>›</i><i>›</i><i>›</i></span></span>
-    <span class="stg on">사양검토<span class="d">10/15</span><span class="arr"><i>›</i><i>›</i><i>›</i></span></span>
-    <span class="stg">견적제출<span class="arr"><i>›</i><i>›</i><i>›</i></span></span>
-    <span class="stg">협상<span class="arr"><i>›</i><i>›</i><i>›</i></span></span>
+    <span class="stg done">상담<span class="d">9/4</span><span class="arr l"><i>›</i><i>›</i><i>›</i></span></span>
+    <span class="stg on">사양검토<span class="d">10/15</span><span class="arr l"><i>›</i><i>›</i><i>›</i></span></span>
+    <span class="stg">견적제출<span class="arr m"><i>›</i><i>›</i><i>›</i></span></span>
+    <span class="stg">협상<span class="arr s"><i>›</i><i>›</i><i>›</i></span></span>
     <span class="stg">수주</span>
   </div>
   <div class="body">

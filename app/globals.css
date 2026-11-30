@@ -849,7 +849,10 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
 .deal-stg {
   position: relative;
   display: flex;
-  align-items: baseline;
+  /* ⚠ **baseline 이 아니라 center** 다(2026-11-30). 지금 단계는 17px, 나머지는 12px,
+     날짜는 10px 이라 글자 밑선에 맞추면 셋의 높낮이가 제각각으로 보인다.
+     크기가 달라도 **가운데**를 맞춰야 한 줄로 읽힌다. */
+  align-items: center;
   justify-content: center;
   gap: 5px;
   height: 30px;
@@ -861,24 +864,34 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
   font-size: 12px;
 }
 .deal-stg:hover:not(:disabled) { background: var(--color-bg-subtle);   /* 보조 배경 — **새 토큰을 만들지 않는다**(아래 ⚠) */ }
-.deal-stg.on { font-size: 15px; font-weight: 700; }
+.deal-stg.on { font-size: 17px; font-weight: 700; }
 .deal-stg-d { font-size: 10px; font-weight: 400; }
+/* 화살표는 **지금 단계에서 멀어질수록 작아진다** — 큰 쪽이 「이쪽으로 가는 중」이다.
+   인접 22px(.l) → 그 다음 17px(.m) → 그 나머지 13px(.s).
+   빛이 흐르는 애니메이션은 **지금 단계 양옆 둘(.l)** 에만 건다 — 다섯 칸이 전부 반짝이면
+   어디가 지금인지 오히려 묻힌다. 나머지는 멈춘 연회색이다. */
 .deal-arr {
   position: absolute;
-  right: -8px;
+  right: -10px;
+  /* 세로 가운데 — 칸의 글자 크기가 달라도 화살표는 늘 한 높이에 선다. */
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
-  gap: 1px;
-  font-size: 12px;
+  gap: 0;
   line-height: 1;
+  font-weight: 600;
   user-select: none;
+  color: var(--color-border-strong);
 }
-.deal-arr i { font-style: normal; animation: deal-flow 2s linear infinite; }
-.deal-arr i:nth-child(2) { animation-delay: 0.25s; }
-.deal-arr i:nth-child(3) { animation-delay: 0.5s; }
+.deal-arr i { font-style: normal; }
+.deal-arr.s { font-size: 13px; }
+.deal-arr.m { font-size: 17px; }
+.deal-arr.l { font-size: 22px; color: var(--color-brand-border); }
+.deal-arr.l i { animation: deal-flow 2s linear infinite; }
+.deal-arr.l i:nth-child(2) { animation-delay: 0.25s; }
+.deal-arr.l i:nth-child(3) { animation-delay: 0.5s; }
 @keyframes deal-flow {
-  0%, 100% { color: var(--color-border-strong); }
+  0%, 100% { color: var(--color-brand-border); }
   40%      { color: var(--color-brand); }
 }
 
