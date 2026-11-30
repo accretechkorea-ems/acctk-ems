@@ -383,6 +383,12 @@ export default function DealDetailModal({
   const memo = (deal as { memo?: string | null }).memo ?? ''
   const kind = (deal as { kind?: string | null }).kind ?? ''
   const createdBy = nameOf((deal as { created_by?: number | null }).created_by)
+/**
+ * 직판 카드가 적을 사람 — 만든 사람 → 담당 영업 → (없으면 빈 글자).
+ * 빈 글자면 카드가 「직판」만 적는다.
+ */
+  const sourcePerson = ownerLabelOf((deal as { created_by?: number | null }).created_by)
+    || ownerLabelOf(deal.engineer_id)
 
   return (
     <ModalOverlay onClose={onClose}>
@@ -437,7 +443,8 @@ export default function DealDetailModal({
         </>}
       >
         {/* ── 단계 줄 — 배경 없이 글자만, 가로를 다섯으로 ─────────────────── */}
-        <div className="deal-stages" style={{ padding: '4px 18px 3px', borderBottom: `1px solid ${BORDER}` }}>
+        {/* 바 위 여백은 거의 없다(2026-11-30) — 머리줄 밑선에 붙어야 제목과 단계가 한 덩이로 읽힌다. */}
+        <div className="deal-stages" style={{ padding: '2px 18px 3px', borderBottom: `1px solid ${BORDER}` }}>
           {BAR_STAGES.map((s, i) => {
             const done = barIndex >= 0 && i < barIndex
             const now = deal.stage === s
@@ -472,6 +479,24 @@ export default function DealDetailModal({
           }}>
             {/* 기본 정보 — 2열(시안 .kv: 72px 1fr 72px 1fr) */}
             <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr 72px 1fr', gap: '4px 8px', alignItems: 'center' }}>
+              {/* 차례는 **만든 날 · 담당 → 금액 · 마감 → 종류**다(2026-11-30).
+                  「누구의 언제 건인가」가 먼저 서고, 그 다음이 「얼마·언제까지」다. */}
+              <span style={labelStyle}>만든 날</span>
+              <span style={{ fontSize: 13, color: TEXT, padding: '3px 6px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {[String(deal.created_at ?? '').slice(0, 10), createdBy].filter(Boolean).join(' · ') || '—'}
+              </span>
+
+              <span style={labelStyle}>담당 영업</span>
+              <EditCell text={ownerLabelOf(deal.engineer_id)} editing={editing === 'engineer_id'} canEdit={canEdit}
+                onStart={() => startEdit('engineer_id', deal.engineer_id != null ? String(deal.engineer_id) : '')}>
+                <select ref={el => { inputRef.current = el }} value={draft}
+                  onChange={e => setDraft(e.target.value)} onBlur={() => void commit('engineer_id')}
+                  onKeyDown={keyDown('engineer_id', false)} style={inputStyle}>
+                  <option value="">(없음)</option>
+                  {engineers.map(e => <option key={e.engineer_id} value={e.engineer_id}>{e.name}</option>)}
+                </select>
+              </EditCell>
+
               <span style={labelStyle}>예상 금액</span>
               <EditCell text={deal.expected_amount != null ? krwShort(deal.expected_amount) : ''} needsInput
                 editing={editing === 'expected_amount'} canEdit={canEdit}
@@ -489,35 +514,23 @@ export default function DealDetailModal({
                   onKeyDown={keyDown('expected_close', false)} style={{ ...inputStyle, colorScheme: 'light' }} />
               </EditCell>
 
-              <span style={labelStyle}>담당 영업</span>
-              <EditCell text={ownerLabelOf(deal.engineer_id)} editing={editing === 'engineer_id'} canEdit={canEdit}
-                onStart={() => startEdit('engineer_id', deal.engineer_id != null ? String(deal.engineer_id) : '')}>
-                <select ref={el => { inputRef.current = el }} value={draft}
-                  onChange={e => setDraft(e.target.value)} onBlur={() => void commit('engineer_id')}
-                  onKeyDown={keyDown('engineer_id', false)} style={inputStyle}>
-                  <option value="">(없음)</option>
-                  {engineers.map(e => <option key={e.engineer_id} value={e.engineer_id}>{e.name}</option>)}
-                </select>
-              </EditCell>
-
               <span style={labelStyle}>종류</span>
-              <EditCell text={kind} editing={editing === 'kind'} canEdit={canEdit && hasMemoColumn}
-                onStart={() => startEdit('kind', kind)}>
-                <>
-                  <input ref={el => { inputRef.current = el }} value={draft} list="deal-kind-list"
-                    onChange={e => setDraft(e.target.value)} onBlur={() => void commit('kind')}
-                    onKeyDown={keyDown('kind', false)} style={inputStyle} />
-                  {/* 값 목록을 못 박지 않았다 — 이미 쓰인 값만 제안한다. */}
-                  <datalist id="deal-kind-list">
-                    {[...new Set(kindSuggestions ?? [])].filter(Boolean).map(k => <option key={k} value={k} />)}
-                  </datalist>
-                </>
-              </EditCell>
-
-              <span style={labelStyle}>만든 날</span>
-              <span style={{ gridColumn: '2 / 5', fontSize: 13, color: TEXT, padding: '3px 6px' }}>
-                {[String(deal.created_at ?? '').slice(0, 10) || '—', createdBy].filter(Boolean).join(' · ')}
-              </span>
+              {/* 종류는 **한 줄을 다 쓴다**(2026-11-30) — 「교체·증설(2호기)」처럼 길어질 수 있어
+                  반 칸에 두면 말줄임으로 잘린다. 잘린 분류는 분류가 아니다. */}
+              <div style={{ gridColumn: '2 / 5', minWidth: 0 }}>
+                <EditCell text={kind} editing={editing === 'kind'} canEdit={canEdit && hasMemoColumn}
+                  onStart={() => startEdit('kind', kind)}>
+                  <>
+                    <input ref={el => { inputRef.current = el }} value={draft} list="deal-kind-list"
+                      onChange={e => setDraft(e.target.value)} onBlur={() => void commit('kind')}
+                      onKeyDown={keyDown('kind', false)} style={inputStyle} />
+                    {/* 값 목록을 못 박지 않았다 — 이미 쓰인 값만 제안한다. */}
+                    <datalist id="deal-kind-list">
+                      {[...new Set(kindSuggestions ?? [])].filter(Boolean).map(k => <option key={k} value={k} />)}
+                    </datalist>
+                  </>
+                </EditCell>
+              </div>
             </div>
 
             {/* ── 출처 ─────────────────────────────────────────────────── */}
@@ -573,10 +586,18 @@ export default function DealDetailModal({
               )
               : (
                 <div data-source="direct" style={{ ...cardStyle, background: 'var(--color-bg-subtle)', gap: 0 }}>
-                  {/* 직판은 한 줄이다 — 「직판 · {만든 사람}」. 그 사람이 곧 출처다. */}
+                  {/**
+                    * 직판은 한 줄이다 — 「직판 · {사람}」. 그 사람이 곧 출처다.
+                    *
+                    * 누구를 적나 (2026-11-30):
+                    *   ① 만든 사람(created_by) — 그 칸이 있고 채워져 있을 때
+                    *   ② 없으면 **담당 영업** — 직판은 담당이 열어 두는 것이 보통이다
+                    *   ③ 둘 다 없으면 **「직판」만** 적는다
+                    * ⚠ 「—」 는 쓰지 않는다 — 모른다는 말을 굳이 자리까지 차지하며 할 까닭이 없다.
+                    */}
                   <h5 style={cardHead}>
                     직판
-                    <span style={{ marginLeft: 6, fontWeight: 400, color: TEXT }}>{'· ' + (ownerLabelOf((deal as { created_by?: number | null }).created_by) || '—')}</span>
+                    {sourcePerson && <span style={{ marginLeft: 6, fontWeight: 400, color: TEXT }}>{`· ${sourcePerson}`}</span>}
                   </h5>
                 </div>
               )}

@@ -801,7 +801,9 @@ export default function PipelinePage() {
                         정작 **카드**를 보기 전에 눈이 거기서 멈춘다. 숫자는 글자로 족하다.
                         위 4px · 아래 6px, 밑줄 없음. */}
                     <div style={{ padding: '4px 2px 6px', flexShrink: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, minWidth: 0 }}>
+                      {/* 열 머리는 **열 가운데**에 선다(2026-11-30) — 카드가 열 폭을 꽉 채우므로
+                          왼쪽에 붙여 두면 열이 어디서 시작하는지가 글자 끝에서야 보였다. */}
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 5, minWidth: 0 }}>
                         <span style={{ fontSize: 13, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}>{col.stage}</span>
                         <span className="num" style={{ fontSize: 13, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}>{col.rows.length}건</span>
                         {col.sum > 0 && (
@@ -809,7 +811,8 @@ export default function PipelinePage() {
                             <span style={{ fontSize: 11, color: '#6b7280', flexShrink: 0 }}>·</span>
                             {/* 열 합계도 카드와 **같은 축약**이다(2026-11-26, K2) — 전에는
                                 열 머리만 compactKRW 의 「1.3억」이라 카드와 글자가 달랐다. */}
-                            <span title={krwFull(col.sum)} className="num" style={{ fontSize: 12, fontWeight: 600, color: '#4b5563', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {/* 금액은 **링크 파랑**이다 — 그 열에서 가장 먼저 읽는 숫자다. */}
+                            <span title={krwFull(col.sum)} className="num" style={{ fontSize: 12, fontWeight: 600, color: BLUE, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {krwShort(col.sum)}
                             </span>
                           </>

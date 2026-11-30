@@ -243,18 +243,20 @@ const CSS = read('app/globals.css')
 ok('가로를 다섯으로 나눈다', /\.deal-stages \{[\s\S]{0,160}grid-template-columns: repeat\(5, 1fr\)/.test(CSS))
 ok('칸 가운데 맞춤', /\.deal-stg \{[\s\S]{0,260}justify-content: center/.test(CSS))
 ok('배경·테두리가 없다', /\.deal-stg \{[\s\S]{0,460}border: none;[\s\S]{0,120}background: none/.test(CSS))
-// 2026-11-30 보정 — 지금 단계 17px, 위아래 여백은 시안대로 4/3.
-ok('지금 단계는 17px 굵게', /\.deal-stg\.on \{ font-size: 17px; font-weight: 700; \}/.test(CSS))
+// 2026-11-30 보정3 — 지금 단계 19px, 바는 머리줄 밑선에 붙는다(위 2px).
+ok('지금 단계는 19px 굵게', /\.deal-stg\.on \{ font-size: 19px; font-weight: 700; \}/.test(CSS))
 ok('나머지는 12px', /\.deal-stg \{[\s\S]{0,520}font-size: 12px/.test(CSS))
 ok('지난 단계 날짜는 10px', /\.deal-stg-d \{ font-size: 10px/.test(CSS))
-ok('단계 줄 위아래 여백은 시안대로', MODAL.includes("padding: '4px 18px 3px'"))
+ok('바가 머리줄 밑선에 붙는다', MODAL.includes("padding: '2px 18px 3px'"))
 // ⑥ 세로 가운데 — 글자 크기가 셋(17 · 12 · 10)이라 밑선에 맞추면 높낮이가 제각각이다.
 ok('칸은 세로 가운데 맞춤', /\.deal-stg \{[\s\S]{0,420}align-items: center/.test(CSS))
 ok('화살표도 세로 가운데', /\.deal-arr \{[\s\S]{0,260}top: 50%;[\s\S]{0,60}transform: translateY\(-50%\)/.test(CSS))
 ok('칸끼리도 가운데로 선다', /\.deal-stages \{[\s\S]{0,160}align-items: center/.test(CSS))
 
 // ⑤ 화살표는 **지금 단계에서 멀어질수록 작아진다** — 22 / 17 / 13.
-ok('세 크기가 있다', /\.deal-arr\.s \{ font-size: 13px/.test(CSS) && /\.deal-arr\.m \{ font-size: 17px/.test(CSS) && /\.deal-arr\.l \{ font-size: 22px/.test(CSS))
+// 세 크기의 **차이가 보여야** 한다 — 13 / 18 / 24(17·22 는 나란히 두면 같아 보였다).
+ok('세 크기가 또렷이 다르다', /\.deal-arr\.s \{ font-size: 13px/.test(CSS) && /\.deal-arr\.m \{ font-size: 18px/.test(CSS) && /\.deal-arr\.l \{ font-size: 24px/.test(CSS))
+ok('먼 것은 회색으로 멈춰 있다', /\.deal-arr \{[\s\S]{0,320}color: var\(--color-border-strong\)/.test(CSS) && /\.deal-arr i \{ font-style: normal; \}/.test(CSS))
 ok('››› 가 칸마다 셋이다', (html.match(/<i>›<\/i>/g) || []).length, 12)   // 칸 넷 × 글자 셋
 // 지금이 둘째 칸(사양검토)이면 l · l · m · s 로 떨어져야 한다.
 ok('크기 칸이 거리로 정해진다', [0, 1, 2, 3].map(i => arrowTier(i, 1)), ['l', 'l', 'm', 's'])
@@ -279,10 +281,25 @@ ok('창이 그 쪽에 포커스를 준다', /options\.focus === 'cancel' \? canc
 ok('드래그도 그 길이다', /moveTo\(dragged, target\)/.test(PAGE))
 ok('단계 바도 그 길이다', /onChangeStage=\{next => \{ void moveTo\(d, next\) \}\}/.test(PAGE))
 
+console.log('── 보정3 · 칸반 열 머리 ──')
+// 열 머리는 **열 가운데**에 서고, 합계 금액은 **링크 파랑**이다.
+const PAGE2 = read('app/pipeline/page.tsx')
+ok('열 머리가 가운데로 선다', /alignItems: 'baseline', justifyContent: 'center', gap: 5/.test(PAGE2))
+ok('합계 금액은 링크 파랑', /krwFull\(col\.sum\)[\s\S]{0,140}color: BLUE/.test(PAGE2))
+
 console.log('── 보정2 · 글자 농도 · 직급 · 입력 필요 ──')
 // ① 값 글자는 **진한 것**이다(라벨만 흐리다).
 ok('카드 한 줄의 값은 진한 글자', /const rowStyle: CSSProperties = \{[^}]*color: TEXT,/.test(MODAL))
-ok('만든 날도 진한 글자', /gridColumn: '2 \/ 5', fontSize: 13, color: TEXT/.test(MODAL))
+ok('만든 날도 진한 글자', /만든 날<\/span>[\s\S]{0,120}color: TEXT/.test(MODAL))
+// 차례 — 만든 날 · 담당 → 금액 · 마감 → 종류(한 줄 전체).
+ok('1행은 만든 날 · 담당 영업', MODAL.indexOf('>만든 날</span>') < MODAL.indexOf('>담당 영업</span>')
+  && MODAL.indexOf('>담당 영업</span>') < MODAL.indexOf('>예상 금액</span>'))
+ok('2행은 예상 금액 · 예상 마감', MODAL.indexOf('>예상 금액</span>') < MODAL.indexOf('>예상 마감</span>'))
+ok('3행은 종류 — 맨 끝', MODAL.indexOf('>예상 마감</span>') < MODAL.indexOf('>종류</span>'))
+ok('종류는 한 줄을 다 쓴다', /종류<\/span>[\s\S]{0,260}gridColumn: '2 \/ 5'/.test(MODAL))
+// 그려 본 것에서도 그 차례다.
+ok('그린 것도 같은 차례', html.indexOf('>만든 날</span>') < html.indexOf('>예상 금액</span>')
+  && html.indexOf('>예상 금액</span>') < html.indexOf('>종류</span>'))
 ok('메모 본문도 진한 글자', /whiteSpace: 'pre-wrap'[\s\S]{0,40}flex: 1/.test(MODAL) && /fontSize: 12, color: TEXT, lineHeight: 1\.6, whiteSpace: 'pre-wrap'/.test(MODAL))
 ok('라벨만 TEXT_LABEL 이다', /const labelStyle: CSSProperties = \{ fontSize: 12, color: TEXT_LABEL \}/.test(MODAL))
 // 머리줄 회사명은 **링크 파랑**이다 — 거기서는 제목이 아니라 나가는 길이다.
@@ -309,9 +326,14 @@ ok('리드 번호가 선다', html.includes('LD-26-027'))
 ok('접수일·대리점', html.includes('접수 2026-09-02') && html.includes('젠트'))
 ok('대리점 담당·번호', html.includes('이상훈') && html.includes('010-2211-3344'))
 ok('요청 내용은 두 줄로 줄인다', /-webkit-line-clamp:s*2/.test(html) && html.includes('전체 보기'))
-// 직판은 한 줄 — 「직판 · {만든 사람 이름 직급}」.
+// 직판은 한 줄 — 「직판 · {사람}」. 만든 사람 → 담당 영업 → 「직판」만.
 const DIRECT = draw({ lead: null })
 ok('직판은 한 줄', DIRECT.includes('직판') && !DIRECT.includes('출처 · 직판'))
+// created_by 가 비어도 **담당 영업**으로 적는다(DEAL.engineer_id = 7 = 조민준 책임).
+ok('만든 사람이 없으면 담당 영업', DIRECT.includes('조민준 책임'))
+// 둘 다 없으면 「직판」만 — **「—」 는 쓰지 않는다**.
+const NOBODY = draw({ lead: null, deal: { ...DEAL, engineer_id: null } })
+ok('둘 다 없으면 「직판」만', NOBODY.includes('직판') && !/직판[\s\S]{0,40}—/.test(NOBODY))
 ok('고객 담당자 둘', html.includes('박기훈') && html.includes('최유진') && html.includes('품질관리팀'))
 ok('담당자 추가 ＋', html.includes('담당자를 추가합니다'))
 ok('연결 견적 · 견적 쓰기 ›', html.includes('견적 쓰기 ›'))

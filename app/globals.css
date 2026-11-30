@@ -864,7 +864,7 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
   font-size: 12px;
 }
 .deal-stg:hover:not(:disabled) { background: var(--color-bg-subtle);   /* 보조 배경 — **새 토큰을 만들지 않는다**(아래 ⚠) */ }
-.deal-stg.on { font-size: 17px; font-weight: 700; }
+.deal-stg.on { font-size: 19px; font-weight: 700; }
 .deal-stg-d { font-size: 10px; font-weight: 400; }
 /* 화살표는 **지금 단계에서 멀어질수록 작아진다** — 큰 쪽이 「이쪽으로 가는 중」이다.
    인접 22px(.l) → 그 다음 17px(.m) → 그 나머지 13px(.s).
@@ -884,9 +884,11 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
   color: var(--color-border-strong);
 }
 .deal-arr i { font-style: normal; }
+/* 세 크기의 **차이가 보여야** 한다(2026-11-30) — 13 / 18 / 24. 17·22 로는 나란히 두었을 때
+   같은 크기로 읽혔다. 멀리 있는 것은 회색으로 멈춰 있고, 지금 양옆만 파랑으로 흐른다. */
 .deal-arr.s { font-size: 13px; }
-.deal-arr.m { font-size: 17px; }
-.deal-arr.l { font-size: 22px; color: var(--color-brand-border); }
+.deal-arr.m { font-size: 18px; }
+.deal-arr.l { font-size: 24px; color: var(--color-brand-border); }
 .deal-arr.l i { animation: deal-flow 2s linear infinite; }
 .deal-arr.l i:nth-child(2) { animation-delay: 0.25s; }
 .deal-arr.l i:nth-child(3) { animation-delay: 0.5s; }
