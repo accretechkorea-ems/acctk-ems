@@ -268,8 +268,13 @@ export function useDashboard80() {
         // 진행 중인 기회만 (종료·실주 제외). 담당자 이름과 **묶인 활동의 날짜**를 함께 받는다 —
         // 정체 판정(마지막 활동일)에 쓴다. 예전에는 기회를 받은 **뒤에** 그 id 로 활동을 다시
         // 읽어, 이 화면의 유일한 직렬 조회였다(사슬 한 단 + 요청 하나).
+        // ⚠ engineers 임베드에 **FK 이름을 박는다**(2026-11-30).
+        //   sales_opportunities 에 created_by 가 생기면서 engineers 로 가는 길이 둘이 됐고
+        //   (engineer_id = 담당 · created_by = 만든 사람), 그냥 engineers(…) 로 쓰면
+        //   PostgREST 가 PGRST201 로 **조회 전체를 거절**한다 — 화면이 통째로 빈다.
+        //   만든 사람이 필요하면 creator:engineers!sales_opportunities_created_by_fkey(…) 로 따로 받는다.
         supabase.from('sales_opportunities')
-          .select('*, customers(company_name), engineers(name, position), sales_activities(activity_date)')
+          .select('*, customers(company_name), engineers!sales_opportunities_engineer_id_fkey(name, position), sales_activities(activity_date)')
           .is('closed_at', null).neq('stage', '실주'),
         // 이번 달 영업 활동 — 유형만
         supabase.from('sales_activities').select('activity_type')

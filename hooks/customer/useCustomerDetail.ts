@@ -125,9 +125,14 @@ export function useCustomerDetail(customerId: number) {
         .select('*, engineers(name, position), contacts(name, position), sales_opportunities(title)')
         .eq('customer_id', customerId)
         .order('activity_date', { ascending: false }),
-      // 영업기회. engineers FK 가 하나뿐이라 관계 지정 없이 임베딩된다.
+      // 영업기회.
+      // ⚠ engineers 임베드에 **FK 이름을 박는다**(2026-11-30).
+      //   sales_opportunities 에 created_by 가 생기면서 engineers 로 가는 길이 둘이 됐고
+      //   (engineer_id = 담당 · created_by = 만든 사람), 그냥 engineers(…) 로 쓰면
+      //   PostgREST 가 PGRST201 로 **조회 전체를 거절**한다 — 화면이 통째로 빈다.
+      //   만든 사람이 필요하면 creator:engineers!sales_opportunities_created_by_fkey(…) 로 따로 받는다.
       supabase.from('sales_opportunities')
-        .select('*, engineers(name, position), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)')
+        .select('*, engineers!sales_opportunities_engineer_id_fkey(name, position), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)')
         .eq('customer_id', customerId)
         .order('created_at', { ascending: false }),
       // 장비 홀딩(미해결 이슈). devices·engineers·holding_notes 로 향하는 FK 가 각각 하나뿐이라 관계 지정 없이 임베딩된다.

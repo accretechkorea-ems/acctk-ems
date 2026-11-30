@@ -200,5 +200,39 @@ ok('그 접힘은 임시다(저장값을 건드리지 않는다)', /접힘은 �
 ok('열 합계도 같은 축약이다(카드와 글자가 같다)',
   PAGE.includes('krwShort(col.sum)') && !PAGE.includes('{compactKRW('))
 
+console.log('\n── 포캐스트 조회에 FK 힌트가 박혀 있다 ──')
+/**
+ * 2026-11-30 — sales_opportunities 에 **created_by** 가 생기면서 engineers 로 가는 길이
+ * 둘이 됐다(engineer_id = 담당 · created_by = 만든 사람). 그냥 `engineers(…)` 로 임베드하면
+ * PostgREST 가 **PGRST201 로 조회 전체를 거절**한다 — 판이 통째로 빈다(실제로 그렇게 멈췄다).
+ *
+ * 그래서 임베드마다 **어느 FK 인지** 박는다. 담당은 아래 OWNER 다.
+ * 만든 사람이 필요하면 `creator:engineers!sales_opportunities_created_by_fkey(…)` 로 따로 받는다
+ * (열쇠 이름이 달라야 담당과 섞이지 않는다).
+ *
+ * ⚠ 힌트를 박아도 **응답의 열쇠는 그대로 `engineers`** 다(2026-11-30 실측) —
+ *   그래서 읽는 쪽(o.engineers?.name)은 한 줄도 고치지 않았다.
+ */
+const OWNER = 'engineers!sales_opportunities_engineer_id_fkey'
+const OPP_SELECTS = [
+  ['포캐스트 판', 'hooks/pipeline/usePipelineData.ts'],
+  ['사업장 상세', 'hooks/customer/useCustomerDetail.ts'],
+  ['회사 타임라인', 'hooks/useCompanyTimeline.ts'],
+  ['80 대시보드', 'hooks/dashboard/useDashboard80.ts'],
+]
+for (const [name, file] of OPP_SELECTS) {
+  const text = read(file)
+  const i = text.indexOf("from('sales_opportunities')")
+  // 그 **조회 하나**만 본다 — 뒤에 오는 다른 표의 조회(holdings 등)는 engineers 로 가는
+  //   길이 하나뿐이라 힌트가 필요 없다. 다음 from( 앞에서 끊는다.
+  // 주석도 걷는다 — 왜 힌트를 박았는지 적은 글에 engineers(…) 가 들어 있다.
+  const tail = i < 0 ? '' : text.slice(i + 10)
+  const stop = tail.indexOf('.from(')
+  const near = noComment(stop > 0 ? tail.slice(0, stop) : tail.slice(0, 700))
+  ok(`${name} — 포캐스트 조회에 FK 힌트가 있다`, near.includes(OWNER))
+  // 힌트 없는 맨 `engineers(` 가 그 조회에 남아 있으면 PGRST201 로 다시 멈춘다.
+  ok(`${name} — 힌트 없는 engineers 임베드가 없다`, !/[^!]\bengineers\(/.test(near.replace(OWNER, '')))
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

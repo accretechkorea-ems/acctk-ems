@@ -31,7 +31,12 @@ export function usePipelineData() {
       // 카드 1행이 「회사 » 사업장」이라(2026-11-26 묶음2 C3) 회사명(부모 줄)과 사업장명을
       // 함께 읽는다 — 조회 수는 그대로다(내장 조인 한 줄이 늘었을 뿐이다).
       supabase.from('sales_opportunities')
-        .select(`*, engineers(name, position), customers(parent_customer_id, ${CUSTOMER_NAME_SELECT}), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)`)
+      // ⚠ engineers 임베드에 **FK 이름을 박는다**(2026-11-30).
+      //   sales_opportunities 에 created_by 가 생기면서 engineers 로 가는 길이 둘이 됐고
+      //   (engineer_id = 담당 · created_by = 만든 사람), 그냥 engineers(…) 로 쓰면
+      //   PostgREST 가 PGRST201 로 **조회 전체를 거절**한다 — 화면이 통째로 빈다.
+      //   만든 사람이 필요하면 creator:engineers!sales_opportunities_created_by_fkey(…) 로 따로 받는다.
+        .select(`*, engineers!sales_opportunities_engineer_id_fkey(name, position), customers(parent_customer_id, ${CUSTOMER_NAME_SELECT}), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)`)
         .order('created_at', { ascending: false }),
       // 기회에 묶인 활동만 있으면 된다
       supabase.from('sales_activities')
