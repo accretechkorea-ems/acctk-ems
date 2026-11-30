@@ -38,14 +38,13 @@ import { isSuperAdmin } from '@/lib/permissions'
 import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, MUTED, TEXT, cardTitle } from '@/components/common/ui'
 import { TEXT_DISABLED } from '@/lib/textTokens'
 import OpportunityCard from '@/components/pipeline/OpportunityCard'
-import OpportunityModal from '@/components/customer/modals/OpportunityModal'
+import OpportunityCreateModal from '@/components/forecast/OpportunityCreateModal'
 import LostModal from '@/components/forecast/LostModal'
 import DealDetailModal from '@/components/forecast/DealDetailModal'
 import { useConfirm } from '@/components/common/ConfirmDialog'
 import ContactAddModal from '@/components/customer/modals/ContactAddModal'
 import { useDealDetail } from '@/hooks/pipeline/useDealDetail'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
-import { useQuotePdf } from '@/hooks/customer/useQuotePdf'
 import { usePipelineData } from '@/hooks/pipeline/usePipelineData'
 import { useForecast } from '@/hooks/forecast/useForecast'
 import Popover from '@/components/common/Popover'
@@ -177,8 +176,9 @@ export default function PipelinePage() {
   /** 담당자를 더하는 창 — 어느 건에서 열었나(그 건의 사업장에 담는다). */
   const [contactFor, setContactFor] = useState<SalesOpportunity | null>(null)
   const [contactSaving, setContactSaving] = useState(false)
-  // 연결된 견적 PDF 열기. 업체명은 견적별로 달라 로그에는 남기지 않는다.
-  const quotePdf = useQuotePdf({ customer: null, engineerId: me.engineer_id })
+  // 견적 PDF 열기는 **옛 등록 창**에만 달려 있었다 — 등록 창 V2 로 바뀌면서(2026-11-30)
+  // 쓰는 자리가 없어졌다. 새로 만드는 건에는 붙은 견적이 있을 수 없다. 그 기능 자체는
+  // 회사·대리점 화면에 그대로 있다(components/home/list/*Pane.tsx).
 
   // 담당자 필터 — 사용자가 고르기 전에는 null 이고 기본값(본인)이 쓰인다.
   const [ownerPick, setOwnerPick] = useState<OwnerPick>(null)
@@ -917,24 +917,21 @@ export default function PipelinePage() {
         </div>
       </Popover>
 
-      {/* 「＋ 포캐스트」 **생성** 창 — 그대로 둔다(2026-11-30). 아직 없는 건을 만드는
-          자리라 「이 건의 흐름」이 있을 수 없다. **고치는 일은 전부 상세 모달**이다. */}
-      <OpportunityModal
+      {/* 「＋ 포캐스트」 **생성** 창 — V2 로 바꿨다(2026-11-30).
+          1100px 두 칸이고, **새 회사까지 이 창에서** 받는다(회사 → 사업장 → 포캐스트가
+          저장 한 번). 고치는 일은 여전히 전부 상세 모달이다.
+          옛 창(components/customer/modals/OpportunityModal.tsx)은 **지우지 않았다** —
+          고객사 상세 화면이 아직 그것을 쓴다. */}
+      <OpportunityCreateModal
         isOpen={opp.isOppModalOpen && !opp.editingOpp}
-        opportunity={opp.editingOpp}
-        activities={activities}
-        customers={customers}
-        lockedCustomerName={null}
+        sites={customers}
         engineers={engineers}
-        isSaving={opp.isSavingOpp}
-        canEdit={!opp.editingOpp || opp.canEditOpp(opp.editingOpp)}
         currentUserEngineerId={me.engineer_id}
         canPickEngineer={isSuperAdmin({ permission_level: me.role })}
+        kindSuggestions={[...new Set(opportunities.map(o => (o as { kind?: string | null }).kind ?? '').filter(Boolean))]}
+        fromLead={null}
         onClose={opp.closeOppModal}
-        onSave={opp.handleSaveOpp}
-        onDelete={opp.handleDeleteOpp}
-        onOpenQuotePdf={quotePdf.openQuotePdfByUrl}
-        onSetClosed={opp.setClosed}
+        onSaved={() => { opp.closeOppModal(); void reload() }}
       />
 
       {/* 포캐스트 **상세** — 열린 건을 목록에서 찾아 넘긴다(reload 뒤 값이 새로 온다). */}
