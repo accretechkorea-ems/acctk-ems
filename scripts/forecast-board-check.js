@@ -136,8 +136,22 @@ ok('그 자리를 세그먼트가 대신한다', /<SegmentedControl/.test(PAGE) 
 ok('끝난 건은 표로 선다', /<ClosedTable/.test(PAGE))
 ok('카드 금액은 축약 + 호버 전체', /title=\{krwFull\(opp\.expected_amount\)\}/.test(CARD) && /krwShort\(opp\.expected_amount\)/.test(CARD))
 ok('연결 견적은 뱃지다', /견적 \{quoteCount\}/.test(CARD) && /borderRadius: R\.pill/.test(CARD))
-ok('카드에 「＋ 할 일」이 있다', /<TaskAddButton/.test(CARD) && /type: 'forecast'/.test(CARD))
-ok('「견적 쓰기」는 그대로다', /견적 쓰기/.test(CARD) && /onWriteQuote/.test(CARD))
+// 2026-11-30 — 카드 하단 줄(＋ 할 일 · 견적 쓰기 · 단계 ▾ · 종료)을 걷었다.
+//   **기능이 사라진 것이 아니라** 상세 모달로 옮겨 갔다. 둘 다 못 박는다 —
+//   카드에 없다는 것과, 모달에 있다는 것.
+const DEAL = read('components/forecast/DealDetailModal.tsx')
+// 주석은 걷고 본다 — 머리말이 「걷었다」고 그 넷을 이름으로 적고 있다.
+const noComment = x => x.split(/\r?\n/).filter(l => {
+  const t = l.trim()
+  return !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*') && !t.startsWith('{/*')
+}).join('\n')
+const CARD_CODE = noComment(CARD)
+ok('카드에 하단 줄이 없다', !/<TaskAddButton/.test(CARD_CODE) && !/견적 쓰기/.test(CARD_CODE) && !/pl-card-action/.test(CARD_CODE))
+ok('카드는 단계 select 를 들지 않는다', !/STAGES\.map/.test(CARD))
+ok('「＋ 할 일」은 모달에 있다', /<TaskAddButton/.test(DEAL) && /type: 'forecast'/.test(DEAL))
+ok('「견적 쓰기」도 모달에 있다', /견적 쓰기/.test(DEAL) && /onWriteQuote/.test(DEAL))
+ok('단계는 모달의 단계 바가 맡는다', /BAR_STAGES\.map/.test(DEAL) && /onChangeStage\(s\)/.test(DEAL))
+ok('「종료」도 모달 푸터로 옮겼다', /onCloseDeal/.test(DEAL))
 ok('카드 여백은 그대로다(10)', /padding: '10px 12px'/.test(CARD))
 // C3 — 카드는 다섯 줄이다.
 ok('1행 회사 » 사업장', /company=\{customerCompanyName\(o\.customers\)\}/.test(PAGE)

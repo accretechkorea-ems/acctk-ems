@@ -268,7 +268,9 @@ export default function AgencyPane({
                     <tr key={id} className="agency-row" onClick={() => onOpenSite(id)} style={{ cursor: 'pointer' }}>
                       <td style={{ ...td }}>
                         <div style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {r.companyName && <span style={{ color: SUB }}>{r.companyName}</span>}
+                          {/* 2026-11-30 — 여기는 **반대로** 회사명이 흐렸다. 규칙은 하나다:
+                              회사명과 사업장명은 같은 색·굵기, 흐린 것은 「»」 하나뿐. */}
+                          {r.companyName && <span style={{ fontWeight: 600 }}>{r.companyName}</span>}
                           {r.companyName && <span aria-hidden style={{ color: MUTED, margin: '0 5px' }}>»</span>}
                           {r.needsName
                             ? <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: '#fef2f2', borderRadius: R.tag, padding: '2px 7px' }}>입력 필요</span>

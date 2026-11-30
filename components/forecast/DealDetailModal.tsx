@@ -132,6 +132,12 @@ type Props = {
   onChangeStage: (next: string) => void
   onWin: () => void
   onLost: () => void
+  /**
+   * 매출 없이 끝난 건을 **그냥 닫는다**(단계는 그대로, closed_at 만 찍는다).
+   * 칸반 카드의 「종료」가 여기로 옮겨 왔다(2026-11-30) — 지시의 셋에는 없었지만
+   * 기능을 없앨 까닭이 없다. 쓸 수 있을 때만(수주 단계·아직 안 닫힘) 넘어온다.
+   */
+  onCloseDeal?: () => void
   onDelete: () => void
   /** 활동 한 줄 담기. */
   onAddActivity: (type: string, content: string) => Promise<boolean>
@@ -156,7 +162,7 @@ const shortDay = (d: string): string => {
 
 export default function DealDetailModal({
   deal, activities, stages, tasks, engineers, kindSuggestions, canEdit, busy, hasMemoColumn = true,
-  onClose, onPatch, onChangeStage, onWin, onLost, onDelete,
+  onClose, onPatch, onChangeStage, onWin, onLost, onCloseDeal, onDelete,
   onAddActivity, onWriteQuote, onOpenQuote, onTasksChanged, onToggleTask, onOpenCompany,
   activityTypes,
 }: Props) {
@@ -314,6 +320,13 @@ export default function DealDetailModal({
               style={{ padding: '9px 14px', background: CARD_BG, color: canEdit ? TEXT_NOTE : FAINT, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: canEdit ? 'pointer' : 'not-allowed', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
               실주
             </button>
+            {onCloseDeal && (
+              <button type="button" onClick={onCloseDeal} disabled={!canEdit || busy}
+                title="매출 없이 끝난 건을 닫습니다(단계는 그대로)"
+                style={{ padding: '9px 14px', background: CARD_BG, color: canEdit ? TEXT_NOTE : FAINT, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: canEdit ? 'pointer' : 'not-allowed', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
+                종료
+              </button>
+            )}
             <button type="button" onClick={onWin} disabled={!canEdit || busy}
               style={{ padding: '9px 14px', background: CARD_BG, color: canEdit ? TEXT_NOTE : FAINT, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: canEdit ? 'pointer' : 'not-allowed', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
               수주

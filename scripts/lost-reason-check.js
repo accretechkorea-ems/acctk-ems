@@ -116,8 +116,10 @@ ok('닫을 때 묻는다', /confirmClose dirty=\{dirty\}/.test(MODAL))
 ok('경쟁사 칸은 그 사유일 때만 뜬다', /\{askCompetitor && \(/.test(MODAL))
 ok('모자란 것은 눌러 본 뒤 한 줄로', /\{tried && blocked && <div/.test(MODAL))
 ok('판정은 lib 가 한다', /lostBlockedReason\(form, reasons\)/.test(MODAL))
-ok('포캐스트 실주가 이 창을 쓴다', /setLostTarget\(\{ opp: o, what: '실주' \}\)/.test(BOARD))
-ok('포캐스트 종료도 이 창을 쓴다', /setLostTarget\(\{ opp: o, what: '종료' \}\)/.test(BOARD))
+// 2026-11-30 — 실주·종료를 **상세 모달 푸터**에서 부른다(카드 하단 줄이 걷혔다).
+//   창은 여전히 한 벌이다 — 부르는 자리만 바뀌었다.
+ok('포캐스트 실주가 이 창을 쓴다', /setLostTarget\(\{ opp: d, what: '실주' \}\)/.test(BOARD))
+ok('포캐스트 종료도 이 창을 쓴다', /setLostTarget\(\{ opp: d, what: '종료' \}\)/.test(BOARD))
 ok('종료는 단계를 바꾸지 않는다', /\{ closeOnly: true \}/.test(BOARD))
 ok('견적 실패도 이 창을 쓴다', /what="실패"/.test(PANEL) && /사유 고르기/.test(PANEL))
 ok('삭제 사유는 그대로 자유 입력이다', /삭제 요청 사유를 입력하세요/.test(PANEL))

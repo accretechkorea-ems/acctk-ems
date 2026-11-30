@@ -95,7 +95,9 @@ export default function ClosedTable({ rows, stageHistories, onOpen, emptyText }:
                     <div title={`${company}${site ? ` » ${site}` : ''}`}
                       style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {company || '-'}
-                      {site && <span style={{ color: MUTED, fontWeight: 500 }}>{' » '}{site}</span>}
+                      {/* 사업장명은 **회사명과 같은 색·굵기**다 — 둘이 한 이름이다(2026-11-30).
+                          흐린 것은 「»」 하나뿐이다. 감싼 div 의 색·600 을 그대로 물려받는다. */}
+                      {site && <><span style={{ color: MUTED }}>{' » '}</span>{site}</>}
                     </div>
                   </td>
                   <td style={{ ...td(), maxWidth: 200 }}>

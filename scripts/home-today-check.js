@@ -177,7 +177,8 @@ ok('대상이 박혀 오면 고르는 칸이 아니다', /preset \? \(/.test(MOD
 ok('단추는 클릭 전파를 끊는다(목록·카드 안에 들어간다)', /e\.stopPropagation\(\)/.test(BUTTON))
 for (const [where, file, what] of [
   ['홈', 'app/dashboard/page.tsx', /<TaskAddModal/],
-  ['포캐스트 카드', 'components/pipeline/OpportunityCard.tsx', /type: 'forecast'/],
+  // 2026-11-30 — 카드 하단 줄이 걷히며 포캐스트의 「＋ 할 일」은 **상세 모달**로 갔다.
+  ['포캐스트 상세', 'components/forecast/DealDetailModal.tsx', /type: 'forecast'/],
   ['견적 줄', 'components/dashboard/MyQuotesPanel.tsx', /type: 'quote'/],
   ['리드 줄', 'app/leads/page.tsx', /type: 'lead'/],
   ['장비 카드', 'components/customer/DeviceSection.tsx', /type: 'device'/],

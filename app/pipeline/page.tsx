@@ -353,7 +353,6 @@ export default function PipelinePage() {
     <DraggableCard key={o.opportunity_id} id={o.opportunity_id} disabled={!opp.canEditOpp(o) || isClosed(o)}>
       <OpportunityCard
         opp={o}
-        canEdit={opp.canEditOpp(o)}
         // 1행 「회사 » 사업장」 — 회사명은 부모 줄의 이름, 사업장명은 그 줄의 site_name 이다
         // (lib/customerLabel.ts · lib/customerList.ts. 이관 전 줄은 제 이름이 곧 회사명이다).
         company={customerCompanyName(o.customers)}
@@ -364,14 +363,9 @@ export default function PipelinePage() {
         idleDays={idleDaysOf(lastActivity.get(o.opportunity_id) ?? null, o.created_at, today)}
         nextTask={pickNextTask(tasks, o.opportunity_id)}
         today={today}
+        // 카드는 **읽는 것**이다(2026-11-30) — 단계·실주·종료·견적 쓰기·할 일은
+        // 전부 상세 모달 안에 있다. 카드 어디를 눌러도 그 창이 열린다.
         onOpen={() => detail.open(o)}
-        onChangeStage={next => moveTo(o, next)}
-        // 실주·종료는 **사유 창**을 지난다(2026-11-26, L2). 전에는 영업기회 수정 창이
-        // 통째로 열려, 사유 한 줄을 적으려고 제목·금액·마감까지 다시 보게 됐다.
-        onPickLost={() => setLostTarget({ opp: o, what: '실주' })}
-        onClose={!isClosed(o) && o.stage === '수주' ? () => setLostTarget({ opp: o, what: '종료' }) : undefined}
-        // 이 기회로 견적을 쓰러 간다 — 견적 화면이 ?opportunity= 를 읽어 고객·기회를 미리 고른다.
-        onWriteQuote={() => { window.location.href = `/quote?opportunity=${o.opportunity_id}` }}
       />
     </DraggableCard>
   )
@@ -822,10 +816,7 @@ export default function PipelinePage() {
                 <div style={{ width: 260, cursor: 'grabbing', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: R.control }}>
                   <OpportunityCard
                     opp={activeOpp}
-                    canEdit={false}
                     onOpen={() => {}}
-                    onChangeStage={() => {}}
-                    onPickLost={() => {}}
                     company={customerCompanyName(activeOpp.customers)}
                     site={shortSiteName(
                       { company_name: activeOpp.customers?.company_name ?? '', site_name: activeOpp.customers?.site_name ?? null },
@@ -947,6 +938,9 @@ export default function PipelinePage() {
               if (ok) void moveTo(d, '수주')
             }}
             onLost={() => setLostTarget({ opp: d, what: '실주' })}
+            /* 「종료」는 **수주까지 갔지만 매출로 이어지지 않은 건**에만 쓴다 —
+               칸반 카드에 있던 그 길이다(사유 창은 같은 한 벌이다). */
+            onCloseDeal={!isClosed(d) && d.stage === '수주' ? () => setLostTarget({ opp: d, what: '종료' }) : undefined}
             onDelete={async () => { await opp.deleteOpp(d); detail.close() }}
             onAddActivity={(type, content) => detail.addActivity(d, type, content)}
             onWriteQuote={() => { window.location.href = `/quote?opportunity=${d.opportunity_id}` }}
