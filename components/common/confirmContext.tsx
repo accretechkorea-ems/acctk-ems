@@ -19,6 +19,12 @@ export type ConfirmOptions = {
   confirmText?: string
   cancelText?: string
   variant?: 'danger' | 'default'
+  /**
+   * 열렸을 때 **어느 단추에 포커스**가 가나. 기본은 확인이다.
+   * 'cancel' 은 **되돌리기 어려운 일**에 쓴다 — Enter 를 그냥 눌렀을 때 일이 벌어지지
+   * 않게(포캐스트 단계 이동이 그렇다. 이동 날짜가 통계에 들어간다).
+   */
+  focus?: 'confirm' | 'cancel'
 }
 export type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>
 

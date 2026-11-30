@@ -59,12 +59,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (result: boolean) => void }) {
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
   const isDanger = options.variant === 'danger'
   const confirmBg = isDanger ? '#ef4444' : '#234ea2'
   const confirmHover = isDanger ? '#dc2626' : '#1c3e87'
 
-  // 열리면 확인 버튼 포커스
-  useEffect(() => { confirmBtnRef.current?.focus() }, [])
+  // 열리면 확인 버튼 포커스 — focus: 'cancel' 이면 **취소 쪽**이다(2026-11-30).
+  useEffect(() => { (options.focus === 'cancel' ? cancelBtnRef : confirmBtnRef).current?.focus() }, [options.focus])
   // Esc 는 ModalOverlay 가 받는다 — 바깥 클릭과 같이 onClose(false) = **취소**다.
 
   return (
@@ -80,7 +81,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '-0.2px' }}>{options.title}</div>
         </>}
         footer={<>
-          <button onClick={() => onClose(false)}
+          <button ref={cancelBtnRef} onClick={() => onClose(false)}
             style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
             {options.cancelText ?? '취소'}
           </button>

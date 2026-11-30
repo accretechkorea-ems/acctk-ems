@@ -31,6 +31,12 @@ const missing = (err: { code?: string | null } | null) =>
 // created_at 도 읽는다(2026-11-30) — 포캐스트 상세의 타임라인이 **담은 날**에 그 줄을
 // 세운다. 없으면 기한으로 떨어져, 아직 오지 않은 할 일이 이력 맨 위에 선다.
 const COLUMNS = 'task_id, title, due_date, done_at, engineer_id, created_by, kind, ref_type, ref_id, memo, created_at'
+/**
+ * **무슨 일인가**(방문 미팅·전화 …) — db/tasks_kind_20261130.sql 이 더하는 칸이다.
+ * 그 칸이 아직 없을 수 있어 기본 조회에 넣지 않는다. 포캐스트 상세가 「예정」을 읽을 때만
+ * 함께 묻고, 없으면(42703) 그 칸 없이 다시 읽는다 — 목록 자체는 늘 뜬다.
+ */
+const COLUMNS_WITH_TYPE = `${COLUMNS}, activity_type`
 const TITLE_MAX = 200
 const MEMO_MAX = 2000
 
@@ -48,6 +54,13 @@ function pick(body: Record<string, unknown>) {
   }
 }
 
+/**
+ * 활동 종류 한 글자 — `activity_types` 가 정본이지만 **여기서 목록을 못 박지 않는다**
+ * (관리 화면에서 늘어난다. db/tasks_kind_20261130.sql 의 머리말과 같은 태도다).
+ * 길이만 자른다.
+ */
+const pickActivityType = (v: unknown): string | null => (String(v ?? '').trim().slice(0, 40) || null)
+
 export async function POST(req: Request) {
   const { error: authErr, caller } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
   if (authErr) return authErr
@@ -60,23 +73,32 @@ export async function POST(req: Request) {
 
   // ── 읽기 ───────────────────────────────────────────────────────────────
   if (action === 'list') {
-    let q = supabaseAdmin
-      .from('tasks')
-      .select(COLUMNS)
-      // 내 일 또는 내가 적어 준 일. admin 이상도 **자기 목록**만 본다 — 홈은 내 화면이다
-      // (남의 일을 보는 화면은 따로 없다. RLS 가 넓은 것은 나중을 위한 것이다).
-      .or(`engineer_id.eq.${me},created_by.eq.${me}`)
-      .order('due_date', { ascending: true, nullsFirst: false })
-      .order('task_id', { ascending: true })
-    // 대상 하나의 줄만 — 포캐스트 카드·견적 상세가 「이 건에 걸린 할 일」을 셀 때.
+    const build = (cols: string) => {
+      let q = supabaseAdmin
+        .from('tasks')
+        .select(cols)
+        // 내 일 또는 내가 적어 준 일. admin 이상도 **자기 목록**만 본다 — 홈은 내 화면이다
+        // (남의 일을 보는 화면은 따로 없다. RLS 가 넓은 것은 나중을 위한 것이다).
+        .or(`engineer_id.eq.${me},created_by.eq.${me}`)
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .order('task_id', { ascending: true })
+      // 대상 하나의 줄만 — 포캐스트 상세가 「이 건에 걸린 예정」을 셀 때.
+      if (isTaskRefType(body.ref_type)) {
+        q = q.eq('ref_type', body.ref_type).eq('ref_id', Number(body.ref_id))
+      }
+      // 끝낸 줄은 기본으로 뺀다(done: 'all' 이면 함께 준다).
+      if (body.done !== 'all') q = q.is('done_at', null)
+      return q
+    }
     if (isTaskRefType(body.ref_type)) {
       const refId = Number(body.ref_id)
       if (!Number.isInteger(refId) || refId <= 0) return bad('연결 대상을 찾지 못했습니다')
-      q = q.eq('ref_type', body.ref_type).eq('ref_id', refId)
     }
-    // 끝낸 줄은 기본으로 뺀다(done: 'all' 이면 함께 준다 — 나중에 「지난 할 일」 화면이 쓸 수 있다).
-    if (body.done !== 'all') q = q.is('done_at', null)
-    const { data, error } = await q
+    // 종류를 함께 묻는다. 칸이 아직 없으면(42703) **그 칸만 빼고 다시** 읽는다.
+    let { data, error } = await build(COLUMNS_WITH_TYPE)
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      ;({ data, error } = await build(COLUMNS))
+    }
     if (error) {
       if (missing(error)) return NextResponse.json({ error: TASK_SCHEMA_MESSAGE, schema: true }, { status: 503 })
       console.error(`[${TAG}] list failed`, error)
@@ -92,11 +114,18 @@ export async function POST(req: Request) {
     // 받는 사람은 남이어도 된다. 안 주면 나다.
     const toId = Number(body.engineer_id)
     const engineerId = Number.isInteger(toId) && toId > 0 ? toId : me
-    const { data: made, error } = await supabaseAdmin
-      .from('tasks')
-      .insert({ ...form, engineer_id: engineerId, created_by: me, created_at: now, updated_at: now })
-      .select('task_id')
-      .single()
+    const row = { ...form, engineer_id: engineerId, created_by: me, created_at: now, updated_at: now }
+    const activityType = pickActivityType(body.activity_type)
+    const insert = (v: Record<string, unknown>) => supabaseAdmin
+      .from('tasks').insert(v).select('task_id').single()
+    // 종류를 함께 담는다. 칸이 아직 없으면 **종류만 빼고 다시** — 적은 줄을 잃지 않는다.
+    let { data: made, error } = activityType
+      ? await insert({ ...row, activity_type: activityType })
+      : await insert(row)
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      console.warn(`[${TAG}] tasks.activity_type 칸이 아직 없다 — 종류를 빼고 담는다 (db/tasks_kind_20261130.sql)`)
+      ;({ data: made, error } = await insert(row))
+    }
     if (error || !made) {
       if (missing(error)) return NextResponse.json({ error: TASK_SCHEMA_MESSAGE, schema: true }, { status: 503 })
       console.error(`[${TAG}] create failed`, error)

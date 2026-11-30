@@ -177,8 +177,9 @@ ok('대상이 박혀 오면 고르는 칸이 아니다', /preset \? \(/.test(MOD
 ok('단추는 클릭 전파를 끊는다(목록·카드 안에 들어간다)', /e\.stopPropagation\(\)/.test(BUTTON))
 for (const [where, file, what] of [
   ['홈', 'app/dashboard/page.tsx', /<TaskAddModal/],
-  // 2026-11-30 — 카드 하단 줄이 걷히며 포캐스트의 「＋ 할 일」은 **상세 모달**로 갔다.
-  ['포캐스트 상세', 'components/forecast/DealDetailModal.tsx', /type: 'forecast'/],
+  // 2026-11-30(V2) — 포캐스트에서는 **창을 띄우지 않는다.** 상세의 한 줄 입력이 날짜를 보고
+  //   예정(tasks)으로 담는다. 그래서 「창이 한 벌인가」를 보는 이 목록에서 뺐다 —
+  //   그 길은 scripts/deal-detail-check.js 가 따로 지킨다.
   ['견적 줄', 'components/dashboard/MyQuotesPanel.tsx', /type: 'quote'/],
   ['리드 줄', 'app/leads/page.tsx', /type: 'lead'/],
   ['장비 카드', 'components/customer/DeviceSection.tsx', /type: 'device'/],

@@ -1,14 +1,15 @@
 'use client'
 
 /**
- * 포캐스트 **상세 모달이 쓰는 것들** — 여는 일과 그 건에만 필요한 조회 (2026-11-30).
+ * 포캐스트 **상세 모달이 쓰는 것들** — 여는 일과 그 건에만 필요한 조회·쓰기 (2026-11-30).
  *
- * 왜 훅인가 — 모달 하나가 네 곳을 더 읽는다(단계 이력 · 할 일 · 활동 종류 · 메모 칸이
- * 있는지). 그 넷을 화면 파일에 풀어 두면 `app/pipeline/page.tsx` 가 또 길어지고, 같은
- * 모달을 다른 화면에서 열 때 그 조회를 다시 적게 된다. **여는 쪽은 open(o) 하나만** 안다.
+ * 왜 훅인가 — 모달 하나가 여섯 곳을 더 읽는다(단계 이력 · 예정 · 활동 종류 · 메모 칸
+ * 유무 · 출처 리드 · 고객 담당자). 그 여섯을 화면 파일에 풀어 두면 `app/pipeline/page.tsx`
+ * 가 또 길어지고, 같은 모달을 다른 화면에서 열 때 그 조회를 다시 적게 된다.
+ * **여는 쪽은 open(o) 하나만** 안다.
  *
- * 읽기는 브라우저에서 바로 한다(이 저장소의 읽기 규칙 그대로). **쓰기 가운데 할 일만**
- * 라우트를 지난다(/api/task) — 그 표는 처음부터 그렇게 만들었다.
+ * 읽기는 브라우저에서 바로 한다(이 저장소의 읽기 규칙 그대로). **할 일 쓰기만** 라우트를
+ * 지난다(/api/task) — 그 표는 처음부터 그렇게 만들었다.
  */
 
 import { useCallback, useState } from 'react'
@@ -17,11 +18,11 @@ import { useToast } from '@/components/common/Toast'
 import { fetchStageHistories, type StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { useActivityTypes, activityTypeLabels } from '@/lib/activityTypes'
 import { todayKST } from '@/lib/date'
-import type { TaskRow } from '@/lib/tasks'
-import type { DealField } from '@/components/forecast/DealDetailModal'
+import { isPlanDate, planToActivity, type DealPlan } from '@/lib/dealPlan'
+import type { DealContact, DealField, DealLead } from '@/components/forecast/DealDetailModal'
 import type { SalesOpportunity } from '@/components/customer/types'
 
-/** 그 칸이 아직 없다(db/opportunity_memo_20261130.sql 적용 전). */
+/** 그 칸이 아직 없다(42703 / PGRST204). */
 const columnMissing = (e: { code?: string | null } | null | undefined): boolean =>
   e?.code === '42703' || e?.code === 'PGRST204'
 
@@ -40,7 +41,9 @@ export function useDealDetail({ engineerId, reload }: {
   /** 열린 건의 번호. null 이면 모달이 닫혀 있다. */
   const [openId, setOpenId] = useState<number | null>(null)
   const [stages, setStages] = useState<StageHistoryRow[]>([])
-  const [tasks, setTasks] = useState<TaskRow[]>([])
+  const [plans, setPlans] = useState<DealPlan[]>([])
+  const [lead, setLead] = useState<DealLead | null>(null)
+  const [contacts, setContacts] = useState<DealContact[]>([])
   const [busy, setBusy] = useState(false)
   /**
    * 메모·종류 칸이 DB 에 있나. **모르는 동안은 있다고 본다** — 없다고 두면 칸이 있는
@@ -48,27 +51,62 @@ export function useDealDetail({ engineerId, reload }: {
    */
   const [hasMemoColumn, setHasMemoColumn] = useState(true)
 
-  const loadTasks = useCallback(async (id: number) => {
+  const loadPlans = useCallback(async (id: number) => {
     try {
       const res = await fetch('/api/task', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'list', ref_type: 'forecast', ref_id: id, done: 'all' }),
+        body: JSON.stringify({ action: 'list', ref_type: 'forecast', ref_id: id }),
       })
       const json = await res.json().catch(() => ({}))
-      // 표가 아직 없으면(503 schema) 빈 목록이다 — 모달의 할 일 카드만 비고 나머지는 선다.
-      setTasks(res.ok && Array.isArray(json?.rows) ? (json.rows as TaskRow[]) : [])
+      // 표가 아직 없으면(503 schema) 빈 목록이다 — 「예정」 구역만 비고 나머지는 선다.
+      setPlans(res.ok && Array.isArray(json?.rows) ? (json.rows as DealPlan[]) : [])
     } catch {
-      setTasks([])
+      setPlans([])
     }
   }, [])
 
-  const loadDetail = useCallback(async (id: number) => {
-    const [hist] = await Promise.all([
-      fetchStageHistories(supabase, [id]),
-      loadTasks(id),
+  /**
+   * 「출처」와 「고객 담당자」.
+   *
+   * 출처는 **리드 쪽이 포캐스트를 가리킨다**(`leads.converted_opportunity_id`) —
+   * 포캐스트에는 리드를 가리키는 칸이 없다. 그래서 거꾸로 찾는다.
+   * 대리점은 리드가 **이름(글자)** 으로만 들고 있어, 그 이름의 대리점 줄을 한 번 더 찾는다.
+   * 못 찾으면 글자만 선다(링크가 없을 뿐 카드는 그대로다).
+   */
+  const loadAround = useCallback(async (opportunityId: number, customerId: number) => {
+    const [{ data: leadRow }, { data: contactRows }] = await Promise.all([
+      supabase.from('leads')
+        .select('lead_id, lead_no, created_at, partner_company, partner_name, partner_contact, request_note')
+        .eq('converted_opportunity_id', opportunityId)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from('contacts')
+        .select('contact_id, name, position, department, mobile, phone')
+        .eq('customer_id', customerId).is('deleted_at', null)
+        .order('contact_id', { ascending: true }),
     ])
-    setStages(hist.get(id) ?? [])
-  }, [supabase, loadTasks])
+    setContacts((contactRows ?? []) as DealContact[])
+    if (!leadRow) { setLead(null); return }
+    const name = (leadRow.partner_company ?? '').trim()
+    let agencyId: number | null = null
+    if (name) {
+      const { data: ag } = await supabase.from('customers')
+        .select('customer_id').eq('is_agency', true).eq('company_name', name)
+        .is('deleted_at', null).limit(1).maybeSingle()
+      agencyId = ag?.customer_id != null ? Number(ag.customer_id) : null
+    }
+    setLead({ ...(leadRow as DealLead), agency_customer_id: agencyId })
+  }, [supabase])
+
+  const loadDetail = useCallback(async (o: SalesOpportunity) => {
+    const [hist] = await Promise.all([
+      fetchStageHistories(supabase, [o.opportunity_id]),
+      loadPlans(o.opportunity_id),
+      loadAround(o.opportunity_id, o.customer_id),
+    ])
+    setStages(hist.get(o.opportunity_id) ?? [])
+  }, [supabase, loadPlans, loadAround])
 
   /**
    * 연다 — **읽는 일도 여기서 시작한다.**
@@ -79,10 +117,10 @@ export function useDealDetail({ engineerId, reload }: {
    */
   const open = (o: SalesOpportunity) => {
     setOpenId(o.opportunity_id)
-    void loadDetail(o.opportunity_id)
+    void loadDetail(o)
   }
-  /** 닫으면 들고 있던 것도 버린다 — 다음에 열 건의 이력이 앞 건 것으로 한 번 깜빡이지 않게. */
-  const close = () => { setOpenId(null); setStages([]); setTasks([]) }
+  /** 닫으면 들고 있던 것도 버린다 — 다음에 열 건이 앞 건 것으로 한 번 깜빡이지 않게. */
+  const close = () => { setOpenId(null); setStages([]); setPlans([]); setLead(null); setContacts([]) }
 
   /**
    * 칸 하나를 저장한다 — 창에 저장 버튼이 없으므로 **이것이 저장이다**.
@@ -109,48 +147,104 @@ export function useDealDetail({ engineerId, reload }: {
     return true
   }
 
-  /** 활동 한 줄. 날짜는 **오늘**이다 — 한 줄로 담는 자리라 날짜를 묻지 않는다. */
-  const addActivity = async (o: SalesOpportunity, activityType: string, content: string): Promise<boolean> => {
+  /** 활동 한 줄을 담는다. */
+  const addActivity = async (o: SalesOpportunity, activityType: string, content: string, when: string): Promise<boolean> => {
     if (!engineerId) { toast.error('사용자 정보를 불러오는 중입니다'); return false }
-    setBusy(true)
     const { error } = await supabase.from('sales_activities').insert({
       opportunity_id: o.opportunity_id,
       customer_id: o.customer_id,
       engineer_id: engineerId,
-      activity_date: todayKST(),
+      activity_date: when,
       activity_type: activityType,
       content: content.trim(),
     })
-    setBusy(false)
     if (error) {
       console.error('[dealDetail] add activity failed', error)
       toast.error(error.message || '활동을 담지 못했습니다')
       return false
     }
-    await reload()
     return true
   }
 
-  /** 할 일 체크 — 라우트가 한다(/api/task 의 done). */
-  const toggleTask = async (taskId: number, done: boolean): Promise<boolean> => {
-    const res = await fetch('/api/task', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'done', task_id: taskId, done }),
-    })
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}))
-      toast.error(json?.error ?? '할 일을 고치지 못했습니다')
-      return false
+  /**
+   * 한 줄 적기 — **날짜 하나로 갈린다**(lib/dealPlan.ts).
+   *   오늘 이후 → 예정(tasks)     오늘·이전 → 활동(sales_activities)
+   *
+   * 예정에는 종류를 함께 담는다. 그 칸이 아직 없으면 **종류만 빼고 다시 담는다** —
+   * 적은 줄을 잃는 것보다 낫다(db/tasks_kind_20261130.sql).
+   */
+  const addRecord = async (o: SalesOpportunity, activityType: string, content: string, when: string): Promise<boolean> => {
+    const text = content.trim()
+    if (!text) return false
+    setBusy(true)
+    try {
+      if (!isPlanDate(when, todayKST())) {
+        const ok = await addActivity(o, activityType, text, when)
+        if (ok) await reload()
+        return ok
+      }
+      const post = (body: Record<string, unknown>) => fetch('/api/task', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      const base = {
+        action: 'create', title: text, due_date: when,
+        kind: 'forecast', ref_type: 'forecast', ref_id: o.opportunity_id,
+      }
+      let res = await post({ ...base, activity_type: activityType })
+      if (!res.ok) {
+        // 칸이 아직 없으면 라우트가 걸러 내거나 DB 가 42703 을 돌려준다 — 둘 다 **종류만 빼고** 다시.
+        console.warn('[dealDetail] 예정에 종류를 담지 못했다 — 종류를 빼고 다시 담는다')
+        res = await post(base)
+      }
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        toast.error(json?.error ?? '예정을 담지 못했습니다')
+        return false
+      }
+      await loadPlans(o.opportunity_id)
+      return true
+    } finally {
+      setBusy(false)
     }
-    if (openId != null) await loadTasks(openId)
-    return true
+  }
+
+  /**
+   * 예정을 체크 — **한 번의 처리로 둘을 묶는다.**
+   *   ① 같은 종류·내용으로 **오늘** 활동을 남기고
+   *   ② 그 할 일을 끝낸다(기존 완료 처리 그대로).
+   * 활동이 실패하면 할 일을 끝내지 않는다 — 「한 일」이 어디에도 없는 채로 사라지면 안 된다.
+   */
+  const checkPlan = async (o: SalesOpportunity, plan: DealPlan): Promise<boolean> => {
+    setBusy(true)
+    try {
+      const today = todayKST()
+      const fallback = activityTypeLabels(types)[0] ?? '방문 미팅'
+      const a = planToActivity(plan, today, fallback)
+      const ok = await addActivity(o, a.activity_type, a.content, a.activity_date)
+      if (!ok) return false
+      const res = await fetch('/api/task', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'done', task_id: plan.task_id, done: true }),
+      })
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        toast.error(json?.error ?? '할 일을 끝내지 못했습니다')
+        return false
+      }
+      await loadPlans(o.opportunity_id)
+      await reload()
+      return true
+    } finally {
+      setBusy(false)
+    }
   }
 
   return {
     openId, open, close,
-    stages, tasks, busy, hasMemoColumn,
+    stages, plans, lead, contacts, busy, hasMemoColumn,
     activityTypes: activityTypeLabels(types),
-    patch, addActivity, toggleTask,
-    refreshTasks: () => { if (openId != null) void loadTasks(openId) },
+    patch, addRecord, checkPlan,
+    /** 담당자를 더한 뒤 그 카드만 다시 읽는다. */
+    refreshAround: (opportunityId: number, customerId: number) => { void loadAround(opportunityId, customerId) },
   }
 }

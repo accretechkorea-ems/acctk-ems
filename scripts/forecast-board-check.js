@@ -148,10 +148,16 @@ const noComment = x => x.split(/\r?\n/).filter(l => {
 const CARD_CODE = noComment(CARD)
 ok('카드에 하단 줄이 없다', !/<TaskAddButton/.test(CARD_CODE) && !/견적 쓰기/.test(CARD_CODE) && !/pl-card-action/.test(CARD_CODE))
 ok('카드는 단계 select 를 들지 않는다', !/STAGES\.map/.test(CARD))
-ok('「＋ 할 일」은 모달에 있다', /<TaskAddButton/.test(DEAL) && /type: 'forecast'/.test(DEAL))
+// 2026-11-30 V2 — 모달 안에서는 **할 일 창을 띄우지 않는다**(지시). 한 줄 입력이
+//   그 일을 맡는다: 날짜가 오늘 이후면 예정(tasks), 아니면 활동. 창은 하나도 끼지 않는다.
+ok('모달은 할 일 창을 띄우지 않는다', !/<TaskAddButton/.test(DEAL))
+ok('한 줄 입력이 그 일을 맡는다', /onAddRecord/.test(DEAL) && /예정/.test(DEAL))
 ok('「견적 쓰기」도 모달에 있다', /견적 쓰기/.test(DEAL) && /onWriteQuote/.test(DEAL))
 ok('단계는 모달의 단계 바가 맡는다', /BAR_STAGES\.map/.test(DEAL) && /onChangeStage\(s\)/.test(DEAL))
 ok('「종료」도 모달 푸터로 옮겼다', /onCloseDeal/.test(DEAL))
+// 2026-11-30 — **끌어 놓는 길도** 확인창을 지난다. 옮긴 날이 단계별 소요 기간 통계에
+//   들어가고 되돌리는 길은 없으므로, 잘못 끈 한 번이 숫자를 바꾸지 않게 한 번 묻는다.
+ok('드래그도 moveTo 를 지난다(확인창 한 자리)', PAGE.includes('moveTo(dragged, target)') && PAGE.includes('await confirmStageMove'))
 ok('카드 여백은 그대로다(10)', /padding: '10px 12px'/.test(CARD))
 // C3 — 카드는 다섯 줄이다.
 ok('1행 회사 » 사업장', /company=\{customerCompanyName\(o\.customers\)\}/.test(PAGE)

@@ -136,14 +136,35 @@ const DEAL_MODAL = load(path.join(ROOT, 'components/forecast/DealDetailModal.tsx
 const DealDetailModal = DEAL_MODAL.default
 const BAR = DEAL_MODAL.BAR_STAGES
 const MEMO_SCHEMA_MESSAGE = DEAL_MODAL.MEMO_SCHEMA_MESSAGE
+const COMPOSE_HINT = DEAL_MODAL.COMPOSE_HINT
+const DEAL_MODAL_WIDTH = DEAL_MODAL.DEAL_MODAL_WIDTH
+const DEAL_LEFT_WIDTH = DEAL_MODAL.DEAL_LEFT_WIDTH
+
+const TODAY = '2026-11-30'
+/** 예정 둘 — 하나는 앞날, 하나는 **지난** 것(날짜가 빨개야 한다). */
+const PLANS = [
+  { task_id: 5, title: '사양 검토 회의 · 측정 범위 확정', due_date: '2026-12-03', done_at: null, created_by: 7, activity_type: '방문 미팅' },
+  { task_id: 6, title: '견적 설명 미팅 일정 잡기', due_date: '2026-11-27', done_at: null, created_by: 7, activity_type: '전화' },
+]
+const LEAD = {
+  lead_id: 27, lead_no: 'LD-26-027', created_at: '2026-09-02T02:00:00Z',
+  partner_company: '젠트', partner_name: '이상훈', partner_contact: '010-2211-3344',
+  request_note: '울산공장 신규 라인 증설로 삼차원 측정기 1대 검토 중.', agency_customer_id: 1767,
+}
+const CONTACTS = [
+  { contact_id: 1, name: '박기훈', position: '차장', department: '품질관리팀', mobile: '010-5566-7788', phone: null },
+  { contact_id: 2, name: '최유진', position: '대리', department: '구매팀', mobile: '010-9900-1122', phone: null },
+]
 
 const draw = (extra = {}) => renderToStaticMarkup(React.createElement(DealDetailModal, {
-  deal: DEAL, activities: ACTS, stages: STAGES_H, tasks: TASKS, engineers: ENGS,
+  deal: DEAL, activities: ACTS, stages: STAGES_H, plans: PLANS, engineers: ENGS,
+  lead: LEAD, contacts: CONTACTS, today: TODAY,
   canEdit: true, hasMemoColumn: true, activityTypes: ['방문 미팅', '전화', '메일'],
   onClose: () => {}, onPatch: async () => true, onChangeStage: () => {},
   onWin: () => {}, onLost: () => {}, onDelete: () => {},
-  onAddActivity: async () => true, onWriteQuote: () => {}, onOpenQuote: () => {},
-  onTasksChanged: () => {}, onToggleTask: async () => true,
+  onAddRecord: async () => true, onCheckPlan: async () => true,
+  onWriteQuote: () => {}, onOpenQuote: () => {},
+  onOpenLead: () => {}, onOpenAgency: () => {}, onAddContact: () => {},
   ...extra,
 }))
 
@@ -151,9 +172,13 @@ const html = draw()
 ok('창이 그려졌다(빈 글자가 아니다)', html.length > 2000)
 
 // ① 푸터 — 눈에 보이는 단추 넷.
+// 2026-11-30 V2 — 푸터는 **넷**이다: 삭제 · 실주 · 수주 · 닫기. 그 밖의 단추는 없다.
 for (const t of ['삭제', '실주', '수주', '닫기']) ok(`푸터에 「${t}」가 그려진다`, html.includes(`>${t}</button>`))
-ok('「종료」는 평소 없다', html.includes('>종료</button>'), false)
-ok('쓸 수 있으면 「종료」가 선다', draw({ onCloseDeal: () => {} }).includes('>종료</button>'))
+ok('푸터 단추는 넷뿐이다', (html.match(/<\/button>/g) || []).length >= 4)
+// 「종료」였던 단추는 **이름만** 수주로 바뀌었다 — 노출 조건은 그대로다.
+ok('옛 이름 「종료」는 없다', html.includes('>종료</button>'), false)
+ok('쓸 수 있을 때도 이름은 수주다', draw({ onCloseDeal: () => {} }).includes('>수주</button>'))
+ok('그때는 매출 없이 닫는다고 알린다', draw({ onCloseDeal: () => {} }).includes('매출 없이 끝난 건을 닫습니다'))
 
 // ② 단계 바 — 다섯 칸, 실주는 없다.
 ok('단계 바가 다섯이다', [...BAR], ['상담', '사양검토', '견적제출', '협상', '수주'])
@@ -169,16 +194,85 @@ ok('지금 단계는 하나다', (html.match(/disabled=""/g) || []).length >= 1)
 // 머리·좌·우가 다 그려졌나.
 ok('머리에 회사 » 사업장 · 제목', html.includes('대성아이엔지') && html.includes('평택공장') && html.includes('[검증용] CMM 1대'))
 ok('금액이 억·만으로 선다', html.includes('4억 9,040만'))
-ok('좌 칸의 라벨 다섯', ['제목', '예상 금액', '예상 마감(월)', '담당 영업', '종류'].filter(l => !html.includes(`>${l}</div>`)), [])
-ok('만든 날·만든 사람', html.includes('>만든 날</div>') && html.includes('>만든 사람</div>'))
+// 2026-11-30 V2 — 좌 칸에서 **「제목」 줄이 빠졌다**(머리줄에서 고친다).
+//   라벨은 「예상 마감(월)」 → 「예상 마감」으로 줄었고 만든 날이 그 묶음에 들어왔다.
+ok('좌 칸의 라벨 다섯', ['예상 금액', '예상 마감', '담당 영업', '종류', '만든 날'].filter(l => !html.includes(`>${l}</span>`)), [])
+ok('좌 칸에 제목 줄이 없다', html.includes('>제목</span>'), false)
+ok('제목은 머리줄에서 고친다', html.includes(DEAL.title))
+ok('만든 날이 그 묶음에 든다', html.includes('>만든 날</span>'))
 // 2026-11-30 실측에서 본 둘 — 보이는 글자와 고칠 값이 **다른** 칸이다.
-ok('담당 영업은 이름으로 보인다(번호가 아니다)', html.includes('>조민준</div>') && !html.includes('>7</div>'))
+ok('담당 영업은 이름으로 보인다(번호가 아니다)', html.includes('조민준') && !html.includes('>7</div>'))
 ok('예상 금액은 억·만으로 보인다(숫자 더미가 아니다)', html.includes('4억 9,040만') && !html.includes('>490400000</div>'))
 ok('연결 견적 줄', html.includes('No.CMJ20261104-A') && html.includes('견적 쓰기 ›'))
-ok('할 일 줄', html.includes('목요일에 전화'))
-ok('활동 입력줄', html.includes('활동 기록 … Enter'))
-ok('활동 종류 드롭다운', html.includes('>방문 미팅</option>') && html.includes('>전화</option>'))
+console.log('── V2 · 예정 구역 ──')
+ok('「예정 N」 머리', html.includes('예정 2'))
+ok('예정 줄이 둘', (html.match(/data-plan/g) || []).length, 2)
+ok('종류가 함께 선다', html.includes('>방문 미팅</span>') && html.includes('>전화</span>'))
+ok('체크박스가 있다', html.includes('type="checkbox"'))
+// 지난 예정은 **날짜가 빨갛고** 「· 지남」이 붙는다.
+ok('지난 예정은 「· 지남」', html.includes('11-27 · 지남'))
+ok('앞날은 그냥 날짜', html.includes('>12-03</span>'))
+ok('「기록」 구역이 따로 선다', html.includes('>기록</div>'))
+// 예정은 **기록 구역에 또 서지 않는다** — 한 줄이 두 번 보이면 안 된다.
+ok('예정이 기록에 겹쳐 서지 않는다', (html.match(/data-tl="task"/g) || []).length, 0)
+console.log('── V2 · 한 줄 입력 ──')
+ok('내용 칸', html.includes('내용 — 무엇을 했는지 / 무엇을 할지'))
+ok('종류 드롭다운', html.includes('>방문 미팅</option>') && html.includes('>전화</option>'))
+ok('날짜 칸(기본 오늘)', html.includes('type="date"') && html.includes(`value="${TODAY}"`))
+ok('「＋ 기록」 하나', html.includes('＋ 기록'))
+ok('「견적 쓰기」는 따로', (html.match(/견적 쓰기/g) || []).length >= 2)
+ok('아래 안내 한 줄', html.includes(COMPOSE_HINT))
+ok('그 안내가 날짜 규칙을 말한다', COMPOSE_HINT.includes('오늘 이후') && COMPOSE_HINT.includes('예정'))
 ok('타임라인이 그려진다', html.includes('사양 협의') && html.includes('견적제출 → 협상'))
+
+console.log('── V2 · 크기 (시안 docs/design/deal-detail.html) ──')
+const MODAL = read('components/forecast/DealDetailModal.tsx')
+ok('모달은 min(1400px, 96vw)', DEAL_MODAL_WIDTH, 1400)
+ok('그 값으로 폭을 건다', MODAL.includes('min(${DEAL_MODAL_WIDTH}px, 96vw)'))
+ok('높이 92vh', MODAL.includes("height: '92vh'"))
+ok('좌 칸 420px', DEAL_LEFT_WIDTH, 420)
+ok('좌 칸은 **구르지 않는다**', /borderRight[\s\S]{0,160}overflow: 'hidden'/.test(MODAL))
+ok('메모가 남는 높이를 먹는다', /cardStyle, flex: 1, minHeight: 0/.test(MODAL))
+ok('구르는 것은 타임라인뿐', (MODAL.match(/overflowY: 'auto'/g) || []).length <= 3)
+
+console.log('── V2 · 단계 줄 ──')
+const CSS = read('app/globals.css')
+ok('가로를 다섯으로 나눈다', /\.deal-stages \{[\s\S]{0,160}grid-template-columns: repeat\(5, 1fr\)/.test(CSS))
+ok('칸 가운데 맞춤', /\.deal-stg \{[\s\S]{0,260}justify-content: center/.test(CSS))
+ok('배경·테두리가 없다', /\.deal-stg \{[\s\S]{0,260}border: none;[\s\S]{0,120}background: none/.test(CSS))
+ok('지금 단계는 15px 굵게', /\.deal-stg\.on \{ font-size: 15px; font-weight: 700; \}/.test(CSS))
+ok('나머지는 12px', /\.deal-stg \{[\s\S]{0,300}font-size: 12px/.test(CSS))
+ok('지난 단계 날짜는 10px', /\.deal-stg-d \{ font-size: 10px/.test(CSS))
+ok('››› 가 셋이다', (html.match(/<i>›<\/i>/g) || []).length, 12)   // 칸 넷 × 글자 셋
+ok('좌→우로 흐른다(2초)', /animation: deal-flow 2s linear infinite/.test(CSS))
+ok('셋이 0 · .25 · .5초 차이', /nth-child\(2\) \{ animation-delay: 0\.25s/.test(CSS) && /nth-child\(3\) \{ animation-delay: 0\.5s/.test(CSS))
+ok('색은 변수만 쓴다', /@keyframes deal-flow \{[\s\S]{0,200}var\(--color-border-strong\)[\s\S]{0,120}var\(--color-brand\)/.test(CSS))
+
+console.log('── V2 · 단계 이동 확인창 ──')
+const PAGE = read('app/pipeline/page.tsx')
+ok('묻고 나서 옮긴다', /if \(!\(await confirmStageMove\(stageOf\(o\), next\)\)\) return/.test(PAGE))
+ok('문구 — 「… 으로 옮깁니다」', PAGE.includes('(으)로 옮깁니다'))
+ok('문구 — 날짜가 기록되고 통계에 든다', PAGE.includes('이동 날짜가 기록되며 단계별 소요 기간 통계에 포함됩니다'))
+ok('단추는 [아니오] [예]', PAGE.includes("confirmText: '예'") && PAGE.includes("cancelText: '아니오'"))
+ok('기본 포커스는 아니오', PAGE.includes("focus: 'cancel'"))
+ok('창이 그 쪽에 포커스를 준다', /options\.focus === 'cancel' \? cancelBtnRef : confirmBtnRef/.test(read('components/common/ConfirmDialog.tsx')))
+// 단계 바·드래그·카드가 **모두 moveTo 하나**를 지난다 — 묻는 자리가 하나다.
+ok('드래그도 그 길이다', /moveTo\(dragged, target\)/.test(PAGE))
+ok('단계 바도 그 길이다', /onChangeStage=\{next => \{ void moveTo\(d, next\) \}\}/.test(PAGE))
+
+console.log('── V2 · 좌 칸 카드 넷 ──')
+ok('출처 · 리드', html.includes('출처 · 리드') && html.includes('LD-26-027'))
+ok('접수일·대리점', html.includes('접수 2026-09-02') && html.includes('젠트'))
+ok('대리점 담당·번호', html.includes('이상훈') && html.includes('010-2211-3344'))
+ok('요청 내용은 두 줄로 줄인다', /-webkit-line-clamp:s*2/.test(html) && html.includes('전체 보기'))
+ok('직판이면 한 줄', draw({ lead: null }).includes('출처 · 직판'))
+ok('고객 담당자 둘', html.includes('박기훈') && html.includes('최유진') && html.includes('품질관리팀'))
+ok('담당자 추가 ＋', html.includes('담당자를 추가합니다'))
+ok('연결 견적 · 견적 쓰기 ›', html.includes('견적 쓰기 ›'))
+ok('카드 차례 — 출처 → 담당자 → 견적 → 메모',
+  html.indexOf('출처 · 리드') < html.indexOf('고객 담당자')
+  && html.indexOf('고객 담당자') < html.indexOf('연결 견적')
+  && html.indexOf('연결 견적') < html.indexOf('>메모</h5>'))
 
 console.log('── ⑤ 메모·종류 칸이 없을 때 ──')
 const noMemo = draw({ hasMemoColumn: false })

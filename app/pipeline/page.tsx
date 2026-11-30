@@ -42,6 +42,7 @@ import OpportunityModal from '@/components/customer/modals/OpportunityModal'
 import LostModal from '@/components/forecast/LostModal'
 import DealDetailModal from '@/components/forecast/DealDetailModal'
 import { useConfirm } from '@/components/common/ConfirmDialog'
+import ContactAddModal from '@/components/customer/modals/ContactAddModal'
 import { useDealDetail } from '@/hooks/pipeline/useDealDetail'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
 import { useQuotePdf } from '@/hooks/customer/useQuotePdf'
@@ -173,6 +174,9 @@ export default function PipelinePage() {
   /** 상세 모달 — 한 건의 모든 것이 여기 있다(2026-11-30). 「포캐스트 수정」 창을 대신한다. */
   const detail = useDealDetail({ engineerId: me.engineer_id, reload })
   const confirmDialog = useConfirm()
+  /** 담당자를 더하는 창 — 어느 건에서 열었나(그 건의 사업장에 담는다). */
+  const [contactFor, setContactFor] = useState<SalesOpportunity | null>(null)
+  const [contactSaving, setContactSaving] = useState(false)
   // 연결된 견적 PDF 열기. 업체명은 견적별로 달라 로그에는 남기지 않는다.
   const quotePdf = useQuotePdf({ customer: null, engineerId: me.engineer_id })
 
@@ -340,8 +344,30 @@ export default function PipelinePage() {
     [shown, pendingStage, tasks, today]
   )
 
+  /**
+   * 단계 이동 전에 **한 번 묻는다** (2026-11-30).
+   *
+   * 왜 — 옮긴 날이 `opportunity_stage_history` 에 박히고 그 날짜가 **단계별 소요 기간**
+   * 통계로 들어간다. 잘못 끌어 놓은 한 번이 숫자를 바꾸는데, 되돌리는 길은 만들지
+   * 않았다(관리자 되돌리기·날짜 수정 없음 — 지시). 그래서 **묻는 쪽**을 택했다.
+   *
+   * 기본 포커스는 **아니오**다(focus: 'cancel') — Enter 를 그냥 눌렀을 때 일이
+   * 벌어지지 않아야 한다.
+   *
+   * 단계 바 클릭·칸반 드래그·카드가 **모두 이 함수**를 지난다. 시스템 동기(견적 상태
+   * 연동)로 바뀌는 건은 이 길을 지나지 않으므로 묻지 않는다.
+   */
+  const confirmStageMove = (from: string, to: string) => confirmDialog({
+    title: '단계 이동',
+    message: `${from} → ${to}(으)로 옮깁니다.\n이동 날짜가 기록되며 단계별 소요 기간 통계에 포함됩니다.`,
+    confirmText: '예',
+    cancelText: '아니오',
+    focus: 'cancel',
+  })
+
   const moveTo = async (o: SalesOpportunity, next: string) => {
     if (next === stageOf(o)) return
+    if (!(await confirmStageMove(stageOf(o), next))) return
     setPendingStage(m => new Map(m).set(o.opportunity_id, next))
     const ok = await opp.changeStage(o, next)
     // 성공이면 reload 된 데이터에 반영돼 있고, 실패면 되돌아간다. 어느 쪽이든 임시값은 지운다.
@@ -918,8 +944,11 @@ export default function PipelinePage() {
             deal={d}
             activities={activities.filter(a => a.opportunity_id === d.opportunity_id)}
             stages={detail.stages}
-            tasks={detail.tasks}
+            plans={detail.plans}
             engineers={engineers}
+            lead={detail.lead}
+            contacts={detail.contacts}
+            today={today}
             kindSuggestions={[...new Set(opportunities.map(o => (o as { kind?: string | null }).kind ?? '').filter(Boolean))]}
             canEdit={canEdit}
             busy={detail.busy || opp.isSavingOpp}
@@ -938,11 +967,16 @@ export default function PipelinePage() {
               if (ok) void moveTo(d, '수주')
             }}
             onLost={() => setLostTarget({ opp: d, what: '실주' })}
+            onOpenLead={leadId => { window.location.href = `/leads?lead=${leadId}` }}
+            onOpenAgency={id => { window.location.href = `/?view=list&agency=${id}` }}
+            onAddContact={() => setContactFor(d)}
             /* 「종료」는 **수주까지 갔지만 매출로 이어지지 않은 건**에만 쓴다 —
                칸반 카드에 있던 그 길이다(사유 창은 같은 한 벌이다). */
             onCloseDeal={!isClosed(d) && d.stage === '수주' ? () => setLostTarget({ opp: d, what: '종료' }) : undefined}
             onDelete={async () => { await opp.deleteOpp(d); detail.close() }}
-            onAddActivity={(type, content) => detail.addActivity(d, type, content)}
+            /* 한 줄 적기 — **날짜 하나로** 예정(tasks)과 활동(sales_activities)이 갈린다. */
+            onAddRecord={(type, content, when) => detail.addRecord(d, type, content, when)}
+            onCheckPlan={plan => detail.checkPlan(d, plan)}
             onWriteQuote={() => { window.location.href = `/quote?opportunity=${d.opportunity_id}` }}
             /* 내 견적에는 건별 주소가 없다 — **그 견적의 상태 탭**을 열고 번호로 좁힌다
                (MyQuotesPanel 이 ?quote= 를 처음 검색어로 읽는다). */
@@ -951,11 +985,29 @@ export default function PipelinePage() {
               const tab = encodeURIComponent(q?.status ?? '')
               window.location.href = `/dashboard?quoteTab=${tab}&quote=${encodeURIComponent(quoteNumber)}`
             }}
-            onTasksChanged={detail.refreshTasks}
-            onToggleTask={detail.toggleTask}
           />
         )
       })()}
+
+      {/* 담당자 추가 — **기존 창 그대로**다(components/customer/modals/ContactAddModal.tsx).
+          상세 모달의 「고객 담당자 ＋」가 연다. 담고 나면 그 카드만 다시 읽는다. */}
+      {contactFor && (
+        <ContactAddModal
+          isOpen
+          isSaving={contactSaving}
+          onClose={() => setContactFor(null)}
+          onSave={async form => {
+            setContactSaving(true)
+            const { error } = await supabase.from('contacts')
+              .insert({ ...form, customer_id: contactFor.customer_id })
+            setContactSaving(false)
+            if (error) { toast.error(error.message || '담당자를 담지 못했습니다'); return }
+            detail.refreshAround(contactFor.opportunity_id, contactFor.customer_id)
+            setContactFor(null)
+            toast.success('담당자가 추가되었습니다')
+          }}
+        />
+      )}
 
       {/* 실주·종료 사유 — **한 벌인 창**이다(components/forecast/LostModal.tsx).
           사유를 적고 나면 그 자리에서 단계가 바뀐다(실주) 또는 접힌다(종료).
