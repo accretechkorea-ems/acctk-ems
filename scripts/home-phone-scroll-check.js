@@ -76,7 +76,25 @@ ok('globals.css 에 기본값이 있다', !!cssDefault)
 ok('두 값이 같다', [m && m[1], cssDefault && cssDefault[1]], ['48', '48'])
 ok('앱바도 같은 이름으로 내려 준다', /'--ems-topbar-h' as string\]: `\$\{TOPBAR_HEIGHT\}px`/.test(SIDEBAR))
 
-console.log('── ⑥ 묶음4 의 두 고침 ──')
+console.log('── ⑥ PC 기본값 두 줄 ──')
+// 2026-11-30 — 야간4 5-2 가 본문 <style> 을 이 파일로 옮기면서 **@media 블록만** 가져오고
+// 그 위의 PC 기본값 두 줄을 빠뜨렸다. PC 지도 보기에 검색칸이 둘 보이고(1440 실측), 넓은
+// 화면 pane 머리에 폰 전용 ← 가 보였다. 기본값은 **덮는 @media 앞**에 있어야 한다.
+const basePos = c => {
+  const m = new RegExp('^' + c.replace('.', '\\.') + ' \\{ display: none; \\}', 'm').exec(CSS)
+  return m ? m.index : -1
+}
+// 줄바꿈은 체크아웃 설정에 따라 CRLF 일 수도 있다 — 둘 다 받는다(stash 한 번에 바뀌었다).
+const mediaPhone = (/@media \(max-width: 768px\) \{\r?\n  \.side-panel \{/.exec(CSS) || { index: -1 }).index
+ok('`.sidebar-search` PC 기본값이 있다', basePos('.sidebar-search') >= 0)
+ok('`.pane-back` PC 기본값이 있다', basePos('.pane-back') >= 0)
+ok('둘 다 덮는 @media 블록 **앞**에 있다',
+  mediaPhone > 0 && basePos('.sidebar-search') < mediaPhone && basePos('.pane-back') < mediaPhone)
+// 폰 쪽에서 한 번 더 못 박는 줄도 그대로 있어야 한다(지도 열 칸은 어느 폭에서도 안 보인다).
+ok('폰에서도 지도 열 검색칸을 숨긴다', /\.sidebar-search \{ display: none !important; \}/.test(CSS))
+ok('폰에서는 ← 가 보인다', /\.pane-back \{ display: inline-flex !important; \}/.test(CSS))
+
+console.log('── ⑦ 묶음4 의 두 고침 ──')
 // 그 둘은 「안쪽 통이 구르던 시절」의 높이 다툼을 푼 것이다. 페이지가 구르는 지금은
 // 다툴 높이 자체가 없다 — 규칙을 **걷었다**. 걷힌 것이 맞는지 못 박는다.
 ok('`.home-grid .side-panel > *` 예외가 남아 있지 않다', /\.home-grid \.side-panel > \* \{/.test(CSS), false)
