@@ -93,15 +93,20 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
                 minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>{title.company || '-'}</span>
             )}
+          {/* 사업장명은 **회사명과 같은 색(#111827)·굵기(800)** 다 — 둘이 한 이름이다
+              (2026-11-30, 단건 3). 회색으로 눕히면 사업장이 곁다리로 읽히는데, 어느 집
+              인지는 사업장까지 읽어야 정해진다. 흐린 것은 **「»」 하나**뿐이다.
+              바깥 span 이 말줄임을 맡고(flex:1·minWidth:0) 안쪽 둘은 색만 가른다. */}
           {title.site && (
             <span
               title={title.site}
               style={{
-                color: '#6b7280', fontWeight: 600, fontSize: 17, letterSpacing: '-0.3px',
+                fontSize: 17, letterSpacing: '-0.3px',
                 flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}
             >
-              {' » '}{title.site}
+              <span style={{ color: '#6b7280', fontWeight: 800 }}>{' » '}</span>
+              <span style={{ color: '#111827', fontWeight: 800 }}>{title.site}</span>
             </span>
           )}
         </div>

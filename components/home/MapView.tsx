@@ -143,7 +143,12 @@ export default function MapView({
                 ? (companyUrl
                   ? `<a href="${esc(companyUrl)}" class="overlay-company" style="color:#111827; ${COMPANY_LINK_CSS}">${esc(title.company)}</a>`
                   : esc(title.company))
-                : '-'}${title.site ? `<span style="color:#6b7280; font-weight:600;"> » ${esc(title.site)}</span>` : ''}
+                : '-'}${title.site
+                  // 사업장명은 **회사명과 같은 색·굵기**다 — 둘이 한 이름이다(2026-11-30,
+                  // 단건 3). 흐린 것은 「»」 하나뿐이다. 좌 카드와 같은 규칙이다
+                  // (components/home/CustomerCard.tsx).
+                  ? `<span style="color:#6b7280; font-weight:800;"> » </span><span style="color:#111827; font-weight:800;">${esc(title.site)}</span>`
+                  : ''}
             </div>
             <span style="display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:#4b5563; flex-shrink:0; white-space:nowrap;">
               <span style="width:7px; height:7px; border-radius:50%; background:${statusColor}; flex-shrink:0;"></span>

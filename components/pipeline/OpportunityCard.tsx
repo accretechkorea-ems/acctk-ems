@@ -114,7 +114,11 @@ export default function OpportunityCard({
             {name.length === 0 ? '-' : (
               <>
                 {name[0]}
-                {name[1] && <span style={{ color: TEXT_LABEL, fontWeight: 600 }}>{' » '}{name[1]}</span>}
+                {/* 사업장명은 **회사명과 같은 색·굵기**다 — 둘이 한 이름이다(2026-11-30, 단건 3).
+                    회색으로 눕히면 사업장이 곁다리로 읽히는데, 어느 집 건인지는 사업장까지
+                    읽어야 정해진다. 흐린 것은 **「»」 하나**뿐이다(이음새라 글자가 아니다).
+                    여기서 색을 적지 않는 것이 핵심이다 — 감싼 div 의 TEXT·700 을 그대로 물려받는다. */}
+                {name[1] && <><span style={{ color: MUTED }}>{' » '}</span>{name[1]}</>}
               </>
             )}
           </div>

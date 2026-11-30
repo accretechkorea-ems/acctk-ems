@@ -109,7 +109,9 @@ console.log('── ⑥ 좌측 카드 ──')
 const CARD = read('components/home/CustomerCard.tsx')
 ok('같은 함수로 제목을 만든다', /const title = popupTitle\(customer\)/.test(CARD) && /const companyUrl = companyHref\(customer\)/.test(CARD))
 ok('회사명이 점선 밑줄 링크', /textDecorationStyle: 'dotted'/.test(CARD))
-ok('사업장명은 보조 글자', /\{' » '\}\{title\.site\}/.test(CARD))
+// 2026-11-30(단건 3) — 사업장명을 **회사명과 같은 색·굵기**로 되돌렸다. 「보조 글자」였던
+// 것이 그때 바뀌었다: 흐린 것은 「»」 하나뿐이다. 자세한 것은 scripts/site-title-check.js.
+ok('제목이 「회사 » 사업장」 두 토막이다', /\{' » '\}<\/span>/.test(CARD) && /\{title\.site\}<\/span>/.test(CARD))
 ok('우하단은 「사업장 상세 ›」 하나', /사업장 상세/.test(CARD) && !/>\s*상세보기/.test(CARD))
 ok('그 링크도 분할 보기다', /href=\{siteHref\(customer\)\}/.test(CARD))
 ok('단독 상세 페이지 주소가 없다', /\/customer\/\$\{customer\.customer_id\}/.test(CARD), false)
