@@ -45,8 +45,14 @@ import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 
-/** 카카오 우편번호 서비스. 키 발급·신청이 필요 없고 무료다. */
-const POSTCODE_SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
+/**
+ * 카카오 우편번호 서비스. 키 발급·신청이 필요 없고 무료다.
+ *
+ * ⚠ 2026-11-30 에 호스트가 **t1.kakaocdn.net 으로** 바뀌었다 — 옛 daumcdn 쪽 주소는 그날 닫힌다.
+ *   옛 주소를 다시 적지 말 것 — 그날부터 창이 열리지 않는다.
+ *   CSP 의 script-src 도 같은 날 함께 고쳤다(next.config.ts).
+ */
+const POSTCODE_SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js'
 const SCRIPT_ID = 'daum-postcode-script'
 
 type PostcodeResult = {
