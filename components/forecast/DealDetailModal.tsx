@@ -79,7 +79,12 @@ const valueStyle = (editable: boolean): CSSProperties => ({
  */
 function EditRow({ label, text, editing, canEdit, onStart, children }: {
   label: string
-  /** 평소에 보이는 글자. 빈 값이면 「—」. */
+  /**
+   * 평소에 **보이는 글자**. 빈 값이면 「—」.
+   * 고칠 때 입력칸에 넣는 값(draft)과 **다를 수 있다** — 금액은 「1,234만」으로 보이고
+   * 고칠 때는 숫자만, 담당 영업은 이름으로 보이고 고칠 때는 번호다.
+   * 그래서 이 둘을 가른다(2026-11-30 — 가르지 않았더니 담당 칸에 번호와 이름이 겹쳐 보였다).
+   */
   text: string
   /** 지금 이 줄을 고치고 있나. */
   editing: boolean
@@ -375,24 +380,28 @@ export default function DealDetailModal({
         <div style={{ display: 'flex', alignItems: 'stretch', minHeight: 440 }}>
           {/* ── 좌 380 ─────────────────────────────────────────────────── */}
           <div style={{ width: 380, flexShrink: 0, borderRight: `1px solid ${BORDER}`, padding: 16, overflowY: 'auto', maxHeight: '62vh' }}>
-            <EditRow label="제목" text={deal.title} editing={editing === 'title'} canEdit={canEdit && (true)} onStart={() => startEdit('title', deal.title)}>
+            <EditRow label="제목" text={deal.title} editing={editing === 'title'} canEdit={canEdit} onStart={() => startEdit('title', deal.title)}>
               <input ref={el => { inputRef.current = el }} value={draft} onChange={e => setDraft(e.target.value)}
                 onBlur={() => void commit('title')} onKeyDown={keyDown('title', false)} style={inputStyle} />
             </EditRow>
 
-            <EditRow label="예상 금액" text={deal.expected_amount != null ? String(deal.expected_amount) : ''} editing={editing === 'expected_amount'} canEdit={canEdit && (true)} onStart={() => startEdit('expected_amount', deal.expected_amount != null ? String(deal.expected_amount) : '')}>
+            {/* 보이는 것은 억·만으로 줄인 글자(카드·머리와 같은 규칙), 고치는 것은 숫자다. */}
+            <EditRow label="예상 금액" text={deal.expected_amount != null ? krwShort(deal.expected_amount) : ''}
+              editing={editing === 'expected_amount'} canEdit={canEdit}
+              onStart={() => startEdit('expected_amount', deal.expected_amount != null ? String(deal.expected_amount) : '')}>
               <input ref={el => { inputRef.current = el }} value={draft} inputMode="numeric"
                 onChange={e => setDraft(e.target.value)} onBlur={() => void commit('expected_amount')}
                 onKeyDown={keyDown('expected_amount', false)} style={inputStyle} />
             </EditRow>
 
-            <EditRow label="예상 마감(월)" text={dateToMonth(deal.expected_close)} editing={editing === 'expected_close'} canEdit={canEdit && (true)} onStart={() => startEdit('expected_close', dateToMonth(deal.expected_close))}>
+            <EditRow label="예상 마감(월)" text={dateToMonth(deal.expected_close)} editing={editing === 'expected_close'} canEdit={canEdit} onStart={() => startEdit('expected_close', dateToMonth(deal.expected_close))}>
               <input ref={el => { inputRef.current = el }} type="month" value={draft}
                 onChange={e => setDraft(e.target.value)} onBlur={() => void commit('expected_close')}
                 onKeyDown={keyDown('expected_close', false)} style={{ ...inputStyle, colorScheme: 'light' }} />
             </EditRow>
 
-            <EditRow label="담당 영업" text={deal.engineer_id != null ? String(deal.engineer_id) : ''} editing={editing === 'engineer_id'} canEdit={canEdit && (true)} onStart={() => startEdit('engineer_id', deal.engineer_id != null ? String(deal.engineer_id) : '')}>
+            <EditRow label="담당 영업" text={nameOf(deal.engineer_id)} editing={editing === 'engineer_id'} canEdit={canEdit}
+              onStart={() => startEdit('engineer_id', deal.engineer_id != null ? String(deal.engineer_id) : '')}>
               <select ref={el => { inputRef.current = el }} value={draft}
                 onChange={e => { setDraft(e.target.value) }} onBlur={() => void commit('engineer_id')}
                 onKeyDown={keyDown('engineer_id', false)} style={inputStyle}>
@@ -400,15 +409,8 @@ export default function DealDetailModal({
                 {engineers.map(e => <option key={e.engineer_id} value={e.engineer_id}>{e.name}</option>)}
               </select>
             </EditRow>
-            {/* 담당 영업의 **보이는 글자**는 번호가 아니라 이름이다 — Row 는 저장값을 들고,
-                읽기 모습은 여기서 덮어 그린다. */}
-            {editing !== 'engineer_id' && (
-              <div style={{ marginTop: -36, marginBottom: 10, pointerEvents: 'none', ...valueStyle(false), borderBottom: 'none', background: CARD_BG }}>
-                {nameOf(deal.engineer_id) || <span style={{ color: FAINT }}>—</span>}
-              </div>
-            )}
 
-            <EditRow label="종류" text={(deal as { kind?: string | null }).kind ?? ''} editing={editing === 'kind'} canEdit={canEdit && (hasMemoColumn)} onStart={() => startEdit('kind', (deal as { kind?: string | null }).kind ?? '')}>
+            <EditRow label="종류" text={(deal as { kind?: string | null }).kind ?? ''} editing={editing === 'kind'} canEdit={canEdit && hasMemoColumn} onStart={() => startEdit('kind', (deal as { kind?: string | null }).kind ?? '')}>
               <>
                 <input ref={el => { inputRef.current = el }} value={draft} list="deal-kind-list"
                   onChange={e => setDraft(e.target.value)} onBlur={() => void commit('kind')}
@@ -572,7 +574,8 @@ export default function DealDetailModal({
               {rows.length === 0
                 ? <div style={{ fontSize: 12, color: FAINT, padding: '16px 2px' }}>아직 적힌 것이 없습니다</div>
                 : rows.map(r => (
-                  <div key={r.key} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 2px', borderBottom: `1px solid ${BORDER}`, minWidth: 0 }}>
+                  // data-tl — 실측이 타임라인 줄을 셀 때 집는 표식이다(scripts/deal-detail-measure.js).
+                  <div key={r.key} data-tl={r.kind} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 2px', borderBottom: `1px solid ${BORDER}`, minWidth: 0 }}>
                     <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: TIMELINE_DOT[r.kind], flexShrink: 0, marginTop: 5 }} />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>

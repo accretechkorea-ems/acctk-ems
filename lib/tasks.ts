@@ -66,6 +66,8 @@ export type TaskRow = {
   ref_type: string | null
   ref_id: number | null
   memo: string | null
+  /** 담은 때. 포캐스트 상세의 타임라인이 이 값으로 줄을 세운다(2026-11-30). */
+  created_at?: string | null
 }
 
 /** 목록에 서는 한 줄 — 표의 줄과 합성 줄이 같은 모양이 된다. */

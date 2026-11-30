@@ -28,7 +28,9 @@ const bad = (message: string, status = 400) => NextResponse.json({ error: messag
 const missing = (err: { code?: string | null } | null) =>
   err != null && (err.code === '42P01' || err.code === '42703' || err.code === 'PGRST204' || err.code === 'PGRST205')
 
-const COLUMNS = 'task_id, title, due_date, done_at, engineer_id, created_by, kind, ref_type, ref_id, memo'
+// created_at 도 읽는다(2026-11-30) — 포캐스트 상세의 타임라인이 **담은 날**에 그 줄을
+// 세운다. 없으면 기한으로 떨어져, 아직 오지 않은 할 일이 이력 맨 위에 선다.
+const COLUMNS = 'task_id, title, due_date, done_at, engineer_id, created_by, kind, ref_type, ref_id, memo, created_at'
 const TITLE_MAX = 200
 const MEMO_MAX = 2000
 
