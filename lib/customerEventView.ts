@@ -38,6 +38,19 @@ const arrow = (before: unknown, after: unknown): string =>
 const kindLabel = (kind: string): string =>
   ({ site: '사업장', company: '회사', agency: '대리점', contact: '담당자', device: '장비' } as Record<string, string>)[kind] ?? kind
 
+/**
+ * 목록 여럿을 **「첫째 외 N」** 으로 — 「CMJ20261104-A 외 4」.
+ *
+ * 줄 하나에 번호 다섯 개를 늘어놓으면 제목 칸이 넘쳐 말줄임으로 잘린다. 맨 앞 하나와
+ * 개수만 보이면 「무엇이 몇 건」이 읽히고, 전부는 그 사건의 문서(payload.doc)가 들고 있다.
+ */
+function firstPlusRest(items: readonly string[]): string {
+  const xs = items.filter(Boolean)
+  if (xs.length === 0) return ''
+  if (xs.length === 1) return xs[0]
+  return `${xs[0]} 외 ${xs.length - 1}`
+}
+
 /** 바뀐 칸 여럿을 한 줄로 — 「상태 활성 → 이탈 · 메모 없음 → …」. */
 function changeText(raw: unknown): string {
   if (!Array.isArray(raw) || raw.length === 0) return '수정했습니다'
@@ -140,13 +153,36 @@ ${full}` : head,
         body: p.mode === 'add' ? '담당자를 추가했습니다' : changeText(p.changes),
         owner: '',
       }
-    case 'device_edited':
+    case 'device_edited': {
+      // 세 갈래다 — 추가 · **이동** · 수정.
+      // 이동(mode: 'moved')은 **SQL 이 쓴다**(db/lk_devices_move_20261127.sql). changes 가
+      // 없어서 2026-11-30 까지 「수정했습니다」로만 보이고, payload.note 에 담긴
+      // 「장비 이동 L1 → ○○」가 통째로 버려지고 있었다.
+      if (p.mode === 'add') return { label: '장비 추가', title: str(p.device), body: '장비를 추가했습니다', owner: '' }
+      if (p.mode === 'moved') {
+        return {
+          label: '장비 이동',
+          title: str(p.device) || (p.device_id != null ? `#${str(p.device_id)}` : ''),
+          body: str(p.note) || '다른 사업장에서 옮겨 왔습니다',
+          owner: '',
+        }
+      }
+      return { label: '장비 수정', title: str(p.device), body: changeText(p.changes), owner: '' }
+    }
+    // 견적 여러 건의 **사명·대리점 칸을 바로잡은** 자국 — SQL 이 쓴다(2026-11-30).
+    case 'quote_dealer_moved': {
+      const nos = Array.isArray(p.quotes)
+        ? (p.quotes as unknown[]).map(q => str((q as { quote_number?: unknown })?.quote_number))
+        : []
+      const n = nos.filter(Boolean).length
       return {
-        label: p.mode === 'add' ? '장비 추가' : '장비 수정',
-        title: str(p.device),
-        body: p.mode === 'add' ? '장비를 추가했습니다' : changeText(p.changes),
+        label: '견적 이관',
+        title: firstPlusRest(nos),
+        body: [n > 0 ? `견적 ${n}건을 대리점 칸으로 옮겼습니다` : '견적을 대리점 칸으로 옮겼습니다', str(p.reason)]
+          .filter(Boolean).join(' — '),
         owner: '',
       }
+    }
     case 'lead_unassignable':
       return {
         label: '배정 불가',
@@ -203,11 +239,24 @@ ${full}` : head,
     case 'customer_restored':
       return { label: '복구', title: str(p.name), body: `${kindLabel(str(p.kind))}을 되돌렸습니다`, owner: '' }
     default:
-      // 모르는 종류 — 줄은 남기고 payload 를 그대로 보여 준다.
+      /**
+       * 모르는 종류 — **줄은 남긴다**(기록이 사라지는 것이 가장 나쁘다).
+       *
+       * 2026-11-30 까지 여기서 `JSON.stringify(payload)` 를 뱉었다. 읽는 사람에게
+       * `{"reason":"…","doc":"docs/…","dealer_id":1767,…}` 는 글자 더미이고, 칸을
+       * 넘쳐 말줄임으로 잘리고, **안쪽 값이 그대로 화면에 노출**된다(견적 id 처럼
+       * 굳이 보일 까닭이 없는 것까지). 이제 종류 이름만 적는다 — 「기타 · {종류}」.
+       *
+       * 내용 칸에는 payload 에서 **사람이 쓴 글**만 꺼낸다(reason · note). 이 둘은
+       * 사건 전체를 통틀어 사람이 적은 문장이 들어가는 두 열쇠다. 없으면 비운다.
+       *
+       * 여기로 떨어지는 종류가 생겼다는 것은 **라벨을 더해야 한다**는 뜻이다 —
+       * scripts/event-label-check.js 가 코드와 db/*.sql 을 훑어 미리 잡는다.
+       */
       return {
-        label: e.event_type,
-        title: leadNo,
-        body: Object.keys(p).length > 0 ? JSON.stringify(p) : '',
+        label: '기타',
+        title: e.event_type,
+        body: str(p.reason) || str(p.note) || '',
         owner: '',
       }
   }

@@ -36,6 +36,17 @@ export type CustomerEventType =
   // 견적을 포캐스트에 걸거나 푼 자국(2026-11-26).
   | 'quote_forecast_linked'
   /**
+   * 견적 여러 건의 **사명·대리점 칸을 바로잡은** 자국 (2026-11-30).
+   *
+   * ⚠ 이 줄은 **코드가 아니라 SQL 이 쓴다**(db/hanamuyeok_quotes_move_20261128.sql).
+   *   그래서 2026-11-30 까지 이 목록에 없었고, 화면은 라벨을 몰라 payload 를
+   *   **JSON 그대로** 뱉었다. SQL 이 적는 종류도 여기 한 줄을 두어야 한다 —
+   *   `scripts/event-label-check.js` 가 db/*.sql 을 읽어 빠진 것을 잡는다.
+   *
+   * payload: { reason, doc, dealer_id, eu, quotes: [{ quote_id, quote_number }] }
+   */
+  | 'quote_dealer_moved'
+  /**
    * ── 2026-11-27 야간3 2-2 에서 더한 것 ──────────────────────────────────
    * 「이 사업장에 **무슨 일이 있었나**」를 타임라인이 다 말하게 한다. 전에는 리드와
    * 고친 자국만 남아, 홀딩이 걸려 있어도·포캐스트가 끝나도·수리품이 들어와도
@@ -75,6 +86,8 @@ export const CHANGE_EVENT_TYPES: readonly CustomerEventType[] = [
   'site_status_changed', 'site_agency_changed', 'site_moved', 'sites_merged',
   'company_industry_changed', 'site_edited', 'contact_edited', 'device_edited',
   'customer_deleted', 'customer_restored', 'quote_forecast_linked',
+  // 견적의 사명·대리점 칸을 바로잡은 것은 **고친 자국**이다 — 밖에서 벌어진 일이 아니다.
+  'quote_dealer_moved',
 ]
 
 /**
