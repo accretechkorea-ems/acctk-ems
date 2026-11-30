@@ -115,7 +115,9 @@ const T = read('components/pipeline/ClosedTable.tsx')
 for (const h of ['회사 » 사업장', '제목', '금액', '단계 이력', '종료 · 사유', '담당']) {
   ok(`「${h}」 칸`, T.includes(`>${h}</th>`))
 }
-ok('「열기」가 수정 모달을 연다', /onOpen\(o\)/.test(T) && /opp\.openEditOpp\(o\)/.test(PAGE))
+// 2026-11-30 — 「수정 모달」이 **상세 모달**로 바뀌었다(components/forecast/DealDetailModal.tsx).
+//   끝난 건 표의 「열기」도 칸반 카드와 **같은 창**을 연다.
+ok('「열기」가 상세 모달을 연다', /onOpen\(o\)/.test(T) && /onOpen=\{o => detail\.open\(o\)\}/.test(PAGE))
 ok('종료 줄은 결과 · 사유 · 경쟁사', /o\.lost_reason[\s\S]{0,120}o\.competitor/.test(T))
 ok('단계 이력 요약은 공용 함수다', /summarizeStageHistory\(stageHistories\.get\(o\.opportunity_id\) \?\? \[\]\)/.test(T))
 ok('이력이 없으면 「—」', /summary \|\| <span style=\{\{ color: DIM \}\}>—<\/span>/.test(T))

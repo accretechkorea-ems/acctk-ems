@@ -216,6 +216,8 @@ export type SalesOpportunity = {
   customers?: {
     company_name: string | null
     site_name?: string | null
+    /** 묶인 회사의 번호 — 상세 모달의 회사 링크가 쓴다(2026-11-30). 읽는 쪽이 있을 때만 들어온다. */
+    parent_customer_id?: number | null
     parent?: { company_name?: string | null } | { company_name?: string | null }[] | null
   } | null
   // 이 기회에 연결된 견적 (quotes.opportunity_id 역방향 임베딩)

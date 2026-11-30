@@ -40,6 +40,9 @@ import { TEXT_DISABLED } from '@/lib/textTokens'
 import OpportunityCard from '@/components/pipeline/OpportunityCard'
 import OpportunityModal from '@/components/customer/modals/OpportunityModal'
 import LostModal from '@/components/forecast/LostModal'
+import DealDetailModal from '@/components/forecast/DealDetailModal'
+import { useConfirm } from '@/components/common/ConfirmDialog'
+import { useDealDetail } from '@/hooks/pipeline/useDealDetail'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
 import { useQuotePdf } from '@/hooks/customer/useQuotePdf'
 import { usePipelineData } from '@/hooks/pipeline/usePipelineData'
@@ -167,6 +170,9 @@ export default function PipelinePage() {
   const { opportunities, activities, engineers, customers, loading, me, reload } = data
 
   const opp = useOpportunityCrud({ customerId: null, engineerId: me.engineer_id, role: me.role, fetchDetail: reload })
+  /** 상세 모달 — 한 건의 모든 것이 여기 있다(2026-11-30). 「포캐스트 수정」 창을 대신한다. */
+  const detail = useDealDetail({ engineerId: me.engineer_id, reload })
+  const confirmDialog = useConfirm()
   // 연결된 견적 PDF 열기. 업체명은 견적별로 달라 로그에는 남기지 않는다.
   const quotePdf = useQuotePdf({ customer: null, engineerId: me.engineer_id })
 
@@ -358,7 +364,7 @@ export default function PipelinePage() {
         idleDays={idleDaysOf(lastActivity.get(o.opportunity_id) ?? null, o.created_at, today)}
         nextTask={pickNextTask(tasks, o.opportunity_id)}
         today={today}
-        onOpen={() => opp.openEditOpp(o)}
+        onOpen={() => detail.open(o)}
         onChangeStage={next => moveTo(o, next)}
         // 실주·종료는 **사유 창**을 지난다(2026-11-26, L2). 전에는 영업기회 수정 창이
         // 통째로 열려, 사유 한 줄을 적으려고 제목·금액·마감까지 다시 보게 됐다.
@@ -732,7 +738,7 @@ export default function PipelinePage() {
           <ClosedTable
             rows={closedRows}
             stageHistories={stageHistories}
-            onOpen={o => opp.openEditOpp(o)}
+            onOpen={o => detail.open(o)}
             emptyText={view === 'won' ? '수주로 끝난 건이 없습니다'
               : view === 'lost' ? '실주·종료된 건이 없습니다'
               : '끝난 건이 없습니다'}
@@ -891,8 +897,10 @@ export default function PipelinePage() {
         </div>
       </Popover>
 
+      {/* 「＋ 포캐스트」 **생성** 창 — 그대로 둔다(2026-11-30). 아직 없는 건을 만드는
+          자리라 「이 건의 흐름」이 있을 수 없다. **고치는 일은 전부 상세 모달**이다. */}
       <OpportunityModal
-        isOpen={opp.isOppModalOpen}
+        isOpen={opp.isOppModalOpen && !opp.editingOpp}
         opportunity={opp.editingOpp}
         activities={activities}
         customers={customers}
@@ -908,6 +916,52 @@ export default function PipelinePage() {
         onOpenQuotePdf={quotePdf.openQuotePdfByUrl}
         onSetClosed={opp.setClosed}
       />
+
+      {/* 포캐스트 **상세** — 열린 건을 목록에서 찾아 넘긴다(reload 뒤 값이 새로 온다). */}
+      {(() => {
+        const d = opportunities.find(o => o.opportunity_id === detail.openId) ?? null
+        if (!d) return null
+        const canEdit = opp.canEditOpp(d)
+        return (
+          <DealDetailModal
+            deal={d}
+            activities={activities.filter(a => a.opportunity_id === d.opportunity_id)}
+            stages={detail.stages}
+            tasks={detail.tasks}
+            engineers={engineers}
+            kindSuggestions={[...new Set(opportunities.map(o => (o as { kind?: string | null }).kind ?? '').filter(Boolean))]}
+            canEdit={canEdit}
+            busy={detail.busy || opp.isSavingOpp}
+            hasMemoColumn={detail.hasMemoColumn}
+            activityTypes={detail.activityTypes}
+            onClose={detail.close}
+            onPatch={(field, value) => detail.patch(d, field, value)}
+            onChangeStage={next => { void moveTo(d, next) }}
+            /* 수주는 **확인 한 번**을 받는다 — 단계 바가 아니라 푸터에 있는 까닭이다. */
+            onWin={async () => {
+              const ok = await confirmDialog({
+                title: '수주 처리',
+                message: `'${d.title}' 을(를) 수주로 옮기시겠습니까?`,
+                confirmText: '수주',
+              })
+              if (ok) void moveTo(d, '수주')
+            }}
+            onLost={() => setLostTarget({ opp: d, what: '실주' })}
+            onDelete={async () => { await opp.deleteOpp(d); detail.close() }}
+            onAddActivity={(type, content) => detail.addActivity(d, type, content)}
+            onWriteQuote={() => { window.location.href = `/quote?opportunity=${d.opportunity_id}` }}
+            /* 내 견적에는 건별 주소가 없다 — **그 견적의 상태 탭**을 열고 번호로 좁힌다
+               (MyQuotesPanel 이 ?quote= 를 처음 검색어로 읽는다). */
+            onOpenQuote={(quoteId, quoteNumber) => {
+              const q = (d.quotes ?? []).find(x => x.quote_id === quoteId)
+              const tab = encodeURIComponent(q?.status ?? '')
+              window.location.href = `/dashboard?quoteTab=${tab}&quote=${encodeURIComponent(quoteNumber)}`
+            }}
+            onTasksChanged={detail.refreshTasks}
+            onToggleTask={detail.toggleTask}
+          />
+        )
+      })()}
 
       {/* 실주·종료 사유 — **한 벌인 창**이다(components/forecast/LostModal.tsx).
           사유를 적고 나면 그 자리에서 단계가 바뀐다(실주) 또는 접힌다(종료).

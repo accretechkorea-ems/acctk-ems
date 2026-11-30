@@ -146,12 +146,18 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     if (await fetchDetail()) toast.success(wasEditing ? '포캐스트가 수정되었습니다' : '포캐스트가 등록되었습니다')
   }
 
-  const handleDeleteOpp = async () => {
-    if (!editingOpp) return
-    if (!canEditOpp(editingOpp)) { toast.error('담당자 본인만 삭제할 수 있습니다'); return }
+  /**
+   * 포캐스트를 지운다 — **건을 받는다**(2026-11-30).
+   *
+   * 전에는 `editingOpp`(수정 창이 들고 있던 값)만 지울 수 있었다. 상세 모달
+   * (components/forecast/DealDetailModal.tsx)은 그 창을 거치지 않으므로 열린 건을
+   * 그대로 넘긴다. 옛 길(handleDeleteOpp)은 이 함수를 editingOpp 로 부른다.
+   */
+  const deleteOpp = async (target: SalesOpportunity) => {
+    if (!canEditOpp(target)) { toast.error('담당자 본인만 삭제할 수 있습니다'); return }
     const ok = await confirmDialog({
       title: '포캐스트 삭제',
-      message: `'${editingOpp.title}'${josa(editingOpp.title, '을')} 삭제하시겠습니까?\n연결된 활동 기록은 남고 포캐스트 연결만 풀립니다.`,
+      message: `'${target.title}'${josa(target.title, '을')} 삭제하시겠습니까?\n연결된 활동 기록은 남고 포캐스트 연결만 풀립니다.`,
       confirmText: '삭제', variant: 'danger',
     })
     if (!ok) return
@@ -159,14 +165,14 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     setIsSavingOpp(true)
     // 활동은 지우지 않고 연결만 끊는다 (기록 자체는 보존)
     const { error: unlinkErr } = await supabase.from('sales_activities')
-      .update({ opportunity_id: null }).eq('opportunity_id', editingOpp.opportunity_id)
+      .update({ opportunity_id: null }).eq('opportunity_id', target.opportunity_id)
     if (unlinkErr) {
       setIsSavingOpp(false)
       console.error('[customer] unlink sales_activities failed', unlinkErr)
       toast.error(unlinkErr.message || '활동 연결을 푸는 중 오류가 발생했습니다')
       return
     }
-    const { error } = await supabase.from('sales_opportunities').delete().eq('opportunity_id', editingOpp.opportunity_id)
+    const { error } = await supabase.from('sales_opportunities').delete().eq('opportunity_id', target.opportunity_id)
     setIsSavingOpp(false)
     if (error) {
       console.error('[customer] delete sales_opportunity failed', error)
@@ -176,6 +182,9 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     closeOppModal()
     if (await fetchDetail()) toast.success('포캐스트가 삭제되었습니다')
   }
+
+  /** 옛 길 — 수정 창이 열어 둔 건을 지운다. */
+  const handleDeleteOpp = async () => { if (editingOpp) await deleteOpp(editingOpp) }
 
   // 단계만 바꾸는 경로. 업체 상세(요약 패널)와 파이프라인(카드)이 같이 쓴다.
   // 실주는 사유가 필요해 여기로 오지 않고 모달을 거친다.
@@ -306,7 +315,7 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
   return {
     isOppModalOpen, editingOpp, isSavingOpp,
     canEditOpp, changeStage, setClosed, markLost,
-    openNewOpp, openEditOpp, closeOppModal,
+    openNewOpp, openEditOpp, closeOppModal, deleteOpp,
     handleSaveOpp, handleDeleteOpp,
   }
 }
