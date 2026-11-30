@@ -111,6 +111,8 @@ const TL = read('lib/dealTimeline.ts')
 ok('CHART_COLORS 와 TEXT_DISABLED 에서 고른다',
   /CHART_COLORS\.blue/.test(TL) && /CHART_COLORS\.green/.test(TL) && /CHART_COLORS\.amber/.test(TL)
   && /CHART_COLORS\.rose/.test(TL) && /TEXT_DISABLED/.test(TL))
+// 2026-11-30 — 「생성」이 흐림에서 **초록**으로 옮겼다. 단계만 흐림으로 남는다.
+ok('흐림은 단계 하나뿐', TIMELINE_DOT.stage !== TIMELINE_DOT.life)
 ok('여섯 종류에 색이 다 있다', Object.keys(TIMELINE_DOT).length, 6)
 ok('실주와 단계는 다른 색', TIMELINE_DOT.lost !== TIMELINE_DOT.stage)
 
@@ -138,10 +140,18 @@ const DEAL_MODAL = load(path.join(ROOT, 'components/forecast/DealDetailModal.tsx
 const DealDetailModal = DEAL_MODAL.default
 const BAR = DEAL_MODAL.BAR_STAGES
 const MEMO_SCHEMA_MESSAGE = DEAL_MODAL.MEMO_SCHEMA_MESSAGE
-const COMPOSE_HINT = DEAL_MODAL.COMPOSE_HINT
+// COMPOSE_HINT 는 Composer 안으로 옮겨 갔다(lib/activityComposer.ts) — 아래에서 그 두 줄을 본다.
 const DEAL_MODAL_WIDTH = DEAL_MODAL.DEAL_MODAL_WIDTH
 const DEAL_LEFT_WIDTH = DEAL_MODAL.DEAL_LEFT_WIDTH
 const arrowTier = DEAL_MODAL.arrowTier
+const COMPOSER_LIB = load(path.join(ROOT, 'lib/activityComposer.ts'))
+const COMPOSER_DEFAULT_TYPES = COMPOSER_LIB.COMPOSER_DEFAULT_TYPES
+const COMPOSER_PLAN_HINT = COMPOSER_LIB.COMPOSER_PLAN_HINT
+const isPlanDate = COMPOSER_LIB.isPlanDate
+// TIMELINE_DOT 은 47줄에서 이미 읽었다.
+const CHART_COLORS = load(path.join(ROOT, 'lib/categoryColors.ts')).CHART_COLORS
+/** 주석 줄은 글자 찾기에서 뺀다 — 설명에 적힌 말이 약속을 지킨 것처럼 보이면 안 된다. */
+const noComment = src => src.split(/\r?\n/).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
 
 const TODAY = '2026-11-30'
 /** 예정 둘 — 하나는 앞날, 하나는 **지난** 것(날짜가 빨개야 한다). */
@@ -218,14 +228,43 @@ ok('앞날은 그냥 날짜', html.includes('>12-03</span>'))
 ok('「기록」 구역이 따로 선다', html.includes('>기록</div>'))
 // 예정은 **기록 구역에 또 서지 않는다** — 한 줄이 두 번 보이면 안 된다.
 ok('예정이 기록에 겹쳐 서지 않는다', (html.match(/data-tl="task"/g) || []).length, 0)
-console.log('── V2 · 한 줄 입력 ──')
-ok('내용 칸', html.includes('내용 — 무엇을 했는지 / 무엇을 할지'))
-ok('종류 드롭다운', html.includes('>방문 미팅</option>') && html.includes('>전화</option>'))
-ok('날짜 칸(기본 오늘)', html.includes('type="date"') && html.includes(`value="${TODAY}"`))
-ok('「＋ 기록」 하나', html.includes('＋ 기록'))
-ok('「견적 쓰기」는 따로', (html.match(/견적 쓰기/g) || []).length >= 2)
-ok('아래 안내 한 줄', html.includes(COMPOSE_HINT))
-ok('그 안내가 날짜 규칙을 말한다', COMPOSE_HINT.includes('오늘 이후') && COMPOSE_HINT.includes('예정'))
+console.log('── V2 · Composer (2026-11-30) ──')
+/**
+ * 늘 펼쳐져 있던 **한 줄 입력줄**(종류 드롭다운·내용·날짜·＋기록·견적 쓰기)을 걷고
+ * 타임라인 맨 위에 **한 상자**를 두었다. 접힘 한 줄 / 펼침 한 벌이다.
+ */
+ok('접힘 한 줄이 선다', html.includes('data-composer="접힘"') && html.includes('✎ 기록 추가…'))
+// 자주 쓰는 셋 — 하네스는 frequentTypes 를 주지 않으므로 기본 셋이 선다.
+ok('자주 쓰는 종류 칩 셋', COMPOSER_DEFAULT_TYPES.map(t => `data-quick="${t}"`).every(x => html.includes(x)))
+ok('옛 입력줄이 남아 있지 않다', !html.includes('내용 — 무엇을 했는지 / 무엇을 할지') && !html.includes('＋ 기록'))
+// 「견적 쓰기」는 **연결 견적 카드에만** 있다 — 기록 단추 옆에서 잘못 눌리던 자리를 없앴다.
+ok('「견적 쓰기」는 한 자리뿐', (html.match(/견적 쓰기/g) || []).length, 1)
+ok('그 한 자리는 연결 견적 카드', html.includes('견적 쓰기 ›'))
+
+// 펼침은 상태라 그려 볼 수 없다 — 글로 본다.
+const COMPOSER = noComment(read('components/forecast/ActivityComposer.tsx'))
+ok('펼치면 파란 테두리 한 겹', /data-composer="펼침"[\s\S]{0,120}border: `1px solid \$\{BLUE\}`/.test(COMPOSER))
+ok('펼치면 내용 칸에 바로 포커스', /if \(open\) areaRef\.current\?\.focus\(\)/.test(COMPOSER))
+ok('종류가 많으면 앞 다섯 + 「종류 더 ▾」', /const TYPE_CHIP_LIMIT = 5/.test(COMPOSER) && /종류 더 ▾/.test(COMPOSER))
+ok('Ctrl+Enter 로 기록 · Esc 로 접기', /e\.metaKey \|\| e\.ctrlKey/.test(COMPOSER) && /e\.key === 'Escape'[\s\S]{0,80}reset\(\)/.test(COMPOSER))
+ok('내용이 비면 기록을 누를 수 없다', /disabled=\{busy \|\| !text\.trim\(\)\}/.test(COMPOSER))
+ok('저장·취소 뒤에는 접고 비운다', /const reset = \(\) => \{ setOpen\(false\); setText\(''\)/.test(COMPOSER))
+
+// 날짜 하나로 갈린다 — 앞날이면 주황 「예정」·「예정으로 저장」.
+ok('앞날은 예정이다', isPlanDate('2026-12-01', TODAY) && !isPlanDate(TODAY, TODAY) && !isPlanDate('2026-11-01', TODAY))
+ok('그때만 주황으로 바뀐다', /borderColor: planned \? PLAN_COLOR : BORDER/.test(COMPOSER) && />예정<\/span>|\{'예정'\}/.test(COMPOSER))
+ok('단추 이름도 바뀐다', /planned \? '예정으로 저장' : '기록'/.test(COMPOSER))
+ok('그 안내가 예정을 말한다', COMPOSER_PLAN_HINT.includes('예정') && COMPOSER_PLAN_HINT.includes('체크'))
+ok('저장 길은 그대로 — onSubmit 한 자리', /await onSubmit\(pickedType, body, day\)/.test(COMPOSER))
+
+console.log('── V2 · 「생성」은 초록 · 머리줄 제목은 글자 ──')
+// 타임라인의 「생성」 줄 — 점과 글자가 **같은 초록**이다(CHART_COLORS.green).
+ok('생성 점이 초록', TIMELINE_DOT.life, CHART_COLORS.green)
+ok('생성 글자도 그 색', /r\.kind === 'life' \? TIMELINE_DOT\.life : BLUE/.test(noComment(read('components/forecast/DealDetailModal.tsx'))))
+// 머리줄 제목 — 평소엔 **글자**다(시안 .ti). 테두리는 투명이고 호버 때만 뜬다.
+ok('제목은 상자가 아니라 글자', /const TITLE_CELL: CSSProperties = \{ fontSize: 14, fontWeight: 400, color: TEXT_NOTE/.test(read('components/forecast/DealDetailModal.tsx'))
+  && /style=\{TITLE_CELL\}/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('그려 봐도 투명 테두리다', /border:1px solid transparent/.test(html))
 ok('타임라인이 그려진다', html.includes('사양 협의') && html.includes('견적제출 → 협상'))
 
 console.log('── V2 · 크기 (시안 docs/design/deal-detail.html) ──')

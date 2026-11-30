@@ -19,8 +19,11 @@
  *           칸 사이의 ››› 는 좌→우로 빛이 흐른다(app/globals.css 의 .deal-arr).
  *   좌 420  기본 정보(2열) → 출처 → 고객 담당자 → 연결 견적 → 메모.
  *           **스크롤이 없다** — 메모 카드가 남는 높이를 먹는다.
- *   우      입력줄 한 줄(종류·내용·날짜·＋기록·견적 쓰기) + 「예정」·「기록」 두 구역.
+ *   우      Composer 한 상자(접힘 한 줄 / 펼침) + 「예정」·「기록」 두 구역.
  *           **구르는 것은 타임라인뿐**이다.
+ *           2026-11-30 — 늘 펼쳐져 있던 **한 줄 입력줄을 걷었다**. 한 줄짜리라 길게
+ *           적을 수 없었고, 안 적을 때도 자리를 다 차지했다. 「견적 쓰기」가 기록 단추
+ *           바로 옆이라 잘못 눌리기도 했다 — 그 단추는 **연결 견적 카드에만** 남는다.
  *   푸터    삭제·실주·수주 / 닫기
  *
  * ── 왜 저장 버튼이 없나 ─────────────────────────────────────────────────────
@@ -35,6 +38,7 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'r
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import CompanyLink from '@/components/customer/CompanyLink'
+import ActivityComposer from '@/components/forecast/ActivityComposer'
 import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, TEXT } from '@/components/common/ui'
 import { TEXT_LABEL, TEXT_NOTE, LABEL_WEIGHT } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
@@ -43,6 +47,7 @@ import { krwFull, krwShort } from '@/lib/forecastBoard'
 import { salesStatusLabel } from '@/lib/categoryColors'
 import { parentNameOf } from '@/lib/customerLabel'
 import { buildDealTimeline, TIMELINE_DOT, type DealTimelineRow } from '@/lib/dealTimeline'
+import { COMPOSER_DEFAULT_TYPES } from '@/lib/activityComposer'
 import { planIsLate, sortPlans, type DealPlan } from '@/lib/dealPlan'
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import type { Engineer, SalesActivity, SalesOpportunity } from '@/components/customer/types'
@@ -53,8 +58,14 @@ export const BAR_STAGES = ['상담', '사양검토', '견적제출', '협상', '
 /** 「메모·종류 칸이 아직 없다」 — db/opportunity_memo_20261130.sql 적용 전. */
 export const MEMO_SCHEMA_MESSAGE = '메모·종류 칸이 아직 없습니다 — db/opportunity_memo_20261130.sql 을 먼저 적용해주세요'
 
-/** 입력줄 아래 한 줄. 날짜 하나로 갈리는 규칙을 그 자리에서 말한다. */
-export const COMPOSE_HINT = '날짜가 오늘 이후면 「예정」으로 올라가고, 체크하면 그대로 활동이 됩니다.'
+/**
+ * 날짜 하나로 갈리는 규칙을 그 자리에서 말하던 한 줄.
+ *
+ * 2026-11-30 — **Composer 안으로 옮겼다**(lib/activityComposer.ts 의 COMPOSER_HINT ·
+ * COMPOSER_PLAN_HINT). 늘 같은 글을 띄우는 대신, 날짜가 앞날이 되는 **그때만** 예정
+ * 이야기를 한다. 이 이름은 밖에서 쓰던 곳이 있어 그 두 줄을 가리키는 자리로 남긴다.
+ */
+export { COMPOSER_HINT as COMPOSE_HINT, COMPOSER_PLAN_HINT } from '@/lib/activityComposer'
 
 // ── 시안에서 가져온 값 ──────────────────────────────────────────────────────
 /** 모달 — min(1400px, 96vw) × 92vh (시안 .modal). */
@@ -96,22 +107,20 @@ const inputStyle: CSSProperties = {
   width: '100%', padding: '3px 6px', border: `1px solid ${BLUE}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: CARD_BG, outline: 'none', fontSize: 13, fontFamily: 'inherit',
 }
+/**
+ * 머리줄 제목 칸 — 시안 .head .t .ti 그대로: 14px · 보통 굵기 · 보조 글자색 ·
+ * 여백 2/6. 테두리는 투명이고 **호버 때만** 뜬다(.deal-kv).
+ */
+const TITLE_CELL: CSSProperties = { fontSize: 14, fontWeight: 400, color: TEXT_NOTE, padding: '2px 6px' }
+
 /** 값 칸(평소) — 누르면 고쳐진다는 것은 **테두리가 뜨는 것**으로 알린다(시안 .kv .v:hover). */
 const valueStyle = (editable: boolean): CSSProperties => ({
   fontSize: 13, color: TEXT, padding: '3px 6px', borderRadius: R.icon,
   border: '1px solid transparent', cursor: editable ? 'text' : 'default',
   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0,
 })
-const composeField: CSSProperties = {
-  height: 32, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '0 10px',
-  fontSize: 12, fontFamily: 'inherit', color: TEXT, background: CARD_BG, outline: 'none', boxSizing: 'border-box',
-}
-const composeBtn = (primary: boolean): CSSProperties => ({
-  height: 32, padding: '0 12px', borderRadius: R.control,
-  border: `1px solid ${primary ? BLUE : BORDER}`, background: primary ? BLUE : CARD_BG,
-  color: primary ? CARD_BG : TEXT, fontSize: 12, fontWeight: LABEL_WEIGHT,
-  whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0,
-})
+// 한 줄 입력줄이 쓰던 두 모양(composeField · composeBtn)은 **걷었다**(2026-11-30) —
+// 그 줄을 Composer 한 상자가 대신한다(components/forecast/ActivityComposer.tsx).
 const footBtn = (color: string): CSSProperties => ({
   height: 34, padding: '0 14px', borderRadius: R.control, border: `1px solid ${BORDER}`,
   background: CARD_BG, fontSize: 13, fontWeight: LABEL_WEIGHT, color,
@@ -167,6 +176,15 @@ type Props = {
   /** 오늘('YYYY-MM-DD') — 예정/활동을 가르고 지난 예정을 빨갛게 한다. */
   today: string
   activityTypes?: readonly string[]
+  /**
+   * Composer 접힘 줄의 **자주 쓰는 종류 셋**. 부모가 이 사람의 자국으로 고른다
+   * (lib/activityComposer.ts 의 frequentActivityTypes). 그 셈을 창 안에서 하지 않는
+   * 까닭: 이 창은 **한 건의 활동**만 받는데, 「자주 쓰는 것」은 그 사람의 **모든 건**을
+   * 봐야 나온다.
+   */
+  frequentTypes?: readonly string[]
+  /** 「담당 ○○○」에 적을 글자 — 지금 보고 있는 사람. 비면 그 칸을 세우지 않는다. */
+  meLabel?: string
 
   onClose: () => void
   onPatch: (field: DealField, value: string | number | null) => Promise<boolean>
@@ -220,7 +238,7 @@ const dashDay = (d: string): string => (/^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(5
 /** 비어 있는 칸이 말하는 것 — 눌러서 채우라는 뜻이다. */
 export const NEEDS_INPUT = '입력 필요'
 
-function EditCell({ text, editing, canEdit, onStart, needsInput, children }: {
+function EditCell({ text, editing, canEdit, onStart, needsInput, style, children }: {
   /**
    * 평소에 **보이는 글자**. 고칠 때 입력칸에 넣는 값과 **다를 수 있다** —
    * 금액은 「1,234만」으로 보이고 고칠 때는 숫자만, 담당 영업은 이름으로 보이고 고칠 때는 번호다.
@@ -235,6 +253,11 @@ function EditCell({ text, editing, canEdit, onStart, needsInput, children }: {
    * 채워야 한다는 것은 말하지 않는다.
    */
   needsInput?: boolean
+  /**
+   * 그 자리만의 글자 모양. 머리줄 제목이 쓴다 — **상자가 아니라 글자로 보여야** 한다
+   * (시안 .ti: 14px · 보조 글자색 · 투명 테두리, 호버 때만 테두리가 뜬다).
+   */
+  style?: CSSProperties
   children?: ReactNode
 }) {
   if (editing) return <>{children}</>
@@ -246,7 +269,7 @@ function EditCell({ text, editing, canEdit, onStart, needsInput, children }: {
       onKeyDown={e => { if (canEdit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onStart() } }}
       title={canEdit ? '눌러서 고칩니다' : '담당자만 고칠 수 있습니다'}
       className={canEdit ? 'deal-kv' : undefined}
-      style={valueStyle(canEdit)}
+      style={{ ...valueStyle(canEdit), ...style }}
     >
       {text || (needsInput
         ? <span style={{ color: DANGER, fontWeight: LABEL_WEIGHT }}>{NEEDS_INPUT}</span>
@@ -257,7 +280,7 @@ function EditCell({ text, editing, canEdit, onStart, needsInput, children }: {
 
 export default function DealDetailModal({
   deal, activities, stages, plans, engineers, lead, contacts, kindSuggestions,
-  canEdit, busy, hasMemoColumn = true, today, activityTypes,
+  canEdit, busy, hasMemoColumn = true, today, activityTypes, frequentTypes, meLabel,
   onClose, onPatch, onChangeStage, onWin, onLost, onCloseDeal, onDelete,
   onAddRecord, onCheckPlan, onWriteQuote, onOpenQuote, onOpenLead, onOpenAgency,
   onAddContact, onOpenCompany,
@@ -265,19 +288,15 @@ export default function DealDetailModal({
   const [editing, setEditing] = useState<DealField | null>(null)
   const [draft, setDraft] = useState('')
   const [noteOpen, setNoteOpen] = useState(false)
-  const [recType, setRecType] = useState('')
-  const [recText, setRecText] = useState('')
-  const [recDate, setRecDate] = useState('')
-  const [recBusy, setRecBusy] = useState(false)
+  // 적는 일의 상태는 **Composer 가 제 안에** 들고 있다(종류·내용·날짜·보내는 중).
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null)
 
-  const types = activityTypes && activityTypes.length > 0 ? activityTypes : ['방문 미팅']
+  const types = activityTypes && activityTypes.length > 0 ? activityTypes : [...COMPOSER_DEFAULT_TYPES]
   /**
-   * 고른 종류·날짜. **effect 로 기본값을 넣지 않는다** — 목록·오늘이 늦게 와도 고르기
-   * 전에는 여기서 바로 떨어진다. 다른 건을 열었을 때의 되돌림은 부모가 key 로 한다.
+   * 접힘 줄의 칩 셋. 부모가 **이 사람의 자국**으로 골라 넘긴다(lib/activityComposer.ts).
+   * 넘어오지 않으면 기본 셋이다 — 빈 자리를 보여 주지 않는다.
    */
-  const type = recType || (types.includes('방문 미팅') ? '방문 미팅' : types[0])
-  const date = recDate || today
+  const quickTypes = frequentTypes && frequentTypes.length > 0 ? frequentTypes : [...COMPOSER_DEFAULT_TYPES]
 
   const nameOf = useMemo(() => {
     const m = new Map(engineers.map(e => [e.engineer_id, (e.name ?? '').trim()]))
@@ -371,14 +390,6 @@ export default function DealDetailModal({
     }
   }
 
-  const sendRecord = async () => {
-    const text = recText.trim()
-    if (!text || recBusy) return
-    setRecBusy(true)
-    const ok = await onAddRecord(type, text, date)
-    setRecBusy(false)
-    if (ok) { setRecText(''); setRecDate('') }
-  }
 
   const memo = (deal as { memo?: string | null }).memo ?? ''
   const kind = (deal as { kind?: string | null }).kind ?? ''
@@ -410,9 +421,16 @@ export default function DealDetailModal({
                   <b style={{ fontSize: 17, fontWeight: 700, color: TEXT }}>{headSite}</b>
                 </>
               )}
-              {/* 제목은 **머리줄에서** 고친다(시안 .head .t .ti) — 좌 칸에 제목 줄을 두지 않는다. */}
-              <span style={{ marginLeft: 10, minWidth: 0, flex: 1, fontSize: 14, fontWeight: 400, color: TEXT_NOTE }}>
+              {/**
+                * 제목은 **머리줄에서** 고친다(시안 .head .t .ti) — 좌 칸에 제목 줄을 두지 않는다.
+                *
+                * 평소에는 **글자**다(2026-11-30). 늘 상자로 보이면 머리줄에 입력칸이 하나 박혀
+                * 있는 꼴이라 회사 » 사업장과 한 줄로 읽히지 않는다. 누르면 그 자리가 칸이 되고,
+                * 포커스가 빠지거나 Enter 면 저장, Esc 면 되돌린다(저장하지 않는다).
+                */}
+              <span style={{ marginLeft: 10, minWidth: 0, flex: 1 }}>
                 <EditCell text={deal.title} editing={editing === 'title'} canEdit={canEdit}
+                  style={TITLE_CELL}
                   onStart={() => startEdit('title', deal.title)}>
                   <input ref={el => { inputRef.current = el }} value={draft} onChange={e => setDraft(e.target.value)}
                     onBlur={() => void commit('title')} onKeyDown={keyDown('title', false)}
@@ -684,23 +702,16 @@ export default function DealDetailModal({
 
           {/* ── 우 — 입력줄 + 예정/기록 ─────────────────────────────────── */}
           <div style={{ padding: '12px 18px', display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <select value={type} onChange={e => setRecType(e.target.value)} disabled={!canEdit}
-                style={{ ...composeField, width: 'auto', flexShrink: 0 }}>
-                {types.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <input value={recText} onChange={e => setRecText(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void sendRecord() } }}
-                disabled={!canEdit || recBusy}
-                placeholder="내용 — 무엇을 했는지 / 무엇을 할지"
-                style={{ ...composeField, flex: 1, minWidth: 0 }} />
-              <input type="date" value={date} onChange={e => setRecDate(e.target.value)} disabled={!canEdit}
-                style={{ ...composeField, width: 130, flex: 'none', colorScheme: 'light' }} />
-              <button type="button" onClick={() => void sendRecord()} disabled={!canEdit || recBusy || !recText.trim()}
-                style={composeBtn(true)}>＋ 기록</button>
-              <button type="button" onClick={onWriteQuote} style={composeBtn(false)}>견적 쓰기</button>
-            </div>
-            <div style={{ fontSize: 11, color: FAINT, marginTop: -4 }}>{COMPOSE_HINT}</div>
+            {/* Composer — 타임라인 맨 위 한 상자. 접힘 한 줄 / 펼침.
+                「견적 쓰기」는 여기 두지 않는다 — 연결 견적 카드 머리에만 있다. */}
+            <ActivityComposer
+              types={types}
+              frequentTypes={quickTypes}
+              today={today}
+              meLabel={meLabel}
+              canEdit={canEdit}
+              onSubmit={onAddRecord}
+            />
 
             <div style={{ display: 'flex', flexDirection: 'column', overflowY: 'auto', flex: 1, minHeight: 0 }}>
               {/* 예정 — 아직 오지 않은 일. 체크하면 그 자리에서 활동이 된다. */}
@@ -741,7 +752,10 @@ export default function DealDetailModal({
                     <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: TIMELINE_DOT[r.kind], marginTop: 4, justifySelf: 'center' }} />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12, minWidth: 0 }}>
-                        <span style={{ color: BLUE, fontWeight: LABEL_WEIGHT, flexShrink: 0 }}>{r.label}</span>
+                        {/* 「생성」만 초록이다(2026-11-30) — 그 줄은 **이 건이 태어난 자리**라
+                            다른 기록과 같은 파랑으로 두면 흐름의 시작이 묻힌다. 점과 글자가
+                            같은 값을 쓴다(CHART_COLORS.green = TIMELINE_DOT.life). */}
+                        <span style={{ color: r.kind === 'life' ? TIMELINE_DOT.life : BLUE, fontWeight: LABEL_WEIGHT, flexShrink: 0 }}>{r.label}</span>
                         <b style={{ color: TEXT, fontWeight: LABEL_WEIGHT, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</b>
                         <span style={{ marginLeft: 'auto', color: MUTED, fontSize: 11, whiteSpace: 'nowrap' }}>{dashDay(r.date)}</span>
                       </div>

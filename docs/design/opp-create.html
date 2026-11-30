@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>포캐스트 등록 V2 — 출처·고객 담당자·요청 내용 + 같은 창에서 회사·사업장 추가</title></head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#6b7280;font-family:'Noto Sans KR',Pretendard,system-ui,sans-serif;color:#111827;font-size:13px}
+button{font-family:inherit;cursor:pointer}
+.note{font-size:12px;color:#f3f4f6;padding:4px 2px}.note b{color:#fff}
+.wrap{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:8px}
+.cap{font-size:13px;font-weight:700;color:#fff}
+.modal{width:1100px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.head{padding:14px 20px 10px;display:flex;align-items:center}
+.head .t{font-size:17px;font-weight:700}
+.x{width:28px;height:28px;border-radius:50%;background:#f3f4f6;display:inline-flex;align-items:center;justify-content:center;color:#6b7280;margin-left:auto}
+.body{padding:4px 20px 12px;display:grid;grid-template-columns:440px 1fr;gap:0 24px}
+.colL,.colR{display:flex;flex-direction:column;gap:8px;min-width:0}
+.colL{border-right:1px solid #f1f5f9;padding-right:24px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:12px;font-weight:600;color:#374151}.f label i{color:#b91c1c;font-style:normal;margin-left:2px}
+.in{height:34px;border:1px solid #d1d5db;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:13px;color:#111827;background:#fff;gap:8px}
+.in.ph{color:#9ca3af}.in .ar{margin-left:auto;color:#9ca3af;font-size:11px}
+.in.ta{height:64px;align-items:flex-start;padding-top:7px}
+.hint{font-size:11px;color:#9ca3af}
+.sec{font-size:12px;font-weight:700;color:#6b7280;display:flex;align-items:center;gap:10px;margin-top:2px}
+.sec::after{content:"";flex:1;height:1px;background:#f1f5f9}
+.seg{display:inline-flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden;height:34px}
+.seg span{padding:0 14px;display:flex;align-items:center;font-size:12px;color:#6b7280}
+.seg span.on{background:#1e40af;color:#fff;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:#eff6ff;color:#1e40af;border-radius:999px;padding:3px 10px;font-weight:600}
+.chip s{text-decoration:none;color:#93c5fd;font-weight:400}
+.lk{color:#1d4ed8;font-weight:600;font-size:12px;cursor:pointer}
+.foot{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid #f1f5f9}
+.foot .b{height:34px;padding:0 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;font-size:13px;font-weight:600;color:#111827}
+.foot .b.p{background:#1e40af;border-color:#1e40af;color:#fff}
+.foot .sp{margin-left:auto}
+/* dropdown */
+.dd{position:relative}
+.dd .list{position:absolute;left:0;right:0;top:38px;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:5;padding:4px 0}
+.dd .it{padding:7px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+.dd .it .en{color:#9ca3af;font-size:12px}
+.dd .it.add{color:#1d4ed8;font-weight:600;border-top:1px solid #f1f5f9;margin-top:4px}
+/* new company panel */
+.new{border:1px solid #bfdbfe;background:#f8fafc;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.new .h{font-size:12px;font-weight:700;color:#1e40af;display:flex;align-items:center;gap:8px}
+.new .h .close{margin-left:auto;color:#6b7280;font-weight:400;cursor:pointer}
+.new .sub{font-size:12px;font-weight:700;color:#374151;margin-top:2px}
+.warn{font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px}
+.warn .lk{margin-left:6px}
+.sm{height:30px;font-size:12px}
+.kb{font-size:11px;color:#6b7280;padding:1px 5px;border:1px solid #d1d5db;border-radius:4px;background:#f9fafb}
+</style>
+
+<div style="width:1180px;padding:24px 40px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box">
+<div class="note"><b>포캐스트 등록 V2</b> — 1100px 2열 창(좌 440 업체·사업장·새 회사 / 우 나머지), 스크롤 없음. 업체 한 칸에서 검색→선택→사업장 선택. 없으면 「+ "○○" 회사로 추가」로 <b>같은 창 안에서</b> 회사+사업장(필수) 펼침. 출처 직판/대리점 토글, 고객 담당자 복수(+ 추가 한 줄 펼침), 요청 내용, 종류(자유 입력·기존 값 제안). 저장 한 번에 회사→사업장→포캐스트(RPC 한 트랜잭션). 푸터 ModalCard 규칙(오른쪽 취소·저장). 색은 토큰으로.</div>
+
+<div class="wrap">
+<!-- 장면 1 -->
+<div class="col">
+<div class="cap">장면 1 — 기존 업체 고른 상태</div>
+<div class="modal">
+  <div class="head"><span class="t">포캐스트 등록</span><span class="x">✕</span></div>
+  <div class="body">
+    <div class="colL">
+      <div class="f"><label>업체<i>*</i></label><div class="in">HD건설기계 <span style="color:#9ca3af;font-size:12px">HD Construction Equipment</span><span class="ar">✕</span></div></div>
+      <div class="f"><label>사업장<i>*</i></label><div class="in">울산공장<span class="ar">▾</span></div><span class="hint">없으면 목록 맨 아래 「+ 사업장 추가」</span></div>
+      <div class="sec">출처</div>
+      <div class="f"><label>경로</label><div class="seg"><span class="on">직판</span><span>대리점</span></div></div>
+      <div class="sec">고객</div>
+      <div class="f"><label>고객 담당자</label>
+        <div class="in" style="height:auto;min-height:34px;padding:4px 10px;flex-wrap:wrap"><span class="chip">박기훈 차장 <s>✕</s></span><span class="chip">최유진 대리 <s>✕</s></span><span style="color:#9ca3af;font-size:12px">이름 검색…</span></div>
+        <span class="lk">+ 담당자 추가</span>
+      </div>
+    </div>
+    <div class="colR">
+      <div class="f"><label>제목<i>*</i></label><div class="in ph">예: A동 라인 증설</div></div>
+      <div class="g2">
+        <div class="f"><label>단계</label><div class="in">상담<span class="ar">▾</span></div></div>
+        <div class="f"><label>담당 영업</label><div class="in">권재원 선임<span class="ar">▾</span></div></div>
+        <div class="f"><label>예상 금액</label><div class="in">150,000,000<span style="margin-left:auto;color:#6b7280;font-size:12px">1억 5,000만</span></div></div>
+        <div class="f"><label>예상 마감</label><div class="in">2026년 12월<span class="ar">▾</span></div></div>
+      </div>
+      <div class="f"><label>종류</label><div class="in">장비<span class="ar">▾</span></div><span class="hint">자유 입력 · 이미 쓰인 값 제안</span></div>
+      <div class="f"><label>요청 내용</label><div class="in ta ph">고객이 원하는 것 — 장비·수량·범위·시기·예산 (리드 접수의 요청 내용과 같은 칸)</div></div>
+      <div class="f"><label>메모</label><div class="in ph">내부 메모(선택)</div></div>
+    </div>
+  </div>
+  <div class="foot"><span class="sp"></span><button class="b">취소</button><button class="b p">저장</button></div>
+</div>
+<div class="cap" style="margin-top:14px">업체 검색 — 결과 없을 때 드롭다운</div>
+<div class="modal" style="width:1100px;border-radius:10px"><div class="body" style="padding:12px 20px 60px">
+  <div class="g2"><div class="f dd"><label>업체<i>*</i></label><div class="in">대진정밀<span class="ar">검색 중</span></div>
+    <div class="list"><div class="it" style="color:#9ca3af">일치하는 회사 없음</div><div class="it add">+ "대진정밀" 회사로 추가</div></div></div>
+    <div class="f"><label>사업장<i>*</i></label><div class="in ph">회사를 먼저 고르세요<span class="ar">▾</span></div></div></div>
+</div></div>
+</div>
+
+<!-- 장면 2 -->
+<div class="col">
+<div class="cap">장면 2 — 검색 결과 없음 → 같은 창에서 회사 + 사업장 추가, 출처 대리점</div>
+<div class="modal">
+  <div class="head"><span class="t">포캐스트 등록</span><span class="x">✕</span></div>
+  <div class="body">
+    <div class="colL">
+      <div class="f"><label>업체<i>*</i></label><div class="in">대진정밀 <span class="chip" style="padding:1px 8px">새 회사</span><span class="ar">✕</span></div></div>
+      <div class="new">
+        <div class="h">새 회사 추가 <span class="close">접기 ✕</span></div>
+        <div class="warn">같은 이름의 회사가 있습니다: <b>대진정밀(주)</b> · 화성 <span class="lk">이 회사 고르기 ›</span></div>
+        <div class="g2">
+          <div class="f"><label>회사명<i>*</i></label><div class="in sm">대진정밀</div></div>
+          <div class="f"><label>영문명</label><div class="in sm ph">Daejin Precision</div></div>
+          <div class="f"><label>구분</label><div class="seg" style="height:30px"><span class="on">회사</span><span>대리점</span></div></div>
+          <div class="f"><label>대표 전화</label><div class="in sm ph">031-000-0000</div></div>
+        </div>
+        <div class="sub">사업장 <i style="color:#b91c1c;font-style:normal">*</i> <span style="font-weight:400;color:#6b7280">— 하나는 꼭 필요</span></div>
+        <div class="g2">
+          <div class="f"><label>사업장명<i>*</i></label><div class="in sm">본사</div></div>
+          <div class="f"><label>전화</label><div class="in sm ph">031-000-0000</div></div>
+        </div>
+        <div class="f"><label>주소</label><div class="in sm ph">주소 검색 <span class="ar">🔍</span></div></div>
+        <span class="hint">저장하면 회사 → 사업장 → 포캐스트 순서로 함께 만듭니다</span>
+      </div>
+      <div class="sec">출처</div>
+      <div class="f"><label>경로</label><div class="seg"><span>직판</span><span class="on">대리점</span></div></div>
+      <div class="g2">
+        <div class="f"><label>대리점<i>*</i></label><div class="in">젠트<span class="ar">▾</span></div></div>
+        <div class="f"><label>대리점 담당자</label><div class="in">이상훈 과장<span class="ar">▾</span></div></div>
+      </div>
+      <div class="sec">고객</div>
+      <div class="f"><label>고객 담당자</label>
+        <div class="in" style="height:auto;min-height:34px;padding:4px 10px"><span style="color:#9ca3af;font-size:12px">새 회사라 담당자가 없습니다</span></div>
+        <div class="g2" style="margin-top:4px;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:6px"><div class="in sm ph">이름</div><div class="in sm ph">직급</div><div class="in sm ph">부서</div><div class="in sm ph">휴대폰</div></div>
+      </div>
+    </div>
+    <div class="colR">
+      <div class="f"><label>제목<i>*</i></label><div class="in">CMM 신규 도입</div></div>
+      <div class="g2">
+        <div class="f"><label>단계</label><div class="in">상담<span class="ar">▾</span></div></div>
+        <div class="f"><label>담당 영업</label><div class="in">권재원 선임<span class="ar">▾</span></div></div>
+        <div class="f"><label>예상 금액</label><div class="in ph">숫자만</div></div>
+        <div class="f"><label>예상 마감</label><div class="in ph">월<span class="ar">▾</span></div></div>
+      </div>
+      <div class="f"><label>종류</label><div class="in ph">예: 장비 · 교체 · 증설<span class="ar">▾</span></div></div>
+      <div class="f"><label>요청 내용</label><div class="in ta">신규 라인용 CMM 1대, 측정 범위 500×400×300, 12월 예산 확정 예정</div></div>
+      <div class="f"><label>메모</label><div class="in ph">내부 메모(선택)</div></div>
+    </div>
+  </div>
+  <div class="foot"><span class="sp"></span><button class="b">취소</button><button class="b p">저장</button></div>
+</div>
+</div>
+</div>
+</div>
+
+</body>
+</html>

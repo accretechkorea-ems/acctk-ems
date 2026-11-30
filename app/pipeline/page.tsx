@@ -39,6 +39,7 @@ import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, MUTED, TEXT, cardTitle } 
 import { TEXT_DISABLED } from '@/lib/textTokens'
 import OpportunityCard from '@/components/pipeline/OpportunityCard'
 import OpportunityCreateModal from '@/components/forecast/OpportunityCreateModal'
+import { frequentActivityTypes } from '@/lib/activityComposer'
 import LostModal from '@/components/forecast/LostModal'
 import DealDetailModal from '@/components/forecast/DealDetailModal'
 import { useConfirm } from '@/components/common/ConfirmDialog'
@@ -957,6 +958,11 @@ export default function PipelinePage() {
             busy={detail.busy || opp.isSavingOpp}
             hasMemoColumn={detail.hasMemoColumn}
             activityTypes={detail.activityTypes}
+            /* Composer 접힘 줄의 칩 셋 — **이 사람이 최근 가장 많이 쓴 셋**이다.
+               활동 전체(건에 묶인 것)를 보고 센다. 창 안에서는 **이 건의 활동**만 보이므로
+               거기서 세면 늘 한두 가지밖에 안 나온다. */
+            frequentTypes={frequentActivityTypes(activities, me.engineer_id)}
+            meLabel={(() => { const e = engineers.find(x => x.engineer_id === me.engineer_id); return e ? `${e.name} ${e.position ?? ''}`.trim() : '' })()}
             onClose={detail.close}
             onPatch={(field, value) => detail.patch(d, field, value)}
             onChangeStage={next => { void moveTo(d, next) }}

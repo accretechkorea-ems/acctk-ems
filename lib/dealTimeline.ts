@@ -39,7 +39,9 @@ export const TIMELINE_DOT: Record<DealTimelineKind, string> = {
   task: CHART_COLORS.amber,
   stage: TEXT_DISABLED,
   lost: CHART_COLORS.rose,
-  life: TEXT_DISABLED,
+  // 「생성」은 **초록**이다(2026-11-30) — 이 건이 태어난 자리라 흐름의 시작이 보여야
+  // 한다. 흐림으로 두면 맨 아래에서 묻혔다. 점과 글자가 같은 값을 쓴다.
+  life: CHART_COLORS.green,
 }
 
 /** 종류 칸에 적는 글자. */

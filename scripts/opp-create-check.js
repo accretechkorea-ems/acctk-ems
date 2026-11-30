@@ -61,19 +61,22 @@ ok('1100px 두 칸 — 좌 440 / 우 나머지',
   /const LEFT_W = 440/.test(MODAL) && /const MODAL_W = 1100/.test(MODAL)
   && /gridTemplateColumns: `\$\{LEFT_W\}px 1fr`/.test(MODAL))
 ok('바닥줄은 오른쪽에 취소·저장 둘', /right: \(/.test(MODAL) && /취소<\/button>/.test(MODAL) && /busy \? '저장 중…' : '저장'/.test(MODAL))
+// 칸 이름은 <Lb> 한 부품이 그린다 — 꼭 적어야 하는 칸은 req 로 빨간 별표가 붙는다(시안 .f label i).
 ok('왼쪽은 업체·사업장·출처·고객 담당자',
-  ['업체 *', '사업장 *', '출처', '고객 담당자'].every(s => MODAL.includes(`>${s}</label>`)))
+  ['<Lb req>업체</Lb>', '<Lb req>사업장</Lb>', '<Sec>출처</Sec>', '<Lb>경로</Lb>', '<Sec>고객</Sec>', '<Lb>고객 담당자</Lb>']
+    .every(x => MODAL.includes(x)))
 ok('오른쪽은 제목·단계·담당·금액·마감·종류·요청 내용·메모',
-  ['제목 *', '단계', '담당 영업', '예상 금액', '예상 마감', '종류', '요청 내용', '메모']
-    .every(s => MODAL.includes(`>${s}</label>`)))
+  ['<Lb req>제목</Lb>', '<Lb>단계</Lb>', '<Lb>담당 영업</Lb>', '<Lb>예상 금액</Lb>',
+   '<Lb>예상 마감</Lb>', '<Lb>종류</Lb>', '<Lb>요청 내용</Lb>', '<Lb>메모</Lb>'].every(x => MODAL.includes(x)))
 ok('파이프라인이 그 창을 쓴다', /<OpportunityCreateModal/.test(PAGE) && !/<OpportunityModal/.test(PAGE))
 
 console.log('\n── ② 새 회사 펼침 ──')
 ok('검색 결과 끝에 「+ "○○" 회사로 추가」', /회사로 추가/.test(MODAL) && /setNewCo\(\{ \.\.\.EMPTY_COMPANY, companyName: companyQuery\.trim\(\) \}\)/.test(MODAL))
 ok('같은 창에서 회사+사업장을 받는다',
   /function NewCompanyPanel/.test(MODAL)
-  && ['회사명 *', '영문명', '대표 전화', '사업장명 * (예: 본사)'].every(s => MODAL.includes(s)))
-ok('구분(회사/대리점)을 고른다', /isAgency: agency/.test(MODAL))
+  && ['<Lb req>회사명</Lb>', '<Lb>영문명</Lb>', '<Lb>대표 전화</Lb>', '<Lb req>사업장명</Lb>', '<Lb>전화</Lb>']
+    .every(x => MODAL.includes(x)))
+ok('구분(회사/대리점)을 고른다', /isAgency: k === 'agency'/.test(MODAL))
 ok('사업장은 필수 — 비면 저장이 막힌다', C.blockedReason({
   companyId: null, siteId: null,
   newCompany: { companyName: '새회사', nameEn: '', isAgency: false, phone: '', siteName: '', sitePhone: '', siteAddress: '' },
@@ -110,6 +113,18 @@ ok('차례는 회사 → 사업장 → 포캐스트',
   LIB.indexOf("'회사를 만들지 못했습니다'") < LIB.indexOf("'사업장을 만들지 못했습니다'")
   && LIB.indexOf("'사업장을 만들지 못했습니다'") < LIB.lastIndexOf("'포캐스트를 만들지 못했습니다'"))
 ok('사건 한 줄에 요청 내용이 든다', /type: 'forecast_created'/.test(MODAL) && /request_note: requestNote\.trim\(\) \|\| null/.test(MODAL))
+
+console.log('\n── ⑥ 시안 값 (docs/design/opp-create.html) ──')
+// 시안이 못 박은 치수 — 창 1100 · 좌 440 · 두 칸 사이 24 · 칸 높이 34(패널 안 30) ·
+// 두 칸 묶음 사이 10/14 · 묶음 사이 8. 색은 토큰만 쓴다.
+ok('치수가 시안 그대로', /const COL_GAP = 24/.test(MODAL) && /const FIELD_H = 34/.test(MODAL)
+  && /const FIELD_SM_H = 30/.test(MODAL) && /const BLOCK_GAP = 8/.test(MODAL)
+  && /gap: '10px 14px'/.test(MODAL))
+ok('구역 머리에 가는 선이 끝까지 간다', /function Sec\(/.test(MODAL) && /flex: 1, height: 1, background: BORDER/.test(MODAL))
+ok('새 회사 패널은 연파랑 테두리·연회색 바탕', /border: `1px solid \$\{BLUE_BORDER\}`, background: BAND_BG/.test(MODAL))
+ok('경고 띠는 토큰을 부른다', /const WARN_BG = 'var\(--color-warning-tint\)'/.test(MODAL)
+  && /const WARN_BORDER = 'var\(--color-warning-border\)'/.test(MODAL))
+ok('억·만은 칸 안 오른쪽에 선다', /position: 'absolute', right: 10, top: 0, height: FIELD_H/.test(MODAL))
 
 console.log('\n── ⑤ SQL ──')
 ok('칸 넷을 더한다', ['request_note', 'source_kind', 'partner_id', 'partner_contact_id']
