@@ -134,6 +134,37 @@ ok('모양이 넷 밖인 자리가 없다', bad.map(s => `${s.rel}:${s.line}`), 
 ok('바닥줄을 주는 자리가 쉰 곳을 넘는다', sites.length > 50, true)
 console.log(`     (지금 ${sites.length}곳 · 파일 ${new Set(sites.map(s => s.rel)).size}개)`)
 
+console.log('\n── 영업 활동 수정 창 — 바닥줄 셋 ──')
+/**
+ * 2026-11-30 — 그 창에 **삭제**가 생겼다(왼쪽 끝). 조각 하나였던 바닥줄을 슬롯 둘로
+ * 바꿨으니, **셋이 다 그려지는지** 여기서 한 번 본다.
+ *   왼쪽  삭제(빨강·되돌릴 수 없는 일)   오른쪽  취소 · 저장
+ * 삭제는 `canDelete` 일 때만 선다 — 꺼져 있으면 왼쪽 자리는 비고 나머지 둘은 그대로다.
+ */
+/**
+ * **덮개를 대역으로 갈아 끼운다** — ModalOverlay 는 `createPortal` 이고 마운트 전에는
+ * null 을 돌려준다(components/common/ModalOverlay.tsx). node 에서 한 번 그리면 빈 글자가
+ * 나와 아무것도 못 본다. 여기서 보려는 것은 덮개가 아니라 **바닥줄**이다.
+ * ModalCard 가 덮개에서 「닫는 길」을 받아 가므로 그 모양도 갖춘다.
+ */
+const OVERLAY = require.resolve(path.join(ROOT, 'components/common/ModalOverlay.tsx'))
+require.cache[OVERLAY] = {
+  id: OVERLAY, filename: OVERLAY, loaded: true, exports: {
+    __esModule: true,
+    default: ({ children }) => h('div', { 'data-overlay': '대역' }, children),
+    useRequestClose: () => null,
+  },
+}
+const ACT = load(path.join(ROOT, 'components/customer/modals/SalesActivityModal.tsx'))
+const drawAct = (canDelete) => renderToStaticMarkup(h(ACT.default, {
+  isOpen: true, activity: null, contacts: [], opportunities: [], isSaving: false, canDelete,
+  onClose: () => {}, onSave: () => {}, onDelete: () => {},
+}))
+const actOn = drawAct(true)
+ok('삭제가 그려진다', actOn.includes('>삭제</button>'))
+ok('취소·저장도 함께 그려진다', actOn.includes('>취소</button>') && actOn.includes('저장'))
+ok('지울 수 없으면 삭제만 빠진다', (() => { const off = drawAct(false); return !off.includes('>삭제</button>') && off.includes('>취소</button>') })())
+
 if (fails.length > 0) {
   console.error('\n실패:')
   for (const f of fails) console.error('  · ' + f)

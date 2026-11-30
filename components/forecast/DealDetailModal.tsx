@@ -524,7 +524,9 @@ export default function DealDetailModal({
             {lead
               ? (
                 <div data-source="lead" style={{ ...cardStyle, background: 'var(--color-bg-subtle)' }}>
-                  <h5 style={cardHead}>출처 · 리드</h5>
+                  {/* 「출처 ·」를 걷었다(2026-11-30) — 카드가 거기 있는 것만으로 출처다.
+                      제목이 짧을수록 그 아래 줄(리드 번호·접수일·대리점)이 먼저 읽힌다. */}
+                  <h5 style={cardHead}>리드</h5>
                   <div style={rowStyle}>
                     <button type="button" style={linkStyle} onClick={() => onOpenLead?.(lead.lead_id)}>
                       {lead.lead_no ?? `#${lead.lead_id}`} ›
@@ -571,9 +573,10 @@ export default function DealDetailModal({
               )
               : (
                 <div data-source="direct" style={{ ...cardStyle, background: 'var(--color-bg-subtle)', gap: 0 }}>
+                  {/* 직판은 한 줄이다 — 「직판 · {만든 사람}」. 그 사람이 곧 출처다. */}
                   <h5 style={cardHead}>
-                    출처 · 직판
-                    <span style={{ marginLeft: 6, fontWeight: 400, color: TEXT_LABEL }}>{createdBy || '—'}</span>
+                    직판
+                    <span style={{ marginLeft: 6, fontWeight: 400, color: TEXT }}>{'· ' + (ownerLabelOf((deal as { created_by?: number | null }).created_by) || '—')}</span>
                   </h5>
                 </div>
               )}

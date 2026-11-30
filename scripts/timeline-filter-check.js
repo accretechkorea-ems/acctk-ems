@@ -40,6 +40,9 @@ const eq = (name, got, want) => {
   else { fail++; console.error(`FAIL ${name}  got=${JSON.stringify(got)} want=${JSON.stringify(want)}`) }
 }
 
+/** 참이어야 하는 것 한 줄 — eq 와 같은 장부(fail)를 쓴다. */
+const ok = (name, cond) => eq(name, !!cond, true)
+
 // 2026-11-23: 「변경」 종류가 늘었다(화면에서 고친 자국). 기본 필터에서는 꺼져 있다.
 const KINDS = ['영업', '서비스', '견적', '의뢰', '포캐스트', '홀딩', '리드', '사건', '변경']
 const SITES = [11, 22, 33]
@@ -149,5 +152,20 @@ eq('진행 중이 없으면 빈 블록', C.companyForecast({ opportunities: [op(
 eq('예정 시기가 비면 빈 글자', C.whenLabel(null), '')
 eq('이상한 값도 빈 글자', C.whenLabel('2026-13-31'), '')
 
+console.log('\\n── 활동 이력 행의 ✎ ──')
+/**
+ * 2026-11-30 — ✎ 가 **호버 때만** 뜨고 날짜 위에 겹쳐 있었다. 아이콘 버튼 규칙은
+ * 30×30 상시 노출이고, 호버로 나타나면 그 순간 줄이 밀려 목록이 들썩인다.
+ * 이제 날짜·작성자 칸 옆에 **고정 폭 자리**를 미리 비워 둔다 — 호버 전후는 물론
+ * 줄끼리도 끝선이 어긋나지 않는다. 툴팁은 IconButton 이 스스로 감싼다(공용 Tooltip).
+ */
+// 위 110줄에서 이미 읽어 둔 그 파일이다 — 다시 읽지 않는다.
+ok('✎ 가 호버에 묶여 있지 않다', !/item[.]onEdit && hovered/.test(TL))
+ok('호버 상태 자체가 사라졌다', !/const [[]hovered, setHovered[]]/.test(TL))
+ok('고정 폭 자리를 둔다', /const ICON_SLOT = ICON_BUTTON_SIZE/.test(TL) && /width: ICON_SLOT, height: ICON_SLOT/.test(TL))
+ok('겹쳐 띄우던 절대 자리를 걷었다', !/position: 'absolute', top: 6, right: 4/.test(TL))
+ok('툴팁 글은 그대로다', TL.includes('label=' + String.fromCharCode(34) + '영업 기록 수정' + String.fromCharCode(34)))
+ok('✎ 의 눌림이 줄로 번지지 않는다', /onClick={e => e[.]stopPropagation[(][)]}/.test(TL))
+ok('행 호버 회색 띠는 그대로', /onMouseEnter={e => { if [(]clickable[)]/.test(TL))
 if (fail > 0) { console.error(`\n실패 ${fail}건`); process.exit(1) }
 console.log('\n모두 통과')

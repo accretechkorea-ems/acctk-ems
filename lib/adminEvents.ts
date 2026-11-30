@@ -24,6 +24,9 @@ export const ADMIN_ACTIONS = [
   'team_created',
   'team_deleted',
   'quote_revived',
+  // 영업 활동 한 줄 지우기 (2026-11-30). **남의 글을 지웠는지**가 이 줄의 핵심이라
+  //   detail 에 by_author 를 함께 적는다(app/api/activity-delete/route.ts).
+  'activity_deleted',
 ] as const
 export type AdminAction = (typeof ADMIN_ACTIONS)[number]
 

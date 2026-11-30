@@ -8,7 +8,7 @@
 // 맨 아래 "날짜 미상"으로 접어둔다. 견적은 quote_date 가 항상 있어 여기 해당하지 않는다.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EditIconButton } from '@/components/common/IconButton'
+import { EditIconButton, ICON_BUTTON_SIZE } from '@/components/common/IconButton'
 import TimelineFilterModal from '@/components/customer/TimelineFilterModal'
 import { SERVICE_TYPE_COLORS, TIMELINE_KIND_COLORS, getCategoryColor, salesStatusLabel } from '@/lib/categoryColors'
 import { numKR } from './constants'
@@ -137,6 +137,11 @@ const monthLabel = (d: string) => `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}�
 // 오른쪽 열(날짜·담당자) 최대 폭. '이름 직급' 3명(약 20자)까지 들어가고,
 // 그보다 많으면 말줄임 → 마우스를 올리면 전체가 보인다.
 const RIGHT_COL_MAX = 210
+/**
+ * ✎ 가 설 **고정 폭 자리**. 아이콘 버튼의 한 벌 크기와 같다
+ * (components/common/IconButton.tsx 의 ICON_BUTTON_SIZE) — 그 값을 그대로 읽어 둘이 어긋나지 않게 한다.
+ */
+const ICON_SLOT = ICON_BUTTON_SIZE
 
 // 글자색 — 라벨·값·흐림 셋만 쓴다(디자인 토큰). 전에는 한 줄 안에서 #6b7280 과
 // #9ca3af 가 섞여 종류·내용·날짜가 모두 비슷하게 옅었다(2026-11-20).
@@ -203,7 +208,6 @@ const FOCUS_MS = 1500
 
 function TimelineRow({ item, first, focused, siteName }: { item: Item; first: boolean; focused?: boolean; siteName?: string }) {
   const [expanded, setExpanded] = useState(false)
-  const [hovered, setHovered] = useState(false)
   const body = item.body.trim()
   const clampable = body.includes('\n') || body.length > 40
   const clickable = !!item.onClick
@@ -219,9 +223,9 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
         background: focused ? FOCUS_BG : undefined,
         cursor: clickable ? 'pointer' : 'default', transition: 'background 0.15s ease',
       }}
-      onMouseEnter={e => { setHovered(true); if (clickable) e.currentTarget.style.background = '#fafafa' }}
+      onMouseEnter={e => { if (clickable) e.currentTarget.style.background = '#fafafa' }}
       // 빈 값으로 되돌린다 — 'transparent' 로 박아 두면 강조 배경까지 지워진다.
-      onMouseLeave={e => { setHovered(false); if (clickable) e.currentTarget.style.background = '' }}
+      onMouseLeave={e => { if (clickable) e.currentTarget.style.background = '' }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
 
@@ -300,9 +304,18 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
           </div>
         </div>
 
-        {/* 오른쪽 — 날짜 / 담당자. 둘 다 오른쪽 정렬이라 항목마다 끝선이 맞는다.
-            수정 아이콘은 자리를 따로 잡지 않고 호버 때 이 위에 겹쳐 뜬다. */}
-        <div style={{ flexShrink: 0, maxWidth: RIGHT_COL_MAX, textAlign: 'right' }}>
+        {/* 오른쪽 — 날짜 / 담당자 ····· ✎.
+
+            ⚠ **✎ 는 늘 서 있다**(2026-11-30). 전에는 호버 때만 떠서 날짜 위에 겹쳤는데,
+              ① 아이콘 버튼 규칙은 30×30 상시 노출이고(components/common/IconButton.tsx),
+              ② 겹쳐 뜨면 읽던 날짜가 가려지고,
+              ③ 호버로 나타나는 순간 줄이 한 줄 밀려 목록 전체가 들썩였다.
+              이제 **고정 폭 자리**(ICON_SLOT)를 날짜·작성자 칸 옆에 미리 비워 둔다 —
+              줄마다 같은 폭이라 호버 전후는 물론 **줄끼리도** 끝선이 어긋나지 않는다.
+              툴팁은 IconButton 이 스스로 감싼다(공용 Tooltip — 회사 ✎ 와 같은 방식).
+            행 전체 호버 회색 띠는 **그대로**다(위 onMouseEnter). */}
+        <div style={{ flexShrink: 0, display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+        <div style={{ maxWidth: RIGHT_COL_MAX, textAlign: 'right', minWidth: 0 }}>
           <div style={{ fontSize: 12, color: TEXT_LABEL, whiteSpace: 'nowrap' }}>{item.date ?? '-'}</div>
           {/* 여러 명이면 쉼표로 이어 붙고, 넘치면 말줄임 — 전체 이름은 title 로 확인한다.
               날짜와 같은 층위의 메타데이터라 색도 같게 둔다(위계는 위아래 순서로 이미 잡힌다) */}
@@ -316,13 +329,18 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
             {item.owner || '\u00a0'}
           </div>
         </div>
+        {/* ✎ 자리 — 고칠 수 없는 줄에서도 **폭을 그대로 차지한다**(줄끼리 끝선을 맞춘다).
+            줄 전체가 눌리는 자리라(onClick) 여기서 전파를 끊는다 — ✎ 를 눌렀는데
+            줄의 일까지 함께 일어나면 안 된다. */}
+        <div
+          onClick={e => e.stopPropagation()}
+          style={{ width: ICON_SLOT, height: ICON_SLOT, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          {item.onEdit && <EditIconButton label="영업 기록 수정" onClick={() => item.onEdit!()} />}
+        </div>
+        </div>
       </div>
 
-      {/* 수정 — 영업 활동에만. 호버 때 오른쪽 위에 또렷하게 떠서 날짜를 가려도 된다 */}
-      {item.onEdit && hovered && (
-        <EditIconButton size={24} label="영업 기록 수정" onClick={() => item.onEdit!()}
-          style={{ position: 'absolute', top: 6, right: 4, zIndex: 1 }} />
-      )}
     </div>
   )
 }

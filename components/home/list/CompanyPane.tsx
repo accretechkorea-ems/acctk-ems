@@ -17,6 +17,8 @@ import CompanyEditModal, { type CompanyEditForm } from '@/components/home/list/C
 import CustomerEditModal from '@/components/customer/modals/CustomerEditModal'
 import { AddIconButton, EditIconButton } from '@/components/common/IconButton'
 import SalesActivityModal from '@/components/customer/modals/SalesActivityModal'
+import { canViewMenu } from '@/lib/permissions'
+import { useConfirm } from '@/components/common/ConfirmDialog'
 import RecordAddModal, { type HoldingDraft } from '@/components/customer/modals/RecordAddModal'
 import QuoteHistoryModal from '@/components/customer/modals/QuoteHistoryModal'
 import SiteMergeModal, { type MergeReport } from '@/components/home/list/SiteMergeModal'
@@ -208,6 +210,7 @@ export default function CompanyPane({
   const timeline = useCompanyTimeline(siteIds)
   // 견적 PDF — 상세 화면과 같은 훅(서명 URL + 조회 기록).
   const { openQuotePdf } = useQuotePdf({ customer: null, engineerId: me.engineer_id })
+  const confirmDialog = useConfirm()
   /** 타임라인의 사업장 칩·열이 쓰는 이름표. */
   const siteOptions = useMemo(
     // 이름이 비어 있는 사업장도 칩·사업장 열에 **이름이 있어야** 고를 수 있다.
@@ -375,6 +378,46 @@ export default function CompanyPane({
     setChecked(new Set())
     onToast(`사업장 ${fromIds.length}곳을 합쳤습니다 (기록 ${report?.total ?? 0}건 이동)`)
     onSaved()
+    timeline.reload()
+  }
+
+  /**
+   * 영업 기록 **지우기** (2026-11-30).
+   *
+   * 누가 — **내가 쓴 기록**이거나 **관리 권한**. 화면은 단추를 낼지만 가리고,
+   * 막는 것은 서버다(app/api/activity-delete/route.ts 가 같은 판정을 다시 한다).
+   * 되돌릴 수 없으니 **한 번 묻는다** — 기본 포커스는 「아니오」다.
+   * 연결된 포캐스트·할 일은 건드리지 않는다(라우트 머리말).
+   */
+  const canDeleteActivity = (a: SalesActivity | null): boolean => {
+    if (!a) return false
+    const mine = a.engineer_id != null && a.engineer_id === me.engineer_id
+    return mine || canViewMenu({ permission_level: me.permission_level }, 'admin')
+  }
+
+  const deleteActivity = async (a: SalesActivity) => {
+    const ok = await confirmDialog({
+      title: '영업 기록 삭제',
+      message: '이 활동 기록을 삭제합니다. 되돌릴 수 없습니다.',
+      confirmText: '예',
+      cancelText: '아니오',
+      variant: 'danger',
+      focus: 'cancel',
+    })
+    if (!ok) return
+    setSavingActivity(true)
+    const res = await fetch('/api/activity-delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activityId: a.activity_id }),
+    })
+    setSavingActivity(false)
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}))
+      onError(json?.error ?? '영업 기록을 지우지 못했습니다')
+      return
+    }
+    setActivityOpen(false)
+    setEditingActivity(null)
     timeline.reload()
   }
 
@@ -844,13 +887,13 @@ export default function CompanyPane({
           contacts={timeline.contacts.filter(c => c.customer_id === (activitySiteId ?? recentSiteId))}
           opportunities={timeline.opportunities.filter(o => o.customer_id === (activitySiteId ?? recentSiteId))}
           isSaving={savingActivity}
-          canDelete={false}
+          canDelete={canDeleteActivity(editingActivity)}
           sites={siteOptions}
           siteId={activitySiteId ?? recentSiteId}
           onSiteChange={id => setActivitySiteId(id)}
           onClose={() => { setActivityOpen(false); setEditingActivity(null) }}
           onSave={form => void saveActivity(form)}
-          onDelete={() => {}}
+          onDelete={() => { if (editingActivity) void deleteActivity(editingActivity) }}
         />
       )}
 

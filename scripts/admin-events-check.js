@@ -62,9 +62,11 @@ ok('42P01·PGRST205 면 서버 로그로 떨어진다',
 ok('던지지 않는다(본 일을 막지 않는다)', /본 일은 그대로다/.test(read('lib/adminEvents.ts')))
 
 console.log('\n── ③ 적는 자리 여섯 ──')
-eq('적는 일 일곱 가지', [...A.ADMIN_ACTIONS], [
+// 2026-11-30 — 여덟 가지. 영업 활동 한 줄 지우기가 늘었다(app/api/activity-delete/route.ts).
+//   그 줄의 핵심은 **남의 글을 지웠는가**라 detail 에 by_author 를 함께 적는다.
+eq('적는 일 여덟 가지', [...A.ADMIN_ACTIONS], [
   'password_reset', 'engineer_updated', 'division_switched',
-  'customer_restored', 'team_created', 'team_deleted', 'quote_revived',
+  'customer_restored', 'team_created', 'team_deleted', 'quote_revived', 'activity_deleted',
 ])
 for (const [what, file, action] of [
   ['비밀번호 초기화', 'app/api/admin/reset-password/route.ts', 'password_reset'],

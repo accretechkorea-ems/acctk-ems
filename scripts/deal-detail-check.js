@@ -303,11 +303,15 @@ ok('채워져 있으면 뜨지 않는다', html.includes('입력 필요'), false
 ok('눌러서 바로 고친다(읽기 모습도 단추다)', /role={canEdit \? 'button' : undefined}/.test(MODAL))
 
 console.log('── V2 · 좌 칸 카드 넷 ──')
-ok('출처 · 리드', html.includes('출처 · 리드') && html.includes('LD-26-027'))
+// 2026-11-30 — 「출처 ·」를 걷었다. 카드가 거기 있는 것만으로 출처다.
+ok('카드 제목은 「리드」', html.includes('>리드</h5>') && !html.includes('출처 · 리드'))
+ok('리드 번호가 선다', html.includes('LD-26-027'))
 ok('접수일·대리점', html.includes('접수 2026-09-02') && html.includes('젠트'))
 ok('대리점 담당·번호', html.includes('이상훈') && html.includes('010-2211-3344'))
 ok('요청 내용은 두 줄로 줄인다', /-webkit-line-clamp:s*2/.test(html) && html.includes('전체 보기'))
-ok('직판이면 한 줄', draw({ lead: null }).includes('출처 · 직판'))
+// 직판은 한 줄 — 「직판 · {만든 사람 이름 직급}」.
+const DIRECT = draw({ lead: null })
+ok('직판은 한 줄', DIRECT.includes('직판') && !DIRECT.includes('출처 · 직판'))
 ok('고객 담당자 둘', html.includes('박기훈') && html.includes('최유진') && html.includes('품질관리팀'))
 ok('담당자 추가 ＋', html.includes('담당자를 추가합니다'))
 ok('연결 견적 · 견적 쓰기 ›', html.includes('견적 쓰기 ›'))

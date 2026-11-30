@@ -12,6 +12,7 @@ import type { Contact, SalesActivity, SalesActivityForm, SalesOpportunity } from
 import { todayKST } from '@/lib/date'
 import { selectableActivityTypes, useActivityTypes } from '@/lib/activityTypes'
 import { R } from '@/lib/radius'
+import { BORDER, DANGER } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 
 /**
@@ -120,16 +121,20 @@ export default function SalesActivityModal({ isOpen, activity, contacts, opportu
             {activity ? '영업 활동 수정' : '영업 활동 기록'}
           </div>
         </>}
-        footer={<>
-          {canDelete
-            ? (
-              <button
-                onClick={onDelete}
-                disabled={isSaving}
-                style={{ padding: '9px 14px', background: '#fff', color: '#dc2626', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
-              >삭제</button>
-            )
-            : <span />}
+        /**
+         * 바닥줄은 **슬롯 둘**이다(2026-11-30) — 되돌릴 수 없는 일은 왼쪽 끝,
+         * 취소·저장은 오른쪽 끝(components/common/ModalCard.tsx 의 ModalFooterSlots).
+         * 전에는 조각 하나에 `<span />` 으로 자리만 비워 두었다.
+         */
+        footer={{
+          left: canDelete ? (
+            <button
+              onClick={onDelete}
+              disabled={isSaving}
+              style={{ padding: '9px 14px', background: '#fff', color: DANGER, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}
+            >삭제</button>
+          ) : undefined,
+          right: (
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
@@ -145,7 +150,8 @@ export default function SalesActivityModal({ isOpen, activity, contacts, opportu
               {isSaving ? '저장 중...' : '저장'}
             </button>
           </div>
-        </>}
+          ),
+        }}
       >
 
         <div style={{ display: 'grid', gap: 14 }}>
