@@ -39,6 +39,12 @@ export function useCustomerDetail(customerId: number) {
   const [family, setFamily] = useState<{ name: string; siteCount: number; quotes: Quote[] } | null>(null)
   // 반대로 이 업체가 부모면 사업장 목록을 담는다(부모 상세는 이 목록만 보여준다).
   const [childSites, setChildSites] = useState<{ customer_id: number; company_name: string | null }[]>([])
+  /**
+   * **같은 회사의 사업장 전부** — 자기 자신을 포함한다 (2026-11-30, 단건 1).
+   * 장비 수정 창의 「사업장」 드롭다운이 이 목록으로 선다. 회사에 묶이지 않은 단독
+   * 사업장과 회사 줄에서는 **빈 목록**이다 — 옮길 곳이 없다.
+   */
+  const [siblingSites, setSiblingSites] = useState<{ customer_id: number; company_name: string | null; site_name: string | null }[]>([])
   const [engineers, setEngineers] = useState<Engineer[]>([])
   const [loading, setLoading] = useState(true)
   const [currentUserEngineerId, setCurrentUserEngineerId] = useState<number | null>(null)
@@ -57,16 +63,25 @@ export function useCustomerDetail(customerId: number) {
         .eq('parent_customer_id', row.customer_id).is('deleted_at', null).order('company_name')
       setChildSites(data ?? [])
       setFamily(null)
+      setSiblingSites([])   // 회사 줄에는 장비가 붙지 않는다
       return
     }
     setChildSites([])
     const parentId = row.parent_customer_id ?? null
-    if (parentId == null) { setFamily(null); return }
+    if (parentId == null) { setFamily(null); setSiblingSites([]); return }
 
     const [{ data: parentRow }, { data: sibs }] = await Promise.all([
       supabase.from('customers').select('company_name').eq('customer_id', parentId).maybeSingle(),
-      supabase.from('customers').select('customer_id').eq('parent_customer_id', parentId).is('deleted_at', null),
+      // 이름도 함께 읽는다 — 장비 수정 창의 **사업장 드롭다운**이 이 목록을 쓴다
+      // (2026-11-30, 단건 1). 요청이 늘지 않는다: 이미 형제를 세고 있던 조회다.
+      supabase.from('customers').select('customer_id, company_name, site_name')
+        .eq('parent_customer_id', parentId).is('deleted_at', null).order('site_name'),
     ])
+    setSiblingSites((sibs ?? []).map(s => ({
+      customer_id: Number(s.customer_id),
+      company_name: s.company_name ?? null,
+      site_name: s.site_name ?? null,
+    })))
     const ids = (sibs ?? []).map(s => s.customer_id)
     let famQuotes: Quote[] = []
     if (ids.length > 0) {
@@ -205,7 +220,7 @@ export function useCustomerDetail(customerId: number) {
     loading, currentUserEngineerId, currentUserRole,
     holdings, activeHoldingByDevice, holdingByService,
     historyByDevice, totalRevenueAmt,
-    family, childSites,
+    family, childSites, siblingSites,
     fetchDetail,
   }
 }

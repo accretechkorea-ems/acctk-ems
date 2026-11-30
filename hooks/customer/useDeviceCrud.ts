@@ -204,7 +204,10 @@ export function useDeviceCrud({ customerId, fetchDetail }: Args) {
     }
   }
 
-  const handleUpdateDevice = async (form: DeviceForm, packingFile: File | null) => {
+  /**
+   * @param moveTo 다른 사업장으로 옮길 때 그 번호. 그대로면 null (2026-11-30, 단건 1).
+   */
+  const handleUpdateDevice = async (form: DeviceForm, packingFile: File | null, moveTo: number | null = null) => {
     if (!selectedDevice) return
     setIsSavingDeviceEdit(true)
     try {
@@ -229,7 +232,21 @@ export function useDeviceCrud({ customerId, fetchDetail }: Args) {
         }
       }
 
-      toast.success('장비 정보가 수정되었습니다')
+      /**
+       * 사업장을 바꿨으면 **칸을 저장한 뒤** 옮긴다. 순서가 중요하다 — 먼저 옮기면
+       * 뒤이은 device-edit 이 이미 남의 사업장이 된 줄을 고치게 되고, 실패했을 때
+       * 「어디까지 됐나」가 흐려진다. 옮기기는 라우트가 걸린 기록까지 함께 끌고 간다.
+       */
+      let movedNote = ''
+      if (moveTo != null && moveTo !== customerId) {
+        const m = await customerChange({ action: 'device-move', id: selectedDevice.device_id, toCustomerId: moveTo })
+        if (!m.ok) throw new Error(m.error)
+        const moved = (m.data?.moved ?? {}) as Record<string, number>
+        const n = Object.values(moved).reduce((a, b) => a + (Number(b) || 0), 0)
+        movedNote = n > 0 ? ` — 걸린 기록 ${n}건도 함께 옮겼습니다` : ''
+      }
+
+      toast.success(movedNote ? `장비를 옮겼습니다${movedNote}` : '장비 정보가 수정되었습니다')
       setSelectedDevice(null)
       await fetchDetail()
     } catch (error) {

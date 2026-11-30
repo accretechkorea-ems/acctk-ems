@@ -76,7 +76,7 @@ export default function CustomerDetailBody({
   const detail = useCustomerDetail(customerId)
   const {
     customer, devices, contacts, history, engineers,
-    family, childSites,
+    family, childSites, siblingSites,
     holdings, activeHoldingByDevice, holdingByService,
     loading, currentUserEngineerId, currentUserRole,
     historyByDevice, fetchDetail,
@@ -466,6 +466,9 @@ export default function CustomerDetailBody({
           onRestore={device.handleRestoreDevice}
           onOpenPacking={() => device.selectedDevice && device.handleOpenPacking(device.selectedDevice)}
           onImageChanged={fetchDetail}
+          /* 같은 회사 사업장으로 옮길 수 있다(2026-11-30, 단건 1). 단독 사업장이면 빈 목록이라 줄이 서지 않는다. */
+          sites={siblingSites}
+          currentSiteId={customerId}
         />
         <ServiceAddModal
           snippetCtx={snippetCtx(service.selectedDeviceId)}

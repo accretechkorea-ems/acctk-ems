@@ -358,6 +358,105 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, events: 0, changed: changes.length })
   }
 
+  /**
+   * ── 장비를 **다른 사업장으로** 옮긴다 (2026-11-30, 단건 1) ─────────────
+   *
+   * 같은 회사 안에서만 옮긴다. 장비 혼자 가면 **그 장비로 걸린 기록이 남는 사업장에
+   * 남아** 서로 다른 곳을 가리킨다 — 함께 옮긴다.
+   *
+   * 함께 옮기는 표는 「장비 id 로 걸리고 사업장 칸을 가진 것」 전부다
+   * (docs/lk-devices-20261127.md ⑤ 의 전수 표):
+   *
+   *   devices          본인                    → 옮긴다
+   *   service_history  device_id · customer_id → 옮긴다 (그 장비의 서비스 기록이다)
+   *   inquiries        device_id · customer_id → 옮긴다 (그 장비의 의뢰서다)
+   *   showroom_usage   device_id · customer_id → 옮긴다 (쇼룸 장비에만 붙는다)
+   *   showroom_devices device_id · **사업장 칸 없음** → 옮길 것이 없다
+   *   repairs          **device_id 없음**            → 장비로 걸리지 않는다
+   *   quote_items      둘 다 없음                    → 견적이 옮겨 가면 따라간다
+   *
+   * 누가 — **로그인한 직원 전원**(이 라우트의 규칙 그대로). 지우는 일이 아니다.
+   */
+  if (action === 'device-move') {
+    const id = Number(body.id)
+    const to = Number(body.toCustomerId)
+    if (!Number.isInteger(id) || id <= 0) return bad('장비를 찾지 못했습니다')
+    if (!Number.isInteger(to) || to <= 0) return bad('옮길 사업장을 고르세요')
+
+    const { data: before, error: readErr } = await sb
+      .from('devices').select('device_id, customer_id, device_name, device_name2')
+      .eq('device_id', id).maybeSingle()
+    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (!before) return bad('장비를 찾지 못했습니다')
+
+    const from = Number(before.customer_id)
+    if (from === to) return NextResponse.json({ ok: true, events: 0, moved: {} })
+
+    // 두 줄을 **DB 에서** 읽어 같은 회사인지 본다 — 화면이 보낸 값을 믿지 않는다.
+    const { data: rows, error: sitesErr } = await sb.from('customers')
+      .select('customer_id, company_name, site_name, parent_customer_id, is_parent, deleted_at')
+      .in('customer_id', [from, to])
+    if (sitesErr) return NextResponse.json({ error: sitesErr.message }, { status: 500 })
+    const src = (rows ?? []).find(r => Number(r.customer_id) === from)
+    const dst = (rows ?? []).find(r => Number(r.customer_id) === to)
+    if (!dst || dst.deleted_at) return bad('옮길 사업장을 찾지 못했습니다')
+    if (dst.is_parent) return bad('회사 줄에는 장비를 둘 수 없습니다 — 사업장을 고르세요')
+    // 회사에 묶이지 않은 단독 사업장은 옮길 곳이 없다(형제가 없다).
+    if (src?.parent_customer_id == null) return bad('회사에 묶이지 않은 사업장입니다 — 옮길 곳이 없습니다')
+    if (Number(dst.parent_customer_id) !== Number(src.parent_customer_id)) {
+      return bad('같은 회사의 사업장으로만 옮길 수 있습니다')
+    }
+
+    const { error: moveErr } = await sb.from('devices').update({ customer_id: to }).eq('device_id', id)
+    if (moveErr) return NextResponse.json({ error: moveErr.message }, { status: 500 })
+
+    /**
+     * 걸린 기록도 따라간다. 표가 아직 없는 DB 가 있을 수 있어(42P01/PGRST205)
+     * **그 표만 건너뛴다** — 장비 이동 자체를 되돌리지는 않는다(이 저장소의 폴백 태도).
+     * `eq('customer_id', from)` 을 함께 거는 까닭: 이미 다른 사업장을 가리키도록
+     * 손본 줄이 있다면 그것까지 끌고 가지 않는다.
+     */
+    const moved: Record<string, number> = {}
+    for (const table of ['service_history', 'inquiries', 'showroom_usage'] as const) {
+      const { count, error } = await sb.from(table)
+        .update({ customer_id: to }, { count: 'exact' })
+        .eq('device_id', id).eq('customer_id', from)
+      if (error) {
+        if (error.code === '42P01' || error.code === 'PGRST205' || error.code === '42703') {
+          console.warn(`[${TAG}] device-move — ${table} 는 건너뛴다`, error.code)
+          continue
+        }
+        return NextResponse.json({ error: error.message }, { status: 500 })
+      }
+      moved[table] = count ?? 0
+    }
+
+    const siteOf = (r: typeof dst | undefined) =>
+      (r?.site_name ?? '').trim() || (r?.company_name ?? '').trim() || `#${r?.customer_id ?? '?'}`
+    const name = [before.device_name, before.device_name2].filter(Boolean).join(' ') || null
+    const note = `장비 이동 ${siteOf(src)} → ${siteOf(dst)}`
+    const payload = {
+      mode: 'moved',
+      device_id: id,
+      device: name,
+      from_customer_id: from,
+      to_customer_id: to,
+      note,
+      moved,
+    }
+    /**
+     * 줄을 **양쪽에** 남긴다. 한쪽에만 적으면 반대쪽에서는 장비가 까닭 없이 사라지거나
+     * 나타난다 — 「어디로 갔나」를 떠난 사업장에서 묻는 일이 더 잦다.
+     * 종류·라벨은 그대로다(device_edited · mode moved → 「장비 이동」).
+     */
+    const { written } = await writeCustomerEvents(sb, [
+      event(from, 'device_edited', payload),
+      event(to, 'device_edited', payload),
+    ])
+    console.log(`[${TAG}] device-move`, { id, from, to, moved, by: caller.email })
+    return NextResponse.json({ ok: true, events: written, moved })
+  }
+
   // ── 장비 폐기·폐기 취소 ───────────────────────────────────────────────
   //
   // 2026-11-25 에 **화면에서 라우트로** 옮겼다. 전에는 브라우저가 devices 를 직접

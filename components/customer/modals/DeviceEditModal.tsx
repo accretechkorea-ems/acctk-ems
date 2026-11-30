@@ -21,7 +21,15 @@ type Props = {
   device: Device | null
   isSaving: boolean
   onClose: () => void
-  onSave: (form: DeviceForm, packingFile: File | null) => void
+  /** `moveTo` 는 **사업장을 바꿨을 때만** 번호가 들어온다(그대로면 null). */
+  onSave: (form: DeviceForm, packingFile: File | null, moveTo: number | null) => void
+  /**
+   * 고를 수 있는 사업장 — **같은 회사의 것 전부**(자기 자신 포함).
+   * 비었거나 한 곳뿐이면 드롭다운이 서지 않는다 — 옮길 곳이 없다는 뜻이다.
+   */
+  sites?: readonly { customer_id: number; company_name: string | null; site_name: string | null }[]
+  /** 지금 이 장비가 붙어 있는 사업장. 드롭다운의 시작값이다. */
+  currentSiteId?: number
   /** 지우기 — 권한이 없으면 넘어오지 않는다(버튼도 내지 않는다). */
   onDelete?: () => void
   /** 폐기 처리 — 확인창부터 저장까지 훅이 한다(useDeviceCrud). */
@@ -40,6 +48,10 @@ const fieldStyle: CSSProperties = {
 }
 const dateStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 
+/** 드롭다운에 적을 사업장 이름 — 사업장명이 없으면 회사·사업장 이름으로 떨어진다. */
+const siteLabel = (s: { customer_id: number; company_name: string | null; site_name: string | null }): string =>
+  (s.site_name ?? '').trim() || (s.company_name ?? '').trim() || `#${s.customer_id}`
+
 /** 열었을 때의 값 — 폼의 시작값이자 **변경 여부의 기준**이다(한 곳에서 만든다). */
 const formOf = (d: Device): DeviceForm => ({
   device_name: d.device_name ?? '',
@@ -51,9 +63,16 @@ const formOf = (d: Device): DeviceForm => ({
   category: d.category ?? '20',
 })
 
-export default function DeviceEditModal({ device, isSaving, onClose, onSave, onDelete, onDispose, onRestore, onOpenPacking, onImageChanged }: Props) {
+export default function DeviceEditModal({ device, isSaving, onClose, onSave, onDelete, onDispose, onRestore, onOpenPacking, onImageChanged, sites, currentSiteId }: Props) {
   const [form, setForm] = useState<DeviceForm>({ device_name: '', device_name2: '', option: '', serial_number: '', program: 'ACCTee', install_date: '', category: '20' })
   const [packingFile, setPackingFile] = useState<File | null>(null)
+  /**
+   * 옮길 사업장 (2026-11-30, 단건 1).
+   *
+   * `form` 에 넣지 않는다 — DeviceForm 은 **등록 창과 함께 쓰는 모양**이고, 등록은
+   * 지금 보고 있는 사업장에 그대로 만든다. 바꿨는지 여부는 아래 `dirty` 가 함께 본다.
+   */
+  const [moveTo, setMoveTo] = useState<number | null>(null)
   const { errors, setErrors, clearError, validate } = useFieldErrors<'device_name'>()
 
   // 장비 사진 — 저장 버튼과 무관하게 즉시 반영된다.
@@ -74,6 +93,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
       setForm(formOf(device))
       setPackingFile(null)
       setImageUrl(device.image_url)
+      setMoveTo(null)
       setConfirmRemove(false)
       setErrors({})
     }
@@ -82,7 +102,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
   useEffect(() => () => { if (removeTimer.current) clearTimeout(removeTimer.current) }, [])
 
   /** 열었을 때와 달라졌는가 — 그대로면 확인 없이 닫힌다(ModalOverlay). */
-  const dirty = (device ? JSON.stringify(form) !== JSON.stringify(formOf(device)) : false) || packingFile !== null
+  const dirty = (device ? JSON.stringify(form) !== JSON.stringify(formOf(device)) : false) || packingFile !== null || moveTo !== null
 
   // 개별 사진 → 기본 이미지 → 없음 순으로 보여준다.
   //
@@ -92,6 +112,9 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
   const defaultImg = device ? getDefaultImageUrl(device, supabaseUrl) : null
   const lookup = useDeviceImageUrls([imageUrl, defaultImg])
   const shownImage = lookup(imageUrl) ?? lookup(defaultImg)
+
+  // 고를 수 있는 사업장 — 지워진 줄은 훅이 이미 뺐다. 자기 자신이 없으면 끼워 둔다.
+  const pickableSites = sites ?? []
 
   if (!device) return null
 
@@ -132,7 +155,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
   const handleSave = () => {
     const ok = validate({ device_name: form.device_name.trim() ? null : '장비 라인업을 입력해주세요' })
     if (!ok) return
-    onSave(form, packingFile)
+    onSave(form, packingFile, moveTo)
   }
 
   return (
@@ -242,6 +265,39 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
               </select>
             </div>
           </div>
+
+          {/**
+            * 사업장 — **같은 회사 안에서** 장비를 옮긴다 (2026-11-30, 단건 1).
+            *
+            * 고를 곳이 둘 이상일 때만 선다. 단독 사업장이나 회사 줄에서는 목록이 비어
+            * 있어 이 줄이 아예 없다 — 누를 수 없는 칸을 두는 것보다 낫다.
+            *
+            * 바꾸면 장비만 가는 것이 아니라 **그 장비로 걸린 기록**(서비스·의뢰서·쇼룸
+            * 사용)도 함께 간다. 라우트가 한다(/api/customer-change 의 device-move) —
+            * 거기 머리말에 함께 옮기는 표의 전수가 있다.
+            */}
+          {pickableSites.length > 1 && (
+            <div>
+              <label style={labelStyle}>사업장</label>
+              <select
+                value={moveTo ?? currentSiteId ?? ''}
+                onChange={e => {
+                  const next = Number(e.target.value)
+                  setMoveTo(next === currentSiteId ? null : next)
+                }}
+                style={fieldStyle}
+              >
+                {pickableSites.map(s => (
+                  <option key={s.customer_id} value={s.customer_id}>{siteLabel(s)}</option>
+                ))}
+              </select>
+              {moveTo !== null && (
+                <div style={{ marginTop: 6, fontSize: 12, color: '#4b5563' }}>
+                  저장하면 이 장비와 그 장비로 걸린 기록(서비스·의뢰서·쇼룸 사용)이 함께 옮겨집니다.
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <label style={labelStyle}>
