@@ -1,12 +1,17 @@
 'use client'
 
 /**
- * 읽은 묶음을 **검토 화면까지 들고 가는 자리** (2026-11-25).
+ * 올린 묶음을 **검토 화면까지 들고 가는 자리** (2026-11-25 · V2 2026-11-30).
  *
  * 쪽 이미지는 서버로 보내지 않는다(OCR 호출 때 한 번 보내고 끝이다). 그래서 검토
  * 화면이 쓸 이미지는 **브라우저 메모리**에만 둔다 — 이 모듈 변수다. 화면을 옮겨도
  * (같은 탭 안에서는) 살아 있고, 새로고침하면 사라진다. 그때는 이미지 없이 글자만
- * 보며 검토한다(「본인 PDF N쪽을 보며 검토해 주세요」).
+ * 보며 검토한다.
+ *
+ * ── V2 에서 달라진 것 ─────────────────────────────────────────────────────
+ *   전에는 **다 읽은 뒤에** 이 자리에 담아 검토 화면으로 넘겼다. 이제는 고르자마자
+ *   **쪼갠 쪽 전부**를 담고 바로 넘긴다 — 읽는 일은 검토 화면이 한다. 그래서 1쪽이
+ *   읽히는 순간부터 사람이 검토를 시작할 수 있다(40쪽을 다 기다리지 않는다).
  *
  * ⚠ 여기에 담은 Blob 은 **어디에도 올라가지 않는다.** object URL 로만 쓰고 창을
  *   닫을 때 거둔다(revoke).
@@ -20,6 +25,8 @@ export type ImportPage = {
   page: number
   /** 쪽 이미지 — PDF 한 장 또는 사진. **메모리에만** 둔다. */
   blob: Blob | null
+  /** 읽었나. 거짓이면 검토 화면이 이 쪽을 읽는다. */
+  read: boolean
   /** 읽은 결과의 판정. */
   reason: BulkReason | null
   /** 담긴 줄(있으면). */
@@ -33,10 +40,10 @@ export type ImportSession = {
   fileName: string
   /** 전체 쪽 수. */
   total: number
-  /** 이번 묶음에서 읽은 쪽들(앞에서부터). */
+  /** 담을 사업부 — 읽기가 그대로 쓴다. */
+  division: string
+  /** 이 묶음의 쪽 전부. 읽힌 것과 아직 읽지 않은 것이 함께 있다. */
   pages: ImportPage[]
-  /** 아직 읽지 않은 쪽의 파일 — 「다음 20쪽 읽기」가 쓴다. */
-  rest: { page: number; file: File }[]
   usage: { input: number; output: number }
 }
 
@@ -50,44 +57,22 @@ export function getSession(): ImportSession | null {
   return session
 }
 
+/** 읽은 결과를 그 쪽에 적어 둔다 — 화면을 떠났다 돌아와도 남아 있게. */
+export function markPageRead(page: number, patch: Partial<ImportPage>): void {
+  if (!session) return
+  session = {
+    ...session,
+    pages: session.pages.map(p => (p.page === page ? { ...p, ...patch, read: true } : p)),
+  }
+}
+
+/** 읽기에 쓴 토큰을 더한다 — 하단의 「읽기 비용」이 본다. */
+export function addUsage(input: number, output: number): void {
+  if (!session) return
+  session = { ...session, usage: { input: session.usage.input + input, output: session.usage.output + output } }
+}
+
 /** 창을 닫을 때 — object URL 을 거두고 메모리를 비운다. */
 export function clearSession(): void {
   session = null
-}
-
-/** 그 쪽의 보기 주소. 없으면 null(이미지 없이 검토한다). */
-export function pageUrl(page: ImportPage | undefined | null): string | null {
-  if (!page?.blob) return null
-  return URL.createObjectURL(page.blob)
-}
-
-/**
- * **이어 읽기**에 넘길 값 — 검토 화면의 「다음 20쪽 읽기 →」가 쓴다 (2026-11-25).
- *
- * 남은 쪽(rest)은 이미 쪼개 둔 것이라 다시 쪼개지 않는다. 묶음 id 도 그대로 써서
- * 앞서 담은 줄과 **한 묶음**으로 남는다(되돌리기 한 번에 전부 지워진다).
- * 새로고침해서 메모리가 비었으면 null 이다 — 그때는 화면이 「목록에서 다시 올려 주세요」를
- * 띄운다(파일은 서버에 올리지 않으므로 되살릴 길이 없다).
- */
-export type ResumeInput = {
-  batchId: string
-  pieces: { file: File; label: string }[]
-  /** 그 쪽들이 전체에서 **몇 쪽부터**인가(21쪽이면 20). */
-  pageFrom: number
-  total: number
-  fileName: string
-  usage: { input: number; output: number }
-}
-
-export function resumeFromSession(): ResumeInput | null {
-  const s = session
-  if (!s || s.rest.length === 0) return null
-  return {
-    batchId: s.batchId,
-    pieces: s.rest.map(r => ({ file: r.file, label: r.file.name })),
-    pageFrom: s.rest[0].page,
-    total: s.total,
-    fileName: s.fileName,
-    usage: { ...s.usage },
-  }
 }

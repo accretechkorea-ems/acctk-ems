@@ -121,14 +121,22 @@ const walk = (d) => {
     if (!/\.(ts|tsx)$/.test(e.name)) continue
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8')
     const code = src.split(/\r?\n/).filter(l => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n')
+    // 2026-11-30 — lib 에도 **브라우저 전용** 파일이 있다(lib/cardBulkRead.ts). 첫 줄의
+    //   'use client' 가 그 약속이다 — 그 파일은 서버 묶음에 들어가지 않는다.
+    if (/^\s*'use client'/.test(src)) continue
     if (/['"]pdf-lib['"]/.test(code)) serverHits.push(rel)
   }
 }
 for (const d of SERVER_DIRS) walk(d)
 eq('서버 코드에서 쓰는 자리', serverHits, [])
 const MODAL = 'components/cards/BulkImportModal.tsx'
-const M = read(MODAL)
-ok('화면은 누를 때 불러온다', /await import\('pdf-lib'\)/.test(read(MODAL)))
+// 읽기 묶음은 2026-11-30 에 lib/cardBulkRead.ts 로 옮겼다 — 창은 파일을 고르고 쪼개
+// 넘기기만 하고, 보내는 일·돌려 읽기·쪽 세기는 그 파일에 있다. **약속은 그대로**이므로
+// 「화면 쪽」을 볼 때는 둘을 함께 본다.
+const READ_LIB = read('lib/cardBulkRead.ts')
+const M = read(MODAL) + '\n' + READ_LIB
+ok('화면은 누를 때 불러온다', /await import\('pdf-lib'\)/.test(READ_LIB))
+ok('그 파일은 브라우저 전용이다', /^'use client'/.test(READ_LIB))
 ok('그 화면은 브라우저 전용이다', read(MODAL).startsWith("'use client'"))
 ok('브라우저 confirm 을 쓰지 않는다', !/window\.confirm|\balert\(/.test(read(MODAL)))
 
@@ -274,9 +282,9 @@ eq('사건 이름 둘', [B.EVENT_MERGED, B.EVENT_HANGUL], ['card_merged_back', '
 ok('그 이름으로 사건을 남긴다', /EVENT_MERGED/.test(R) && /EVENT_HANGUL/.test(R))
 ok('교체 전 값을 card_merged_back 에 남긴다',
   /logEvent\(target, EVENT_MERGED, \{ filled: Object\.keys\(fill\), replaced \}\)/.test(R))
-ok('화면은 앞 응답을 받은 뒤 다음 요청을 보낸다',
-  M.includes('let prevCardId: number | null = null')
-  && M.includes("body.append('prev_card_id', String(at.prevId))"))
+ok('앞 응답을 받은 뒤 다음 요청을 보낸다',
+  READ_LIB.includes('let prevCardId: number | null = null')
+  && READ_LIB.includes("body.append('prev_card_id', String(at.prevId))"))
 
 console.log('\n── ⑪ 집계와 읽기 비용 ──')
 eq('집계에 뒷면·사람없음이 든다', B.addLines(B.EMPTY_TALLY, [
@@ -294,7 +302,8 @@ eq('환산 상수는 입력·출력 따로', Object.keys(B.WON_PER_MTOK).sort(),
 eq('비용', B.costWon({ input: 1_000_000, output: 1_000_000 }), B.WON_PER_MTOK.input + B.WON_PER_MTOK.output)
 eq('35쪽쯤의 비용', B.costWon({ input: 45_000, output: 5_000 }), 10)
 ok('마지막 줄에 적는다', /읽기 비용 약 /.test(B.costLabel({ input: 1000, output: 100 })))
-ok('화면이 그 줄을 쓴다', /costLabel\(usage\)/.test(read(MODAL)))
+// 비용 줄은 **검토 화면 하단**으로 옮겼다(2026-11-30) — 읽기가 거기서 돌기 때문이다.
+ok('검토 화면이 그 줄을 쓴다', /costLabel\(session\.usage\)/.test(read('app/cards/import/page.tsx')))
 ok('쪽마다 토큰을 남긴다', /\[\$\{TAG\}\] page`, \{ index: i, input: usage\.input, output: usage\.output \}/.test(R))
 ok('건별 토큰을 응답에 담는다', R.includes('lines.push({ index: i, ok: true, card_id: cardId, usage, page })'))
 
@@ -327,7 +336,7 @@ ok('APPLIED.md 에 적용한 날을 적었다',
 ok('사건 FK 를 건드리지 않은 까닭을 적었다', /on delete cascade/.test(BSQL))
 
 ok('화면이 묶음 id 를 만든다', /newBatchId\(\)/.test(M))
-ok('매 요청에 보낸다', /body\.append\('import_batch_id', batchId\.current\)/.test(M))
+ok('매 요청에 보낸다', /body\.append\('import_batch_id', batchId(\.current)?\)/.test(M))
 ok('라우트가 **새로 담는 줄에만** 적는다',
   /\.\.\.\(batchId \? \{ import_batch_id: batchId \} : \{\}\)/.test(R)
   && !/import_batch_id/.test(R.split('mergeInto')[1]?.split('// 담기는')[0] ?? ''))
@@ -493,7 +502,9 @@ eq('0081 도 +81', O2.normalizePhone('0081-42-642-1701'), '+81-42-642-1701')
 eq('TEL 꼬리표는 턴다', O2.normalizePhone('TEL. 81-42-642-1701'), '+81-42-642-1701')
 ok('화면이 180° 돌린다', /async function flip\(/.test(M) && /setRotation\(degrees\(\(pg\.getRotation\(\)\.angle \+ 180\) % 360\)\)/.test(M))
 ok('사진은 캔버스로 돌린다', /ctx\.rotate\(Math\.PI\)/.test(M))
-ok('센다', /flipped: acc\.flipped \+ 1/.test(M))
+// 돌려 읽어 살린 쪽은 **그 자리의 결과를 갈아 끼운다**. 「돌려 읽음 N」 집계는 읽기
+// 요약 화면이 사라지면서 함께 걷었다(2026-11-30) — 이제 그 쪽은 그냥 제 상태로 선다.
+ok('살아난 결과로 갈아 끼운다', /got = got\.map\(\(l, i\) => \(i === k \?/.test(M))
 ok('지시문에 직함을 회사명으로 쓰지 말라고 적었다',
   /「코디」·「담당」·「매니저」·「실장」 같은 직함은 \*\*회사명이 아니다\*\*/.test(OCR))
 

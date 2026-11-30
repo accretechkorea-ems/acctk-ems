@@ -35,6 +35,7 @@ Module._resolveFilename = function (req, ...rest) {
 }
 
 const V = load(path.join(ROOT, 'lib/cardReview.ts'))
+const CARD_FIELDS = load(path.join(ROOT, 'lib/businessCard.ts')).CARD_FIELDS
 
 let fails = 0
 const eq = (name, got, want) => {
@@ -111,8 +112,18 @@ ok('Enter 로 승인', REVIEW.includes("if (e.key === 'Enter')") && REVIEW.inclu
 ok('←/→ 로 이동',
   REVIEW.includes("e.key === 'ArrowLeft'") && REVIEW.includes("e.key === 'ArrowRight'"))
 ok('글자를 치는 중에는 화살표를 듣지 않는다', REVIEW.includes('if (typing) return'))
-ok('대기가 남으면 다음으로 못 간다', REVIEW.includes('blockedReason(tally)') && REVIEW.includes('blocked != null'))
-ok('「나중에 이어서」', REVIEW.includes('나중에 이어서'))
+/**
+ * 2026-11-30 V2 — **막지 않고 묻는다**. 전에는 대기가 남으면 등록을 막았는데, 막힌
+ * 사람이 할 수 있는 일은 「건너뛰기」로 그 줄을 지우는 것뿐이었다(보지 않은 것을
+ * 지우게 만든다). 이제 확인 한 번을 받고 넘어간다 — 대기 줄은 **그대로 남는다**.
+ */
+ok('대기가 남으면 한 번 묻는다', REVIEW.includes('registerQuestion(tally.wait)') && REVIEW.includes('if (tally.wait > 0)'))
+ok('그 물음이 무엇이 빠지는지 말한다', V.registerQuestion(3) === '대기 3건은 등록되지 않습니다. 계속할까요?')
+ok('막던 함수는 사라졌다', V.blockedReason === undefined)
+// 상단 줄 셋(단계·버리기·나중에 이어서)을 걷었다 — 나가도 대기 줄이 남으므로
+// 「이어서」라고 말할 일이 없다. 「버리기」는 하단 왼쪽 **작은 빨간 링크**로 내려갔다.
+ok('「나중에 이어서」 단추가 없다', !/>나중에 이어서</.test(REVIEW) && !/나중에 이어서<\/button>/.test(REVIEW))
+ok('단계 줄이 없다', !/function Step\(/.test(REVIEW) && !REVIEW.includes('<Step done>올리기</Step>'))
 // 가드는 경로로 판정한다 — 이 길이 없으면 「접근 권한이 없습니다」가 뜬다(2026-11-25 실측).
 ok('검토 화면이 명함 권한을 따른다',
   read('lib/menuPerms.ts').includes("'/cards/import': 'business_cards'"))
@@ -120,8 +131,7 @@ ok('이미지가 없으면 안내', REVIEW.includes('을 보며 검토해 주세
 eq('대기만 손볼 수 있다', [V.isPending('wait'), V.isPending('approved'), V.isPending('merged')], [true, false, false])
 eq('집계', V.tallyOf(['approved', 'wait', 'skipped', 'merged', 'dup', 'none', 'empty']),
   { approved: 1, wait: 1, skipped: 1, merged: 1, dup: 1, none: 1, empty: 1 })
-eq('대기가 있으면 막는다', typeof V.blockedReason({ approved: 1, wait: 2, skipped: 0, merged: 0, dup: 0, none: 0, empty: 0 }), 'string')
-eq('대기가 없으면 통과', V.blockedReason({ approved: 1, wait: 0, skipped: 0, merged: 0, dup: 0, none: 0, empty: 0 }), null)
+// 막던 blockedReason 은 2026-11-30 에 없앴다 — 위 ④ 에서 「사라졌다」를 본다.
 eq('왼쪽 줄 글자', [
   V.rowLabel({ state: 'wait', name: '홍길동', company: '가나정밀' }),
   V.rowLabel({ state: 'merged', mergedInto: 2 }),
@@ -129,11 +139,45 @@ eq('왼쪽 줄 글자', [
   V.rowLabel({ state: 'empty' }),
 ], ['홍길동 · 가나정밀', '↳ 3쪽에 합침', '사람 없는 면', '빈 면'])
 eq('쪽 글자', [V.pageLabel(13), V.pageRangeLabel(0, 19)], ['14쪽', '1~20쪽'])
+
+console.log('\n── ④-ⓑ V2 — 한 묶음 40쪽 · 한 줄 · 칸 열셋 ──')
+// ① 40쪽 판정은 **올리기 전에** 한다(pdf-lib getPageCount). 읽지 않으므로 돈도 안 든다.
+eq('한 번에 40쪽', V.MAX_PDF_PAGES, 40)
+ok('고르는 즉시 쪽 수를 센다', /await pdfPageCount\(p\.file\)/.test(MODAL) && /export async function pdfPageCount/.test(read('lib/cardBulkRead.ts')))
+ok('넘으면 시작이 눌리지 않는다', /const tooMany = totalPages > MAX_PDF_PAGES/.test(MODAL) && /disabled=\{picked\.length === 0 \|\| tooMany/.test(MODAL))
+ok('거절 문구', V.tooManyPagesMessage(63).includes('40쪽 이하로 나눠서 올려 주세요'))
+
+// ② 읽는 일은 **검토 화면**이 한다 — 1쪽이 읽히면 그 줄부터 검토할 수 있다.
+ok('검토 화면이 읽는다', REVIEW.includes('readCardPages({') && REVIEW.includes('onPage: r =>'))
+eq('읽는 중 머리글', V.readingLabel(21, 40), '읽는 중 21/40')
+ok('그 글자를 좌 목록 머리에 쓴다', REVIEW.includes('readingLabel(readDone, totalPages)'))
+eq('요약 줄', V.listSummary({ pages: 40, cards: 15, approved: 0, wait: 15 }), '40쪽 · 명함 15장 · 승인 0 · 대기 15')
+
+// ③ 우 칸은 **열세 칸 전부**다. 스크롤 없이 한눈에 선다.
+eq('칸 열셋', CARD_FIELDS.length, 13)
+ok('열세 칸이 다 선다', CARD_FIELDS.every(f => new RegExp(`f="${f}"|'${f}'`).test(REVIEW)))
+ok('우 칸이 구르지 않는다', !/padding: 14, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto'/.test(REVIEW))
+
+// ④ 단추는 **둘뿐** — 건너뛰기·다음을 걷었다.
+ok('「‹ 이전」과 「승인 → 다음」', REVIEW.includes('‹ 이전') && REVIEW.includes('승인 → 다음'))
+ok('건너뛰기 단추가 없다', !REVIEW.includes('>건너뛰기<') && !/const skip = useCallback/.test(REVIEW))
+
+// ⑤ 합치기·분리 — **바로 위 줄과만** 잇는다.
+eq('맨 위 줄은 합칠 곳이 없다', [V.canMergeUp(0), V.canMergeUp(1)], [false, true])
+ok('그 규칙을 화면이 쓴다', REVIEW.includes('canMergeUp(spot)') && REVIEW.includes('visible[spot - 1]'))
+eq('쪽 칩', V.mergeChipLabel([2, 3]), '3·4')
+ok('칩을 누르면 분리한다', REVIEW.includes('onClick={() => split(') && /const split = \(page: number\)/.test(REVIEW))
+
+// ⑥ 하단 — 집계 · 버리기 링크 · 두 단추.
+eq('하단 집계', V.tallyLabel({ approved: 3, wait: 2, skipped: 0, merged: 1, dup: 0, none: 1, empty: 0 }), '승인 3 · 대기 2 · 없음 1 · 합침 1')
+eq('두 단추 글자', [V.approveAllLabel(2), V.registerLabel(3)], ['남은 2건 전부 승인', '등록 (승인 3건)'])
+ok('하단이 그 글자를 쓴다', REVIEW.includes('approveAllLabel(tally.wait)') && REVIEW.includes('registerLabel(tally.approved)'))
 // 2026-11-25 3차 — 앞뒷면만 합치는 것이 아니다. 「뒷면」 대신 **합쳐 들어간 쪽**을 적는다.
 ok('합친 줄에 「뒷면」이라 적지 않는다', !V.rowLabel({ state: 'merged', mergedInto: 2 }).includes('뒷면'))
 
 console.log('\n── ⑧ 이 묶음 버리기 ──')
-ok('검토 화면 상단에 단추가 있다', REVIEW.includes('이 묶음 버리기'))
+// 2026-11-30 — 되돌릴 수 없는 일은 **하단 왼쪽 작은 링크**다(상단 큰 단추였다).
+ok('하단에 작은 링크로 있다', REVIEW.includes('이 묶음 버리기') && /fontSize: 12, color: DANGER, background: 'none'/.test(REVIEW))
 ok('묻고 나서 버린다',
   REVIEW.includes('discardQuestion(tally.wait)') && REVIEW.includes("title: '이 묶음을 버릴까요?'"))
 ok('그 묶음만 버린다', REVIEW.includes("action: 'discard', import_batch_id: batchId"))
@@ -150,11 +194,11 @@ ok('검토 화면이 파일을 올리지 않는다',
   !/fetch\([^)]*,\s*\{[^}]*body:\s*(body|form)\b/.test(REVIEW) && !/new FormData\(\)/.test(REVIEW))
 ok('검토 라우트가 파일을 받지 않는다', !/formData\(\)/.test(R) && !/storage\./.test(R))
 
-console.log('\n── ⑥ 20쪽씩 읽고 검토로 ──')
-eq('한 번에 스무 쪽', V.REVIEW_CHUNK, 20)
-ok('화면이 그만큼만 읽는다', MODAL.includes('pieces.slice(0, REVIEW_CHUNK)'))
-ok('읽고 나면 검토 화면으로', MODAL.includes("router.push('/cards/import')"))
+console.log('\n── ⑥ 고르면 바로 검토 화면으로 ──')
+ok('20쪽씩 끊던 길은 없앴다', V.REVIEW_CHUNK === undefined && !MODAL.includes('REVIEW_CHUNK'))
+ok('고르자마자 검토 화면으로', MODAL.includes("router.push('/cards/import')"))
 ok('쪽 이미지를 들고 간다', MODAL.includes('putSession({') && MODAL.includes('blob: p.file'))
+ok('아직 읽지 않았다고 적어 보낸다', MODAL.includes('read: false'))
 // 2026-11-30(단건 6) — 단추가 아니라 **길**로 가린다. 좁은 화면에서는 검토 화면으로
 // 보내지 않고(그 화면이 PC 전용이다) 그 자리에서 첫 쪽을 읽는다.
 ok('폰에서는 검토 화면으로 보내지 않는다', read(FORM_PATH).includes('const toBulk = onBulk && !narrow'))

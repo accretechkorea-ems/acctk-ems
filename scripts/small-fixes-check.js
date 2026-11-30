@@ -58,7 +58,6 @@ const DASH = read('hooks/dashboard/useDashboard80.ts')
 const FC = read('lib/forecast.ts')
 const FCD = read('lib/forecastData.ts')
 const REPORT = read('app/contact/semi/[projectId]/write/page.tsx')
-const MODAL = read('components/cards/BulkImportModal.tsx')
 const REVIEW = read('app/cards/import/page.tsx')
 const SESSION = read('lib/cardImportSession.ts')
 const SAVED = read('components/quote/QuoteSavedModal.tsx')
@@ -115,28 +114,19 @@ ok('커서 자리에 끼운다', /insertAtCursor\(bodyRef\.current, text\)/.test
 const longFields = (read('lib/semiContact/fields.ts').match(/kind: 'longtext'/g) ?? []).length
 ok(`긴 글 칸 ${longFields}개가 그 규칙을 받는다`, longFields >= 5)
 
-console.log('\n── ④ 다음 N쪽 이어 읽기 ──')
-eq('남은 쪽이 20보다 적으면 그 수', [V.nextChunkCount(25), V.nextChunkCount(5), V.nextChunkCount(0)], [20, 5, 0])
-eq('단추 글자', V.nextChunkLabel(5), '등록하고 다음 5쪽 읽기 →')
-eq('묻는 말', V.nextChunkTitle(25), '다음 20쪽을 읽을까요?')
-ok('남은 수를 적는다', V.nextChunkMessage(25).includes('남은 쪽은 5쪽입니다'))
-ok('세션이 이어 읽기 값을 만든다', /export function resumeFromSession/.test(SESSION)
-  && /pageFrom: s\.rest\[0\]\.page/.test(SESSION))
-ok('묶음 id 를 그대로 쓴다 — 되돌리기 한 번에 지워진다',
-  /batchId: s\.batchId/.test(SESSION) && /useRef\(resume\?\.batchId \?\? newBatchId\(\)\)/.test(MODAL))
-ok('창이 열리자마자 읽는다', /void run\(resume\.pieces, resume\.pageFrom, resume\.total\)/.test(MODAL))
-ok('두 번 읽지 않는다', /resumed\.current = true/.test(MODAL))
-ok('쪽 번호를 이어 센다', /pageBase: pageFrom \+ base/.test(MODAL)
-  && /page: pageFrom \+ i/.test(MODAL) && /page: pageFrom \+ batch\.length \+ i/.test(MODAL))
-ok('비용도 이어서 센다', /\(resume\?\.usage\.input \?\? 0\) \+ used\.input/.test(MODAL))
-ok('검토 화면이 그 길로 보낸다', /router\.push\('\/cards\?resume=1'\)/.test(REVIEW))
-ok('세션을 지우지 않고 넘긴다', /세션은 \*\*지우지 않는다\*\*/.test(REVIEW))
-ok('목록 화면이 받아 연다', /params\.get\('resume'\) !== '1'/.test(CARDS)
-  && /setBulkResume\(next\)/.test(CARDS) && /resume=\{bulkResume\}/.test(CARDS))
-ok('주소는 바로 지운다 — 새로고침에 또 열리지 않게', /router\.replace\('\/cards'\)/.test(CARDS))
-ok('새로고침해서 파일이 없으면 종전 안내', V.RELOAD_NOTICE.includes('다시 올려 주세요')
-  && /RELOAD_NOTICE/.test(REVIEW))
-
+console.log('\n── ④ 한 묶음을 한 번에 (2026-11-30 V2) ──')
+/**
+ * 「다음 20쪽 이어 읽기」는 **없앴다**. 20쪽마다 멈추던 길은 쓰는 사람에게 어디까지
+ * 읽었는지 외우게 하고, 창을 떠나지 못하게 했다. 이제 한 묶음(≤40쪽)을 한 번에 읽고,
+ * 너무 크면 **올리기 전에** 거절한다.
+ */
+eq('한 번에 40쪽', V.MAX_PDF_PAGES, 40)
+ok('거절은 쪽 수를 적는다', V.tooManyPagesMessage(63).includes('63쪽') && V.tooManyPagesMessage(63).includes('40쪽 이하로 나눠서 올려 주세요'))
+ok('이어 읽기 글자는 사라졌다', V.nextChunkLabel === undefined && V.REVIEW_CHUNK === undefined)
+ok('등록 창은 고르기만 한다', !read('components/cards/BulkImportModal.tsx').includes('REVIEW_CHUNK'))
+ok('세션에 「남은 쪽」이 없다', !/rest/.test(SESSION) && /read: boolean/.test(SESSION))
+ok('검토 화면이 이어 읽기로 보내지 않는다', !/resume=1/.test(REVIEW))
+ok('목록 화면도 그 길을 받지 않는다', !/resumeFromSession/.test(CARDS))
 console.log('\n── ⑤ 이메일이 없을 때 ──')
 // 2026-11-28(야간4 7-1)부터 **분할 보기**로 간다 — 단독 상세는 없앴다.
 eq('수신인을 알면 그 담당자 수정 창으로',
