@@ -897,3 +897,28 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
 
 /* 값 한 칸 — 누르면 고쳐진다는 것을 **테두리가 뜨는 것**으로 알린다(시안 .kv .v:hover). */
 .deal-kv:hover { border-color: var(--color-border-strong) !important; }
+
+/* ══ **줄 안의 버튼** — 호버·포커스 때만 보인다 (2026-11-30) ══════════════
+   활동 이력 줄의 ✎ 와 사업장 표 줄의 ✎ 가 이 규칙을 함께 쓴다.
+
+   ── 왜 opacity 인가 ───────────────────────────────────────────────────
+   `display: none` 이나 조건부 렌더로 감추면 **나타나는 순간 줄이 밀린다** — 목록이
+   호버마다 들썩인다(2026-11-30 전까지 그랬다). 자리(고정 폭)는 늘 차지한 채
+   **보이기만** 껐다 켠다. 그래서 호버 전후 레이아웃 변화가 0 이다.
+
+   ── 키보드 ────────────────────────────────────────────────────────────
+   `:focus-within` 을 함께 건다. 탭으로 그 버튼에 닿으면 보인다 — 보이지 않는 버튼에
+   포커스만 가 있는 상태를 만들지 않는다.
+
+   ⚠ **줄 안 버튼만**이다. 화면 머리줄·카드 모서리의 ✎·＋ 는 상시 노출 그대로다. */
+.row-act {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.site-row:hover .row-act,
+.site-row:focus-within .row-act,
+.site-row.on .row-act,
+.tl-row:hover .row-act,
+.tl-row:focus-within .row-act {
+  opacity: 1;
+}

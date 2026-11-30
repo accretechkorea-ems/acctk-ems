@@ -8,7 +8,7 @@
 // 맨 아래 "날짜 미상"으로 접어둔다. 견적은 quote_date 가 항상 있어 여기 해당하지 않는다.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EditIconButton, ICON_BUTTON_SIZE } from '@/components/common/IconButton'
+import { EditIconButton, ICON_BUTTON_SM } from '@/components/common/IconButton'
 import TimelineFilterModal from '@/components/customer/TimelineFilterModal'
 import { SERVICE_TYPE_COLORS, TIMELINE_KIND_COLORS, getCategoryColor, salesStatusLabel } from '@/lib/categoryColors'
 import { numKR } from './constants'
@@ -138,10 +138,11 @@ const monthLabel = (d: string) => `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}�
 // 그보다 많으면 말줄임 → 마우스를 올리면 전체가 보인다.
 const RIGHT_COL_MAX = 210
 /**
- * ✎ 가 설 **고정 폭 자리**. 아이콘 버튼의 한 벌 크기와 같다
- * (components/common/IconButton.tsx 의 ICON_BUTTON_SIZE) — 그 값을 그대로 읽어 둘이 어긋나지 않게 한다.
+ * ✎ 가 설 **고정 폭 자리**. 줄 안 버튼 한 벌의 크기와 같다
+ * (components/common/IconButton.tsx 의 ICON_BUTTON_SM = 24) — 그 값을 그대로 읽어
+ * 둘이 어긋나지 않게 한다. ✎ 가 보이든 안 보이든 이 폭은 그대로다.
  */
-const ICON_SLOT = ICON_BUTTON_SIZE
+const ICON_SLOT = ICON_BUTTON_SM
 
 // 글자색 — 라벨·값·흐림 셋만 쓴다(디자인 토큰). 전에는 한 줄 안에서 #6b7280 과
 // #9ca3af 가 섞여 종류·내용·날짜가 모두 비슷하게 옅었다(2026-11-20).
@@ -216,6 +217,8 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
     <div
       // 활동 요약에서 이 id 로 찾아온다(lib/activity.ts timelineKey — 보내는 쪽과 같은 규약).
       id={item.key}
+      // 줄 안 ✎ 를 호버·포커스 때만 띄우는 규칙이 이 이름을 집는다(app/globals.css 의 .row-act).
+      className="tl-row"
       onClick={item.onClick}
       style={{
         borderTop: first ? 'none' : '1px solid #ebebeb', padding: '9px 4px',
@@ -306,12 +309,12 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
 
         {/* 오른쪽 — 날짜 / 담당자 ····· ✎.
 
-            ⚠ **✎ 는 늘 서 있다**(2026-11-30). 전에는 호버 때만 떠서 날짜 위에 겹쳤는데,
-              ① 아이콘 버튼 규칙은 30×30 상시 노출이고(components/common/IconButton.tsx),
-              ② 겹쳐 뜨면 읽던 날짜가 가려지고,
-              ③ 호버로 나타나는 순간 줄이 한 줄 밀려 목록 전체가 들썩였다.
-              이제 **고정 폭 자리**(ICON_SLOT)를 날짜·작성자 칸 옆에 미리 비워 둔다 —
+            ⚠ ✎ 는 **호버·포커스 때만 보인다**(2026-11-30). 다만 **자리는 늘 차지한다** —
+              감췄다 그리면 나타나는 순간 줄이 밀려 목록이 들썩이기 때문이다(그렇게 겪었다).
+              고정 폭 자리(ICON_SLOT)를 날짜·작성자 칸 옆에 미리 비워 두고, 보이기만
+              껐다 켠다(app/globals.css 의 .row-act — opacity 0 → 1, 120ms).
               줄마다 같은 폭이라 호버 전후는 물론 **줄끼리도** 끝선이 어긋나지 않는다.
+              크기는 **줄 안 한 벌**인 24×24(글리프 14) — size="sm".
               툴팁은 IconButton 이 스스로 감싼다(공용 Tooltip — 회사 ✎ 와 같은 방식).
             행 전체 호버 회색 띠는 **그대로**다(위 onMouseEnter). */}
         <div style={{ flexShrink: 0, display: 'flex', alignItems: 'flex-start', gap: 4 }}>
@@ -336,7 +339,11 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
           onClick={e => e.stopPropagation()}
           style={{ width: ICON_SLOT, height: ICON_SLOT, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
-          {item.onEdit && <EditIconButton label="영업 기록 수정" onClick={() => item.onEdit!()} />}
+          {item.onEdit && (
+            <span className="row-act" style={{ display: 'inline-flex' }}>
+              <EditIconButton size="sm" label="영업 기록 수정" onClick={() => item.onEdit!()} />
+            </span>
+          )}
         </div>
         </div>
       </div>

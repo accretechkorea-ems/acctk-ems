@@ -123,6 +123,20 @@ ok('「열기」가 있다', /열기/.test(tableHtml))
 const emptyHtml = draw(h(CT, { rows: [], stageHistories: new Map(), onOpen: () => {}, emptyText: '끝난 건이 없습니다' }))
 ok('비면 안내만', /끝난 건이 없습니다/.test(emptyHtml) && !/<table/.test(emptyHtml))
 
+console.log('── 아이콘 버튼의 size 프롭 ──')
+/**
+ * 2026-11-30 — 줄 안 버튼 한 벌을 **'sm'** 하나로 못 박았다(24×24 · 글리프 14).
+ * 전에는 자리마다 size={24}·{22} 를 손으로 적었고 글리프는 round(size × 비율)로
+ * 떨어져 13·12 가 됐다 — 같은 ✎ 가 화면마다 조금씩 달랐다.
+ * 숫자로 준 자리는 **종전 그대로** 돌아야 한다(이미 그렇게 적어 둔 곳들이 있다).
+ */
+// 위에서 이미 읽어 둔 그 모듈이다.
+ok('기본은 30 그대로', IB.btnPx(undefined), 30)
+ok(String.fromCharCode(39)+'sm'+String.fromCharCode(39)+' 은 24', IB.btnPx('sm'), 24)
+ok('숫자도 그대로 받는다', IB.btnPx(22), 22)
+ok(String.fromCharCode(39)+'sm'+String.fromCharCode(39)+' 의 글리프는 14 로 못 박힌다', IB.glyphPx('sm', 0.53), 14)
+ok('숫자는 종전 비율 그대로', [IB.glyphPx(undefined, 0.53), IB.glyphPx(22, 0.53)], [16, 12])
+ok('줄 안 한 벌 상수가 있다', IB.ICON_BUTTON_SM, 24)
 if (fails.length > 0) {
   console.error('\n실패:')
   for (const f of fails) console.error('  · ' + f)

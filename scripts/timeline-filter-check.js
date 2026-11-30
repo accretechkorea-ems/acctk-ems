@@ -154,15 +154,19 @@ eq('이상한 값도 빈 글자', C.whenLabel('2026-13-31'), '')
 
 console.log('\\n── 활동 이력 행의 ✎ ──')
 /**
- * 2026-11-30 — ✎ 가 **호버 때만** 뜨고 날짜 위에 겹쳐 있었다. 아이콘 버튼 규칙은
- * 30×30 상시 노출이고, 호버로 나타나면 그 순간 줄이 밀려 목록이 들썩인다.
- * 이제 날짜·작성자 칸 옆에 **고정 폭 자리**를 미리 비워 둔다 — 호버 전후는 물론
- * 줄끼리도 끝선이 어긋나지 않는다. 툴팁은 IconButton 이 스스로 감싼다(공용 Tooltip).
+ * 2026-11-30 — ✎ 는 **호버·포커스 때만 보이고 자리는 늘 차지한다**.
+ * 감췄다 그리면 나타나는 순간 줄이 밀려 목록이 들썩이므로, 고정 폭 자리를 비워 두고
+ * **보이기만** 껐다 켠다(.row-act — opacity 0 → 1, 120ms). 크기는 줄 안 한 벌인 24.
+ * 툴팁은 IconButton 이 스스로 감싼다(공용 Tooltip).
  */
 // 위 110줄에서 이미 읽어 둔 그 파일이다 — 다시 읽지 않는다.
-ok('✎ 가 호버에 묶여 있지 않다', !/item[.]onEdit && hovered/.test(TL))
-ok('호버 상태 자체가 사라졌다', !/const [[]hovered, setHovered[]]/.test(TL))
-ok('고정 폭 자리를 둔다', /const ICON_SLOT = ICON_BUTTON_SIZE/.test(TL) && /width: ICON_SLOT, height: ICON_SLOT/.test(TL))
+const CSS2 = fs.readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
+ok('조건부로 그렸다 지웠다 하지 않는다', !/item[.]onEdit && hovered/.test(TL))
+ok('기본은 안 보인다 — .row-act 를 두른다', /className="row-act"/.test(TL))
+ok('호버·포커스 때 보인다(120ms)', /\.row-act \{[\s\S]{0,80}opacity: 0;[\s\S]{0,80}transition: opacity 120ms/.test(CSS2) && /\.tl-row:hover \.row-act/.test(CSS2) && /\.tl-row:focus-within \.row-act/.test(CSS2))
+ok('줄이 그 이름을 쓴다', /className="tl-row"/.test(TL))
+ok('폭은 고정 — 보이든 안 보이든 그대로', /const ICON_SLOT = ICON_BUTTON_SM/.test(TL) && /width: ICON_SLOT, height: ICON_SLOT/.test(TL))
+ok('크기는 24(줄 안 한 벌)', /<EditIconButton size="sm"/.test(TL))
 ok('겹쳐 띄우던 절대 자리를 걷었다', !/position: 'absolute', top: 6, right: 4/.test(TL))
 ok('툴팁 글은 그대로다', TL.includes('label=' + String.fromCharCode(34) + '영업 기록 수정' + String.fromCharCode(34)))
 ok('✎ 의 눌림이 줄로 번지지 않는다', /onClick={e => e[.]stopPropagation[(][)]}/.test(TL))

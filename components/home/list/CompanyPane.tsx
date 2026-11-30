@@ -729,8 +729,11 @@ export default function CompanyPane({
                       ) : <span style={{ color: FAINT }}>-</span>}
                     </td>
                     <td className="site-edit-cell" style={{ ...td, textAlign: 'right' }} onClick={e => e.stopPropagation()}>
-                      <span className="site-edit">
-                        <EditIconButton size={24} label={`${s.siteName || '이름 없는 사업장'} 수정`} onClick={() => setEditSite(s.customer)} />
+                      {/* 줄 안 ✎ — **호버·포커스 때만 보이고 자리는 늘 차지한다**
+                          (2026-11-30, app/globals.css 의 .row-act). 크기는 줄 안 한 벌인
+                          24×24(글리프 14) — size="sm". 표 머리줄의 「＋ 사업장」은 상시 노출 그대로다. */}
+                      <span className="site-edit row-act" style={{ display: 'inline-flex' }}>
+                        <EditIconButton size="sm" label={`${s.siteName || '이름 없는 사업장'} 수정`} onClick={() => setEditSite(s.customer)} />
                       </span>
                     </td>
                   </tr>

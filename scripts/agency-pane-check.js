@@ -245,5 +245,22 @@ ok('판을 쓰지 않을 때는 손을 받지 않는다', /if \(!hover\) \{/.tes
 ok('재는 ref 는 함수로 받는다(prop 의 .current 를 고치지 않는다)',
   /textRef\?: \(el: HTMLSpanElement \| null\) => void/.test(MEMO))
 
+console.log('── 사업장 표 줄의 ✎ ──')
+/**
+ * 2026-11-30 — 줄 안 ✎ 는 **호버·포커스 때만 보이고 자리는 늘 차지한다**.
+ * 감췄다 그리면 나타나는 순간 줄이 밀린다. 크기는 줄 안 한 벌인 24(글리프 14).
+ * 표 머리줄의 「＋ 사업장」과 회사 머리의 ✎·＋ 는 **상시 노출 그대로**다.
+ */
+const PANE_ = fs.readFileSync(path.join(ROOT, 'components/home/list/CompanyPane.tsx'), 'utf8')
+const CSS_ = fs.readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
+ok('줄 안 ✎ 는 .row-act 를 두른다', /className="site-edit row-act"/.test(PANE_))
+ok('기본 opacity 0 · 호버 1(120ms)', /\.row-act \{[\s\S]{0,80}opacity: 0;[\s\S]{0,80}transition: opacity 120ms/.test(CSS_) && /\.site-row:hover \.row-act/.test(CSS_))
+ok('키보드로 닿아도 보인다', /\.site-row:focus-within \.row-act/.test(CSS_))
+ok('크기는 24(줄 안 한 벌)', /<EditIconButton size="sm"/.test(PANE_))
+ok('폭은 고정 — 칸이 그대로다', /className="site-edit-cell"/.test(PANE_))
+// 머리줄 버튼은 **건드리지 않았다**.
+ok('회사 머리 ✎ 는 상시 노출', PANE_.includes('<EditIconButton label="회사 정보 수정"'))
+ok('「＋ 사업장」도 상시 노출', /AddIconButton/.test(PANE_) && !/AddIconButton[^>]*row-act/.test(PANE_))
+
 console.log(fail === 0 ? '\n전부 통과' : `\n${fail}건 실패`)
 process.exit(fail === 0 ? 0 : 1)

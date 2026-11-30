@@ -40,10 +40,32 @@ const FG = '#374151'
 const DANGER = '#ef4444'
 const CARD_BG = '#ffffff'
 
-/** 기본 크기. 좁은 표 줄에서는 24~26 을 준다. */
+/** 기본 크기. 화면 머리줄·카드 모서리의 버튼이 쓴다. */
 export const ICON_BUTTON_SIZE = 30
 /** 아이콘 크기 — 버튼 크기와 따로 둔다(작은 버튼에서도 글리프는 또렷해야 한다). */
 const GLYPH = 16
+
+/**
+ * **표 줄 안의 버튼** 한 벌 — 24×24, 글리프 14 (2026-11-30).
+ *
+ * 줄 끝에 서는 버튼은 30 이면 줄 높이를 밀어 올린다. 전에는 자리마다 size={24}·{22} 를
+ * 손으로 적었고 글리프는 `round(size * 0.53)` 로 떨어져 13·12 가 됐다 — 같은 ✎ 가 화면마다
+ * 조금씩 달랐다. `size="sm"` 하나로 **둘을 함께** 못 박는다.
+ *
+ * ⚠ 다른 화면의 기본값(30)·상시 노출은 **그대로**다. 줄 안 버튼만 이 크기를 쓴다.
+ */
+export const ICON_BUTTON_SM = 24
+const GLYPH_SM = 14
+
+export type IconButtonSize = number | 'sm'
+/** 버튼 한 변. */
+export const btnPx = (size: IconButtonSize | undefined): number => (size === 'sm' ? ICON_BUTTON_SM : size ?? ICON_BUTTON_SIZE)
+/**
+ * 그 안의 글리프. 'sm' 은 14 로 못 박고, 숫자로 준 자리는 종전 비율(ratio)을 그대로 쓴다 —
+ * 이미 size={22}·{26} 을 적어 둔 자리들의 모양이 바뀌지 않아야 한다.
+ */
+export const glyphPx = (size: IconButtonSize | undefined, ratio: number): number =>
+  (size === 'sm' ? GLYPH_SM : Math.round(btnPx(size) * ratio))
 
 export type IconButtonProps = {
   onClick: () => void
@@ -54,8 +76,11 @@ export type IconButtonProps = {
   disabled?: boolean
   /** 자리를 맞출 때만(여백·정렬). 색·테두리는 넘기지 않는다 — 모양은 한 벌이다. */
   style?: CSSProperties
-  /** 버튼 크기. 좁은 표 줄에서만 줄인다. */
-  size?: number
+  /**
+   * 버튼 크기. **'sm'(24×24 · 글리프 14)** 이 표 줄 안의 한 벌이다.
+   * 숫자로도 줄 수 있다(이미 그렇게 적어 둔 자리들이 있다). 주지 않으면 30 이다.
+   */
+  size?: IconButtonSize
   /** 위험한 일인가 — 글자가 빨개진다(삭제·폐기). */
   danger?: boolean
 }
@@ -76,7 +101,7 @@ const shellStyle = (size: number, danger: boolean, disabled: boolean, style?: CS
  * 호버·포커스 링은 공용 클래스가 건다(app/globals.css 의 「고르는 자리의 링」).
  */
 function IconButton({
-  onClick, label, shortcut, disabled, style, size = ICON_BUTTON_SIZE, danger, children,
+  onClick, label, shortcut, disabled, style, size, danger, children,
 }: IconButtonProps & { children: ReactNode }) {
   return (
     <Tooltip label={label} shortcut={shortcut}>
@@ -86,7 +111,7 @@ function IconButton({
         disabled={disabled}
         aria-label={label}
         className={PICK_CLASS}
-        style={shellStyle(size, !!danger, !!disabled, style)}
+        style={shellStyle(btnPx(size), !!danger, !!disabled, style)}
       >
         {children}
       </button>
@@ -150,28 +175,28 @@ export function CheckGlyph({ size = GLYPH }: { size?: number }) {
 
 /** 수정 — 연필. */
 export function EditIconButton(p: IconButtonProps) {
-  return <IconButton {...p}><PencilGlyph size={Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.53)} /></IconButton>
+  return <IconButton {...p}><PencilGlyph size={glyphPx(p.size, 0.53)} /></IconButton>
 }
 /** 추가 — 더하기. 글자가 필요한 자리(「+ 사업장 추가」)는 이 버튼을 쓰지 않는다. */
 export function AddIconButton(p: IconButtonProps) {
-  return <IconButton {...p}><PlusGlyph size={Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.57)} /></IconButton>
+  return <IconButton {...p}><PlusGlyph size={glyphPx(p.size, 0.57)} /></IconButton>
 }
 /** 삭제 — 휴지통. 글자가 빨갛다(되돌릴 수 없는 느낌을 색이 먼저 말한다). */
 export function DeleteIconButton(p: IconButtonProps) {
-  return <IconButton {...p} danger><TrashGlyph size={Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.53)} /></IconButton>
+  return <IconButton {...p} danger><TrashGlyph size={glyphPx(p.size, 0.53)} /></IconButton>
 }
 /** 닫기 — ✕. */
 export function CloseIconButton(p: IconButtonProps) {
-  return <IconButton {...p}><CloseGlyph size={Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.53)} /></IconButton>
+  return <IconButton {...p}><CloseGlyph size={glyphPx(p.size, 0.53)} /></IconButton>
 }
 /** 복사 — 겹친 네모. 복사한 뒤 체크로 바뀌는 자리는 done 을 준다. */
 export function CopyIconButton({ done, ...p }: IconButtonProps & { done?: boolean }) {
-  const s = Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.5)
+  const s = glyphPx(p.size, 0.5)
   return <IconButton {...p}>{done ? <CheckGlyph size={s} /> : <CopyGlyph size={s} />}</IconButton>
 }
 /** 새로 읽기 — 둥근 화살표. */
 export function RefreshIconButton(p: IconButtonProps) {
-  return <IconButton {...p}><RefreshGlyph size={Math.round((p.size ?? ICON_BUTTON_SIZE) * 0.53)} /></IconButton>
+  return <IconButton {...p}><RefreshGlyph size={glyphPx(p.size, 0.53)} /></IconButton>
 }
 
 export default IconButton
