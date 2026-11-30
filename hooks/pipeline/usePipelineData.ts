@@ -36,7 +36,12 @@ export function usePipelineData() {
       //   (engineer_id = 담당 · created_by = 만든 사람), 그냥 engineers(…) 로 쓰면
       //   PostgREST 가 PGRST201 로 **조회 전체를 거절**한다 — 화면이 통째로 빈다.
       //   만든 사람이 필요하면 creator:engineers!sales_opportunities_created_by_fkey(…) 로 따로 받는다.
-        .select(`*, engineers!sales_opportunities_engineer_id_fkey(name, position), customers(parent_customer_id, ${CUSTOMER_NAME_SELECT}), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)`)
+      // ⚠ customers 임베드에도 **FK 이름을 박는다**(2026-11-30, 두 번째).
+      //   db/opportunity_create_rpc_20261130.sql 이 partner_id → customers 를 더하면서
+      //   sales_opportunities → customers 길이 **둘**이 됐다(customer_id = 사업장 ·
+      //   partner_id = 대리점). 그냥 customers(…) 로 쓰면 PGRST201 로 조회 전체가
+      //   거절된다. 대리점 쪽이 필요하면 partner:customers!sales_opportunities_partner_id_fkey(…).
+        .select(`*, engineers!sales_opportunities_engineer_id_fkey(name, position), customers!sales_opportunities_customer_id_fkey(parent_customer_id, ${CUSTOMER_NAME_SELECT}), quotes(quote_id, quote_number, quote_date, total_supply, status, pdf_url)`)
         .order('created_at', { ascending: false }),
       // 기회에 묶인 활동만 있으면 된다
       supabase.from('sales_activities')

@@ -44,7 +44,12 @@ async function search(type: TaskRefType, raw: string): Promise<TaskRefPick[]> {
     if (type === 'forecast') {
       const { data } = await supabase
         .from('sales_opportunities')
-        .select('opportunity_id, title, customers(company_name)')
+        // ⚠ customers 임베드에도 **FK 이름을 박는다**(2026-11-30, 두 번째).
+        //   db/opportunity_create_rpc_20261130.sql 이 partner_id → customers 를 더하면서
+        //   sales_opportunities → customers 길이 **둘**이 됐다(customer_id = 사업장 ·
+        //   partner_id = 대리점). 그냥 customers(…) 로 쓰면 PGRST201 로 조회 전체가
+        //   거절된다. 대리점 쪽이 필요하면 partner:customers!sales_opportunities_partner_id_fkey(…).
+        .select('opportunity_id, title, customers!sales_opportunities_customer_id_fkey(company_name)')
         .ilike('title', like).order('opportunity_id', { ascending: false }).limit(20)
       return (data ?? []).map(r => {
         const co = (r as { customers?: { company_name?: string | null } | { company_name?: string | null }[] | null }).customers

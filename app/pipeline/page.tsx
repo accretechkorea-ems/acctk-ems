@@ -471,7 +471,10 @@ export default function PipelinePage() {
       // ② 포캐스트에 **안 붙은** 확정 견적 — 그 건들을 빼면 쫓은 일의 절반이 사라진다.
       const { data: loose, error } = await supabase
         .from('quotes')
-        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, customers(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
+        // ⚠ quotes → customers 도 길이 **둘**이다(customer_id = 받는 곳 · dealer_id = 대리점).
+        //   힌트 없이 쓰면 PGRST201 로 거절된다 — 이 내려받기는 그 상태로 **이미 깨져 있었다**
+        //   (2026-11-30 확인, 300). scripts/embed-hint-check.js 가 찾아냈다.
+        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, customers!quotes_customer_id_fkey(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
         .is('opportunity_id', null)
         .gte('quote_date', from).lte('quote_date', to)
       if (error) { console.error('[stats] 견적을 읽지 못했다', error); toast.error('견적을 읽지 못했습니다'); return }

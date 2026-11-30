@@ -79,7 +79,10 @@ ok('실적 표에 옛 사명 폴백이 남아 있지 않다',
 //   읽지 않으면 q.customer_id 가 늘 undefined 라, 사명이 있는 건까지 「E.U 미지정」이 된다.
 const PIPE = read('app/pipeline/page.tsx')
 const sel = PIPE.slice(PIPE.indexOf('const { data: loose'))
-ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /opportunity_id, customer_id, customers\(/.test(sel.slice(0, 800)))
+// 2026-11-30 — 그 임베드에는 **FK 이름이 박힌다**(quotes → customers 가 둘이다:
+//   customer_id 받는 곳 · dealer_id 대리점). 힌트가 없으면 PGRST201 이다.
+ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /opportunity_id, customer_id, customers(![a-z_]+)?\(/.test(sel.slice(0, 900)))
+ok('그 임베드에 FK 이름이 박혀 있다', /customers!quotes_customer_id_fkey\(/.test(sel.slice(0, 900)))
 ok('칸반의 LooseQuote 가 customer_id 를 받는다', /customer_id\?: number \| null/.test(sel.slice(0, 2500)))
 
 // ── ④ 사명 없는 견적을 **고칠 수 있는** 길이 막혀 있지 않다 ───────────────

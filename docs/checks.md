@@ -41,6 +41,17 @@ npm test quote    이름에 'quote' 가 든 하네스만
 
 CI 가 키 없이 도는 것은 이 선 덕분이다. 하네스가 아닌 도구에 `-check.js` 를 붙이지 마라.
 
+### FK 를 더하는 SQL 은 **같은 커밋에서 임베드를 고친다**
+
+표 A 에서 표 B 로 가는 FK 가 **둘**이 되는 순간, 코드의 `B(…)` 임베드는 전부
+PGRST201 로 거절된다 — 그 조회를 쓰는 **화면이 통째로 빈다**. 2026-11-30 하루에
+두 번 났다(`created_by → engineers` · `partner_id → customers`).
+
+그래서 **FK 를 더하는 `db/*.sql` 을 쓸 때는 같은 커밋에서 임베드 힌트를 먼저 고친다**:
+`B!A_col_fkey(…)`, 별칭이 필요하면 `partner:customers!sales_opportunities_partner_id_fkey(…)`.
+`scripts/embed-hint-check.js` 가 그것을 센다 — 저장소 SQL 의 FK 를 세어 모호해진 쌍을
+찾고, 힌트 없는 임베드가 하나라도 있으면 막는다.
+
 ## 두 종류의 하네스
 
 **ⓐ 글로 보는 것** — 파일을 읽어 「이 글자가 있나」를 센다. 대부분이 이쪽이다.
