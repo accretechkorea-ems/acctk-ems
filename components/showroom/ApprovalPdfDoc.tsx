@@ -18,7 +18,9 @@ import { Document, Page, Text, View, StyleSheet, Font, Svg, Circle } from '@reac
 // 한글 폰트 — public/fonts/NanumGothic.ttf(TTF, SIL OFL)를 파일 경로로 등록한다.
 // 예전에는 견적서(app/quote/QuotePDFDoc.tsx)처럼 Google Fonts 주소를 넣었는데, 승인서는 서버에서 만들어서
 // 만들 때마다 외부로 요청이 나가고 외부가 느리거나 막히면 생성이 실패했다. 서버 코드라 URL 이 아니라
-// 파일시스템 경로를 쓴다. (public/fonts/NotoSansCJK.ttf 는 이름과 달리 일본어판이라 한글이 없어 쓰지 않는다.)
+// 파일시스템 경로를 쓴다.
+// ⚠ 한때 저장소에 `public/fonts/NotoSansCJK.ttf` 가 있었는데 **이름과 달리 일본어판**이라 한글이
+//   없었다. 아무도 쓰지 않아 2026-11-30 에 지웠다(단건 2) — 이름만 보고 다시 집지 말 것.
 // 굵기는 Regular 하나뿐이다 — Bold 파일이 없고, 이 문서는 fontWeight 를 쓰지 않는다.
 // 모듈 최상단에서 한 번만 등록한다(렌더마다 다시 등록하지 않는다).
 const FONT_FAMILY = 'NanumGothic'
