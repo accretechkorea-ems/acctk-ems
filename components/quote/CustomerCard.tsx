@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
 import { FieldError, errBorder } from '@/components/common/fieldErrors'
 import { useListKeyboard } from '@/hooks/useListKeyboard'
 import { isClosed } from '@/components/customer/opportunity'
-import { euDisplayName } from '@/lib/quoteEuName'
+import { DEALER_STOCK_LABEL, euDisplayName } from '@/lib/quoteEuName'
 import { siteListHref } from '@/lib/mapPopup'
 import { contactOptionLabel } from '@/lib/quoteRecipient'
 import { type RecipientSource, groupRecipients, isAgencyPick, pickKey } from '@/lib/quoteCustomerPick'
@@ -30,8 +30,8 @@ import type { CustomerResult } from '@/app/quote/types'
 import type { QuoteCategory } from '@/lib/quoteCategories'
 import { FORM_KINDS, FORM_LABELS } from '@/lib/quoteForms'
 import type { SalesOpportunity } from '@/components/customer/types'
-import { BLUE, BORDER, CARD_BG, MUTED } from '@/components/common/ui'
-import { TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BORDER, CARD_BG, MUTED, NEUTRAL_BG, SUB } from '@/components/common/ui'
+import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { advanceQuoteFocus, focusQuoteStep, onlyContactId, registerQuoteFocus } from '@/lib/quoteFocus'
 
@@ -78,6 +78,14 @@ export type CustomerCardEu = {
   euListRef: React.RefObject<HTMLDivElement | null>
   selectedEU: CustomerResult | null
   euParentName: string | null
+  /**
+   * **대리점 재고 보유(E.U 없음)** 를 골랐나 (2026-11-30).
+   * 대리점이 제 재고로 사 두는 건 — 그 순간에는 쓸 사람이 정해지지 않았다.
+   */
+  dealerStock: boolean
+  /** 그 칸이 DB 에 있나. 없으면 항목을 숨기고 한 줄로 알린다. null 은 아직 모른다. */
+  dealerStockReady: boolean | null
+  pickDealerStock: () => void
   handleEUSearch: (q: string) => void
   handleEUSelect: (c: CustomerResult) => void
   handleEUClear: () => void
@@ -179,6 +187,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
   } = customer
   const {
     euQuery, euResults, euSearchRef, selectedEU, euParentName,
+    dealerStock, dealerStockReady, pickDealerStock,
     handleEUSearch, handleEUSelect, handleEUClear,
   } = eu
   const { opportunities, opportunityId, setOpportunityId, onCreate } = opportunity
@@ -411,6 +420,18 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
             <SearchSelect<CustomerResult>
               items={euResults}
               itemKey={c => c.customer_id}
+              /* **맨 위 한 줄** — 쓸 사람이 아직 없는 건(대리점 재고). 칸이 DB 에
+                 없으면 두지 않는다(저장해도 담기지 않을 항목을 고르게 하지 않는다). */
+              extras={dealerStockReady === false ? undefined : [{
+                key: 'dealer-stock',
+                where: 'top',
+                node: (
+                  <span style={{ fontSize: 13, fontWeight: LABEL_WEIGHT, color: '#c2410c' }}>
+                    대리점 재고 보유 (E.U 없음)
+                  </span>
+                ),
+                onSelect: () => { pickDealerStock(); clearError('eu'); advanceQuoteFocus('eu', { isDealer: true }) },
+              }]}
               renderItem={c => (
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, color: '#c2410c', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.company_name}</div>
@@ -426,6 +447,15 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
               wrapStyle={{ flex: 1, minWidth: 0, display: 'flex' }}
               inputStyle={{ border: 'none', background: 'transparent', padding: 0, borderRadius: 0 }}
             />
+            {/* 재고 건이면 그 자리에 **칩 한 줄**이 선다 — 비어 있는 것과 갈라 보이게. */}
+            {dealerStock && (
+              <div className="q-box-tail">
+                <span style={{
+                  fontSize: 11, fontWeight: LABEL_WEIGHT, color: SUB, background: NEUTRAL_BG,
+                  borderRadius: R.pill, padding: '2px 8px', whiteSpace: 'nowrap',
+                }}>{DEALER_STOCK_LABEL}</span>
+              </div>
+            )}
             {/* 고른 뒤에는 상자 안 오른쪽 끝에 체크(= 거래이력 연동)와 지우기만 남긴다. */}
             {selectedEU && (
               <div className="q-box-tail">
@@ -448,6 +478,12 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
         )}
         {/* 미선택 안내는 두지 않는다 — 사전 등록이 필요하다는 사실은 placeholder 가 말하고,
             안 고른 채 저장하면 아래 검증이 붉게 막는다(사명 칸과 같은 규칙). */}
+        {/* 칸이 아직 없다 — 고를 수 없는 까닭을 그 자리에서 말한다. */}
+        {dealerStockReady === false && (
+          <div style={{ marginLeft: 10, marginTop: 4, fontSize: 11, color: MUTED, lineHeight: 1.6 }}>
+            대리점 재고 보유(E.U 없음)는 DB 적용 필요 — db/quotes_dealer_stock_20261130.sql
+          </div>
+        )}
         <FieldError message={errors.eu} style={{ marginLeft: 10 }} />
       </div>
     )}

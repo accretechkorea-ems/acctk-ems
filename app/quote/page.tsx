@@ -66,7 +66,7 @@ function seqToLetters(seq: number): string {
 }
 
 
-import { euDisplayName } from '@/lib/quoteEuName'
+import { DEALER_STOCK_LABEL, euDisplayName } from '@/lib/quoteEuName'
 import { clearDraft, draftSavedLabel } from '@/lib/quoteDraft'
 import type { OnBehalfAssignee } from '@/lib/quoteMutations'
 import { nowHmKST, todayKST } from '@/lib/date'
@@ -262,6 +262,7 @@ function QuotePageInner() {
     euSearchOpen, setEuSearchOpen,
     selectedEU, setSelectedEU,
     euParentName,
+    dealerStock, setDealerStock, dealerStockReady, pickDealerStock,
     customerSearchRef, euSearchRef, customerListRef, euListRef,
     customerKeys, euKeys,
     handleCustomerSearch, loadOpportunities,
@@ -373,7 +374,9 @@ function QuotePageInner() {
   const finalRemarksForPDF = (() => {
     const parts: string[] = []
     // 줄을 낼지는 종전과 같이 고른 값(euQuery)으로 가르고, **찍는 이름만** 회사 이름을 우선한다.
-    if (isDealer && euQuery.trim()) parts.push(`* E.U  : ${euDisplayName({ siteName: euQuery, parentName: euParentName })}`)
+    // 재고 건은 쓸 사람이 아직 없다 — 그 사실을 **그대로** 적는다(빈칸으로 두지 않는다).
+    if (isDealer && dealerStock) parts.push(`* E.U  : ${DEALER_STOCK_LABEL}`)
+    else if (isDealer && euQuery.trim()) parts.push(`* E.U  : ${euDisplayName({ siteName: euQuery, parentName: euParentName })}`)
     if (remarks.trim()) parts.push(remarks.trim())
     return parts.join('\n')
   })()
@@ -546,7 +549,9 @@ function QuotePageInner() {
     form: formMissing ? '견적서 양식을 선택해주세요' : null,
     // 사명 칸은 사업장과 대리점을 함께 찾는다(2026-11-20) — 안 고른 상태의 문구도 하나다.
     company: customerId ? null : '등록된 업체·대리점을 검색해서 선택해주세요',
-    eu: isDealer && !euCustomerId ? '최종 사용 업체를 검색해서 선택해주세요' : null,
+    // 「대리점 재고 보유(E.U 없음)」를 골랐으면 **E.U 가 없는 것이 맞다** — 막지 않는다.
+    // 그 둘이 다 비어 있을 때만 막는다(2026-11-30).
+    eu: isDealer && !euCustomerId && !dealerStock ? '최종 사용 업체를 검색해서 선택해주세요' : null,
     // 수신인 — **옛 견적을 다시 쓸 때도 고르게 한다.** 그 글자가 누구인지 담당자 표에서
     // 짚어 주지 않으면 새 견적에도 글자만 남아, 옮기려던 일이 한 건씩 늘어날 뿐이다.
     recipient: recipientContactId == null ? '수신인 담당자를 선택해주세요' : null,
@@ -567,7 +572,7 @@ function QuotePageInner() {
     company, receiver, recipientContactId, finalRemarksForPDF, operatingReason, showSignature,
     category, formKind, setCategory, setFormKind,
     rows, expenses, rates,
-    customerId, euCustomerId, isDealer, opportunityId,
+    customerId, euCustomerId, isDealer, dealerStock, opportunityId,
     totalSupply, totalTax, totalAmount, totalCost, totalProfit, totalProfitRate,
     termsResult, subLinesResult, normalizedSubLines, withNormalizedSubLines,
     runValidation, setErrors,
@@ -588,7 +593,7 @@ function QuotePageInner() {
     }),
     setCompany, setCustomerId, setCustomerQuery, setCustomerResults, setCustomerSearchOpen,
     setSelectedCustomer, setPrefillNotice, setIsDealer,
-    setEuCustomerId, setEuQuery, setEuResults, setEuSearchOpen, setSelectedEU, resolveEuParent,
+    setEuCustomerId, setEuQuery, setEuResults, setEuSearchOpen, setSelectedEU, resolveEuParent, setDealerStock,
     setOpportunities, setOpportunityId,
     setRecipientContactId, setLegacyRecipient, setRemarks, setRemarksOpen, setShowSignature, setQuoteDate,
     setRows, setSearchQuery, setSearchResults, setSearchOpen,
@@ -980,6 +985,7 @@ function QuotePageInner() {
             eu={{
               euQuery, euResults, euSearchOpen, setEuSearchOpen, euKeys,
               euSearchRef, euListRef, selectedEU, euParentName,
+              dealerStock, dealerStockReady, pickDealerStock,
               handleEUSearch, handleEUSelect, handleEUClear,
             }}
             opportunity={{

@@ -53,7 +53,7 @@ import BackdatedMark from '@/components/quote/BackdatedMark'
 import { nowKSTParts, todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { errMessage } from '@/lib/errMessage'
-import { quoteCustomerLabel } from '@/lib/quoteEuName'
+import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 import StatTile from '@/components/sales/StatTile'
 import { myQuotesSummary } from '@/lib/myQuotesSummary'
 import { krwShort, krwFull } from '@/lib/forecastBoard'
@@ -391,7 +391,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
       .or(`engineer_id.eq.${engineerId},created_by.eq.${engineerId}`)
       .order('created_at', { ascending: false })
 
-    let { data: qs, error } = await read(`${BASE}, revived_at, backfilled_at`)
+    // dealer_stock 도 **함께 넣어 본다** — 없으면 아래 한 번 더 읽기가 받아 준다.
+    let { data: qs, error } = await read(`${BASE}, revived_at, backfilled_at, dealer_stock`)
     if (error && (error.code === '42703' || error.code === 'PGRST204')) {
       const again = await read(BASE)
       qs = again.data
@@ -421,7 +422,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
     setQuotes(list.map(q => ({
       ...q,
       // 사명이 **없는** 건과 **못 보는** 건은 다른 글자다(2026-11-28, 야간4 8-2).
-      company_name: quoteCustomerLabel(q.customer_id, q.customer_id == null ? null : custMap[q.customer_id]),
+      // 대리점 재고 건은 **비어 있는 것이 아니다** — 「대리점 재고」로 적는다(2026-11-30).
+      company_name: quoteCustomerLabel(q.customer_id, q.customer_id == null ? null : custMap[q.customer_id], '-', isDealerStock(q)),
       dealer_name: (q.dealer_id != null && custMap[q.dealer_id]) || null,
       // 조회 칸이 Quote 보다 적다(임베드 모양도 다르다) — 화면이 쓰는 칸은 다 들어 있다.
       // 그래서 한 번 unknown 을 지난다. any 를 쓰지 않는 쪽을 골랐다.

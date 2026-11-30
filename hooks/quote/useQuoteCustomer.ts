@@ -14,7 +14,7 @@
 //     선언 위치를 올려도 훅 호출 순서·effect 순서는 그대로다
 //     (useOutsideClick 둘 → useListKeyboard 둘 순서가 원본과 같다).
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { searchOr, withNameEnFallback } from '@/lib/nameEn'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useOutsideClick } from '@/hooks/useOutsideClick'
@@ -58,6 +58,30 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
   const [euParentName, setEuParentName] = useState<string | null>(null)
   // 마지막으로 회사 이름을 물어본 사업장 id. 연달아 고를 때 늦게 온 답을 버리는 데 쓴다.
   const euParentReqRef = useRef<number | null>(null)
+
+  /**
+   * **대리점 재고 보유 — E.U 가 없는 건** (2026-11-30).
+   *
+   * 대리점이 제 재고로 사 두는 건이다. 그 순간에는 쓸 사람이 정해지지 않았다. 전에는
+   * E.U 가 필수라 아무 사업장이나 골라 넣었고, 그 사업장에 **남의 거래 이력**이 붙었다.
+   * 이 깃발이 서면 customer_id 는 비우고 dealer_id 만 남긴다.
+   */
+  const [dealerStock, setDealerStock] = useState(false)
+  /**
+   * 그 칸이 DB 에 있나 — 없으면(42703) 항목을 **숨긴다**.
+   * null 은 아직 모른다는 뜻이다(묻는 중). 한 번만 묻는다.
+   */
+  const [dealerStockReady, setDealerStockReady] = useState<boolean | null>(null)
+  useEffect(() => {
+    let dead = false
+    void (async () => {
+      const { error } = await supabase.from('quotes').select('dealer_stock').limit(1)
+      if (dead) return
+      setDealerStockReady(!(error && (error.code === '42703' || error.code === 'PGRST204' || error.code === 'PGRST205')))
+    })()
+    return () => { dead = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // 사명·E.U 검색 드롭다운 — 바깥 클릭(및 ESC)으로 닫는다(품목 검색창과 동일 방식).
   // 드롭다운이 ref 안쪽에 있어 항목 클릭은 '바깥'으로 판정되지 않는다.
@@ -184,6 +208,21 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
     setEuCustomerId(null)
     setEuQuery('')
     resolveEuParent(null)
+    // 재고 깃발도 함께 내린다 — 직판에는 설 자리가 없다.
+    setDealerStock(false)
+  }
+
+  /** 「대리점 재고 보유(E.U 없음)」을 골랐다 — E.U 를 비우고 깃발만 세운다. */
+  const pickDealerStock = () => {
+    setSelectedEU(null)
+    setEuCustomerId(null)
+    setEuQuery('')
+    setEuSearchOpen(false)
+    setEuResults([])
+    resolveEuParent(null)
+    setDealerStock(true)
+    // 영업기회 후보는 E.U 기준이다 — 그 업체가 없으니 비운다.
+    loadOpportunities(null)
   }
 
   // company 는 화면 입력칸이 아니라 PDF 의 「○○ 귀하」 한 줄에만 쓰는 값이다.
@@ -228,6 +267,8 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
   }
 
   const handleEUSelect = (c: CustomerResult) => {
+    // E.U 를 고르면 재고 건이 아니다 — 둘은 함께 설 수 없다.
+    setDealerStock(false)
     setSelectedEU(c)
     setEuCustomerId(c.customer_id)
     setEuQuery(c.company_name)
@@ -275,6 +316,7 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
     euSearchOpen, setEuSearchOpen,
     selectedEU, setSelectedEU,
     euParentName,
+    dealerStock, setDealerStock, dealerStockReady, pickDealerStock,
     customerSearchRef, euSearchRef, customerListRef, euListRef,
     customerKeys, euKeys,
     handleCustomerSearch,

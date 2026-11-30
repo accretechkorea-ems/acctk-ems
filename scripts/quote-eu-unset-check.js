@@ -65,7 +65,9 @@ for (const [name, file] of [
   ['칸반 견적 단독 줄', 'app/pipeline/page.tsx'],
 ]) {
   const s = read(file)
-  ok(`${name} 이 quoteCustomerLabel 을 가져온다`, /import \{ quoteCustomerLabel \} from '@\/lib\/quoteEuName'/.test(s))
+  // 2026-11-30 — 같은 자리에서 isDealerStock 도 함께 가져온다(대리점 재고 건의 글자).
+  ok(`${name} 이 quoteCustomerLabel 을 가져온다`, /import \{[^}]*quoteCustomerLabel[^}]*\} from '@\/lib\/quoteEuName'/.test(s))
+  ok(`${name} 이 대리점 재고도 가린다`, /isDealerStock\(/.test(s))
   ok(`${name} 이 quoteCustomerLabel 로 사명을 적는다`, /quoteCustomerLabel\(q\.customer_id/.test(code(s)))
 }
 
@@ -81,7 +83,8 @@ const PIPE = read('app/pipeline/page.tsx')
 const sel = PIPE.slice(PIPE.indexOf('const { data: loose'))
 // 2026-11-30 — 그 임베드에는 **FK 이름이 박힌다**(quotes → customers 가 둘이다:
 //   customer_id 받는 곳 · dealer_id 대리점). 힌트가 없으면 PGRST201 이다.
-ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /opportunity_id, customer_id, customers(![a-z_]+)?\(/.test(sel.slice(0, 900)))
+// 2026-11-30 — dealer_id 도 함께 읽는다(대리점 재고 건을 모양으로 가리려면 둘 다 필요하다).
+ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /opportunity_id, customer_id, dealer_id, customers(![a-z_]+)?\(/.test(sel.slice(0, 900)))
 ok('그 임베드에 FK 이름이 박혀 있다', /customers!quotes_customer_id_fkey\(/.test(sel.slice(0, 900)))
 ok('칸반의 LooseQuote 가 customer_id 를 받는다', /customer_id\?: number \| null/.test(sel.slice(0, 2500)))
 

@@ -80,6 +80,8 @@ export type UseQuoteSubmitArgs = {
 
   customerId: number | null
   euCustomerId: number | null
+  /** 대리점 재고 보유(E.U 없음)로 저장하나 (2026-11-30). */
+  dealerStock: boolean
   isDealer: boolean
   opportunityId: number | null
 
@@ -119,6 +121,7 @@ export type UseQuoteSubmitArgs = {
   setEuResults: React.Dispatch<React.SetStateAction<CustomerResult[]>>
   setEuSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
   setSelectedEU: React.Dispatch<React.SetStateAction<CustomerResult | null>>
+  setDealerStock: React.Dispatch<React.SetStateAction<boolean>>
   resolveEuParent: (customerId: number | null) => void
   setOpportunities: React.Dispatch<React.SetStateAction<SalesOpportunity[]>>
   setOpportunityId: React.Dispatch<React.SetStateAction<number | null>>
@@ -166,14 +169,14 @@ export function useQuoteSubmit({
   company, receiver, recipientContactId, finalRemarksForPDF, operatingReason, showSignature,
   category, formKind, setCategory, setFormKind,
   rows, expenses, rates,
-  customerId, euCustomerId, isDealer, opportunityId,
+  customerId, euCustomerId, isDealer, dealerStock, opportunityId,
   totalSupply, totalTax, totalAmount, totalCost, totalProfit, totalProfitRate,
   termsResult, subLinesResult, normalizedSubLines, withNormalizedSubLines,
   runValidation, setErrors,
   repairId, hasUrlPrefill, setParamsCleared, setPreviewSeq, onSaved,
   setCompany, setCustomerId, setCustomerQuery, setCustomerResults, setCustomerSearchOpen,
   setSelectedCustomer, setPrefillNotice, setIsDealer,
-  setEuCustomerId, setEuQuery, setEuResults, setEuSearchOpen, setSelectedEU, resolveEuParent,
+  setEuCustomerId, setEuQuery, setEuResults, setEuSearchOpen, setSelectedEU, resolveEuParent, setDealerStock,
   setOpportunities, setOpportunityId,
   setRecipientContactId, setLegacyRecipient, setRemarks, setRemarksOpen, setShowSignature, setQuoteDate,
   setRows, setSearchQuery, setSearchResults, setSearchOpen,
@@ -307,6 +310,7 @@ export function useQuoteSubmit({
     setCustomerSearchOpen(false); setSelectedCustomer(null); setPrefillNotice(null)
     setIsDealer(false)
     setEuCustomerId(null); setEuQuery(''); setEuResults([]); setEuSearchOpen(false); setSelectedEU(null)
+    setDealerStock(false)
     resolveEuParent(null)
     setOpportunities([]); setOpportunityId(null)
     // 비고는 **손댄 글자를 버린다**(null) — 그러면 다음 견적의 양식에 맞는 기본 문구가 보인다.
@@ -514,6 +518,24 @@ export function useQuoteSubmit({
         const { error: rcErr } = await supabase
           .from('quotes').update({ recipient_contact_id: recipientContactId }).eq('quote_id', savedQuoteId)
         if (rcErr) console.error('[quote] 수신인 담당자 연결 실패', { quoteId: savedQuoteId, recipientContactId, error: rcErr })
+      }
+
+      /**
+       * **대리점 재고 보유(E.U 없음)** — 같은 방식으로 뒤에서 채운다 (2026-11-30).
+       *
+       * create_quote 의 칸 목록에 이 칸이 없다(위 recipient_contact_id 와 같은 사정이다).
+       * 칸이 아직 DB 에 없으면(42703/PGRST204) **그 칸만 빼고** 둔다 — 견적은 이미
+       * 저장됐고, 그 줄은 「대리점은 있고 E.U 는 없는」 모양이라 화면이 그대로
+       * 「대리점 재고」로 읽는다(lib/quoteEuName.ts 의 isDealerStock).
+       */
+      if (dealerStock) {
+        const { error: dsErr } = await supabase
+          .from('quotes').update({ dealer_stock: true }).eq('quote_id', savedQuoteId)
+        if (dsErr && (dsErr.code === '42703' || dsErr.code === 'PGRST204')) {
+          console.warn('[quote] dealer_stock 칸이 아직 없다 — 그 칸만 빼고 둔다 (db/quotes_dealer_stock_20261130.sql)')
+        } else if (dsErr) {
+          console.error('[quote] 대리점 재고 표시 실패', { quoteId: savedQuoteId, error: dsErr })
+        }
       }
 
       // 저장이 전부 끝난 뒤에 지운다. 실패하면 아무것도 저장되지 않으므로 초안을 남겨 이어 쓰게 한다.

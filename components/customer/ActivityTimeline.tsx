@@ -31,6 +31,7 @@ import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { eventLine, type CustomerEvent } from '@/lib/customerEventView'
 import { R } from '@/lib/radius'
 import { TITLE } from '@/lib/textTokens'
+import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
 
 type Props = {
   history: ServiceHistory[]
@@ -434,7 +435,9 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       label: '견적',
       dot: TIMELINE_KIND_COLORS['견적'].dot,
       title: q.quote_number,
-      body: `₩${numKR(q.total_supply || 0)} · ${salesStatusLabel(q.status)}`,
+      // 대리점 재고 건(E.U 없음)은 그 사실을 한 조각 더 붙인다 — 수요처가 빈 까닭이다.
+      body: [`₩${numKR(q.total_supply || 0)}`, salesStatusLabel(q.status), isDealerStock(q) ? DEALER_STOCK_LABEL : null]
+        .filter(Boolean).join(' · '),
       owner: withPosition(q.engineers),
       badge: isDealerQuote(q, customerId) ? '대리점' : undefined,
       onClick: q.pdf_url ? () => onOpenQuotePdf(q) : undefined,

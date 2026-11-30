@@ -12,6 +12,7 @@ import { isTitleRowKind } from '@/lib/quoteRowKinds'
 import { toCurrency, type Currency } from '@/lib/quoteCurrency'
 // 타입만 가져온다(컴파일 시 사라짐). 런타임 exceljs 는 호출부에서 동적 import 한다.
 import type { Workbook, Worksheet, Cell } from 'exceljs'
+import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
 
 export type QuoteExcelItem = {
   item_id: number
@@ -62,6 +63,10 @@ export type QuoteExcelData = {
   profit_rate: number | null
   // customer_id 참조(직판 고객사 / 대리점 견적이면 E.U). 이름은 「회사명 사업장명」으로 적는다.
   customers: CustomerNameRowWithParent | null
+  /** 대리점 재고 보유(E.U 없음)인가. 칸이 없으면 오지 않는다 — 그때는 모양으로 본다. */
+  dealer_stock?: boolean | null
+  customer_id?: number | null
+  dealer_id?: number | null
   dealer: CustomerNameRowWithParent | null     // dealer_id 참조(대리점). 직판이면 null
   engineers: { name: string; position: string | null } | null
   quote_items: QuoteExcelItem[]
@@ -75,6 +80,7 @@ export type QuoteExcelData = {
 const SELECT = `
   quote_id, quote_number, quote_date, recipient, note, delivery_info, status, quote_type, category,
   total_supply, total_tax, total_amount, total_cost, total_profit, profit_rate,
+  customer_id, dealer_id,
   customers:customer_id ( ${CUSTOMER_NAME_SELECT} ),
   dealer:dealer_id ( ${CUSTOMER_NAME_SELECT} ),
   engineers!quotes_engineer_id_fkey ( name, position ),
@@ -260,7 +266,8 @@ export function buildQuoteSheet(workbook: Workbook, quote: QuoteExcelData): Work
   const fxLabel = fxLabelOf(rates)
   const info: [string, string | number | null, string, string | number | null][] = [
     ['견적번호', quote.quote_number, '환율적용월', (quote.quote_date ?? '').slice(0, 7) || '-'],
-    ['고객사', customerDisplayName(quote.customers) || '-', '엔화 환율', fxLabel],
+    // 대리점 재고 건은 고객사가 **없는 것이 맞다** — 빈칸 대신 그 사실을 적는다.
+    ['고객사', isDealerStock(quote) ? DEALER_STOCK_LABEL : (customerDisplayName(quote.customers) || '-'), '엔화 환율', fxLabel],
     // 이 이름은 실적 귀속자(quotes.engineer_id)다. 대필이면 쓴 사람과 다르므로 「작성자」가 아니라 「담당자」다.
     // 다른 화면(실적 현황·발주관리·유지보수·고객사 상세)도 같은 값을 「담당자」로 부른다.
     ['담당자', [quote.engineers?.name, quote.engineers?.position].filter(Boolean).join(' ') || '-', '대리점', customerDisplayName(quote.dealer) || '(직판)'],

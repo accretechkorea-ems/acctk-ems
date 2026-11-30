@@ -18,6 +18,7 @@ import { subLinesOf } from '@/lib/quoteSubLines'
 import { isTitleRowKind } from '@/lib/quoteRowKinds'
 import { displayRecipient } from '@/lib/quoteRecipient'
 import { changedTerms, defaultTermsFor } from '@/lib/quoteTerms'
+import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
 
 /** 숫자로 읽는다. null·빈 값·숫자가 아닌 값은 null — 0 으로 바꾸지 않는다(「없음」과 0 은 다르다). */
 const num = (v: unknown): number | null => {
@@ -242,6 +243,11 @@ function subPartsOf(it: RawItem): SubPart[] {
 export function buildQuoteReview(input: ReviewInput): QuoteReview {
   const q = input.quote
   const isDealer = q.dealer_id != null
+  /**
+   * **대리점 재고 보유** — 쓸 사람이 아직 없는 건(2026-11-30).
+   * 고객 자리를 비워 두면 「적다 만 견적」으로 보인다 — 그런 건이라고 적는다.
+   */
+  const stock = isDealerStock(q)
 
   const cust = partyLabel(input.customer)
   const deal = isDealer ? partyLabel(input.dealer) : null
@@ -261,8 +267,8 @@ export function buildQuoteReview(input: ReviewInput): QuoteReview {
     channel: {
       kind: isDealer ? 'dealer' : 'direct',
       label: isDealer ? '대리점' : '직판',
-      customer: cust.shown,
-      customerSite: cust.site,
+      customer: stock ? DEALER_STOCK_LABEL : cust.shown,
+      customerSite: stock ? null : cust.site,
       dealer: deal ? deal.shown : null,
       dealerSite: deal ? deal.site : null,
     },

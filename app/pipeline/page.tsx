@@ -69,7 +69,7 @@ import { exportForecastXlsx } from '@/lib/forecastExcel'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/common/Toast'
 import { CUSTOMER_NAME_SELECT, customerCompanyName } from '@/lib/customerLabel'
-import { quoteCustomerLabel } from '@/lib/quoteEuName'
+import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 import { exportForecastStatsXlsx, statsKindOf, type StatsRow } from '@/lib/forecastStatsExcel'
 import { STAGES, isClosed } from '@/components/customer/opportunity'
 import type { SalesOpportunity } from '@/components/customer/types'
@@ -475,7 +475,7 @@ export default function PipelinePage() {
         // ⚠ quotes → customers 도 길이 **둘**이다(customer_id = 받는 곳 · dealer_id = 대리점).
         //   힌트 없이 쓰면 PGRST201 로 거절된다 — 이 내려받기는 그 상태로 **이미 깨져 있었다**
         //   (2026-11-30 확인, 300). scripts/embed-hint-check.js 가 찾아냈다.
-        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, customers!quotes_customer_id_fkey(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
+        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, dealer_id, customers!quotes_customer_id_fkey(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
         .is('opportunity_id', null)
         .gte('quote_date', from).lte('quote_date', to)
       if (error) { console.error('[stats] 견적을 읽지 못했다', error); toast.error('견적을 읽지 못했습니다'); return }
@@ -501,7 +501,8 @@ export default function PipelinePage() {
             }),
             // 견적 단독 줄에는 단계가 없다 — 이력 칸도 빈 글자다.
             stageHistory: '',
-            company: quoteCustomerLabel(q.customer_id, customerCompanyName(q.customers), ''),
+            // 대리점 재고 건은 고객사가 **없는 것이 맞다** — 그 사실을 글자로 적는다.
+            company: quoteCustomerLabel(q.customer_id, customerCompanyName(q.customers), '', isDealerStock(q)),
             site: shortSiteName({ company_name: q.customers?.company_name ?? '', site_name: q.customers?.site_name ?? null }, customerCompanyName(q.customers)),
             dealer: '',
             owner: q.engineer_id == null ? '' : (engName.get(q.engineer_id) ?? `#${q.engineer_id}`),

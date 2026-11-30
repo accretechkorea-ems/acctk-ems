@@ -55,7 +55,40 @@ export function quoteCustomerLabel(
   customerId: number | null | undefined,
   name: string | null | undefined,
   fallback = '-',
+  /** 대리점 재고 건인가 — 그러면 **「대리점 재고」**다(비어 있는 것이 아니다). */
+  dealerStock = false,
 ): string {
+  if (dealerStock) return DEALER_STOCK_LABEL
   if (customerId == null) return EU_UNSET_LABEL
   return (name ?? '').trim() || fallback
+}
+
+// ── 대리점 재고 보유(E.U 없음) ────────────────────────────────────────────
+/**
+ * 대리점이 **제 재고로** 사 두는 건 (2026-11-30).
+ *
+ * 그 순간에는 최종 사용 업체가 없다 — 아직 누가 쓸지 정해지지 않았다. 전에는 E.U 가
+ * 필수라 아무 사업장이나 골라 넣었고, 그렇게 들어간 사업장에 **남의 거래 이력**이 붙었다.
+ */
+export const DEALER_STOCK_LABEL = '대리점 재고'
+
+/**
+ * 그 건인가 — **칸과 모양을 둘 다** 본다.
+ *
+ *   ① `dealer_stock` 이 참이면 그렇다(db/quotes_dealer_stock_20261130.sql).
+ *   ② 칸이 아직 없거나 조회에 넣지 않았어도, **대리점은 있고 E.U 가 비어 있으면**
+ *     같은 뜻이다 — 그 모양은 다른 길로는 만들어지지 않는다(대리점 건은 E.U 가
+ *     필수였다). 적용 전에 저장된 줄도 이 길로 바르게 읽힌다.
+ *
+ * 그래서 읽는 자리마다 칸을 챙겨 넣지 않아도 글자가 맞는다 — 칸이 없는 조회에서
+ * 400(42703)이 나는 일도 없다.
+ */
+export function isDealerStock(q: {
+  dealer_stock?: boolean | null
+  /** 대리점이 걸려 있나(dealer_id 또는 조인해 온 대리점 줄). */
+  dealer_id?: number | null
+  customer_id?: number | null
+}): boolean {
+  if (q.dealer_stock === true) return true
+  return q.dealer_id != null && q.customer_id == null
 }
