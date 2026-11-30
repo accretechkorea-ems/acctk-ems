@@ -305,7 +305,9 @@ ok('마지막 줄에 적는다', /읽기 비용 약 /.test(B.costLabel({ input: 
 // 비용 줄은 **검토 화면 하단**으로 옮겼다(2026-11-30) — 읽기가 거기서 돌기 때문이다.
 ok('검토 화면이 그 줄을 쓴다', /costLabel\(session\.usage\)/.test(read('app/cards/import/page.tsx')))
 ok('쪽마다 토큰을 남긴다', /\[\$\{TAG\}\] page`, \{ index: i, input: usage\.input, output: usage\.output \}/.test(R))
-ok('건별 토큰을 응답에 담는다', R.includes('lines.push({ index: i, ok: true, card_id: cardId, usage, page })'))
+// 2026-11-30 — 줄마다 **면의 원본**을 함께 담느라 put() 한 겹을 지난다(lines.push 대신).
+ok('건별 토큰을 응답에 담는다', R.includes('put({ index: i, ok: true, card_id: cardId, usage, page })'))
+ok('면의 원본도 함께 담는다', R.includes('lines.push({ ...l, fields: face })'))
 
 console.log('\n── ⑫ 실제 명함 PDF 는 저장소에 들이지 않는다 ──')
 const GI = read('.gitignore')

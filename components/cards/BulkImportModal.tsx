@@ -101,7 +101,8 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
         total: pieces.length,
         division,
         pages: pieces.map((p, i) => ({
-          page: i, blob: p.file, read: false, reason: null, cardId: null, mergedIntoPage: null,
+          page: i, blob: p.file, read: false, reason: null, cardId: null,
+          mergedIntoPage: null, mergedBy: null, raw: null,
         })),
         usage: { input: 0, output: 0 },
       })

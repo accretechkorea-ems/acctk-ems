@@ -8,6 +8,8 @@
  * 화면(검토 페이지)·라우트·하네스가 같은 값을 쓴다. 서버 전용 코드는 넣지 않는다.
  */
 
+import { companyNameKey } from './companyNameKey'
+
 /** 줄의 상태. 칸은 db/business_cards_draft_20261125.sql 이 더한다. */
 export const STATUS_DRAFT = 'draft'
 export const STATUS_ACTIVE = 'active'
@@ -200,3 +202,109 @@ export function discardQuestion(count: number): string {
 /** 새로고침해서 올린 파일이 사라졌을 때 — 글자만 보며 검토한다. */
 export const RELOAD_NOTICE =
   '올린 파일은 저장하지 않습니다 — 새로고침하면 쪽 이미지는 사라지고 읽힌 글자만 남습니다.'
+
+// ── 면·합침 (2026-11-30 보정) ─────────────────────────────────────────────
+/**
+ * 한 **면**이 스스로 읽은 값.
+ *
+ * ── 왜 면마다 들고 있나 ────────────────────────────────────────────────
+ *   합치기·분리가 **언제나** 되려면 「이 값이 어느 면에서 왔나」를 알아야 한다. 전에는
+ *   서버가 뒷면을 앞 명함에 합쳐 버려서 그 자국이 남지 않았고, 그래서 한 번 합쳐진 것은
+ *   풀 수 없었다(「다시 읽어야 합니다」). 이제 면마다 제 값을 들고 있으므로, 합침은
+ *   **묶음 정보**일 뿐이고 분리는 그 묶음을 푸는 일이다.
+ */
+export type FaceRaw = Record<string, string>
+
+/** 빈 값은 없는 것으로 본다. */
+const has = (v: string | null | undefined): boolean => String(v ?? '').trim() !== ''
+const norm = (v: string | null | undefined): string => String(v ?? '').trim().toLowerCase()
+/** 전화번호는 숫자만 견준다(「010-1234-5678」과 「01012345678」은 같다). */
+const digits = (v: string | null | undefined): string => String(v ?? '').replace(/[^\d]/g, '')
+/** 이메일의 도메인. 없으면 빈 글자. */
+export const emailDomain = (v: string | null | undefined): string => {
+  const at = norm(v).split('@')
+  return at.length === 2 ? at[1] : ''
+}
+
+/**
+ * 한 명함으로 합친 값 — **앞면이 먼저**, 뒷면은 **빈 칸만** 채운다.
+ *
+ * 덮어쓰지 않는 까닭: 앞면이 그 사람의 주된 면이다. 뒷면(영문 면·회사 소개 면)이
+ * 앞면의 한글 이름을 로마자로 덮으면 목록에서 그 사람을 찾을 수 없게 된다.
+ */
+export function mergeFaces(front: FaceRaw, backs: readonly FaceRaw[]): FaceRaw {
+  const out: FaceRaw = { ...front }
+  for (const b of backs) {
+    for (const [k, v] of Object.entries(b)) {
+      if (!has(out[k]) && has(v)) out[k] = v
+    }
+  }
+  return out
+}
+
+/**
+ * 두 면이 **한 사람인가** — 합치기 제안의 조건 (C-8).
+ *
+ *   이름이 같거나 · 이메일이 같거나 · 휴대폰이 같으면 같은 사람으로 **제안**한다.
+ *
+ * ⚠ 팩스·대표 전화는 **보지 않는다**. 같은 회사 사람끼리 늘 같은 값이라, 그것으로 묶으면
+ *   남남인 두 사람이 한 명함이 된다(2026-11-30 지시).
+ * ⚠ 제안일 뿐이다 — 칩을 눌러 언제든 분리한다.
+ */
+export function suggestMerge(a: FaceRaw, b: FaceRaw): boolean {
+  if (has(a.name) && norm(a.name) === norm(b.name)) return true
+  if (has(a.email) && norm(a.email) === norm(b.email)) return true
+  if (digits(a.mobile).length >= 9 && digits(a.mobile) === digits(b.mobile)) return true
+  return false
+}
+
+/** 사람이 없는 면인가 — 이름이 없으면 그렇다. */
+export function isFaceless(f: FaceRaw): boolean {
+  return !has(f.name)
+}
+
+/**
+ * 사람 없는 면을 **앞 면의 뒷면으로 볼 것인가** (C-9).
+ *
+ * 버리지 않는다. 바로 앞 면과 회사명이 같거나 이메일 도메인이 같으면 그 명함의 다른
+ * 면으로 **제안**한다. 아니면 「없음」으로 둔다 — 지우지는 않는다.
+ */
+export function suggestBack(prev: FaceRaw, cur: FaceRaw): boolean {
+  if (!isFaceless(cur)) return false
+  const sameCompany = has(prev.company) && companyNameKey(prev.company) === companyNameKey(cur.company)
+  const d1 = emailDomain(prev.email)
+  const d2 = emailDomain(cur.email)
+  const sameDomain = d1 !== '' && d1 === d2
+  const siteDomain = has(prev.website) && has(cur.website)
+    && norm(prev.website).replace(/^https?:\/\//, '') === norm(cur.website).replace(/^https?:\/\//, '')
+  return sameCompany || sameDomain || siteDomain
+}
+
+/**
+ * 읽힌 회사명에 맞는 **기존 고객사**를 고른다 (C-10).
+ *
+ * 묶는 열쇠가 같거나 **한쪽이 다른 쪽을 품으면** 제안한다(「대진정밀」 ↔ 「대진정밀(주)
+ * 화성공장」). 자동으로 바꾸지 않는다 — 「기존: ○○ ← 이걸로」 한 줄을 띄우고 사람이
+ * 누를 때만 바뀐다. 같은 회사가 두 이름으로 갈리는 일을 막되, 다른 회사를 같다고
+ * 단정하지는 않는다.
+ */
+export function suggestCompany(read: string | null | undefined, known: readonly string[]): string | null {
+  const key = companyNameKey(read)
+  if (key.length < 2) return null
+  for (const name of known) {
+    const k = companyNameKey(name)
+    if (k.length < 2) continue
+    if (k === key) return norm(name) === norm(read) ? null : name
+  }
+  for (const name of known) {
+    const k = companyNameKey(name)
+    if (k.length < 2) continue
+    if (k.includes(key) || key.includes(k)) return name
+  }
+  return null
+}
+
+/** 제안 줄의 글자 — 「기존: ○○ ← 이걸로」. */
+export function companySuggestLabel(name: string): string {
+  return `기존: ${name} ← 이걸로`
+}

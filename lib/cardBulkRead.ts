@@ -16,9 +16,22 @@
  */
 
 import {
-  MAX_PER_REQUEST, acceptRetry, worthRetry,
+  acceptRetry, worthRetry,
   type BulkLine, type BulkReason,
 } from './businessCardBulk'
+import type { FaceRaw } from './cardReview'
+
+/**
+ * 한 요청에 **면 하나** (2026-11-30 보정 C-7).
+ *
+ * 전에는 세 면을 한 요청에 담아 보냈다(라우트의 MAX_PER_REQUEST). 그러면 모델이 한
+ * 번에 석 장을 보게 되어, 옆 명함의 영문 이름·회사가 이 명함 칸으로 **새어 들어오는**
+ * 일이 있었다. 같은 회사 사람 둘이 나란히 있으면 더 심했다.
+ *
+ * 한 면씩 보내면 모델은 **그 한 장만** 본다 — 섞일 자리가 없다. 호출 수는 세 배가
+ * 되지만(40쪽이면 40번), 사람이 고쳐 적는 수고가 더 비싸다.
+ */
+export const FACES_PER_REQUEST = 1
 
 /** 한 장 — 보낼 파일과 「몇 번째 장인가」. */
 export type ReadPiece = { file: File; label: string }
@@ -122,6 +135,8 @@ export type PageResult = {
   /** 전체에서 몇 쪽인가(0부터). */
   page: number
   line: BulkLine
+  /** 그 면이 **스스로** 읽은 값 — 합침을 푸는 데 쓴다. */
+  fields: FaceRaw | null
   /** 담겼으면 null, 아니면 까닭. */
   reason: BulkReason | null
   cardId: number | null
@@ -209,16 +224,20 @@ export async function readCardPages(opts: {
       if (line.ok && !pageOfCard.has(id)) pageOfCard.set(id, page)
     }
     const reason = line.ok ? null : line.reason
+    /** 면의 원본 — 빈 칸은 떨어뜨린다(비교·채우기에서 「없음」과 같게 다룬다). */
+    const fields: FaceRaw | null = line.fields
+      ? Object.fromEntries(Object.entries(line.fields).map(([k, v]) => [k, String(v ?? '')]).filter(([, v]) => v !== ''))
+      : null
     const mergedIntoPage = !line.ok && line.reason === 'merged'
       ? (pageOfCard.get(line.merged_into ?? line.card_id ?? -1) ?? null)
       : null
     done += 1
-    onPage({ page, line, reason, cardId: id, mergedIntoPage, done })
+    onPage({ page, line, fields, reason, cardId: id, mergedIntoPage, done })
   }
 
-  for (let base = 0; base < pieces.length; base += MAX_PER_REQUEST) {
+  for (let base = 0; base < pieces.length; base += FACES_PER_REQUEST) {
     if (shouldStop?.()) break
-    const group = pieces.slice(base, base + MAX_PER_REQUEST)
+    const group = pieces.slice(base, base + FACES_PER_REQUEST)
     let got = await send(group, { pageBase: pageFrom + base, prevId: prevCardId, prevPage })
 
     /**

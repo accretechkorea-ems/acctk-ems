@@ -9,6 +9,7 @@
 //   approve  — 고친 값을 저장하고 status 를 active 로. 사건 card_approved.
 //   skip     — 그 draft 를 **지운다**(사건 card_skipped 를 먼저 남긴다).
 //   discard  — 그 묶음의 대기 줄을 통째로 버린다(목록 띠의 「버리기」).
+//   create_draft — 합침을 푼 면을 **제 줄로** 세운다(2026-11-30). 그 면의 원본을 받는다.
 //
 // ── 누가 ─────────────────────────────────────────────────────────────────
 //   **제가 읽은 줄만** 만진다(engineer_id). 남의 검토 대기에는 손대지 않는다 —
@@ -111,6 +112,54 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '검토 대기를 읽지 못했습니다' }, { status: 500 })
     }
     return NextResponse.json({ ok: true, rows: data ?? [] })
+  }
+
+  // ── 떼어 낸 면을 **제 줄로** 세운다 (2026-11-30) ───────────────────────
+  //
+  //   읽을 때 뒷면으로 합쳐진 면은 제 draft 줄이 없다 — 값이 앞 명함으로 들어갔기
+  //   때문이다. 검토 화면에서 그 합침을 풀면 그 면이 **홀로 서야** 하는데, 세울 줄이
+  //   없어 승인할 수 없었다. 이 길이 그 줄을 만든다: 화면이 들고 있던 **그 면의 원본**
+  //   으로 draft 한 줄을 담는다(status=draft 이므로 명함첩에는 아직 나오지 않는다).
+  //
+  //   ⚠ 같은 쪽을 두 번 떼어도 줄이 둘이 되지 않는다 — 그 묶음·그 쪽의 대기 줄이
+  //     이미 있으면 그것을 돌려준다.
+  if (action === 'create_draft') {
+    const batchId = String(body.import_batch_id ?? '')
+    const page = Number(body.import_page)
+    if (!isBatchId(batchId)) return bad('가져오기 묶음을 찾지 못했습니다')
+    if (!Number.isInteger(page) || page < 0) return bad('쪽을 찾지 못했습니다')
+
+    const { data: had, error: hadErr } = await supabaseAdmin
+      .from('business_cards')
+      .select('card_id')
+      .eq('status', STATUS_DRAFT)
+      .eq('engineer_id', caller.engineer_id)
+      .eq('import_batch_id', batchId)
+      .eq('import_page', page)
+      .is('deleted_at', null)
+      .maybeSingle()
+    if (hadErr && missingStatus(hadErr)) return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+    if (had?.card_id) return NextResponse.json({ ok: true, card_id: had.card_id })
+
+    const fields = await pickFields(body.patch)
+    const name = String(fields.name ?? '').trim()
+    if (!name) return bad('이름을 적어주세요')
+    const insert: Record<string, unknown> = {
+      ...fields,
+      status: STATUS_DRAFT,
+      engineer_id: caller.engineer_id,
+      import_batch_id: batchId,
+      import_page: page,
+    }
+    if (isDivision(body.division)) insert.division = body.division
+    const { data, error } = await supabaseAdmin
+      .from('business_cards').insert(insert).select('card_id').maybeSingle()
+    if (error) {
+      if (missingStatus(error)) return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+      console.error(`[${TAG}] create_draft failed`, { page, code: error.code })
+      return NextResponse.json({ error: '그 면을 세우지 못했습니다' }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true, card_id: data?.card_id ?? null })
   }
 
   // ── 승인 — 고친 값 + status=active ────────────────────────────────────

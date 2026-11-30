@@ -36,6 +36,7 @@ Module._resolveFilename = function (req, ...rest) {
 
 const V = load(path.join(ROOT, 'lib/cardReview.ts'))
 const CARD_FIELDS = load(path.join(ROOT, 'lib/businessCard.ts')).CARD_FIELDS
+const READ_LIB_FACES = load(path.join(ROOT, 'lib/cardBulkRead.ts')).FACES_PER_REQUEST
 
 let fails = 0
 const eq = (name, got, want) => {
@@ -213,6 +214,68 @@ ok('버리기 물음이 **되돌릴 수 없다**를 적는다', V.discardQuestio
 ok('파일 이름은 브라우저가 기억한다',
   /export function writeFileName/.test(read('lib/cardReview.ts')) && V.FILE_NAME_KEY === 'cards.import.fileName')
 ok('표에는 파일 이름 칸이 없다', !/file_name/.test(read('lib/businessCard.ts')))
+
+console.log('\n── ⑨ V2 보정 — 배치·그림·합침·읽기 정확도 (2026-11-30) ──')
+const READ = read('lib/cardBulkRead.ts')
+const SESSION2 = read('lib/cardImportSession.ts')
+const OCR = read('app/api/cards/ocr-bulk/route.ts')
+
+// ── (e) 배치 320/520 · 브라우저 PDF 뷰어 금지 ──
+ok('좌 320 · 우 520', /const LEFT_W = 320/.test(REVIEW) && /const RIGHT_W = 520/.test(REVIEW))
+ok('가운데는 남는 폭 전부', /flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column'/.test(REVIEW))
+// 브라우저 PDF 뷰어는 제 크롬을 들고 와 명함이 작게 박혔다 — 캔버스에 직접 그린다.
+ok('iframe·embed 가 없다', !/<iframe/.test(REVIEW) && !/<embed/.test(REVIEW))
+ok('캔버스로 그린다', /<PdfPageCanvas/.test(REVIEW) && /getDocument/.test(read('components/cards/PdfPageCanvas.tsx')))
+ok('칸의 92% 에 맞춘다', /const FIT = 0\.92/.test(read('components/cards/PdfPageCanvas.tsx')))
+ok('장치 화소로 그린다(글자가 뭉개지지 않게)', /devicePixelRatio/.test(read('components/cards/PdfPageCanvas.tsx')))
+ok('좌 줄은 말줄임하지 않는다', !/textOverflow: 'ellipsis',\s*$[\s\S]{0,120}rowLabel/m.test(REVIEW))
+
+// ── (c) 한 면씩 요청 — 옆 명함 값이 섞이지 않는다 ──
+eq('한 요청에 한 면', READ_LIB_FACES, 1)
+ok('그 수로 끊어 보낸다', /base \+= FACES_PER_REQUEST/.test(READ) && /slice\(base, base \+ FACES_PER_REQUEST\)/.test(READ))
+// 섞임을 막는 두 번째 자리 — 합칠 때도 **앞면 값을 덮지 않는다**.
+eq('뒷면이 앞면 이름을 덮지 않는다',
+  V.mergeFaces({ name: '김준희', company: '가나정밀' }, [{ name: 'Junhee Kim', name_en: 'Junhee Kim' }]),
+  { name: '김준희', company: '가나정밀', name_en: 'Junhee Kim' })
+
+// ── (a) 일본어 면 + 영문 면, 이메일이 같으면 한 명함 ──
+const JP = { name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678' }
+const EN = { name_en: 'Taro Yamada', company_en: 'XYZ Corp.', email: 't.yamada@XYZ.co.jp', fax: '03-1111-2222' }
+ok('이메일이 같으면 한 사람으로 본다(대소문자 무시)', V.suggestMerge(JP, EN))
+eq('합치면 빈 칸만 채운다', V.mergeFaces(JP, [EN]), {
+  name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678',
+  name_en: 'Taro Yamada', company_en: 'XYZ Corp.', fax: '03-1111-2222',
+})
+// 팩스·대표 전화만 같은 두 사람은 **합치지 않는다**(같은 회사면 늘 같은 값이다).
+ok('팩스가 같다고 합치지 않는다', !V.suggestMerge(
+  { name: '김준희', fax: '031-111-2222', phone: '031-111-2200' },
+  { name: '박상욱', fax: '031-111-2222', phone: '031-111-2200' }))
+ok('휴대폰이 같으면 합친다', V.suggestMerge({ name: '김', mobile: '010-1234-5678' }, { name_en: 'Kim', mobile: '01012345678' }))
+
+// ── (b) 사람 없는 면 + 앞 면과 같은 회사 → 그 뒷면 ──
+ok('회사가 같으면 뒷면으로 본다', V.suggestBack({ company: '(주)가나정밀' }, { company: '가나정밀' }))
+ok('이메일 도메인이 같아도 뒷면', V.suggestBack({ email: 'a@gana.co.kr' }, { email: 'info@gana.co.kr' }))
+ok('남의 면은 뒷면이 아니다', !V.suggestBack({ company: '가나정밀' }, { company: '다라정밀' }))
+ok('사람이 있으면 뒷면이 아니다', !V.suggestBack({ company: '가나정밀' }, { company: '가나정밀', name: '박상욱' }))
+ok('화면이 두 규칙으로 제안한다', /suggestMerge\(prevRaw, raw\) \|\| suggestBack\(prevRaw, raw\)/.test(REVIEW))
+
+// ── (d) 서버가 합친 것도 분리된다 ──
+ok('라우트가 면의 원본을 함께 내려보낸다', /const face = \{ \.\.\.row \}/.test(OCR) && /fields: face/.test(OCR))
+ok('세션이 면의 원본을 들고 있다', /raw: FaceRaw \| null/.test(SESSION2))
+ok('합침은 묶음 정보일 뿐이다', /export function setMerge/.test(SESSION2) && /mergedIntoPage: parent/.test(SESSION2))
+ok('분리하면 원본으로 돌아간다', /const form = \{ \.\.\.r\.raw \}/.test(REVIEW))
+ok('「다시 읽어야 합니다」 토스트가 사라졌다', !REVIEW.includes('읽을 때 합쳐진 면입니다'))
+ok('떼어 낸 면도 승인된다(줄을 세운다)', /action: 'create_draft'/.test(REVIEW) && read('app/api/cards/import/route.ts').includes("action === 'create_draft'"))
+ok('합친 상태는 나갔다 와도 남는다', /setMerge\(page, parent, 'user'\)/.test(REVIEW) && /setMerge\(r\.page, r\.mergedIntoPage, 'ocr'\)/.test(REVIEW))
+ok('키 M 으로도 합친다', /e\.key === 'm' \|\| e\.key === 'M'/.test(REVIEW))
+
+// ── 회사명 제안 — 자동으로 바꾸지 않는다 ──
+eq('같은 회사로 보이면 권한다', V.suggestCompany('대진정밀', ['대진정밀(주)', '다라전자']), '대진정밀(주)')
+eq('품는 관계도 권한다', V.suggestCompany('가나', ['가나정밀']), '가나정밀')
+eq('남이면 권하지 않는다', V.suggestCompany('대진정밀', ['다라전자']), null)
+eq('이미 같은 글자면 권하지 않는다', V.suggestCompany('가나정밀', ['가나정밀']), null)
+eq('제안 줄 글자', V.companySuggestLabel('대진정밀(주)'), '기존: 대진정밀(주) ← 이걸로')
+ok('누를 때만 바뀐다', /onClick=\{\(\) => setField\('company', companyHit\)\}/.test(REVIEW))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

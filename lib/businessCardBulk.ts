@@ -70,11 +70,22 @@ export const BULK_REASON_LABEL: Record<BulkReason, string> = {
  *   · `merged_into` — 이 쪽이 **합쳐 들어간** 명함(뒷면일 때)
  *   · `usage` — 그 쪽 한 장의 토큰
  */
+/**
+ * 그 면이 **스스로** 읽은 값 (2026-11-30).
+ *
+ * 합침을 풀 때 되돌릴 원본이다. 서버가 뒷면을 앞 명함에 합치면 그 값은 앞 명함 줄로
+ * 들어가 버려서, 화면에는 「어느 면에서 온 값인가」가 남지 않았다 — 그래서 분리가
+ * 불가능했다. 이제 **면마다** 제 값을 함께 내려보낸다(저장소에는 적지 않는다).
+ */
+export type FaceFields = Record<string, string | null>
+
 export type BulkLine =
-  | { index: number; ok: true; card_id: number; usage?: { input: number; output: number }; page?: number }
+  | { index: number; ok: true; card_id: number; usage?: { input: number; output: number }; page?: number; fields?: FaceFields }
   | {
     index: number; ok: false; reason: BulkReason
     card_id?: number; name?: string | null; merged_into?: number
+    /** 그 면이 스스로 읽은 값 — 합침을 푸는 데 쓴다. */
+    fields?: FaceFields
     usage?: { input: number; output: number }
     /** 글자가 거꾸로 놓여 못 읽었다 — 화면이 이 쪽만 돌려 다시 보낸다. */
     upside_down?: boolean

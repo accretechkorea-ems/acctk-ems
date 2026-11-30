@@ -18,6 +18,7 @@
  */
 
 import type { BulkReason } from './businessCardBulk'
+import type { FaceRaw } from './cardReview'
 
 /** 한 쪽. */
 export type ImportPage = {
@@ -31,8 +32,15 @@ export type ImportPage = {
   reason: BulkReason | null
   /** 담긴 줄(있으면). */
   cardId: number | null
-  /** 합쳐 들어간 명함의 쪽(있으면). */
+  /**
+   * 합쳐 들어간 명함의 쪽(있으면). **이 자리가 곧 합침**이다 — 값을 옮겨 붙이지 않고
+   * 「어느 면들이 한 명함인가」만 적어 둔다. 분리는 이 칸을 비우는 일이다.
+   */
   mergedIntoPage: number | null
+  /** 누가 합쳤나 — 읽을 때 서버가(ocr) · 제안으로(suggest) · 사람이(user). */
+  mergedBy: 'ocr' | 'suggest' | 'user' | null
+  /** 그 면이 **스스로** 읽은 값. 분리하면 이 값으로 돌아간다. */
+  raw: FaceRaw | null
 }
 
 export type ImportSession = {
@@ -63,6 +71,18 @@ export function markPageRead(page: number, patch: Partial<ImportPage>): void {
   session = {
     ...session,
     pages: session.pages.map(p => (p.page === page ? { ...p, ...patch, read: true } : p)),
+  }
+}
+
+/**
+ * 합침을 적어 둔다 — **나갔다 와도 남는다**(같은 탭 안에서).
+ * parent 가 null 이면 분리다.
+ */
+export function setMerge(page: number, parent: number | null, by: ImportPage['mergedBy']): void {
+  if (!session) return
+  session = {
+    ...session,
+    pages: session.pages.map(p => (p.page === page ? { ...p, mergedIntoPage: parent, mergedBy: parent == null ? null : by } : p)),
   }
 }
 

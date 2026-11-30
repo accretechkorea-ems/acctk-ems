@@ -272,8 +272,14 @@ export async function POST(req: Request) {
     if (!got.ok) { lines.push({ index: i, ok: false, reason: got.reason, usage }); continue }
 
     const row = toRow(got.fields, enabled)
+    /**
+     * 이 면이 **스스로** 읽은 값 — 줄마다 함께 내려보낸다(2026-11-30).
+     * 화면이 합침을 풀 때 이 값으로 되돌린다. 저장소에는 적지 않는다.
+     */
+    const face = { ...row }
+    const put = (l: Line): void => { lines.push({ ...l, fields: face }) }
     if (!row.name && !row.company) {
-      lines.push({ index: i, ok: false, reason: 'empty', usage, upside_down: got.upsideDown })
+      put({ index: i, ok: false, reason: 'empty', usage, upside_down: got.upsideDown })
       continue
     }
 
@@ -290,9 +296,9 @@ export async function POST(req: Request) {
       if (prevId != null && prevRow
         && canMergeBack(prevRow as Parameters<typeof canMergeBack>[0], row)) {
         prevRow = await mergeInto(prevId, prevRow, row, { priority: true })
-        lines.push({ index: i, ok: false, reason: 'merged', card_id: prevId, merged_into: prevId, usage, page })
+        put({ index: i, ok: false, reason: 'merged', card_id: prevId, merged_into: prevId, usage, page })
       } else {
-        lines.push({
+        put({
           index: i, ok: false, reason: 'no_person',
           name: row.company ?? row.name, usage, upside_down: got.upsideDown, page,
         })
@@ -302,7 +308,7 @@ export async function POST(req: Request) {
 
     // 돌려서 **다시 읽은** 요청이면 문턱을 올린다 — 이름만 덩그러니 나온 쪽을 담지 않는다.
     if (isRetry && !hasContact(row)) {
-      lines.push({ index: i, ok: false, reason: 'no_person', name: row.name ?? row.company, usage })
+      put({ index: i, ok: false, reason: 'no_person', name: row.name ?? row.company, usage })
       continue
     }
 
@@ -324,7 +330,7 @@ export async function POST(req: Request) {
         prevId = draftHit.card_id
         prevRow = merged
         prevPage = page
-        lines.push({
+        put({
           index: i, ok: false, reason: 'merged',
           card_id: draftHit.card_id, merged_into: draftHit.card_id, usage, page,
         })
@@ -341,7 +347,7 @@ export async function POST(req: Request) {
       const { data: old } = await supabaseAdmin
         .from('business_cards').select('*').eq('card_id', hit.card_id).maybeSingle()
       if (old) await mergeInto(hit.card_id, old as Record<string, unknown>, row, { priority: false })
-      lines.push({ index: i, ok: false, reason: 'dup', card_id: hit.card_id, name: hit.name, usage, page })
+      put({ index: i, ok: false, reason: 'dup', card_id: hit.card_id, name: hit.name, usage, page })
       continue
     }
 
@@ -364,12 +370,12 @@ export async function POST(req: Request) {
       // 23514 = CHECK 제약. 표가 아직 'bulk' 를 모른다 — 무엇을 돌려야 하는지 따로 말해 준다.
       const why = error?.code === '23514' ? 'schema' : 'save'
       console.error(`[${TAG}] insert failed`, { index: i, code: error?.code, why })
-      lines.push({ index: i, ok: false, reason: why, usage })
+      put({ index: i, ok: false, reason: why, usage })
       continue
     }
 
     const cardId = Number(made.card_id)
-    lines.push({ index: i, ok: true, card_id: cardId, usage, page })
+    put({ index: i, ok: true, card_id: cardId, usage, page })
     /**
      * 같은 묶음의 다음 면이 같은 사람이면 **이 줄에 합쳐지게** 열쇠를 넣어 둔다.
      * 검토 대기 칸이 없는 DB 에서도 똑같이 합친다 — 방금 **내가 담은 줄**이라
