@@ -69,9 +69,28 @@ function hasPerm(engineer: EngineerLike | null | undefined, area: PermArea): boo
  * 사이드바가 이것으로 항목을 거르고, 페이지·API 가드도 5단계에서 이 함수로 옮겨온다.
  * 공개 메뉴(홈·알림·건의사항)는 로그인만 확인하고, 목록에 없는 키는 거부한다.
  */
+/**
+ * 그 사람의 **역할** — db/teams_division_roles_20261201.sql 의 engineers.role.
+ *
+ * ⚠ 판정의 뿌리라 **여기** 둔다. lib/roles.ts 가 이것을 불러 쓴다 — 거꾸로 두면
+ *   permissions → roles → division → permissions 로 돌아 버린다.
+ * 칸이 아직 없으면 옛 permission_level 로 떨어진다(superadmin 이던 사람은 admin).
+ */
+export function rawRole(engineer: EngineerLike | null | undefined): 'member' | 'admin' | 'super_admin' {
+  const raw = String((engineer as { role?: unknown } | null | undefined)?.role ?? '').trim()
+  if (raw === 'super_admin' || raw === 'admin' || raw === 'member') return raw
+  const old = String(engineer?.permission_level ?? '').trim()
+  if (old === 'superadmin' || old === 'admin') return 'admin'
+  return 'member'
+}
+
 export function canViewMenu(engineer: EngineerLike | null | undefined, key: string): boolean {
   if (!engineer) return false
   if (isSuperAdmin(engineer)) return true
+  // 역할로 열리는 자리 — super admin 은 전부, admin 은 **관리 메뉴**가 열린다(2026-12-01).
+  const role = rawRole(engineer)
+  if (role === 'super_admin') return true
+  if (role === 'admin' && key === 'admin') return true
   const item = MENU_BY_KEY[key]
   if (!item) return false
   if (item.public) return true      // 로그인 여부는 바로 위에서 이미 확인했다

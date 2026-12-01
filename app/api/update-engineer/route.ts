@@ -1,4 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
+import { ROLES, canEditRole, roleChangeBlocked, roleOf, type Role } from '@/lib/roles'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { NextResponse } from 'next/server'
 import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, isInitialsUniqueViolation, normalizeInitials } from '@/lib/initials'
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   if (authErr) return authErr
 
   const body = await req.json()
-  const { engineer_id, name, position, teams, email, initials, permission_level, resigned_date, office, in_sales_stats } = body
+  const { engineer_id, name, position, teams, email, initials, permission_level, role, resigned_date, office, in_sales_stats } = body
 
   if (!engineer_id || !name?.trim()) {
     return NextResponse.json({ error: '필수 값 누락' }, { status: 400 })
@@ -65,6 +66,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '집계 설정 값이 올바르지 않습니다.' }, { status: 400 })
     }
     updateData.in_sales_stats = in_sales_stats
+  }
+
+  /**
+   * **역할**(2026-12-01) — super admin 만 바꾼다. 그리고 super admin 이 둘뿐이면
+   * 그 둘을 내리지 못한다(한 명만 남으면 역할을 돌려줄 사람이 없다).
+   * ⚠ 화면이 보낸 값을 믿지 않는다 — 지금 수와 지금 역할을 **여기서 다시 읽는다**.
+   * 표에도 같은 규칙의 트리거가 있다(db/teams_division_roles_20261201.sql).
+   */
+  if (typeof role === 'string' && role !== '') {
+    if (!ROLES.includes(role as Role)) {
+      return NextResponse.json({ error: '역할 값이 올바르지 않습니다' }, { status: 400 })
+    }
+    const { data: me } = await sb
+      .from('engineers').select('role, permission_level').eq('engineer_id', caller.engineer_id).maybeSingle()
+    if (!canEditRole(me ?? caller)) {
+      return NextResponse.json({ error: '역할은 super admin 만 바꿀 수 있습니다' }, { status: 403 })
+    }
+    const { data: before } = await sb
+      .from('engineers').select('role, permission_level').eq('engineer_id', engineer_id).maybeSingle()
+    const { count } = await sb.from('engineers').select('engineer_id', { count: 'exact', head: true }).eq('role', 'super_admin')
+    const blocked = roleChangeBlocked({
+      me: me ?? caller,
+      current: roleOf(before ?? null),
+      next: role as Role,
+      superCount: Number(count ?? 0),
+    })
+    if (blocked) return NextResponse.json({ error: blocked }, { status: 400 })
+    updateData.role = role
   }
 
   // permission_level 변경은 superadmin만 가능

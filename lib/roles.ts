@@ -24,6 +24,7 @@
 
 import type { Division } from './division'
 import { toDivision } from './division'
+import { rawRole } from './permissions'
 
 export type Role = 'member' | 'admin' | 'super_admin'
 
@@ -51,11 +52,8 @@ export type RoleUser = {
  * 'superadmin' 은 admin 으로 본다(super_admin 은 SQL 이 둘만 짚는다).
  */
 export function roleOf(u: RoleUser | null | undefined): Role {
-  const raw = String(u?.role ?? '').trim()
-  if (raw === 'super_admin' || raw === 'admin' || raw === 'member') return raw
-  const old = String(u?.permission_level ?? '').trim()
-  if (old === 'superadmin' || old === 'admin') return 'admin'
-  return 'member'
+  // 판정은 lib/permissions.ts 한 곳이다 — 메뉴 가드와 **같은 답**이어야 한다.
+  return rawRole(u as Parameters<typeof rawRole>[0])
 }
 
 export const isSuperRole = (u: RoleUser | null | undefined): boolean => roleOf(u) === 'super_admin'

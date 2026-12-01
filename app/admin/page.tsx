@@ -24,8 +24,11 @@ import ActivityTypeManager from '@/components/admin/ActivityTypeManager'
 import PriceListImportModal from '@/components/admin/priceList/PriceListImportModal'
 import { selectableOffices, invalidateOffices, type Office } from '@/lib/offices'
 import { geocodeAddress } from '@/lib/geocode'
-import { ROLE_COLORS, getCategoryColor } from '@/lib/categoryColors'
 import { DIVISIONS, DIVISION_TAB, toDivision, type Division } from '@/lib/division'
+import {
+  MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, roleChangeBlocked, roleLabel, roleOf,
+  type Role,
+} from '@/lib/roles'
 import { useToast } from '@/components/common/Toast'
 import { customerDelete } from '@/lib/customerDelete.client'
 import { APPROVAL_PATH } from '@/lib/approval/types'
@@ -225,6 +228,12 @@ function AdminPageInner() {
   // 팀 관리
   /** 사업부 탭 — 팀도 직원도 **사업부로 갈라 본다**(2026-12-01). */
   const [teamTab, setTeamTab] = useState<Division>('계측')
+  /** 직원 표의 사업부 탭 — null 이면 전체. */
+  const [engTab, setEngTab] = useState<Division | null>(null)
+  /** 직원 검색 — 이름·이메일·팀. */
+  const [engQuery, setEngQuery] = useState('')
+  /** 고치는 창에서 고른 역할. 저장할 때 한 번에 보낸다. */
+  const [editRole, setEditRole] = useState<Role>('member')
   /** 새 팀의 사업부 — **만들 때 고르고, 만든 뒤에는 바꾸지 않는다**. */
   const [newTeamDivision, setNewTeamDivision] = useState<Division>('계측')
   const [showTeamModal, setShowTeamModal] = useState(false)
@@ -597,6 +606,8 @@ function AdminPageInner() {
           email: editForm.email.trim(),
           initials: editForm.initials.trim().toUpperCase(),
           permission_level: editForm.permission_level,
+          // 역할(2026-12-01) — 라우트가 **다시 판정한다**(super admin 만, 그리고 두 명 아래로는 못 내린다).
+          role: editRole,
           office: editForm.office,
           in_sales_stats: scopeValueOf(editForm.scope),
         }),
@@ -1042,6 +1053,31 @@ function AdminPageInner() {
     return m
   }, [teamsList])
   const shownTeams = teamsByDivision.get(teamTab) ?? []
+
+  /** 팀 이름 → 사업부. 직원의 사업부는 **소속 팀**이 정한다(사람에게는 그 칸이 없다). */
+  const divisionOfTeam = useCallback((teamName: string | null | undefined): Division => {
+    const t = teamsList.find(x => x.name === String(teamName ?? '').trim())
+    return toDivision(t?.division)
+  }, [teamsList])
+
+  /** 지금 super_admin 이 몇인가 — 둘뿐이면 그 둘의 역할 칸을 잠근다. */
+  const superCount = useMemo(() => engineers.filter(e => roleOf(e) === 'super_admin').length, [engineers])
+
+  /**
+   * 표에 세울 직원 — 탭·검색·**내가 볼 수 있는 사업부**로 거른다.
+   * admin 은 제 사업부만 본다(라우트도 같은 규칙으로 한 번 더 막는다).
+   */
+  const shownEngineers = useMemo(() => {
+    const q = engQuery.trim().toLowerCase()
+    const mine = roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null
+    return engineers.filter(e => {
+      const d = divisionOfTeam(e.teams)
+      if (mine && d !== mine) return false
+      if (engTab && d !== engTab) return false
+      if (!q) return true
+      return [e.name, e.email, e.teams, e.position].some(v => String(v ?? '').toLowerCase().includes(q))
+    })
+  }, [engineers, engQuery, engTab, divisionOfTeam, currentEngineer])
 
   const teamWrite = async (
     method: 'POST' | 'PATCH' | 'DELETE',
@@ -1740,60 +1776,76 @@ function AdminPageInner() {
                   style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
               </div>
             </div>
+            {/* 사업부 탭과 검색 — 사람이 백 명을 넘기면 눈으로 찾을 수 없다(2026-12-01). */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
+              {([null, ...DIVISIONS] as (Division | null)[]).map(d => {
+                const on = engTab === d
+                const n = d == null ? shownEngineers.length : shownEngineers.filter(e => divisionOfTeam(e.teams) === d).length
+                return (
+                  <button key={d ?? 'all'} type="button" onClick={() => setEngTab(d)}
+                    style={{
+                      padding: '6px 12px', borderRadius: R.control, border: `1px solid ${on ? BLUE : BORDER}`,
+                      background: on ? BLUE : CARD_BG, color: on ? '#fff' : GRAY,
+                      fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                    }}>
+                    {d == null ? `전체 ${n}` : `${DIVISION_TAB[d]} ${n}`}
+                  </button>
+                )
+              })}
+              <input value={engQuery} onChange={e => setEngQuery(e.target.value)}
+                placeholder="이름 · 이메일 · 팀"
+                style={{ ...inp, width: 220, marginLeft: 'auto' }} />
+            </div>
             <div style={{ overflowY: 'auto', overflowX: 'auto', flex: 1 }}>
               {engineerLoading ? <div style={{ textAlign: 'center', padding: 40, color: GRAY }}>불러오는 중...</div> : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 800 }}>
                   <thead style={{ position: 'sticky', top: 0, background: CARD_BG }}>
                     <tr style={{ borderBottom: `2px solid ${BORDER}` }}>
-                      {['이름', '직책', '팀', '이메일', '이니셜', '권한', '수정', '비밀번호', '관리'].map(h => (
+                      {/* 2026-12-01 — 열을 줄였다. 이니셜·비밀번호 초기화는 **고치는 창 안**으로 옮겼다
+                          (늘 보던 자리가 아니고, 표가 가로로 넘쳐 사업부·역할이 밀려 났다). */}
+                      {['이름', '사업부 · 팀', '역할', '상태', ''].map(h => (
                         <th key={h} style={{ padding: '8px 12px', textAlign: 'left', color: GRAY, fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {/* 삭제된 직원(resigned_date 있음)은 목록에서 완전히 제외. DB 행은 보존. */}
-                    {engineers.filter(eng => !eng.resigned_date).map(eng => (
-                      <tr key={eng.engineer_id} style={{ borderBottom: `1px solid ${BORDER}` }}
+                    {/* 나간 사람도 **「비활성」으로 보여 준다**(2026-12-01) — 전에는 목록에서 통째로
+                        빠져 「왜 안 보이지」가 됐다. 고치는 길은 그대로 막혀 있다. */}
+                    {shownEngineers.map(eng => (
+                      <tr key={eng.engineer_id} className="site-row" style={{ borderBottom: `1px solid ${BORDER}` }}
                         onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
                         onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                        <td style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>{eng.name}</td>
-                        <td style={{ padding: '10px 12px', color: GRAY, whiteSpace: 'nowrap' }}>{eng.position || '-'}</td>
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
-                          {eng.teams || '-'}
+                          <div style={{ fontWeight: 700, color: TEXT }}>{`${eng.name} ${eng.position ?? ''}`.trim()}</div>
+                          <div style={{ fontSize: 11, color: GRAY }}>{eng.email || '이메일 없음'}</div>
                         </td>
-                        <td style={{ padding: '10px 12px', color: GRAY, whiteSpace: 'nowrap' }}>{eng.email || '-'}</td>
-                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>{eng.initials || '-'}</td>
-                        <td style={{ padding: '10px 12px' }}>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                            {(() => {
-                              const level = eng.permission_level || 'member'
-                              const rc = getCategoryColor(ROLE_COLORS, level)
-                              const roleLabel = level === 'superadmin' ? '관리자' : '팀원'
-                              const badges: { label: string; bg: string; color: string }[] = [{ label: roleLabel, bg: rc.bg, color: rc.text }]
-                              return badges.map(b => (
-                                <span key={b.label} style={{ padding: '3px 10px', borderRadius: R.modal, fontSize: 12, fontWeight: 700, background: b.bg, color: b.color, whiteSpace: 'nowrap' }}>
-                                  {b.label}
-                                </span>
-                              ))
-                            })()}
-                          </div>
+                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', color: GRAY }}>
+                          {`${DIVISION_TAB[divisionOfTeam(eng.teams)]} · ${eng.teams || '팀 없음'}`}
                         </td>
-                        <td style={{ padding: '10px 12px' }}>
-                          <button onClick={() => { setEditEngineer(eng); setEditForm(editFormOf(eng)) }}
-                            style={{ padding: '4px 12px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>수정</button>
+                        {/* 역할 칩 — admin 은 **어느 사업부의** 관리자인지까지 적는다. */}
+                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                          {(() => {
+                            const role = roleOf(eng)
+                            const chip = ROLE_CHIP[role]
+                            return (
+                              <span style={{ padding: '3px 10px', borderRadius: R.pill, fontSize: 12, fontWeight: 700, background: chip.bg, color: chip.fg, whiteSpace: 'nowrap' }}>
+                                {roleLabel(role, divisionOfTeam(eng.teams))}
+                              </span>
+                            )
+                          })()}
                         </td>
-                        {/* 비밀번호 초기화 — 임시값을 **한 번만** 보여 준다(2026-11-26, 지시 D).
-                            확인창·창·복사는 부품이 들고 있다(components/admin/ResetPasswordButton.tsx). */}
-                        <td style={{ padding: '10px 12px' }}>
-                          <ResetPasswordButton
-                            engineerId={eng.engineer_id}
-                            name={eng.name}
-                            style={{ padding: '4px 12px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', fontFamily: 'inherit', color: TEXT }}
-                          />
+                        {/* 상태 — 나갔으면 비활성, 이메일이 없으면 아직 계정이 없는 것(초대 대기). */}
+                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', color: GRAY }}>
+                          {eng.resigned_date ? '비활성' : eng.email ? '활성' : '초대 대기'}
                         </td>
-                        <td style={{ padding: '10px 12px' }}>
-                          <button onClick={() => { setResignDate(todayKST()); setDeleteEngineer(eng) }}
-                            style={{ padding: '4px 12px', background: DANGER, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>삭제</button>
+                        {/* ✎ 하나 — 비밀번호 초기화·이니셜·비활성은 **그 창 안**에 있다. */}
+                        <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                          <button className="row-act"
+                            onClick={() => { setEditEngineer(eng); setEditForm(editFormOf(eng)); setEditRole(roleOf(eng)) }}
+                            title="고칩니다"
+                            style={{ padding: '4px 10px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit' }}>
+                            ✎
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1947,37 +1999,68 @@ function AdminPageInner() {
                 {/* 이니셜을 바꿔도 이미 나간 견적번호는 그대로다(번호는 발급 시점의 값을 쓴다). */}
                 <div style={{ fontSize: 11, color: GRAY, marginTop: 3 }}>견적번호에 사용됩니다 (예: No.HGD20260511-A)</div>
               </div>
-              {isSuperAdmin(currentEngineer) && (
-                <div>
-                  <div style={{ fontSize: 12, color: GRAY, marginBottom: 8, fontWeight: 700 }}>권한</div>
-                  {/* '팀장'은 폐지. 화면 접근 권한은 팀별 플래그(유지보수 > 팀)에서 정한다. */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
-                    {([
-                      { key: 'superadmin', label: '관리자',   desc: '전체 조회 및 관리자 접근' },
-                    ] as const).map(({ key, label, desc }) => {
-                      const checked = editForm.permission_level === key
-                      const rc = getCategoryColor(ROLE_COLORS, key)
-                      return (
-                        <label key={key} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', padding: '11px 12px', background: checked ? rc.bg : '#f8fafc', borderRadius: R.control, transition: 'all 0.15s' }}>
-                          <input type="checkbox" checked={checked}
-                            onChange={e => setEditForm(p => ({ ...p, permission_level: e.target.checked ? key : 'member' }))}
-                            style={{ width: 15, height: 15, accentColor: rc.text, cursor: 'pointer', marginTop: 2, flexShrink: 0 }} />
-                          <div>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: checked ? rc.text : TEXT }}>{label}</div>
-                            <div style={{ fontSize: 11, color: GRAY, marginTop: 2, lineHeight: 1.4 }}>{desc}</div>
-                          </div>
-                        </label>
-                      )
-                    })}
-                  </div>
+              {/**
+                * **역할** — 세 단계(2026-12-01). 고치는 사람은 **super admin 뿐**이고,
+                * admin 에게는 읽기만 보인다. 역할은 「권한의 권한」이라 admin 이 제 역할을
+                * 올릴 수 있으면 세 단계가 한 단계가 된다.
+                */}
+              <div>
+                <div style={{ fontSize: 12, color: GRAY, marginBottom: 8, fontWeight: 700 }}>역할</div>
+                <div style={{ display: 'inline-flex', border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden' }}>
+                  {(['member', 'admin', 'super_admin'] as Role[]).map(r => {
+                    const on = editRole === r
+                    const blocked = roleChangeBlocked({
+                      me: currentEngineer, current: roleOf(editEngineer), next: r, superCount,
+                    })
+                    return (
+                      <button key={r} type="button" disabled={blocked != null}
+                        title={blocked ?? undefined}
+                        onClick={() => setEditRole(r)}
+                        style={{
+                          padding: '8px 14px', border: 'none', fontSize: 12, fontFamily: 'inherit',
+                          fontWeight: on ? 700 : 500,
+                          background: on ? BLUE : CARD_BG,
+                          color: on ? '#fff' : GRAY,
+                          cursor: blocked ? 'not-allowed' : 'pointer',
+                        }}>
+                        {roleLabel(r, divisionOfTeam(editForm.teams))}
+                      </button>
+                    )
+                  })}
                 </div>
-              )}
+                {!canEditRole(currentEngineer) && (
+                  <div style={{ fontSize: 11, color: GRAY, marginTop: 6 }}>역할은 super admin 만 바꿀 수 있습니다</div>
+                )}
+                {/* super admin 이 딱 둘이면 그 둘은 내릴 수 없다 — 한 명만 남으면 돌려줄 사람이 없다. */}
+                {canEditRole(currentEngineer) && roleOf(editEngineer) === 'super_admin' && superCount <= MIN_SUPER_ADMINS && (
+                  <div style={{
+                    marginTop: 8, padding: '8px 12px', borderRadius: R.control,
+                    background: 'var(--color-warning-tint)', border: `1px solid var(--color-warning-border)`,
+                    fontSize: 11, color: 'var(--color-warning)', lineHeight: 1.7,
+                  }}>
+                    super admin은 최소 2명이어야 합니다 — 지금 두 명이라 역할을 내릴 수 없습니다
+                  </div>
+                )}
+              </div>
+              {/* 비밀번호 초기화 — 표의 열이던 것을 이 창으로 옮겼다(2026-12-01). */}
+              <div>
+                <div style={{ fontSize: 12, color: GRAY, marginBottom: 5 }}>비밀번호</div>
+                <ResetPasswordButton
+                  engineerId={editEngineer.engineer_id}
+                  name={editEngineer.name}
+                  style={{ padding: '8px 14px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', color: TEXT }}
+                />
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
+            <div style={{ display: 'flex', gap: 10, marginTop: 22, alignItems: 'center' }}>
+              {/* 되돌릴 수 없는 일은 **왼쪽 끝**이다 — 저장 옆에 두면 잘못 눌린다. */}
+              <button onClick={() => { setResignDate(todayKST()); setDeleteEngineer(editEngineer) }}
+                style={{ padding: '11px 16px', background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.tile, fontWeight: 700, color: DANGER, cursor: 'pointer', fontFamily: 'inherit' }}>비활성</button>
+              <span style={{ flex: 1 }} />
               <button onClick={() => setEditEngineer(null)}
-                style={{ flex: 1, padding: '11px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
+                style={{ padding: '11px 20px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
               <button onClick={handleUpdateEngineer} disabled={editLoading}
-                style={{ flex: 1, padding: '11px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer', opacity: editLoading ? 0.7 : 1 }}>
+                style={{ padding: '11px 20px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer', opacity: editLoading ? 0.7 : 1 }}>
                 {editLoading ? '저장 중...' : '저장'}
               </button>
             </div>

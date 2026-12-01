@@ -109,7 +109,8 @@ ok('직원 번호가 이상하면 400', /Number\.isInteger\(engineerId\)/.test(R
 console.log('\n── ③ 화면 ──')
 const BTN = read('components/admin/ResetPasswordButton.tsx')
 const ADMIN = read('app/admin/page.tsx')
-ok('직원 표의 한 줄에 선다', /<ResetPasswordButton/.test(ADMIN) && /'비밀번호'/.test(ADMIN))
+// 2026-12-01 — 표의 열이던 것이 **고치는 창 안**으로 옮겼다(표가 가로로 넘쳐 사업부·역할이 밀려 났다).
+ok('직원 창 안에 선다', /<ResetPasswordButton/.test(ADMIN) && ADMIN.includes('engineerId={editEngineer.engineer_id}'))
 ok('확인창 문구가 지시 그대로다',
   /의 비밀번호를 초기화합니다\. 임시 비밀번호는 한 번만 표시됩니다\./.test(BTN))
 ok('공용 확인창을 쓴다(alert 아님)', /useConfirm\(\)/.test(BTN) && !/\balert\(/.test(BTN))
