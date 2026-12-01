@@ -288,20 +288,92 @@ export const emailDomain = (v: string | null | undefined): string => {
   return at.length === 2 ? at[1] : ''
 }
 
+// ── 이름은 어느 칸에 들어가나 (2026-12-01) ───────────────────────────────
 /**
- * 한 명함으로 합친 값 — **앞면이 먼저**, 뒷면은 **빈 칸만** 채운다.
+ * 그 글자가 **로마자뿐인가**.
  *
- * 덮어쓰지 않는 까닭: 앞면이 그 사람의 주된 면이다. 뒷면(영문 면·회사 소개 면)이
- * 앞면의 한글 이름을 로마자로 덮으면 목록에서 그 사람을 찾을 수 없게 된다.
+ * 한글·한자·가나가 하나라도 있으면 거짓이다. 사이에 끼는 점·하이픈·괄호·공백은
+ * 글자로 세지 않는다(「Sin-Ae Kwon」·「ACCRETECH (KOREA)」는 로마자뿐이다).
  */
-export function mergeFaces(front: FaceRaw, backs: readonly FaceRaw[]): FaceRaw {
-  const out: FaceRaw = { ...front }
-  for (const b of backs) {
-    for (const [k, v] of Object.entries(b)) {
-      if (!has(out[k]) && has(v)) out[k] = v
-    }
+export function isLatinText(v: string | null | undefined): boolean {
+  const t = String(v ?? '').trim()
+  if (!t) return false
+  if (/[가-힣ㄱ-ㅎㅏ-ㅣ\u3040-\u30ff\u3400-\u9fff]/.test(t)) return false
+  return /[A-Za-z]/.test(t)
+}
+
+/**
+ * 한 면을 **제 칸에** 놓는다 — 읽힌 이름이 로마자뿐이면 「영문 이름」이다.
+ *
+ * 왜 — 영문 면을 먼저 읽으면 「Sin-Ae Kwon」이 이름 칸에 박혔다. 그러면 목록에서도,
+ * 나중에 한글 면을 합칠 때도 그 사람을 못 찾는다(이름 칸이 이미 차 있어 안 채워진다).
+ * 회사도 같다.
+ */
+export function placeFace(face: FaceRaw): FaceRaw {
+  const out: FaceRaw = { ...face }
+  if (isLatinText(out.name) && !has(out.name_en)) {
+    out.name_en = out.name
+    delete out.name
+  }
+  if (isLatinText(out.company) && !has(out.company_en)) {
+    out.company_en = out.company
+    delete out.company
   }
   return out
+}
+
+/** 사람이 읽는 칸 — 한 명함 안에서 **비라틴 면이 주인**인 칸들. */
+const KO_FIELDS = ['name', 'position', 'department', 'company', 'address'] as const
+
+/**
+ * 여러 면을 **한 명함으로** 합친다 — 받는 차례가 곧 **읽은 차례**(쪽 순서)다.
+ *
+ * ── 규칙 ───────────────────────────────────────────────────────────────
+ *   이름·직급·부서·회사·주소  **비라틴 면이 먼저**다. 한글 면이 있으면 그 값이 선다.
+ *   영문 이름·영문 회사명      로마자 면의 이름·회사가 이리로 간다.
+ *   전화·휴대폰·팩스·이메일·홈페이지  **먼저 읽힌 값**을 지킨다(두 면이 같은 값을 적는다).
+ *
+ * 그래서 **면의 차례가 바뀌어도**(영문 면이 앞에 와도) 결과가 같다 — 분리했다 다시
+ * 합쳐도 같은 자리에 같은 값이 선다.
+ */
+export function mergeCardFaces(faces: readonly FaceRaw[]): FaceRaw {
+  const placed = faces.map(placeFace)
+  const out: FaceRaw = {}
+  /** 그 칸의 **먼저 읽힌** 값. */
+  const first = (key: string): string => {
+    for (const f of placed) if (has(f[key])) return f[key]
+    return ''
+  }
+  // ① 사람이 읽는 칸 — 한글 이름을 가진 면이 주인이다.
+  const ko = placed.find(f => has(f.name)) ?? placed[0] ?? {}
+  for (const k of KO_FIELDS) {
+    const v = has(ko[k]) ? ko[k] : first(k)
+    if (has(v)) out[k] = v
+  }
+  // ② 영문 칸 — 로마자 면에서 온다.
+  for (const k of ['name_en', 'company_en']) {
+    const v = first(k)
+    if (has(v)) out[k] = v
+  }
+  // ③ 연락할 길과 메모 — 먼저 읽힌 값을 지킨다.
+  for (const k of ['mobile', 'phone', 'fax', 'email', 'website', 'memo']) {
+    const v = first(k)
+    if (has(v)) out[k] = v
+  }
+  // ④ 그 밖에 읽힌 칸이 있으면 떨어뜨리지 않는다.
+  for (const f of placed) {
+    for (const [k, v] of Object.entries(f)) if (!has(out[k]) && has(v)) out[k] = v
+  }
+  return out
+}
+
+/**
+ * 한 명함으로 합친 값 — 주인 면과 뒷면들.
+ * 차례는 **읽은 차례**로 주고, 어느 면이 사람 이름을 들고 있는지는 규칙이 가린다
+ * (mergeCardFaces). 앞면이 로마자뿐이어도 한글 면이 이름 칸을 가져간다.
+ */
+export function mergeFaces(front: FaceRaw, backs: readonly FaceRaw[]): FaceRaw {
+  return mergeCardFaces([front, ...backs])
 }
 
 /**

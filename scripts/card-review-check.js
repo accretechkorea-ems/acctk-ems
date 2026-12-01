@@ -50,6 +50,9 @@ const ok = (name, cond, hint) => {
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+/** 키 차례는 뜻이 아니다 — 값만 견준다. */
+const sortKeys = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
+const eqObj = (name, got, want) => eq(name, sortKeys(got), sortKeys(want))
 const has = (p) => fs.existsSync(path.join(ROOT, p))
 
 const SQL_PATH = 'db/business_cards_draft_20261125.sql'
@@ -164,9 +167,10 @@ ok('우 칸이 구르지 않는다', !/padding: 14, display: 'flex', flexDirecti
 ok('「‹ 이전」과 「승인 → 다음」', REVIEW.includes('‹ 이전') && REVIEW.includes('승인 → 다음'))
 ok('건너뛰기 단추가 없다', !REVIEW.includes('>건너뛰기<') && !/const skip = useCallback/.test(REVIEW))
 
-// ⑤ 합치기·분리 — **바로 위 줄과만** 잇는다.
-eq('맨 위 줄은 합칠 곳이 없다', [V.canMergeUp(0), V.canMergeUp(1)], [false, true])
-ok('그 규칙을 화면이 쓴다', REVIEW.includes('canMergeUp(spot)') && REVIEW.includes('visible[spot - 1]'))
+// ⑤ 합치기·분리 — **이웃끼리만** 잇는다(위·아래 둘 다, 2026-12-01).
+eq('맨 위 줄은 위와 합칠 곳이 없다', [V.canMergeUp(0), V.canMergeUp(1)], [false, true])
+eq('맨 아래 줄은 아래와 합칠 곳이 없다', [V.canMergeDown(2, 3), V.canMergeDown(1, 3)], [false, true])
+ok('화면도 이웃만 잇는다', REVIEW.includes('const other = visible[spot + dir]'))
 eq('쪽 칩', V.mergeChipLabel([2, 3]), '3·4')
 ok('칩을 누르면 분리한다', REVIEW.includes('onClick={() => split(') && /const split = \(page: number\)/.test(REVIEW))
 
@@ -212,6 +216,48 @@ ok('전부 승인에서도 빠진다', /const dropped = rows\.some\(r => r\.stat
 eq('버린 줄은 대기에 들지 않는다', V.tallyOf(['wait', 'skipped', 'skipped']).wait, 1)
 eq('버림은 따로 센다', V.tallyOf(['wait', 'skipped', 'skipped']).skipped, 2)
 
+console.log('\n── ④-ⓔ 이름은 어느 칸에 서나 (2026-12-01) ──')
+/**
+ * 영문 면을 먼저 읽으면 「Sin-Ae Kwon」이 **이름 칸**에 박혔다. 그러면 좌 목록에서도
+ * 그 사람을 못 찾고, 나중에 한글 면을 합쳐도 이름 칸이 이미 차 있어 안 바뀐다.
+ */
+ok('로마자뿐인 글자를 가린다', V.isLatinText('Sin-Ae Kwon') && V.isLatinText('ACCRETECH (KOREA)'))
+ok('한글·한자·가나는 아니다', !V.isLatinText('권신애') && !V.isLatinText('株式会社XYZ') && !V.isLatinText('ヤマダ'))
+ok('빈 글자는 아니다', !V.isLatinText('') && !V.isLatinText('   '))
+// 한 면을 읽을 때 — 로마자뿐인 이름·회사는 **영문 칸**으로 간다.
+eqObj('한 면도 제 칸에', V.placeFace({ name: 'Sin-Ae Kwon', company: 'ACCRETECH KOREA', mobile: '010-1' }),
+  { name_en: 'Sin-Ae Kwon', company_en: 'ACCRETECH KOREA', mobile: '010-1' })
+eqObj('한글 면은 그대로', V.placeFace({ name: '권신애', company: '(주)아크레텍코리아' }),
+  { name: '권신애', company: '(주)아크레텍코리아' })
+
+// ── 권신애 케이스 — **영문 면(7쪽)이 먼저**이고 한글 면(8쪽)이 뒤다 ──
+const K7 = { name: 'Sin-Ae Kwon', company: 'ACCRETECH KOREA', position: 'Manager', email: 'sa.kwon@acc.com', mobile: '010-5555-6666' }
+const K8 = { name: '권신애', company: '(주)아크레텍코리아', position: '책임', department: '영업팀', address: '화성시 동탄' }
+eqObj('비라틴 면이 사람 칸을 가져간다', V.mergeCardFaces([K7, K8]), {
+  name: '권신애', company: '(주)아크레텍코리아', position: '책임', department: '영업팀',
+  address: '화성시 동탄', name_en: 'Sin-Ae Kwon', company_en: 'ACCRETECH KOREA',
+  email: 'sa.kwon@acc.com', mobile: '010-5555-6666',
+})
+// 차례가 바뀌어도 **같은 답**이다 — 분리했다 다시 합쳐도 제자리에 선다.
+eqObj('차례가 바뀌어도 같다', V.mergeCardFaces([K8, K7]), V.mergeCardFaces([K7, K8]))
+// 좌 목록의 이름도 그 규칙을 따른다(「Sin-Ae Kwon」이 아니라 「권신애」).
+eq('목록 글자', V.rowLabel({ state: 'wait', name: V.mergeCardFaces([K7, K8]).name, company: V.mergeCardFaces([K7, K8]).company }),
+  '권신애 · (주)아크레텍코리아')
+// 연락할 길은 **먼저 읽힌 값**을 지킨다(두 면이 다른 번호를 적는 일이 있다).
+eq('먼저 읽힌 전화', V.mergeCardFaces([
+  { name: 'Kim', mobile: '010-1111-1111' },
+  { name: '김철수', mobile: '010-2222-2222' },
+]).mobile, '010-1111-1111')
+
+// ── KSTA 케이스(5·6) — 사람 없는 면이 **앞**에 온다 ──
+const K5 = { company: 'KSTA', website: 'https://ksta.co.kr', email: 'info@ksta.co.kr' }
+const K6 = { name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr' }
+eqObj('사람 있는 면이 주인', V.mergeCardFaces([K5, K6]), {
+  name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr',
+  website: 'https://ksta.co.kr', company_en: 'KSTA', email: 'info@ksta.co.kr',
+})
+eq('칩은 쪽 순서 그대로', V.mergeChipLabel([5, 4]), '5·6')
+
 console.log('\n── ⑤ 쪽 이미지는 서버에 가지 않는다 ──')
 ok('메모리에만 둔다(모듈 변수)', read('lib/cardImportSession.ts').includes('let session: ImportSession | null = null'))
 ok('object URL 로만 쓴다', REVIEW.includes('URL.createObjectURL'))
@@ -246,7 +292,8 @@ const SESSION2 = read('lib/cardImportSession.ts')
 const OCR = read('app/api/cards/ocr-bulk/route.ts')
 
 // ── (e) 배치 320/520 · 브라우저 PDF 뷰어 금지 ──
-ok('좌 320 · 우 520', /const LEFT_W = 320/.test(REVIEW) && /const RIGHT_W = 520/.test(REVIEW))
+// 2026-12-01 — 좌 320 에서는 「이름 · 회사」가 거의 늘 잘렸다. 400 으로 넓혔다.
+ok('좌 400 · 우 520', /const LEFT_W = 400/.test(REVIEW) && /const RIGHT_W = 520/.test(REVIEW))
 ok('가운데는 남는 폭 전부', /flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column'/.test(REVIEW))
 // 브라우저 PDF 뷰어는 제 크롬을 들고 와 명함이 작게 박혔다 — 캔버스에 직접 그린다.
 ok('iframe·embed 가 없다', !/<iframe/.test(REVIEW) && !/<embed/.test(REVIEW))
@@ -267,7 +314,7 @@ eq('뒷면이 앞면 이름을 덮지 않는다',
 const JP = { name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678' }
 const EN = { name_en: 'Taro Yamada', company_en: 'XYZ Corp.', email: 't.yamada@XYZ.co.jp', fax: '03-1111-2222' }
 ok('이메일이 같으면 한 사람으로 본다(대소문자 무시)', V.suggestMerge(JP, EN))
-eq('합치면 빈 칸만 채운다', V.mergeFaces(JP, [EN]), {
+eqObj('합치면 제 칸에 선다', V.mergeFaces(JP, [EN]), {
   name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678',
   name_en: 'Taro Yamada', company_en: 'XYZ Corp.', fax: '03-1111-2222',
 })
@@ -297,9 +344,9 @@ ok('사람 없는 면이 **앞**에 와도 한 명함으로 본다', V.suggestBa
 ok('뒤에 와도 그대로', V.suggestBackBetween(KSTA_FRONT, KSTA_BACK))
 ok('남의 면은 아니다', !V.suggestBackBetween(KSTA_BACK, { name: '김철수', company: '다라정밀', email: 'kim@dara.co.kr' }))
 // 그 둘을 합치면 **사람 있는 면이 주인**이고, 뒷면은 빈 칸만 채운다.
-eq('합친 값', V.mergeFaces(KSTA_FRONT, [KSTA_BACK]), {
+eqObj('합친 값', V.mergeFaces(KSTA_FRONT, [KSTA_BACK]), {
   name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr',
-  website: 'https://ksta.co.kr',
+  website: 'https://ksta.co.kr', company_en: 'KSTA',
 })
 // 화면도 그 방향으로 끌어온다(앞 면이 사람 없는 면이면 **이 줄로** 당긴다).
 ok('앞 면을 뒷면으로 당긴다', /isFaceless\(prevRaw\) && !isFaceless\(raw\)/.test(REVIEW)
@@ -313,8 +360,23 @@ eq('그 밖에는 위로', V.mergeWay({ faceless: false, prevFaceless: false, ha
 eq('맨 위의 사람 있는 줄은 합칠 곳이 없다', V.mergeWay({ faceless: false, prevFaceless: false, hasPrev: false, hasNext: true }), null)
 eq('줄에 뜨는 글자 셋', [V.MERGE_WAY_LABEL.up, V.MERGE_WAY_LABEL.down, V.MERGE_WAY_LABEL.pull],
   ['↑ 위 명함에 합치기', '↓ 아래 명함에 합치기', '↑ 위 면을 뒷면으로'])
-ok('화면이 그 규칙을 쓴다', /const way = wayOf\(spot\)/.test(REVIEW) && /MERGE_WAY_LABEL\[wayOf\(spot\)!\]/.test(REVIEW))
-ok('M 키도 같은 규칙', /mergeAt\(visible\.findIndex/.test(REVIEW))
+/**
+ * 2026-12-01 — 방향을 **사람이 고른다**. 규칙으로 하나를 골라 주던 길(mergeWay)은 걷었다:
+ * 「없음」 줄에서도 아래와 합칠 수 있어야 하고, 무엇이 될지는 누르기 전에 보여야 한다.
+ *
+ * ⚠ 그 단추는 **늘 보인다**. 전에는 줄 안에 두고 호버 때만 켰는데, 그 규칙(.row-act)은
+ *   .site-row·.tl-row 아래에서만 켜진다 — 이 줄은 .card-row 라 **opacity 0 그대로**였다.
+ */
+ok('단추 셋이 늘 보인다', REVIEW.includes('↑ 위와 합치기') && REVIEW.includes('↓ 아래와 합치기') && REVIEW.includes('>분리</button>'))
+ok('줄 안의 호버 단추는 걷었다', !/className="row-act"/.test(REVIEW))
+ok('할 수 있는 것만 눌린다', /const mergeAbility = useMemo/.test(REVIEW)
+  && /disabled=\{!mergeAbility\.up\}/.test(REVIEW) && /disabled=\{!mergeAbility\.down\}/.test(REVIEW)
+  && /disabled=\{!mergeAbility\.split\}/.test(REVIEW))
+// 이미 다른 줄에 합쳐진 줄이면 **푸는 일만**.
+ok('합쳐진 줄은 분리만', /if \(row\.mergedIntoPage != null\) return \{ up: false, down: false, split: true \}/.test(REVIEW))
+// 「없음」 줄도 아래와 합칠 수 있다 — 방향을 규칙이 막지 않는다.
+ok('없음 줄도 아래와 합친다', /up: spot > 0,/.test(REVIEW) && /down: spot >= 0 && spot < visible\.length - 1,/.test(REVIEW))
+ok('M = 위 · Shift+M = 아래', /mergeToward\(e\.shiftKey \? 1 : -1\)/.test(REVIEW))
 
 // 칩과 앞|뒤 토글 — **쪽 순서**로 적고, 이름은 사람 있는 면이 「앞」이다.
 eq('칩은 쪽 순서', V.mergeChipLabel([5, 4]), '5·6')
@@ -325,7 +387,8 @@ ok('사람 있는 면이 「앞」', /p === cur\.page \? '앞' : '뒤'/.test(REV
 ok('라우트가 면의 원본을 함께 내려보낸다', /const face = \{ \.\.\.row \}/.test(OCR) && /fields: face/.test(OCR))
 ok('세션이 면의 원본을 들고 있다', /raw: FaceRaw \| null/.test(SESSION2))
 ok('합침은 묶음 정보일 뿐이다', /export function setMerge/.test(SESSION2) && /mergedIntoPage: parent/.test(SESSION2))
-ok('분리하면 원본으로 돌아간다', /const form = \{ \.\.\.r\.raw \}/.test(REVIEW))
+// 2026-12-01 — 떼어 낸 면도 **제 칸에** 놓는다(로마자뿐인 이름은 영문 이름으로).
+ok('분리하면 원본으로 돌아간다', REVIEW.includes('const form = placeFace(r.raw)'))
 ok('「다시 읽어야 합니다」 토스트가 사라졌다', !REVIEW.includes('읽을 때 합쳐진 면입니다'))
 ok('떼어 낸 면도 승인된다(줄을 세운다)', /action: 'create_draft'/.test(REVIEW) && read('app/api/cards/import/route.ts').includes("action === 'create_draft'"))
 ok('합친 상태는 나갔다 와도 남는다', /setMerge\(page, parent, 'user'\)/.test(REVIEW) && /setMerge\(r\.page, r\.mergedIntoPage, 'ocr'\)/.test(REVIEW))

@@ -53,10 +53,11 @@ import { useMe } from '@/lib/appData/MeProvider'
 import { addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
-  MERGE_WAY_LABEL, REVIEW_LABEL, approveAllLabel, canMergeDown, canMergeUp, companySuggestLabel,
-  DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, discardQuestion, isFaceless, listSummary, mergeWay,
-  mergeChipLabel, mergeFaces, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
-  rowLabel, suggestBackBetween, suggestCompany, suggestMerge, tallyLabel, tallyOf,
+  REVIEW_LABEL, approveAllLabel, companySuggestLabel,
+  DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, discardQuestion, isFaceless, listSummary,
+  tallyLabel, tallyOf,
+  mergeChipLabel, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
+  mergeCardFaces, placeFace, rowLabel, suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
 } from '@/lib/cardReview'
 
@@ -74,8 +75,27 @@ const BADGE: Record<ReviewState, { bg: string; fg: string }> = {
 /** 쪽 이미지가 서는 **어두운 바탕** — 사진의 흰 여백과 화면을 가르는 자리다. */
 const VIEWER_BG = '#1f2937'
 
-/** 세 칸의 폭 — 가운데는 남는 폭 전부. */
-const LEFT_W = 320
+/**
+ * 어두운 바탕 위에 서는 작은 단추는 아래 faceBtn 이다.
+ *
+ * 세 칸의 폭 — 가운데는 남는 폭 전부.
+ *
+ * 좌 320 → **400**(2026-12-01). 320 에서는 「이름 · 회사」가 거의 늘 잘렸고, 쪽 칩과
+ * 상태 칩까지 서면 글자 칸이 100px 남짓이었다. 칩은 고정 폭이고 **글자 칸만** 줄어든다.
+ */
+/**
+ * 어두운 바탕 위에 서는 작은 단추 — 합치기 셋이 쓴다.
+ * 누를 수 없을 때는 **자리는 그대로** 두고 흐려 둔다(무엇이 있었는지 보여야 한다).
+ */
+const faceBtn = (on: boolean): React.CSSProperties => ({
+  height: 26, padding: '0 10px', borderRadius: R.pill, fontSize: 12, fontWeight: LABEL_WEIGHT,
+  fontFamily: 'inherit', whiteSpace: 'nowrap',
+  border: `1px solid ${on ? CARD_BG : 'rgba(255,255,255,0.25)'}`,
+  background: 'transparent', color: CARD_BG, opacity: on ? 1 : 0.4,
+  cursor: on ? 'pointer' : 'not-allowed',
+})
+
+const LEFT_W = 400
 const RIGHT_W = 520
 
 const card: React.CSSProperties = {
@@ -256,8 +276,10 @@ function ImportReviewInner() {
           // 승인·건너뜀은 **이 화면이 한 일**이라 그대로 들고 간다.
           const keep = old && (old.state === 'approved' || old.state === 'skipped') ? old.state : state
           const raw = rawOf(p.page)
-          const kids = pages.filter(k => k.mergedIntoPage === p.page).map(k => rawOf(k.page))
-          const form = mergeFaces(raw, kids)
+          // 면은 **쪽 순서**로 넘긴다 — 「먼저 읽힌 값」이 그 차례를 뜻한다(lib/cardReview.ts).
+          const groupPages = [p.page, ...pages.filter(k => k.mergedIntoPage === p.page).map(k => k.page)]
+            .sort((a, b) => a - b)
+          const form = mergeCardFaces(groupPages.map(rawOf))
           const auto = new Set(Object.keys(form))
           return {
             page: p.page, state: keep, cardId: draft?.card_id ?? p.cardId ?? null,
@@ -492,11 +514,14 @@ function ImportReviewInner() {
     if (page == null || parent == null || page === parent) return
     setMerge(page, parent, 'user')
     setRows(prev => {
-      const kidsRaw = prev.filter(r => r.mergedIntoPage === parent || r.page === page).map(r => r.raw)
+      const faces = prev
+        .filter(r => r.mergedIntoPage === parent || r.page === page || r.page === parent)
+        .sort((a, b) => a.page - b.page)
+        .map(r => r.raw)
       return prev.map(r => {
         if (r.page === page) return { ...r, mergedIntoPage: parent }
         if (r.page !== parent) return r
-        const form = mergeFaces(r.raw, kidsRaw)
+        const form = mergeCardFaces(faces)
         return { ...r, form, auto: new Set(Object.keys(form)) }
       })
     })
@@ -504,29 +529,38 @@ function ImportReviewInner() {
   }, [rows])
 
   /**
-   * 그 줄이 어느 쪽으로 합쳐야 하는가 — **사람 있는 줄이 늘 주인**이다
-   * (lib/cardReview.ts 의 mergeWay). null 이면 합칠 곳이 없다.
+   * 지금 줄에서 **무엇을 할 수 있나** (2026-12-01).
+   *
+   * 방향은 이제 **사람이 고른다** — 가운데 아래에 단추 셋이 늘 서 있다. 규칙으로 하나를
+   * 골라 주던 길(mergeWay)은 걷었다: 「없음」 줄에서도 아래와 합칠 수 있어야 하고,
+   * 무엇이 될지는 누르기 전에 보여야 한다.
+   *
+   *   up    위 줄과 합친다(이 줄이 그 명함의 뒷면이 된다)
+   *   down  아래 줄과 합친다
+   *   split 이 줄의 묶음을 푼다
    */
-  const wayOf = useCallback((spot: number) => {
-    const me2 = visible[spot]
-    if (!me2 || me2.r.state === 'reading') return null
-    const prev = visible[spot - 1]
-    return mergeWay({
-      faceless: isFaceless(me2.r.raw),
-      prevFaceless: prev != null && prev.r.state !== 'reading' && isFaceless(prev.r.raw),
-      hasPrev: canMergeUp(spot),
-      hasNext: canMergeDown(spot, visible.length),
-    })
-  }, [visible])
+  const mergeAbility = useMemo(() => {
+    const row = rows[at]
+    if (!row || row.state === 'reading') return { up: false, down: false, split: false }
+    // 이미 다른 줄에 합쳐진 줄이면 **푸는 일만** 할 수 있다.
+    if (row.mergedIntoPage != null) return { up: false, down: false, split: true }
+    const spot = visible.findIndex(v => v.i === at)
+    const hasGroup = rows.some(r => r.mergedIntoPage === row.page)
+    return {
+      up: spot > 0,
+      down: spot >= 0 && spot < visible.length - 1,
+      split: hasGroup,
+    }
+  }, [rows, at, visible])
 
-  /** 그 줄의 합치기를 실행한다 — 방향은 wayOf 가 정한다. */
-  const mergeAt = useCallback((spot: number) => {
-    const way = wayOf(spot)
-    if (way == null) return
-    if (way === 'down') joinRows(visible[spot].i, visible[spot + 1].i)
-    else if (way === 'pull') joinRows(visible[spot - 1].i, visible[spot].i)
-    else joinRows(visible[spot].i, visible[spot - 1].i)
-  }, [wayOf, joinRows, visible])
+  /** 위·아래 줄과 합친다 — 이 줄이 그 명함의 **뒷면**이 된다. */
+  const mergeToward = useCallback((dir: -1 | 1) => {
+    const spot = visible.findIndex(v => v.i === at)
+    if (spot < 0) return
+    const other = visible[spot + dir]
+    if (!other) return
+    joinRows(visible[spot].i, other.i)
+  }, [visible, at, joinRows])
 
   /**
    * 쪽 칩을 누르면 **분리**한다 — 읽을 때 합쳐진 면도 똑같이 풀린다.
@@ -539,12 +573,16 @@ function ImportReviewInner() {
     setMerge(page, null, null)
     setRows(prev => prev.map(r => {
       if (r.page === page) {
-        const form = { ...r.raw }
+        // 떼어 낸 면도 **제 칸에** 놓는다(로마자뿐인 이름은 영문 이름으로).
+        const form = placeFace(r.raw)
         return { ...r, mergedIntoPage: null, state: r.state === 'merged' ? 'wait' : r.state, form, auto: new Set(Object.keys(form)) }
       }
       if (r.page !== parent) return r
-      const kidsRaw = prev.filter(k => k.mergedIntoPage === parent && k.page !== page).map(k => k.raw)
-      const form = mergeFaces(r.raw, kidsRaw)
+      const faces = prev
+        .filter(k => (k.mergedIntoPage === parent && k.page !== page) || k.page === parent)
+        .sort((a, b) => a.page - b.page)
+        .map(k => k.raw)
+      const form = mergeCardFaces(faces)
       return { ...r, form, auto: new Set(Object.keys(form)) }
     }))
   }
@@ -556,10 +594,10 @@ function ImportReviewInner() {
       const typing = el != null && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
       if (e.key === 'Enter') { e.preventDefault(); void approve(); return }
       if (typing) return
-      // M — 합치기. **방향은 줄이 정한다**(사람 없는 면은 아래로, 위가 사람 없는 면이면 끌어온다).
+      // M = 위와 합치기 · Shift+M = 아래와 합치기(2026-12-01).
       if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') {
         e.preventDefault()
-        mergeAt(visible.findIndex(v => v.i === at))
+        mergeToward(e.shiftKey ? 1 : -1)
         return
       }
       // Delete — 이 한 장을 버린다(되살릴 수 있어 묻지 않는다).
@@ -569,7 +607,7 @@ function ImportReviewInner() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [approve, mergeAt, discardOne, visible, at, rows.length])
+  }, [approve, mergeToward, discardOne, visible, at, rows.length])
 
   const leave = () => { clearSession(); router.push('/cards') }
 
@@ -684,7 +722,7 @@ function ImportReviewInner() {
           </div>
           <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 1, overflowY: 'auto' }}>
             {loading && <div style={{ padding: 14, fontSize: 12, color: SUB }}>불러오는 중…</div>}
-            {visible.map(({ r, i }, spot) => {
+            {visible.map(({ r, i }) => {
               const pages = groupOf(r.page)
               const dim = r.state !== 'wait' && r.state !== 'approved'
               return (
@@ -727,18 +765,9 @@ function ImportReviewInner() {
                     </button>
                   )}
                   <Badge state={r.state} />
-                  {/* 줄에 손을 올렸을 때만 보이는 합치기 — **방향은 줄이 정한다**(키 M).
-                      사람 없는 면은 아래 명함의 뒷면으로, 위가 사람 없는 면이면 그것을 끌어온다. */}
-                  {wayOf(spot) != null && (
-                    <button type="button" className="row-act" onClick={() => mergeAt(spot)}
-                      title={`${MERGE_WAY_LABEL[wayOf(spot)!]} (M)`}
-                      style={{
-                        fontSize: 11, color: BLUE, border: 'none', background: 'none', padding: 0,
-                        cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
-                      }}>
-                      {MERGE_WAY_LABEL[wayOf(spot)!]}
-                    </button>
-                  )}
+                  {/* 합치기 단추는 **가운데 아래**에 늘 서 있다(2026-12-01) — 줄에 숨겨 두었더니
+                      보이지 않았다(.row-act 는 .site-row·.tl-row 아래에서만 켜지는데 이 줄은
+                      .card-row 라 opacity 0 그대로였다). 400 으로 넓혀도 줄은 좁다. */}
                 </div>
               )
             })}
@@ -782,27 +811,49 @@ function ImportReviewInner() {
                 }} />
             </div>
           )}
-          {/* 합쳐진 명함은 **앞·뒤를 번갈아** 본다. */}
-          {group.length > 0 && cur && (
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'center', padding: '0 0 12px' }}>
+          {/* 아래 줄 — 왼쪽에 앞·뒤 토글(합쳐졌을 때만), 오른쪽에 **늘 보이는 합치기 단추 셋**.
+              줄에 숨겨 두었더니 보이지 않았다(.row-act 가 .card-row 아래에서는 켜지지 않는다). */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', padding: '0 12px 12px', flexWrap: 'wrap' }}>
+            {group.length > 0 && cur && (
+              <div style={{ display: 'flex', gap: 6 }}>
               {/* 차례는 **쪽 순서**, 이름은 **사람 있는 면이 앞**이다(2026-12-01) —
                   뒷면이 앞 쪽에 있는 묶음도 있다(명함첩에 거꾸로 꽂힌 건). */}
-              {[cur.page, ...group].sort((a, b) => a - b).map(p => {
-                const on = p === shownPage
-                return (
-                  <button key={p} type="button" onClick={() => setFace({ at, page: p })}
-                    style={{
-                      height: 26, padding: '0 12px', borderRadius: R.pill, fontSize: 12,
-                      fontWeight: LABEL_WEIGHT, fontFamily: 'inherit', cursor: 'pointer',
-                      border: 'none', background: on ? CARD_BG : 'transparent',
-                      color: on ? TEXT : CARD_BG,
-                    }}>
-                    {`${p === cur.page ? '앞' : '뒤'} · ${pageLabel(p)}`}
-                  </button>
-                )
-              })}
+                {[cur.page, ...group].sort((a, b) => a - b).map(p => {
+                  const on = p === shownPage
+                  return (
+                    <button key={p} type="button" onClick={() => setFace({ at, page: p })}
+                      style={{
+                        height: 26, padding: '0 12px', borderRadius: R.pill, fontSize: 12,
+                        fontWeight: LABEL_WEIGHT, fontFamily: 'inherit', cursor: 'pointer',
+                        border: 'none', background: on ? CARD_BG : 'transparent',
+                        color: on ? TEXT : CARD_BG,
+                      }}>
+                      {`${p === cur.page ? '앞' : '뒤'} · ${pageLabel(p)}`}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {/* 합치기 — **방향을 사람이 고른다**. 할 수 없는 쪽은 눌리지 않는다. */}
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" disabled={!mergeAbility.up} onClick={() => mergeToward(-1)}
+                title="이 면을 위 명함의 뒷면으로 합칩니다 (M)"
+                style={faceBtn(mergeAbility.up)}>↑ 위와 합치기</button>
+              <button type="button" disabled={!mergeAbility.down} onClick={() => mergeToward(1)}
+                title="이 면을 아래 명함의 뒷면으로 합칩니다 (Shift+M)"
+                style={faceBtn(mergeAbility.down)}>↓ 아래와 합치기</button>
+              <button type="button" disabled={!mergeAbility.split}
+                onClick={() => {
+                  const row = rows[at]
+                  if (!row) return
+                  // 묶음의 주인이면 **마지막 뒷면**을, 뒷면이면 제 자신을 뗀다.
+                  const kid = row.mergedIntoPage != null ? row.page : groupOf(row.page).slice(-1)[0]
+                  if (kid != null) split(kid)
+                }}
+                title="이 묶음을 풉니다"
+                style={faceBtn(mergeAbility.split)}>분리</button>
             </div>
-          )}
+          </div>
         </div>
 
         {/* 우 — 읽힌 내용 13칸(2열) */}
