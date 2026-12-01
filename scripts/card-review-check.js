@@ -87,7 +87,8 @@ ok('읽은 줄은 draft 로 담는다',
   BULK.includes('...(asDraft ? { status: STATUS_DRAFT, import_page: page } : {})'))
 ok('칸이 없으면 종전처럼 바로 등록', BULK.includes('hasDraftColumns'))
 // 엑셀·검색은 목록이 준 줄(rows)만 본다 — rows 에 draft 가 없으므로 따라 들어가지 않는다.
-ok('엑셀은 목록이 준 줄만 내보낸다', PAGE.includes('exportCardXlsx(shown, today)'))
+// 2026-12-01 — 소유자 이름과 파일 이름을 함께 넘긴다(줄은 여전히 shown 그대로다).
+ok('엑셀은 목록이 준 줄만 내보낸다', PAGE.includes('exportCardXlsx(shown, today, {')) 
 
 console.log('\n── ③ 승인·건너뛰기·버리기 ──')
 ok('라우트가 있다', has(ROUTE_PATH))

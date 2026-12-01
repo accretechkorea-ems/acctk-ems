@@ -28,6 +28,7 @@ import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { DIVISIONS, type Division } from '@/lib/division'
+import { personLabel } from '@/lib/businessCard'
 import {
   CARD_FIELDS, DUPLICATE_OPEN, DUPLICATE_SAVE, DUPLICATE_TITLE, EMPTY_CARD_FORM,
   FIELD_INPUT_TYPE, FIELD_LABEL, MEMO_MAX, cardBlockedReason, findDuplicate,
@@ -108,6 +109,7 @@ type Mode = 'pick' | 'form'
 
 export default function CardFormModal({
   initial, existing, defaultDivision, busy, canDelete, registrarPosition,
+  people, meId, ownerReady,
   onSave, onOpenExisting, onDelete, onBulk, onClose,
 }: {
   /** 고치는 중이면 그 명함. 새로 담는 중이면 null. */
@@ -121,6 +123,15 @@ export default function CardFormModal({
   canDelete?: boolean
   /** 등록자의 **지금 직급** — engineers 에서 찾아 넘긴다. 없으면 이름만 적는다. */
   registrarPosition?: string | null
+  /**
+   * 「명함 주인」으로 고를 수 있는 사람들(재직자). 비면 그 칸을 세우지 않는다.
+   * 남의 명함을 대신 담는 일이 잦아서 둔 칸이다 — 담은 사람은 따로 남는다.
+   */
+  people?: readonly { engineer_id: number; name: string; position?: string | null }[]
+  /** 지금 보는 사람 — 주인의 **기본값**이다. */
+  meId?: number | null
+  /** 그 칸이 DB 에 있나. 거짓이면 고르는 칸을 숨긴다(골라도 담기지 않는다). */
+  ownerReady?: boolean
   /** 저장한다. 참을 돌려주면 창이 **열람 모드**로 돌아간다. */
   onSave: (form: CardForm) => void | Promise<boolean>
   onOpenExisting: (card: BusinessCard) => void
@@ -146,10 +157,12 @@ export default function CardFormModal({
     return () => window.removeEventListener('resize', check)
   }, [])
   const [form, setForm] = useState<CardForm>(() => {
-    if (!initial) return { ...EMPTY_CARD_FORM, division: defaultDivision }
+    // 새로 담을 때 주인은 **나**다(대신 담을 때만 바꾼다).
+    if (!initial) return { ...EMPTY_CARD_FORM, division: defaultDivision, owner_engineer_id: meId ?? null }
     const next = { ...EMPTY_CARD_FORM }
     for (const f of CARD_FIELDS) next[f] = String(initial[f] ?? '')
     next.division = (initial.division === '반도체' ? '반도체' : '계측') as Division
+    next.owner_engineer_id = initial.owner_engineer_id ?? initial.engineer_id ?? null
     return next
   })
   /** 사진에서 읽어 채운 칸 — 그 칸만 파랗게 칠한다. */
@@ -367,6 +380,13 @@ export default function CardFormModal({
                 <div style={viewValue}>{form.division}</div>
               </div>
               <div>
+                <div style={viewLabel}>명함 주인</div>
+                <div style={viewValue}>
+                  {personLabel((people ?? []).find(pp => pp.engineer_id === (initial?.owner_engineer_id ?? initial?.engineer_id ?? 0)))
+                    || String(initial?.registered_name ?? '').trim() || '—'}
+                </div>
+              </div>
+              <div>
                 <div style={viewLabel}>등록자</div>
                 <div style={viewValue}>
                   {[String(initial?.registered_name ?? '').trim() || '—', registrarPosition?.trim()]
@@ -473,6 +493,22 @@ export default function CardFormModal({
               {DIVISIONS.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
+          {/* **명함 주인** — 기본은 나다. 남의 것을 대신 담을 때만 바꾼다(2026-12-01).
+              담은 사람은 이 칸과 상관없이 그대로 남는다(등록자). 칸이 아직 없으면 세우지 않는다. */}
+          {ownerReady !== false && (people?.length ?? 0) > 0 && !editing && (
+            <div>
+              <label style={labelStyle} htmlFor="bc-owner">명함 주인</label>
+              <select id="bc-owner" value={form.owner_engineer_id ?? meId ?? ''}
+                onChange={e => setForm(f => ({ ...f, owner_engineer_id: e.target.value ? Number(e.target.value) : null }))}
+                style={field(false)}>
+                {(people ?? []).map(pp => (
+                  <option key={pp.engineer_id} value={pp.engineer_id}>
+                    {`${personLabel(pp)}${pp.engineer_id === meId ? ' (나)' : ''}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label style={labelStyle}>등록일</label>
             {/* 등록일은 고칠 수 없다 — 명함의 나이가 꼬리표 색을 정한다(트리거도 막는다). */}

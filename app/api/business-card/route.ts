@@ -23,7 +23,7 @@ import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { isDivision } from '@/lib/division'
 import {
-  CARD_FIELDS, EN_FIELDS, FIELD_MAX, MEMO_MAX, cardBlockedReason, isInputMethod, snapshotOf,
+  CARD_FIELDS, EN_FIELDS, FIELD_MAX, MEMO_MAX, cardBlockedReason, isInputMethod, ownerColumnMissing, snapshotOf,
   type CardField,
 } from '@/lib/businessCard'
 
@@ -126,13 +126,29 @@ export async function POST(req: Request) {
     const snap = snapshotOf(caller, division)
 
     const columns = await dropMissingColumns(fields)
-    const put = (m: string) => supabaseAdmin
+    /**
+     * **명함 주인**(2026-12-01) — 적지 않으면 담는 사람이 주인이다.
+     * 남을 적었더라도 **담은 사람은 그대로 남는다**(snap 의 engineer_id) — 둘은 다른 것을 센다.
+     */
+    const ownerRaw = Number(body.owner_engineer_id)
+    const owner = Number.isInteger(ownerRaw) && ownerRaw > 0 ? ownerRaw : caller.engineer_id
+    const put = (m: string, withOwner: boolean) => supabaseAdmin
       .from('business_cards')
-      .insert({ ...columns, division, input_method: m, registered_at: now, ...snap })
+      .insert({
+        ...columns, division, input_method: m, registered_at: now, ...snap,
+        ...(withOwner ? { owner_engineer_id: owner } : {}),
+      })
       .select('card_id')
       .single()
 
-    let { data: made, error } = await put(method)
+    /** 그 칸이 아직 없을 수 있다(db/cards_owner_20261201.sql) — 그러면 **그 칸만 빼고** 담는다. */
+    let ownerKept = true
+    let { data: made, error } = await put(method, true)
+    if (error && ownerColumnMissing(error)) {
+      console.warn(`[${TAG}] owner_engineer_id 칸이 아직 없다 — 그 칸만 빼고 담는다`)
+      ownerKept = false
+      ;({ data: made, error } = await put(method, false))
+    }
     /**
      * 방식 꼬리표가 표의 CHECK 에 아직 없을 수 있다 — 'contact' 를 더하는 SQL
      * (db/contacts_fields_20261125.sql)이 적용되기 전이다. 그때는 **담기는 쪽**을 고른다:
@@ -140,7 +156,7 @@ export async function POST(req: Request) {
      */
     if (error?.code === '23514' && method !== 'manual') {
       console.warn(`[${TAG}] input_method CHECK 에 '${method}' 가 없다 — manual 로 담는다`)
-      const retry = await put('manual')
+      const retry = await put('manual', ownerKept)
       made = retry.data
       error = retry.error
     }
@@ -151,7 +167,7 @@ export async function POST(req: Request) {
       console.error(`[${TAG}] insert failed`, error)
       return NextResponse.json({ error: '명함을 담지 못했습니다' }, { status: 500 })
     }
-    await logChange(Number(made.card_id), 'card_created', { name: fields.name, method })
+    await logChange(Number(made.card_id), 'card_created', { name: fields.name, method, owner: ownerKept ? owner : null })
     console.log(`[${TAG}] create`, { cardId: made.card_id, by: caller.email })
     return NextResponse.json({ ok: true, card_id: Number(made.card_id) })
   }

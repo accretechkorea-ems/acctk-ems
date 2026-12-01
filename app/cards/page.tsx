@@ -24,10 +24,13 @@ import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/confirmContext'
 import { canSwitchDivision, teamDivisionOf } from '@/lib/division'
 import {
-  defaultDivision, registrarLabel,
+  defaultDivision, registrarLabel, ownerColumnMissing, ownerIdOf, personLabel, proxyCreateQuestion,
   COMPANY_PHONE_MARK, displayPhone, visibleDivisions, type BusinessCard, type CardForm,
 } from '@/lib/businessCard'
-import { applyCardFilter, filterFromQuery, queryFromFilter, type CardFilter } from '@/lib/businessCardQuery'
+import { isCurrentlyEmployed } from '@/lib/engineers'
+import ModalOverlay from '@/components/common/ModalOverlay'
+import ModalCard from '@/components/common/ModalCard'
+import { applyCardFilter, cardFileName, filterFromQuery, queryFromFilter, type CardFilter } from '@/lib/businessCardQuery'
 import { canDeleteCard, selectionTitle, skippedNotice } from '@/lib/businessCardBulk'
 import {
   STATUS_ACTIVE, STATUS_DRAFT, discardQuestion, pageRangeLabel, pendingBannerLabel, readFileName,
@@ -57,6 +60,8 @@ const SELECT_BASE = 'card_id, name, company, department, position, mobile, phone
  * 칸이 더 생길 때마다 맨 앞에 한 줄을 더하면 된다(SQL 적용 전에도 목록이 뜬다).
  */
 const SELECT_TRIES = [
+  // 소유자 칸은 2026-12-01 에 생겼다(db/cards_owner_20261201.sql) — 없으면 아래로 내려간다.
+  `${SELECT_BASE}, name_en, company_en, import_batch_id, status, import_page, owner_engineer_id`,
   `${SELECT_BASE}, name_en, company_en, import_batch_id, status, import_page`,
   `${SELECT_BASE}, name_en, company_en, import_batch_id`,
   `${SELECT_BASE}, name_en, company_en`,
@@ -156,6 +161,9 @@ function CardsPageInner() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<BusinessCard | null>(null)
   const [busy, setBusy] = useState(false)
+  /** 「소유자 변경」 창이 열려 있나. 고를 사람과 함께 둔다. */
+  const [ownerOpen, setOwnerOpen] = useState(false)
+  const [ownerPick, setOwnerPick] = useState<number | null>(null)
   /** 여러 장 등록 창 — PDF·사진 묶음을 읽어 바로 담는다(2026-11-24). */
   const [bulkOpen, setBulkOpen] = useState(false)
   const [narrow, setNarrow] = useState(false)
@@ -211,7 +219,11 @@ function CardsPageInner() {
     () => visibleDivisions({ canSwitch, teamDivision: teamDivisionOf(me) }),
     [canSwitch, me],
   )
-  const shown = useMemo(() => applyCardFilter(rows, filter, allowed), [rows, filter, allowed])
+  // 소유자 「나」를 가리려면 내가 누구인지 함께 넘겨야 한다(2026-12-01).
+  const shown = useMemo(
+    () => applyCardFilter(rows, filter, allowed, me?.engineer_id ?? null),
+    [rows, filter, allowed, me?.engineer_id],
+  )
 
   /** 조건을 주소에 적는다 — 새로고침·공유에도 같은 화면이 뜬다. */
   const setFilter = (next: Partial<CardFilter>) => {
@@ -233,17 +245,41 @@ function CardsPageInner() {
    * 명함에 박힌 것은 그때의 이름·팀뿐이라 직급은 여기서 조인한다(읽기만).
    */
   const [positions, setPositions] = useState<Map<number, string>>(new Map())
+  /** 「명함 주인」으로 고를 수 있는 사람 — 재직자만. 소유자 필터·엑셀도 이 목록을 본다. */
+  const [people, setPeople] = useState<{ engineer_id: number; name: string; position: string | null }[]>([])
   useEffect(() => {
     void (async () => {
-      const { data } = await supabase.from('engineers').select('engineer_id, position')
+      const { data } = await supabase.from('engineers').select('engineer_id, name, position, resigned_date').order('name')
       const m = new Map<number, string>()
+      const list: { engineer_id: number; name: string; position: string | null }[] = []
       for (const r of data ?? []) {
         const p = String(r.position ?? '').trim()
         if (p) m.set(Number(r.engineer_id), p)
+        if (!isCurrentlyEmployed(r.resigned_date as string | null, today)) continue
+        list.push({ engineer_id: Number(r.engineer_id), name: String(r.name ?? '').trim(), position: p || null })
       }
       setPositions(m)
+      setPeople(list)
+    })()
+  }, [supabase, today])
+
+  /**
+   * 소유자 칸이 DB 에 있나 — 없으면 「명함 주인」 고르기와 「소유자 변경」을 **숨긴다**
+   * (골라도 담기지 않는 칸을 보여 주지 않는다). 한 번만 묻는다.
+   */
+  const [ownerReady, setOwnerReady] = useState<boolean | null>(null)
+  useEffect(() => {
+    void (async () => {
+      const { error } = await supabase.from('business_cards').select('owner_engineer_id').limit(1)
+      setOwnerReady(!ownerColumnMissing(error))
     })()
   }, [supabase])
+
+  /** engineer_id → 「이름 직급」. 엑셀의 소유자 열과 필터 칸이 함께 쓴다. */
+  const peopleLabel = useMemo(
+    () => new Map(people.map(pp => [pp.engineer_id, personLabel(pp)])),
+    [people],
+  )
 
   /** 가져오기 묶음 — 최근 10개(날짜·건수). 묶음 칸이 없으면 빈 목록이다. */
   const batches = useMemo(() => {
@@ -331,18 +367,57 @@ function CardsPageInner() {
   const save = async (form: CardForm): Promise<boolean> => {
     const patch: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(form)) {
-      if (k === 'division' || k === 'input_method') continue
+      if (k === 'division' || k === 'input_method' || k === 'owner_engineer_id') continue
       patch[k] = v
+    }
+    /**
+     * 남의 이름으로 담을 때는 **한 번 묻는다**(2026-12-01). 잘못 고른 채로 담으면
+     * 그 명함이 남의 인맥으로 세어지고, 되돌리려면 소유자 변경을 다시 해야 한다.
+     */
+    const owner = form.owner_engineer_id ?? me?.engineer_id ?? null
+    if (!editing && owner != null && owner !== Number(me?.engineer_id ?? 0)) {
+      const yes = await confirm({
+        title: '다른 사람 이름으로 등록',
+        message: proxyCreateQuestion(peopleLabel.get(owner) ?? '', 1),
+        confirmText: '등록', cancelText: '그만두기',
+      })
+      if (!yes) return false
     }
     const ok = editing
       ? await call({ action: 'update', card_id: editing.card_id, patch, division: form.division })
-      : await call({ action: 'create', patch, division: form.division, input_method: form.input_method })
+      : await call({ action: 'create', patch, division: form.division, input_method: form.input_method, owner_engineer_id: owner })
     if (!ok) return false
     // 고친 것이면 **창을 닫지 않는다** — 창이 열람 모드로 돌아가 고친 값을 보여 준다.
     if (!editing) { setFormOpen(false); setEditing(null) }
     await load()
     toast.success(editing ? '고쳤습니다' : `${form.name} 명함을 담았습니다`)
     return true
+  }
+
+  /**
+   * 고른 명함의 **주인을 옮긴다** (2026-12-01).
+   *
+   * 누가 할 수 있는지는 **라우트가 다시 판정한다**(주인 본인·등록자·admin). 화면은
+   * 고른 id 만 보내고, 권한 밖이라 빠진 수를 받아 그대로 알린다.
+   */
+  const moveOwner = async () => {
+    const to = ownerPick
+    if (!to || picked.size === 0 || busy) return
+    setBusy(true)
+    try {
+      const res = await fetch('/api/cards/owner', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ card_ids: [...picked], owner_engineer_id: to }),
+      })
+      const json = await res.json() as { ok?: boolean; moved?: number; skipped?: number; error?: string }
+      if (!json?.ok) { toast.error(json?.error ?? '주인을 옮기지 못했습니다'); return }
+      toast.success(`${json.moved ?? 0}건의 주인을 ${peopleLabel.get(to) ?? ''} 으로 옮겼습니다${json.skipped ? ` · 권한 밖 ${json.skipped}건 제외` : ''}`)
+      setOwnerOpen(false)
+      setPicked(new Set())
+      await load()
+    } finally {
+      setBusy(false)
+    }
   }
 
   /** 검토 대기를 통째로 버린다 — 읽은 글자가 사라진다. */
@@ -436,6 +511,24 @@ function CardsPageInner() {
           background: CARD_BG, outline: 'none', fontFamily: 'inherit',
         }} />
 
+      {/* 소유자 — 가장 자주 바꾸는 조건이라 바에 둔다. 기본은 **나**다. */}
+      <div style={{ display: 'inline-flex', border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden', height: 34, flexShrink: 0 }}>
+        {([['me', '내 명함'], ['all', '전체']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setFilter({ owner: k })}
+            style={{
+              padding: '0 12px', border: 'none', fontSize: 12, fontFamily: 'inherit',
+              fontWeight: filter.owner === k ? 700 : 500,
+              background: filter.owner === k ? BLUE : CARD_BG,
+              color: filter.owner === k ? CARD_BG : SUB, cursor: 'pointer',
+            }}>{label}</button>
+        ))}
+        {typeof filter.owner === 'number' && (
+          <span style={{ padding: '0 12px', display: 'flex', alignItems: 'center', fontSize: 12, fontWeight: 700, background: BLUE, color: CARD_BG }}>
+            {peopleLabel.get(filter.owner) ?? `#${filter.owner}`}
+          </span>
+        )}
+      </div>
+
       {/* 필터 — 고객사 목록과 같은 단추·아이콘. 걸려 있으면 숫자가 붙는다. */}
       <button type="button" onClick={() => setFilterOpen(true)} title="필터" aria-label="필터"
         onMouseEnter={e => { e.currentTarget.style.borderColor = BLUE }}
@@ -460,7 +553,13 @@ function CardsPageInner() {
 
       {/* 엑셀 — 시스템 공통 아이콘 버튼(components/common/ExcelIconButton.tsx).
           이 줄의 다른 단추들이 34px 이라 크기만 맞춘다. */}
-      <ExcelIconButton size={34} onClick={() => void exportCardXlsx(shown, today)}
+      {/* 내려받는 줄은 **지금 보고 있는 줄 그대로**다(shown) — 목록은 쪽을 나누지 않으므로
+          화면에 보이는 것이 곧 조건에 맞는 전부다. 파일 이름에도 그 조건을 적는다. */}
+      <ExcelIconButton size={34}
+        onClick={() => void exportCardXlsx(shown, today, {
+          owners: peopleLabel,
+          fileName: cardFileName(filter, today, filter.owner === 'me' ? peopleLabel.get(Number(me?.engineer_id ?? 0)) : typeof filter.owner === 'number' ? peopleLabel.get(filter.owner) : null),
+        })}
         disabled={shown.length === 0} count={shown.length} />
 
       {narrow && (
@@ -524,6 +623,21 @@ function CardsPageInner() {
             }}>
             삭제
           </button>
+          {/* 소유자 변경 — 주인 본인·등록자·admin 만 할 수 있다(라우트가 다시 판정한다). */}
+          {ownerReady !== false && (
+            <button type="button" disabled={busy || people.length === 0}
+              title="고른 명함의 주인을 옮깁니다"
+              onClick={() => setOwnerOpen(true)}
+              style={{
+                height: 26, padding: '0 10px', borderRadius: R.icon,
+                border: `1px solid ${BAR_LINE}`, background: 'transparent',
+                color: busy ? MUTED : CARD_BG,
+                fontSize: 12, fontWeight: 700, fontFamily: 'inherit',
+                cursor: busy ? 'not-allowed' : 'pointer',
+              }}>
+              소유자 변경
+            </button>
+          )}
           <button type="button" onClick={() => setPicked(new Set())}
             style={{
               height: 26, padding: '0 10px', borderRadius: R.icon,
@@ -657,7 +771,15 @@ function CardsPageInner() {
                     {c.email ? <a href={`mailto:${c.email}`} onClick={e => e.stopPropagation()} className="card-link" style={{ color: TEXT }}>{c.email}</a> : '—'}
                   </td>
                   <td style={td}>{c.division}</td>
-                  <td style={td}>{registrarLabel(c)}</td>
+                  <td style={td}>
+                    {registrarLabel(c)}
+                    {/* 대신 담아 준 건 — 주인과 등록자가 다르면 주인을 아랫줄에 적는다(2026-12-01). */}
+                    {ownerIdOf(c) !== Number(c.engineer_id ?? 0) && (
+                      <div style={{ fontSize: 11, color: SUB }}>
+                        {`주인 ${peopleLabel.get(ownerIdOf(c) ?? 0) ?? ''}`}
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -691,6 +813,9 @@ function CardsPageInner() {
           busy={busy}
           canDelete={editing ? canDeleteCard(me, editing) : false}
           registrarPosition={editing ? positions.get(Number(editing.engineer_id ?? 0)) : null}
+          people={people}
+          meId={me?.engineer_id ?? null}
+          ownerReady={ownerReady !== false}
           onSave={save}
           onOpenExisting={c => { setEditing(c) }}
           onDelete={() => { if (editing) void deleteOne(editing) }}
@@ -708,11 +833,51 @@ function CardsPageInner() {
         />
       )}
 
+      {/* 소유자 변경 — 고른 줄의 주인을 한 사람으로 옮긴다. */}
+      {ownerOpen && (
+        <ModalOverlay onClose={() => setOwnerOpen(false)}>
+          <ModalCard width={380} title="소유자 변경"
+            footer={{
+              right: (
+                <>
+                  <button type="button" style={btn()} onClick={() => setOwnerOpen(false)}>취소</button>
+                  <button type="button" style={btn(true)} disabled={busy || ownerPick == null}
+                    onClick={() => void moveOwner()}>옮기기</button>
+                </>
+              ),
+            }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 12, color: SUB, lineHeight: 1.7 }}>
+                {`고른 ${picked.size}건의 주인을 옮깁니다. 담은 사람(등록자)은 그대로 남습니다.`}
+              </div>
+              <select value={ownerPick ?? ''} onChange={e => setOwnerPick(e.target.value ? Number(e.target.value) : null)}
+                style={{
+                  height: 34, padding: '0 10px', border: `1px solid ${BORDER}`, borderRadius: R.control,
+                  fontSize: 13, color: TEXT, background: CARD_BG, fontFamily: 'inherit',
+                }}>
+                <option value="">받을 사람을 고르세요</option>
+                {people.map(pp => (
+                  <option key={pp.engineer_id} value={pp.engineer_id}>
+                    {`${personLabel(pp)}${pp.engineer_id === Number(me?.engineer_id ?? 0) ? ' (나)' : ''}`}
+                  </option>
+                ))}
+              </select>
+              <div style={{ fontSize: 11, color: MUTED, lineHeight: 1.7 }}>
+                주인 본인 · 등록자 · 관리자만 옮길 수 있습니다 — 권한 밖인 건은 빠집니다.
+              </div>
+            </div>
+          </ModalCard>
+        </ModalOverlay>
+      )}
+
       {filterOpen && (
         <CardFilterModal
           value={filter}
-          options={{ divisions: allowed, registrars, batches }}
-          matchCount={next => applyCardFilter(rows, next, allowed).length}
+          options={{ divisions: allowed, registrars, batches, people }}
+          today={today}
+          meId={me?.engineer_id ?? null}
+          // 미리 보는 수도 **같은 함수**로 센다 — 창에서 본 수와 목록의 수가 어긋나지 않는다.
+          matchCount={next => applyCardFilter(rows, next, allowed, me?.engineer_id ?? null).length}
           onApply={next => { setPicked(new Set()); setFilter(next) }}
           onClose={() => setFilterOpen(false)}
         />

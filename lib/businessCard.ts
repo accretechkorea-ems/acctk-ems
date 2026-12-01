@@ -98,7 +98,10 @@ export type BusinessCard = {
   division: string
   registered_at: string
   input_method?: string | null
+  /** **담은 사람**(등록자). 자동으로 들어가고 바뀌지 않는다. */
   engineer_id?: number | null
+  /** **명함 주인**(소유자). 칸이 없을 수 있다 — db/cards_owner_20261201.sql. */
+  owner_engineer_id?: number | null
   /** 등록한 **때의** 이름·팀·사업부. 사람이 옮겨도 과거가 바뀌지 않게 글자로 남긴다. */
   registered_name?: string | null
   registered_team?: string | null
@@ -110,12 +113,17 @@ export type BusinessCard = {
 export type CardForm = Record<CardField, string> & {
   division: Division
   input_method: InputMethod
+  /**
+   * **명함 주인** — 기본은 나다. 남의 것을 대신 담을 때만 다른 사람을 고른다.
+   * null 이면 담는 사람이 주인이다(칸이 아직 없는 DB 에서도 그렇게 떨어진다).
+   */
+  owner_engineer_id: number | null
 }
 
 export const EMPTY_CARD_FORM: CardForm = {
   name: '', name_en: '', company: '', company_en: '', department: '', position: '',
   mobile: '', phone: '', fax: '', email: '', address: '', website: '', memo: '',
-  division: '계측', input_method: 'manual',
+  division: '계측', input_method: 'manual', owner_engineer_id: null,
 }
 
 // ── 사업부 ────────────────────────────────────────────────────────────────
@@ -306,6 +314,8 @@ export const EXCEL_COLUMNS: readonly { key: string; label: string }[] = [
   { key: 'phone', label: FIELD_LABEL.phone },
   { key: 'email', label: FIELD_LABEL.email },
   { key: 'division', label: '사업부' },
+  // 소유자와 등록자를 **둘 다** 낸다(2026-12-01) — 대신 담은 건을 세려면 둘이 필요하다.
+  { key: 'owner_name', label: '소유자' },
   { key: 'registered_name', label: '등록자' },
   { key: 'name_en', label: FIELD_LABEL.name_en },
   { key: 'company_en', label: FIELD_LABEL.company_en },
@@ -314,3 +324,45 @@ export const EXCEL_COLUMNS: readonly { key: string; label: string }[] = [
   { key: 'address', label: FIELD_LABEL.address },
   { key: 'memo', label: FIELD_LABEL.memo },
 ]
+
+// ── 소유자(명함 주인) ─────────────────────────────────────────────────────
+/**
+ * **누구의 명함인가** (2026-12-01, db/cards_owner_20261201.sql).
+ *
+ * 담은 사람(engineer_id)과 다른 것을 센다 — 남의 명함을 대신 담는 일이 잦기 때문이다
+ * (비서가 임원 것을, 전시회 뒤 한 사람이 묶음을 통째로). 그 칸이 없으면 모든 명함이
+ * 담은 사람 것으로 세어져 「누구의 인맥인가」가 틀린다.
+ */
+export const OWNER_COLUMN = 'owner_engineer_id'
+
+/**
+ * 그 명함의 주인 — 칸이 **아직 없으면 담은 사람**이다.
+ *
+ * 적용 전에는 둘이 늘 같았다(대신 담는 길이 없었다). 그래서 이 폴백은 거짓말이 아니라
+ * 그때의 사실이다 — 화면이 빈칸을 보이지 않아도 된다.
+ */
+export function ownerIdOf(card: {
+  owner_engineer_id?: number | null
+  engineer_id?: number | null
+}): number | null {
+  const owner = Number(card.owner_engineer_id ?? 0)
+  if (owner > 0) return owner
+  const by = Number(card.engineer_id ?? 0)
+  return by > 0 ? by : null
+}
+
+/** 「○○ 책임」 — 사람 한 명을 적는 한 가지 모양. 직급이 없으면 이름만. */
+export function personLabel(p: { name?: string | null; position?: string | null } | null | undefined): string {
+  if (!p) return ''
+  return [String(p.name ?? '').trim(), String(p.position ?? '').trim()].filter(Boolean).join(' ')
+}
+
+/** 남의 이름으로 담을 때 **한 번** 묻는 말. */
+export function proxyCreateQuestion(owner: string, count: number): string {
+  return `${owner} 이름으로 ${count}건 등록합니다`
+}
+
+/** 그 칸이 아직 없다. */
+export function ownerColumnMissing(err: { code?: string | null } | null | undefined): boolean {
+  return err?.code === '42703' || err?.code === 'PGRST204'
+}

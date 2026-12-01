@@ -523,11 +523,12 @@ eq('요약에 적는다',
 console.log('\n── ⑱ 묶음 고르기 ──')
 eq('주소에 남는다', Q.queryFromFilter({ ...Q.EMPTY_FILTER, batch: 'abc' }), '?batch=abc')
 eq('주소에서 읽는다', Q.filterFromQuery(new URLSearchParams('batch=abc')).batch, 'abc')
+// 소유자가 조건에 들어왔다(2026-12-01) — 여기서는 묶음만 보려고 전체로 연다.
 eq('묶음으로 거른다', Q.applyCardFilter([
   { card_id: 1, name: 'ㄱ', division: '계측', registered_at: '2026-11-25', import_batch_id: 'A' },
   { card_id: 2, name: 'ㄴ', division: '계측', registered_at: '2026-11-25', import_batch_id: 'B' },
   { card_id: 3, name: 'ㄷ', division: '계측', registered_at: '2026-11-25' },
-], { ...Q.EMPTY_FILTER, batch: 'A' }, ['계측']).map(r => r.card_id), [1])
+], { ...Q.EMPTY_FILTER, owner: 'all', batch: 'A' }, ['계측']).map(r => r.card_id), [1])
 const PAGE_SRC = read('app/cards/page.tsx')
 const FILTER_SRC = read('components/cards/CardFilterModal.tsx')
 // 2026-11-25 — 묶음 고르기는 **필터 창** 안으로 들어갔다.

@@ -208,7 +208,8 @@ ok('번호는 숫자만 비교한다(01012345678 로도 걸린다)', C.matchesCa
 // 2026-11-25 — 엑셀 열을 목록과 같은 차례로 다시 세웠다.
 eq('엑셀 열 차례', C.EXCEL_COLUMNS.map(c => c.key), [
   'registered_at', 'company', 'department', 'name', 'position',
-  'mobile', 'phone', 'email', 'division', 'registered_name',
+  // 2026-12-01 — 소유자(명함 주인)와 등록자를 **둘 다** 낸다.
+  'mobile', 'phone', 'email', 'division', 'owner_name', 'registered_name',
   'name_en', 'company_en', 'fax', 'website', 'address', 'memo',
 ])
 ok('지난 기간·등록자 팀·등록자 사업부는 뺐다',
@@ -293,8 +294,9 @@ ok('열람 하단은 한 줄 — 사업부 | 등록자 | 등록일',
   && FORM_SRC.includes("<div style={viewLabel}>등록일</div>"))
 ok('등록자 팀은 적지 않는다', !/registered_team/.test(FORM_SRC))
 ok('직급을 함께 적는다', FORM_SRC.includes('registrarPosition?.trim()'))
+// 2026-12-01 — 같은 조회가 **사람 목록**도 함께 읽는다(명함 주인 고르기·소유자 필터).
 ok('직급은 engineers 에서 가져온다',
-  CARDS_PAGE.includes("supabase.from('engineers').select('engineer_id, position')")
+  CARDS_PAGE.includes("supabase.from('engineers').select('engineer_id, name, position, resigned_date')")
   && CARDS_PAGE.includes('registrarPosition={editing ? positions.get'))
 ok('회사 열은 최소 220', CARDS_PAGE.includes('minWidth: 220'))
 // 2026-11-25 — 줄 높이를 44 로 되돌리며 **한 줄 말줄임 + 영문 아랫줄**로 바꿨다.

@@ -16,7 +16,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { BLUE, BLUE_TINT, BORDER, CARD_BG, MUTED, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
-import { EMPTY_FILTER, type CardFilter } from '@/lib/businessCardQuery'
+import { EMPTY_FILTER, PERIOD_LABEL, periodRange, type CardFilter, type PeriodPreset } from '@/lib/businessCardQuery'
 
 const labelStyle: React.CSSProperties = {
   fontSize: 12, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 8,
@@ -48,15 +48,20 @@ export type CardFilterOptions = {
   divisions: readonly string[]
   /** 등록자 — [engineer_id, 이름]. */
   registrars: readonly (readonly [number, string])[]
+  /** 「명함 주인」으로 고를 수 있는 사람 — 재직자. */
+  people?: readonly { engineer_id: number; name: string; position?: string | null }[]
   /** 가져오기 묶음 — [id, 날짜, 건수]. 없으면 칸을 두지 않는다. */
   batches: readonly (readonly [string, { day: string; count: number }])[]
 }
 
-export default function CardFilterModal({ value, options, matchCount, onApply, onClose }: {
+export default function CardFilterModal({ value, options, matchCount, today, meId, onApply, onClose }: {
   value: CardFilter
   options: CardFilterOptions
   /** 고른 상태로 몇 장이 남는가 — 부르는 쪽이 같은 규칙으로 센다. */
   matchCount: (next: CardFilter) => number
+  /** 오늘(KST) — 「이번 달」 같은 이름을 날짜로 바꾸는 데 쓴다. */
+  today: string
+  meId?: number | null
   onApply: (next: CardFilter) => void
   onClose: () => void
 }) {
@@ -105,7 +110,29 @@ export default function CardFilterModal({ value, options, matchCount, onApply, o
             </div>
           )}
 
+          {/* **명함 주인** — 목록의 기본 조건이다(2026-12-01). 대신 담아 준 건을 찾을 때 사람을 고른다. */}
+          {(options.people?.length ?? 0) > 0 && (
+            <div>
+              <div style={labelStyle}>명함 주인</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                <Pick on={draft.owner === 'me'} onClick={() => set({ owner: 'me' })}>내 명함</Pick>
+                <Pick on={draft.owner === 'all'} onClick={() => set({ owner: 'all' })}>전체</Pick>
+              </div>
+              <select value={typeof draft.owner === 'number' ? draft.owner : ''} style={field}
+                onChange={e => set({ owner: e.target.value ? Number(e.target.value) : 'me' })}>
+                <option value="">사람 고르기…</option>
+                {(options.people ?? []).map(pp => (
+                  <option key={pp.engineer_id} value={pp.engineer_id}>
+                    {[pp.name, pp.position].filter(Boolean).join(' ')}
+                    {pp.engineer_id === meId ? ' (나)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
+            {/* 「등록자」는 **담은 사람**이다 — 대리 등록을 찾는 칸이다(주인과 다른 것을 센다). */}
             <div style={labelStyle}>등록자</div>
             <select value={draft.engineerId || ''} style={field}
               onChange={e => set({ engineerId: Number(e.target.value) || 0 })}>
@@ -116,10 +143,19 @@ export default function CardFilterModal({ value, options, matchCount, onApply, o
 
           <div>
             <div style={labelStyle}>등록 기간</div>
+            {/* 이름으로 먼저 고르고, 「직접」일 때만 날짜 둘을 적는다 — 적는 일을 줄인다. */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+              {(['all', 'month', 'quarter', 'fy', 'custom'] as PeriodPreset[]).map(k => (
+                <Pick key={k} on={draft.period === k}
+                  onClick={() => set({ period: k, ...periodRange(k, today, draft) })}>
+                  {PERIOD_LABEL[k]}
+                </Pick>
+              ))}
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <input type="date" value={draft.from} onChange={e => set({ from: e.target.value })} style={field} />
+              <input type="date" value={draft.from} onChange={e => set({ from: e.target.value, period: 'custom' })} style={field} />
               <span style={{ color: MUTED, fontSize: 12 }}>~</span>
-              <input type="date" value={draft.to} onChange={e => set({ to: e.target.value })} style={field} />
+              <input type="date" value={draft.to} onChange={e => set({ to: e.target.value, period: 'custom' })} style={field} />
             </div>
           </div>
 

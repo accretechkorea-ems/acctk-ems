@@ -55,11 +55,17 @@ eq('걸린 것만 적는다',
   '?q=%ED%99%8D%EA%B8%B8%EB%8F%99&div=%EB%B0%98%EB%8F%84%EC%B2%B4&by=7')
 eq('주소를 다시 읽으면 같은 조건',
   Q.filterFromQuery(new URLSearchParams('q=a&div=계측&by=3&team=80CS&from=2026-01-01&to=2026-12-31')),
-  { q: 'a', division: '계측', engineerId: 3, team: '80CS', from: '2026-01-01', to: '2026-12-31', batch: '' })
+  { q: 'a', division: '계측', engineerId: 3, team: '80CS', from: '2026-01-01', to: '2026-12-31', batch: '', owner: 'me', period: 'all' })
 eq('깨진 값은 기본값으로 떨어진다',
   Q.filterFromQuery(new URLSearchParams('div=물류&by=abc')),
-  { q: '', division: '', engineerId: 0, team: '', from: '', to: '', batch: '' })
+  { q: '', division: '', engineerId: 0, team: '', from: '', to: '', batch: '', owner: 'me', period: 'all' })
 eq('조건이 걸렸는지', [Q.hasFilter(Q.EMPTY_FILTER), Q.hasFilter({ ...Q.EMPTY_FILTER, q: 'a' })], [false, true])
+
+/**
+ * 2026-12-01 — 조건에 **소유자**가 생겼고 기본값이 「나」다. 아래 묶음은 소유자 말고
+ * 다른 규칙을 보는 자리라, 소유자를 「전체」로 열어 두고 센다.
+ */
+const ALL_OWNERS = { ...Q.EMPTY_FILTER, owner: 'all' }
 
 const CARDS = [
   { card_id: 1, name: '홍길동', company: '가나정밀', division: '계측', registered_at: '2026-11-20T00:00:00Z', engineer_id: 7, registered_team: '80CS' },
@@ -67,26 +73,26 @@ const CARDS = [
   { card_id: 3, name: '박민수', company: '젠트', division: '계측', registered_at: '2024-01-01T00:00:00Z', engineer_id: 7, registered_team: '80CS', deleted_at: '2026-11-01' },
 ]
 eq('볼 수 있는 사업부가 **조건보다 먼저** 걸린다',
-  Q.applyCardFilter(CARDS, Q.EMPTY_FILTER, ['계측']).map(c => c.card_id), [1])
-eq('양쪽을 보면 둘 다', Q.applyCardFilter(CARDS, Q.EMPTY_FILTER, ['계측', '반도체']).map(c => c.card_id), [1, 2])
+  Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측']).map(c => c.card_id), [1])
+eq('양쪽을 보면 둘 다', Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측', '반도체']).map(c => c.card_id), [1, 2])
 ok('주소를 손으로 고쳐도 남의 사업부는 안 보인다',
-  Q.applyCardFilter(CARDS, { ...Q.EMPTY_FILTER, division: '반도체' }, ['계측']).length === 0)
+  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, division: '반도체' }, ['계측']).length === 0)
 eq('지워진 줄은 안 보인다',
-  Q.applyCardFilter(CARDS, Q.EMPTY_FILTER, ['계측', '반도체']).some(c => c.card_id === 3), false)
+  Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측', '반도체']).some(c => c.card_id === 3), false)
 eq('등록자로 거른다',
-  Q.applyCardFilter(CARDS, { ...Q.EMPTY_FILTER, engineerId: 8 }, ['계측', '반도체']).map(c => c.card_id), [2])
+  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, engineerId: 8 }, ['계측', '반도체']).map(c => c.card_id), [2])
 eq('팀으로 거른다',
-  Q.applyCardFilter(CARDS, { ...Q.EMPTY_FILTER, team: '임원' }, ['계측', '반도체']).map(c => c.card_id), [2])
+  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, team: '임원' }, ['계측', '반도체']).map(c => c.card_id), [2])
 eq('기간으로 거른다',
-  Q.applyCardFilter(CARDS, { ...Q.EMPTY_FILTER, from: '2026-11-01' }, ['계측', '반도체']).map(c => c.card_id), [1])
+  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, from: '2026-11-01' }, ['계측', '반도체']).map(c => c.card_id), [1])
 eq('검색어로 거른다',
-  Q.applyCardFilter(CARDS, { ...Q.EMPTY_FILTER, q: '대한' }, ['계측', '반도체']).map(c => c.card_id), [2])
+  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, q: '대한' }, ['계측', '반도체']).map(c => c.card_id), [2])
 
 console.log('\n── ② 엑셀 ──')
 const aoa = X.cardRowsAoA([CARDS[0]], '2026-11-23T00:00:00Z')
 // 2026-11-25 — 목록과 같은 차례, 「지난 기간」·등록자 팀·사업부는 뺐다.
 eq('머리글 차례', aoa[0], [
-  '등록일', '회사', '부서', '이름', '직급', '휴대폰', '전화', '이메일', '사업부', '등록자',
+  '등록일', '회사', '부서', '이름', '직급', '휴대폰', '전화', '이메일', '사업부', '소유자', '등록자',
   '영문 이름', '영문 회사명', '팩스', '홈페이지', '주소', '메모',
 ])
 eq('줄 수 = 머리글 + 명함', aoa.length, 2)

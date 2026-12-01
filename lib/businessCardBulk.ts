@@ -471,3 +471,29 @@ export function chunk<T>(items: readonly T[], size = MAX_PER_REQUEST): T[][] {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
   return out
 }
+
+/**
+ * **소유자를 옮길 수 있나** (2026-12-01).
+ *
+ * 셋만 할 수 있다 — 지금 주인 · 담은 사람 · admin 이상.
+ *   · 주인  : 제 명함을 남에게 넘기는 일(인수인계).
+ *   · 등록자: 대신 담아 주고 주인을 잘못 고른 것을 바로잡는 일.
+ *   · admin : 사람이 나가거나 팀이 바뀐 뒤 정리하는 일.
+ *
+ * 그 밖의 사람은 남의 인맥을 제 것으로 끌어올 수 없다 — 집계가 곧 실적이라서다.
+ * ⚠ 화면이 보낸 목록을 믿지 않는다. 라우트가 줄을 다시 읽어 한 줄씩 묻는다.
+ */
+export function canChangeCardOwner(
+  me: { engineer_id?: number | null; permission_level?: string | null } | null | undefined,
+  card: { engineer_id?: number | null; owner_engineer_id?: number | null },
+): boolean {
+  if (!me) return false
+  const level = String(me.permission_level ?? '')
+  if (level === 'admin' || level === 'superadmin') return true
+  const mine = Number(me.engineer_id ?? 0)
+  if (!(mine > 0)) return false
+  return Number(card.owner_engineer_id ?? 0) === mine || Number(card.engineer_id ?? 0) === mine
+}
+
+/** 소유자를 옮겼다는 자국. */
+export const EVENT_OWNER = 'card_owner_changed'

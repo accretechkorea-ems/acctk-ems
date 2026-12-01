@@ -45,6 +45,11 @@ import {
   CARD_FIELDS, FIELD_INPUT_TYPE, FIELD_LABEL, MEMO_MAX, type BusinessCard, type CardField,
 } from '@/lib/businessCard'
 import { costLabel } from '@/lib/businessCardBulk'
+import { ownerColumnMissing, personLabel, proxyCreateQuestion } from '@/lib/businessCard'
+import { isCurrentlyEmployed } from '@/lib/engineers'
+import { todayKST } from '@/lib/date'
+import { createClient } from '@/lib/supabase/client'
+import { useMe } from '@/lib/appData/MeProvider'
 import { addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
@@ -155,6 +160,33 @@ function ImportReviewInner() {
   const [face, setFace] = useState<{ at: number; page: number } | null>(null)
   const [readDone, setReadDone] = useState(() => (session?.pages ?? []).filter(p => p.read).length)
   const [reading, setReading] = useState(false)
+
+  /**
+   * **명함 주인** — 이 묶음 **전체**에 걸린다(2026-12-01). 한 장씩 고르게 하면 40쪽짜리
+   * 묶음에서 마흔 번을 고르게 된다. 기본은 나이고, 남을 고르면 등록할 때 한 번 묻는다.
+   */
+  const { me } = useMe()
+  const supabase = useMemo(() => createClient(), [])
+  const [people, setPeople] = useState<{ engineer_id: number; name: string; position: string | null }[]>([])
+  const [ownerId, setOwnerId] = useState<number | null>(null)
+  /** 그 칸이 DB 에 있나 — 없으면 고르는 칸을 숨긴다. */
+  const [ownerReady, setOwnerReady] = useState<boolean | null>(null)
+  useEffect(() => {
+    let dead = false
+    void (async () => {
+      const day = todayKST()
+      const [{ data }, { error }] = await Promise.all([
+        supabase.from('engineers').select('engineer_id, name, position, resigned_date').order('name'),
+        supabase.from('business_cards').select('owner_engineer_id').limit(1),
+      ])
+      if (dead) return
+      setPeople((data ?? [])
+        .filter(r => isCurrentlyEmployed(r.resigned_date as string | null, day))
+        .map(r => ({ engineer_id: Number(r.engineer_id), name: String(r.name ?? '').trim(), position: (r.position as string | null) ?? null })))
+      setOwnerReady(!ownerColumnMissing(error))
+    })()
+    return () => { dead = true }
+  }, [supabase])
 
   /** 쪽 → 이미지 주소(사진일 때만 쓴다. PDF 는 캔버스가 Blob 을 바로 받는다). */
   const urls = useRef<Map<number, string>>(new Map())
@@ -449,7 +481,12 @@ function ImportReviewInner() {
 
   const leave = () => { clearSession(); router.push('/cards') }
 
-  /** 등록 — 승인한 것은 이미 명함첩에 있다. 대기가 남았으면 **한 번만** 묻는다. */
+  /**
+   * 등록 — 승인한 것은 이미 명함첩에 있다. 대기가 남았으면 **한 번만** 묻는다.
+   *
+   * 주인이 나와 다르면 **그때 한 번 더** 묻고(대리 등록), 이 묶음의 줄을 그 사람 것으로
+   * 옮긴다. 담은 사람은 그대로 남는다 — 둘은 다른 것을 센다.
+   */
   const register = async () => {
     if (tally.wait > 0) {
       const ok = await confirm({
@@ -458,6 +495,23 @@ function ImportReviewInner() {
         confirmText: '계속', cancelText: '더 검토하기',
       })
       if (!ok) return
+    }
+    const meId = Number(me?.engineer_id ?? 0)
+    if (ownerId != null && ownerId !== meId) {
+      const who = personLabel(people.find(pp => pp.engineer_id === ownerId))
+      const yes = await confirm({
+        title: '다른 사람 이름으로 등록',
+        message: proxyCreateQuestion(who, tally.approved),
+        confirmText: '등록', cancelText: '그만두기',
+      })
+      if (!yes) return
+      const res = await fetch('/api/cards/owner', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ import_batch_id: batchId, owner_engineer_id: ownerId }),
+      })
+      const json = await res.json() as { ok?: boolean; moved?: number; error?: string }
+      if (!json?.ok) { toast.error(json?.error ?? '주인을 옮기지 못했습니다'); return }
+      toast.success(`${json.moved ?? 0}건을 ${who} 이름으로 등록했습니다`)
     }
     leave()
   }
@@ -739,6 +793,24 @@ function ImportReviewInner() {
         <span style={{ flex: 1 }} />
         <button type="button" style={btn()} disabled={busy || tally.wait === 0}
           onClick={() => void approveAll()}>{approveAllLabel(tally.wait)}</button>
+        {/* **명함 주인** — 이 묶음 전체에 걸린다. 한 장씩 고르게 하지 않는다. */}
+        {ownerReady !== false && people.length > 0 && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: SUB }}>
+            명함 주인
+            <select value={ownerId ?? me?.engineer_id ?? ''}
+              onChange={e => setOwnerId(e.target.value ? Number(e.target.value) : null)}
+              style={{
+                height: 30, padding: '0 8px', border: `1px solid ${BORDER}`, borderRadius: R.control,
+                fontSize: 12, color: TEXT, background: CARD_BG, fontFamily: 'inherit',
+              }}>
+              {people.map(pp => (
+                <option key={pp.engineer_id} value={pp.engineer_id}>
+                  {`${personLabel(pp)}${pp.engineer_id === Number(me?.engineer_id ?? 0) ? ' (나)' : ''}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" style={btn('primary')} disabled={busy}
           onClick={() => void register()}>{registerLabel(tally.approved)}</button>
       </div>
