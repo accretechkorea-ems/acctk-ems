@@ -258,7 +258,44 @@ ok('회사가 같으면 뒷면으로 본다', V.suggestBack({ company: '(주)가
 ok('이메일 도메인이 같아도 뒷면', V.suggestBack({ email: 'a@gana.co.kr' }, { email: 'info@gana.co.kr' }))
 ok('남의 면은 뒷면이 아니다', !V.suggestBack({ company: '가나정밀' }, { company: '다라정밀' }))
 ok('사람이 있으면 뒷면이 아니다', !V.suggestBack({ company: '가나정밀' }, { company: '가나정밀', name: '박상욱' }))
-ok('화면이 두 규칙으로 제안한다', /suggestMerge\(prevRaw, raw\) \|\| suggestBack\(prevRaw, raw\)/.test(REVIEW))
+ok('화면이 두 규칙으로 제안한다', /suggestMerge\(prevRaw, raw\) \|\| suggestBackBetween\(prevRaw, raw\)/.test(REVIEW))
+
+console.log('\n── ④-ⓒ 합치는 방향 — 사람 있는 줄이 주인 (2026-12-01) ──')
+/**
+ * ── KSTA 케이스 ───────────────────────────────────────────────────────
+ *   회사 소개 면이 **앞**에 오는 명함첩이 있다(5쪽 = 사람 없는 면, 6쪽 = 그 회사 사람).
+ *   전에는 「↑ 위에 합치기」뿐이라 **사람 있는 줄을 사람 없는 줄에** 밀어 넣게 됐다 —
+ *   그러면 목록에서 그 사람이 사라지고, 승인할 이름도 없어진다.
+ */
+const KSTA_BACK = { company: 'KSTA', website: 'https://ksta.co.kr', email: 'info@ksta.co.kr' }
+const KSTA_FRONT = { name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr' }
+ok('사람 없는 면이 **앞**에 와도 한 명함으로 본다', V.suggestBackBetween(KSTA_BACK, KSTA_FRONT))
+ok('뒤에 와도 그대로', V.suggestBackBetween(KSTA_FRONT, KSTA_BACK))
+ok('남의 면은 아니다', !V.suggestBackBetween(KSTA_BACK, { name: '김철수', company: '다라정밀', email: 'kim@dara.co.kr' }))
+// 그 둘을 합치면 **사람 있는 면이 주인**이고, 뒷면은 빈 칸만 채운다.
+eq('합친 값', V.mergeFaces(KSTA_FRONT, [KSTA_BACK]), {
+  name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr',
+  website: 'https://ksta.co.kr',
+})
+// 화면도 그 방향으로 끌어온다(앞 면이 사람 없는 면이면 **이 줄로** 당긴다).
+ok('앞 면을 뒷면으로 당긴다', /isFaceless\(prevRaw\) && !isFaceless\(raw\)/.test(REVIEW)
+  && /setMerge\(prevPage, r\.page, 'suggest'\)/.test(REVIEW))
+
+// 손으로 합칠 때의 방향 — 줄이 정한다.
+eq('사람 없는 줄은 아래로', V.mergeWay({ faceless: true, prevFaceless: false, hasPrev: true, hasNext: true }), 'down')
+eq('아래가 없으면 위로', V.mergeWay({ faceless: true, prevFaceless: false, hasPrev: true, hasNext: false }), 'up')
+eq('위가 사람 없는 면이면 끌어온다', V.mergeWay({ faceless: false, prevFaceless: true, hasPrev: true, hasNext: true }), 'pull')
+eq('그 밖에는 위로', V.mergeWay({ faceless: false, prevFaceless: false, hasPrev: true, hasNext: true }), 'up')
+eq('맨 위의 사람 있는 줄은 합칠 곳이 없다', V.mergeWay({ faceless: false, prevFaceless: false, hasPrev: false, hasNext: true }), null)
+eq('줄에 뜨는 글자 셋', [V.MERGE_WAY_LABEL.up, V.MERGE_WAY_LABEL.down, V.MERGE_WAY_LABEL.pull],
+  ['↑ 위 명함에 합치기', '↓ 아래 명함에 합치기', '↑ 위 면을 뒷면으로'])
+ok('화면이 그 규칙을 쓴다', /const way = wayOf\(spot\)/.test(REVIEW) && /MERGE_WAY_LABEL\[wayOf\(spot\)!\]/.test(REVIEW))
+ok('M 키도 같은 규칙', /mergeAt\(visible\.findIndex/.test(REVIEW))
+
+// 칩과 앞|뒤 토글 — **쪽 순서**로 적고, 이름은 사람 있는 면이 「앞」이다.
+eq('칩은 쪽 순서', V.mergeChipLabel([5, 4]), '5·6')
+ok('토글도 쪽 순서', /\[cur\.page, \.\.\.group\]\.sort\(\(a, b\) => a - b\)/.test(REVIEW))
+ok('사람 있는 면이 「앞」', /p === cur\.page \? '앞' : '뒤'/.test(REVIEW))
 
 // ── (d) 서버가 합친 것도 분리된다 ──
 ok('라우트가 면의 원본을 함께 내려보낸다', /const face = \{ \.\.\.row \}/.test(OCR) && /fields: face/.test(OCR))

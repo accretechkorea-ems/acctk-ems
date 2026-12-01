@@ -71,9 +71,14 @@ export function listSummary(x: { pages: number; cards: number; approved: number;
   return `${x.pages}쪽 · 명함 ${x.cards}장 · 승인 ${x.approved} · 대기 ${x.wait}`
 }
 
-/** 합쳐진 명함 한 줄의 쪽 칩 — 「3·4」. 누르면 분리한다. */
+/**
+ * 합쳐진 명함 한 줄의 쪽 칩 — 「3·4」. 누르면 분리한다.
+ *
+ * **늘 쪽 순서로** 적는다(2026-12-01). 뒷면이 앞 쪽에 있는 묶음도 있다 — 사람 없는 면이
+ * 먼저 스캔된 경우다. 그때 「6·5」로 적히면 스캔을 잘못한 것처럼 보인다.
+ */
 export function mergeChipLabel(pages: readonly number[]): string {
-  return pages.map(p => String(p + 1)).join('·')
+  return [...pages].sort((a, b) => a - b).map(p => String(p + 1)).join('·')
 }
 
 /**
@@ -85,6 +90,48 @@ export function mergeChipLabel(pages: readonly number[]): string {
  */
 export function canMergeUp(index: number): boolean {
   return index > 0
+}
+
+/** 바로 **아래** 줄과 합칠 수 있나 — 마지막 줄만 못 한다. */
+export function canMergeDown(index: number, total: number): boolean {
+  return index >= 0 && index < total - 1
+}
+
+/**
+ * 그 줄이 어느 쪽으로 합쳐야 하는가 (2026-12-01).
+ *
+ * ── 왜 방향이 둘인가 ──────────────────────────────────────────────────
+ *   스캔 순서가 늘 「앞면 → 뒷면」인 것은 아니다. 명함첩에 거꾸로 꽂혀 있으면
+ *   **사람 없는 면이 먼저** 나온다(KSTA 처럼 회사 소개 면이 앞에 오는 명함도 있다).
+ *   그때 「↑ 위에 합치기」만 있으면 사람 있는 줄을 **사람 없는 줄에** 밀어 넣게 된다 —
+ *   그러면 목록에서 그 사람이 사라진다.
+ *
+ *   그래서 **사람이 있는 줄이 늘 주인**이 되도록 방향을 가른다:
+ *     'down' 사람 없는 줄 → 아래 줄(사람 있는 줄)의 뒷면으로
+ *     'pull' 사람 있는 줄 ← 위의 사람 없는 줄을 제 뒷면으로 끌어온다
+ *     'up'   그 밖 — 지금까지대로 위 줄에 합친다
+ */
+export type MergeWay = 'up' | 'down' | 'pull'
+
+export function mergeWay(input: {
+  /** 이 줄이 사람 없는 면인가. */
+  faceless: boolean
+  /** 바로 위 줄이 사람 없는 면인가(없으면 false). */
+  prevFaceless: boolean
+  /** 위·아래에 줄이 있나. */
+  hasPrev: boolean
+  hasNext: boolean
+}): MergeWay | null {
+  if (input.faceless) return input.hasNext ? 'down' : input.hasPrev ? 'up' : null
+  if (input.prevFaceless) return 'pull'
+  return input.hasPrev ? 'up' : null
+}
+
+/** 줄에 뜨는 글자 — 방향마다 다르다. */
+export const MERGE_WAY_LABEL: Readonly<Record<MergeWay, string>> = {
+  up: '↑ 위 명함에 합치기',
+  down: '↓ 아래 명함에 합치기',
+  pull: '↑ 위 면을 뒷면으로',
 }
 
 /** 「1~20쪽」. 0부터 세는 쪽 번호를 사람 말로. */
@@ -269,6 +316,14 @@ export function isFaceless(f: FaceRaw): boolean {
  * 버리지 않는다. 바로 앞 면과 회사명이 같거나 이메일 도메인이 같으면 그 명함의 다른
  * 면으로 **제안**한다. 아니면 「없음」으로 둔다 — 지우지는 않는다.
  */
+/**
+ * 이웃 **둘 다** 본다 (2026-12-01) — 사람 없는 면이 앞에 올 수도, 뒤에 올 수도 있다.
+ * 돌려주는 것은 「누가 뒷면인가」다: 사람 없는 쪽이 뒷면이고, 사람 있는 쪽이 주인이다.
+ */
+export function suggestBackBetween(a: FaceRaw, b: FaceRaw): boolean {
+  return suggestBack(a, b) || suggestBack(b, a)
+}
+
 export function suggestBack(prev: FaceRaw, cur: FaceRaw): boolean {
   if (!isFaceless(cur)) return false
   const sameCompany = has(prev.company) && companyNameKey(prev.company) === companyNameKey(cur.company)

@@ -9,6 +9,7 @@
 
 import type { BusinessCard } from './businessCard'
 import { ownerIdOf } from './businessCard'
+import { fiscalYearOfMonth } from './forecast'
 import { matchesCard } from './businessCard'
 
 /**
@@ -150,7 +151,7 @@ export function applyCardFilter(
  *
  *   month    이번 달 1일 ~ 오늘
  *   quarter  이번 분기 첫날 ~ 오늘
- *   fy       올해 1월 1일 ~ 오늘        (회계연도가 달라지면 이 한 줄만 고친다)
+ *   fy       이번 **회계연도** 첫날 ~ 오늘 (4월 시작 — lib/forecast.ts 의 fiscalYearOfMonth)
  *   all      열린 범위(빈 글자 둘)
  *   custom   손으로 적은 from·to 를 그대로 둔다
  */
@@ -165,12 +166,14 @@ export function periodRange(period: PeriodPreset, today: string, current?: { fro
     const first = Math.floor((m - 1) / 3) * 3 + 1
     return { from: `${y}-${pad(first)}-01`, to: today }
   }
-  return { from: `${y}-01-01`, to: today }
+  // 회계연도는 **4월 시작**이다 — 실적 현황과 **같은 함수**로 센다(규칙을 두 번 적지 않는다).
+  const fy = fiscalYearOfMonth(today.slice(0, 7))
+  return { from: `${fy}-04-01`, to: today }
 }
 
 /** 고르는 칸에 적는 글자. */
 export const PERIOD_LABEL: Readonly<Record<PeriodPreset, string>> = {
-  all: '전체', month: '이번 달', quarter: '이번 분기', fy: '올해', custom: '직접',
+  all: '전체', month: '이번 달', quarter: '이번 분기', fy: 'FY(4월~)', custom: '직접',
 }
 
 /**

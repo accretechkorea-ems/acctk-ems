@@ -53,9 +53,10 @@ import { useMe } from '@/lib/appData/MeProvider'
 import { addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
-  REVIEW_LABEL, approveAllLabel, canMergeUp, companySuggestLabel, discardQuestion, listSummary,
+  MERGE_WAY_LABEL, REVIEW_LABEL, approveAllLabel, canMergeDown, canMergeUp, companySuggestLabel,
+  discardQuestion, isFaceless, listSummary, mergeWay,
   mergeChipLabel, mergeFaces, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
-  rowLabel, suggestBack, suggestCompany, suggestMerge, tallyLabel, tallyOf,
+  rowLabel, suggestBackBetween, suggestCompany, suggestMerge, tallyLabel, tallyOf,
   type FaceRaw, type ReviewState,
 } from '@/lib/cardReview'
 
@@ -304,8 +305,20 @@ function ImportReviewInner() {
           // 서버가 합쳤으면 그대로 받고(ocr), 아니면 두 규칙으로 제안한다.
           if (r.mergedIntoPage != null) {
             setMerge(r.page, r.mergedIntoPage, 'ocr')
-          } else if (prevPage != null && (suggestMerge(prevRaw, raw) || suggestBack(prevRaw, raw))) {
-            setMerge(r.page, prevPage, 'suggest')
+          } else if (prevPage != null && (suggestMerge(prevRaw, raw) || suggestBackBetween(prevRaw, raw))) {
+            /**
+             * **사람이 있는 쪽이 주인**이다 (2026-12-01).
+             *
+             * 앞 면이 사람 없는 면이면 그쪽을 이 줄의 뒷면으로 끌어온다 — 그러지 않으면
+             * 사람 있는 줄이 사람 없는 줄에 묻혀 목록에서 사라진다(명함첩에 거꾸로 꽂힌 건).
+             */
+            if (isFaceless(prevRaw) && !isFaceless(raw)) {
+              setMerge(prevPage, r.page, 'suggest')
+              prevPage = r.page
+              prevRaw = raw
+            } else {
+              setMerge(r.page, prevPage, 'suggest')
+            }
           } else {
             prevPage = r.page
             prevRaw = raw
@@ -424,12 +437,14 @@ function ImportReviewInner() {
     }
   }
 
-  /** 바로 위 줄에 합친다 — 떨어진 두 쪽은 잇지 않는다(lib/cardReview.ts canMergeUp). */
-  const mergeUp = useCallback((index: number) => {
-    const spot = visible.findIndex(v => v.i === index)
-    if (!canMergeUp(spot)) return
-    const parent = visible[spot - 1].r.page
-    const page = rows[index].page
+  /**
+   * 두 줄을 **한 명함으로** 묶는다 — 이웃끼리만(떨어진 두 쪽은 잇지 않는다).
+   * childIndex 가 뒷면이 되고 parentIndex 가 주인이다.
+   */
+  const joinRows = useCallback((childIndex: number, parentIndex: number) => {
+    const page = rows[childIndex]?.page
+    const parent = rows[parentIndex]?.page
+    if (page == null || parent == null || page === parent) return
     setMerge(page, parent, 'user')
     setRows(prev => {
       const kidsRaw = prev.filter(r => r.mergedIntoPage === parent || r.page === page).map(r => r.raw)
@@ -440,8 +455,33 @@ function ImportReviewInner() {
         return { ...r, form, auto: new Set(Object.keys(form)) }
       })
     })
-    setAt(visible[spot - 1].i)
-  }, [visible, rows])
+    setAt(parentIndex)
+  }, [rows])
+
+  /**
+   * 그 줄이 어느 쪽으로 합쳐야 하는가 — **사람 있는 줄이 늘 주인**이다
+   * (lib/cardReview.ts 의 mergeWay). null 이면 합칠 곳이 없다.
+   */
+  const wayOf = useCallback((spot: number) => {
+    const me2 = visible[spot]
+    if (!me2 || me2.r.state === 'reading') return null
+    const prev = visible[spot - 1]
+    return mergeWay({
+      faceless: isFaceless(me2.r.raw),
+      prevFaceless: prev != null && prev.r.state !== 'reading' && isFaceless(prev.r.raw),
+      hasPrev: canMergeUp(spot),
+      hasNext: canMergeDown(spot, visible.length),
+    })
+  }, [visible])
+
+  /** 그 줄의 합치기를 실행한다 — 방향은 wayOf 가 정한다. */
+  const mergeAt = useCallback((spot: number) => {
+    const way = wayOf(spot)
+    if (way == null) return
+    if (way === 'down') joinRows(visible[spot].i, visible[spot + 1].i)
+    else if (way === 'pull') joinRows(visible[spot - 1].i, visible[spot].i)
+    else joinRows(visible[spot].i, visible[spot - 1].i)
+  }, [wayOf, joinRows, visible])
 
   /**
    * 쪽 칩을 누르면 **분리**한다 — 읽을 때 합쳐진 면도 똑같이 풀린다.
@@ -471,13 +511,18 @@ function ImportReviewInner() {
       const typing = el != null && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
       if (e.key === 'Enter') { e.preventDefault(); void approve(); return }
       if (typing) return
-      if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') { e.preventDefault(); mergeUp(at); return }
+      // M — 합치기. **방향은 줄이 정한다**(사람 없는 면은 아래로, 위가 사람 없는 면이면 끌어온다).
+      if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') {
+        e.preventDefault()
+        mergeAt(visible.findIndex(v => v.i === at))
+        return
+      }
       if (e.key === 'ArrowLeft') { e.preventDefault(); setAt(p => Math.max(0, p - 1)) }
       if (e.key === 'ArrowRight') { e.preventDefault(); setAt(p => Math.min(rows.length - 1, p + 1)) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [approve, mergeUp, at, rows.length])
+  }, [approve, mergeAt, visible, at, rows.length])
 
   const leave = () => { clearSession(); router.push('/cards') }
 
@@ -633,15 +678,16 @@ function ImportReviewInner() {
                     </button>
                   )}
                   <Badge state={r.state} />
-                  {/* 줄에 손을 올렸을 때만 보이는 합치기 — **바로 위 줄과만**(키 M). */}
-                  {canMergeUp(spot) && r.state !== 'reading' && (
-                    <button type="button" className="row-act" onClick={() => mergeUp(i)}
-                      title="바로 위 명함에 합칩니다 (M)"
+                  {/* 줄에 손을 올렸을 때만 보이는 합치기 — **방향은 줄이 정한다**(키 M).
+                      사람 없는 면은 아래 명함의 뒷면으로, 위가 사람 없는 면이면 그것을 끌어온다. */}
+                  {wayOf(spot) != null && (
+                    <button type="button" className="row-act" onClick={() => mergeAt(spot)}
+                      title={`${MERGE_WAY_LABEL[wayOf(spot)!]} (M)`}
                       style={{
                         fontSize: 11, color: BLUE, border: 'none', background: 'none', padding: 0,
                         cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0,
                       }}>
-                      ↑ 합치기
+                      {MERGE_WAY_LABEL[wayOf(spot)!]}
                     </button>
                   )}
                 </div>
@@ -690,7 +736,9 @@ function ImportReviewInner() {
           {/* 합쳐진 명함은 **앞·뒤를 번갈아** 본다. */}
           {group.length > 0 && cur && (
             <div style={{ display: 'flex', gap: 6, justifyContent: 'center', padding: '0 0 12px' }}>
-              {[cur.page, ...group].map((p, i) => {
+              {/* 차례는 **쪽 순서**, 이름은 **사람 있는 면이 앞**이다(2026-12-01) —
+                  뒷면이 앞 쪽에 있는 묶음도 있다(명함첩에 거꾸로 꽂힌 건). */}
+              {[cur.page, ...group].sort((a, b) => a - b).map(p => {
                 const on = p === shownPage
                 return (
                   <button key={p} type="button" onClick={() => setFace({ at, page: p })}
@@ -700,7 +748,7 @@ function ImportReviewInner() {
                       border: 'none', background: on ? CARD_BG : 'transparent',
                       color: on ? TEXT : CARD_BG,
                     }}>
-                    {`${i === 0 ? '앞' : '뒤'} · ${pageLabel(p)}`}
+                    {`${p === cur.page ? '앞' : '뒤'} · ${pageLabel(p)}`}
                   </button>
                 )
               })}

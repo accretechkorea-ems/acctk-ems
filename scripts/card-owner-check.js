@@ -134,8 +134,12 @@ ok('파일 이름에 못 쓰는 글자는 턴다', !/[\\/:*?"<>|]/.test(Q.cardFi
 
 console.log('\n── ③-ⓑ 기간 고르기 ──')
 eq('이번 달', Q.periodRange('month', '2026-12-01'), { from: '2026-12-01', to: '2026-12-01' })
-eq('이번 분기', Q.periodRange('quarter', '2026-11-20'), { from: '2026-10-01', to: '2026-11-20' })
-eq('올해', Q.periodRange('fy', '2026-11-20'), { from: '2026-01-01', to: '2026-11-20' })
+eq('이번 분기(달력 분기)', Q.periodRange('quarter', '2026-11-20'), { from: '2026-10-01', to: '2026-11-20' })
+// FY 는 **4월 시작**이다 — 실적 현황과 같은 함수를 쓴다(lib/forecast.ts 의 fiscalYearOfMonth).
+eq('FY(4월 시작)', Q.periodRange('fy', '2026-11-20'), { from: '2026-04-01', to: '2026-11-20' })
+// 1~3월은 **전년도** 회계연도다 — 1월에 열어도 지난 4월부터 보인다.
+eq('1~3월은 전년도 FY', Q.periodRange('fy', '2027-02-10'), { from: '2026-04-01', to: '2027-02-10' })
+ok('규칙을 두 번 적지 않는다', /fiscalYearOfMonth/.test(read('lib/businessCardQuery.ts')))
 eq('전체는 열려 있다', Q.periodRange('all', '2026-11-20'), { from: '', to: '' })
 eq('직접은 적은 날짜 그대로',
   Q.periodRange('custom', '2026-11-20', { from: '2026-03-01', to: '2026-03-31' }),
