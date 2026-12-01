@@ -148,8 +148,9 @@ const statusOf = async (res) => res.status
   ok('전환 가능한 팀은 두 사업부를 다 보여 준다',
     ADMIN.includes("team.can_switch_division === true || String(team.division ?? '').trim() === '전사'")
     && ADMIN.includes('? undefined'))
-  ok('새 팀 폼은 계측으로 그린다(teams.division 기본값)',
-    ADMIN.includes("permCheckboxes(newTeamPerm, setNewTeamPerm, '계측')"))
+  // 2026-12-01 — 새 팀은 **사업부를 고르고** 만든다. 폼의 메뉴 목록도 그 사업부를 따른다.
+  ok('새 팀 폼은 고른 사업부로 그린다',
+    ADMIN.includes('permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision)'))
 
   console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
   process.exit(fails === 0 ? 0 : 1)

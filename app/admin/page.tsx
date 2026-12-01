@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import Icon from '@/components/common/Icon'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -25,7 +25,7 @@ import PriceListImportModal from '@/components/admin/priceList/PriceListImportMo
 import { selectableOffices, invalidateOffices, type Office } from '@/lib/offices'
 import { geocodeAddress } from '@/lib/geocode'
 import { ROLE_COLORS, getCategoryColor } from '@/lib/categoryColors'
-import { toDivision, type Division } from '@/lib/division'
+import { DIVISIONS, DIVISION_TAB, toDivision, type Division } from '@/lib/division'
 import { useToast } from '@/components/common/Toast'
 import { customerDelete } from '@/lib/customerDelete.client'
 import { APPROVAL_PATH } from '@/lib/approval/types'
@@ -91,11 +91,21 @@ type Team = {
 
 // 팀 관리 표의 열 폭 — 팀 이름(남는 폭) · 권한 개수 · 묶음별 요약(남는 폭) · 버튼 두 개.
 // 메뉴 권한은 14개라 칸으로 나열하면 표가 넘친다. 표에는 요약만 두고 상세는 편집 모달에서 본다.
-const TEAM_GRID = 'minmax(110px, 1fr) 56px 76px minmax(170px, 2fr) 136px'
+// 팀 관리 표의 열 — 팀명 · 사업부 · 인원 · 집계 · 보이는 메뉴 칩 · 버튼(2026-12-01).
+const TEAM_GRID = 'minmax(110px, 1fr) 84px 60px 48px minmax(220px, 2fr) 120px'
+
+/** 칩으로 보여 줄 메뉴 수 — 그보다 많으면 「+N」으로 접는다. */
+const TEAM_CHIP_MAX = 5
 // 사무실 표 — 코드·이름·주소(남는 폭)·좌표·순서·사용·버튼.
 const OFFICE_GRID = '90px 80px minmax(160px, 1fr) 170px 48px 48px 150px'
 
-/** 표의 요약 열 — 묶음별로 켜진 개수(예: 고객 3 · 영업 2). 0인 묶음은 적지 않는다. */
+/**
+ * 묶음별로 켜진 개수(예: 고객 3 · 영업 2).
+ *
+ * 2026-12-01 — 팀 표는 이제 **메뉴 이름 칩**을 보여 준다(숫자만으로는 무엇이 열렸는지
+ * 모른다). 이 요약은 그 자리에서 빠졌지만, 다른 곳에서 쓸 수 있게 남겨 둔다.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const permSummary = (keys: Set<string>): string =>
   checkableGroups()
     .map(g => ({ title: g.title, n: g.items.filter(i => keys.has(i.key)).length }))
@@ -213,6 +223,10 @@ function AdminPageInner() {
   }
 
   // 팀 관리
+  /** 사업부 탭 — 팀도 직원도 **사업부로 갈라 본다**(2026-12-01). */
+  const [teamTab, setTeamTab] = useState<Division>('계측')
+  /** 새 팀의 사업부 — **만들 때 고르고, 만든 뒤에는 바꾸지 않는다**. */
+  const [newTeamDivision, setNewTeamDivision] = useState<Division>('계측')
   const [showTeamModal, setShowTeamModal] = useState(false)
 
   // ── 공지 관리 ──
@@ -769,7 +783,10 @@ function AdminPageInner() {
     // 팀 추가는 **서버 라우트**가 한다(2026-11-23) — 브라우저 열쇠로는 teams 에 쓰지 않는다.
     // 순서(display_order)도 서버가 정한다. 화면이 센 값은 다른 사람이 방금 만든 팀을 모른다.
     // 권한은 만들어진 뒤 저장 라우트로 따로 보낸다(team_permissions 와 teams 컬럼을 함께 맞춘다).
-    const created = await teamWrite('POST', { name: newTeamName.trim(), in_sales_stats: newTeamStats })
+    // 사업부는 **만들 때 정한다** — 만든 뒤에는 바꾸지 않는다(그 팀 사람들의 메뉴가 통째로 바뀐다).
+    const created = await teamWrite('POST', {
+      name: newTeamName.trim(), in_sales_stats: newTeamStats, division: newTeamDivision,
+    })
     if (!created.ok) {
       setAddTeamLoading(false)
       toast.error(created.error)
@@ -784,6 +801,7 @@ function AdminPageInner() {
     setNewTeamName('')
     setNewTeamPerm([])
     setNewTeamStats(false)
+    setNewTeamDivision(teamTab)
     setAddTeamOpen(false)
     await dropTeamPermCache()
     fetchTeams()
@@ -823,7 +841,12 @@ function AdminPageInner() {
     const toggleGroup = (keys: string[], on: boolean) =>
       onChange(prev => (on ? [...new Set([...prev, ...keys])] : prev.filter(k => !keys.includes(k))))
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      /**
+       * 묶음을 **가로로 늘어놓는다**(2026-12-01) — 묶음마다 세로 한 열이고, 열이 3~4개다.
+       * 세로로만 쌓으면 메뉴 열여섯이 모달을 넘겨 스크롤이 생겼고, 「어느 묶음이 어디까지인가」가
+       * 눈에 들어오지 않았다. 창이 좁아지면 열이 저절로 줄어든다(auto-fit).
+       */
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, alignItems: 'start' }}>
         {checkableGroups(division).map(g => {
           const keys = g.items.map(i => i.key)
           const allOn = keys.every(k => picked.has(k))
@@ -838,7 +861,7 @@ function AdminPageInner() {
                   전체
                 </label>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
                 {g.items.map(m => {
                   const checked = picked.has(m.key)
                   return (
@@ -852,8 +875,8 @@ function AdminPageInner() {
                         onChange={e => toggle(m.key, e.target.checked)}
                         style={{ width: 14, height: 14, accentColor: BLUE, cursor: 'pointer', flexShrink: 0 }} />
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: checked ? BLUE : TEXT }}>{m.label}</div>
-                        <div style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>{m.path}</div>
+                        {/* 경로는 title 로 옮겼다 — 열이 좁아 두 줄이 되면 체크칸이 들쭉날쭉해진다. */}
+                        <div title={m.path} style={{ fontSize: 13, fontWeight: 700, color: checked ? BLUE : TEXT }}>{m.label}</div>
                       </div>
                     </label>
                   )
@@ -997,6 +1020,29 @@ function AdminPageInner() {
    * 팀 자체(이름·순서·집계 대상·전환 가능)를 바꾸는 한 길 — /api/team (2026-11-23).
    * 쓰기는 service role 라우트에서만 한다. 브라우저 열쇠로 teams 에 직접 쓰지 않는다.
    */
+  /**
+   * 팀마다 **재직 인원** — 직원 목록에서 센다(조회를 더 내지 않는다).
+   * 삭제는 이 수가 0일 때만 열린다.
+   */
+  const teamCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of engineers) {
+      if (e.resigned_date) continue
+      const t = String(e.teams ?? '').trim()
+      if (t) m.set(t, (m.get(t) ?? 0) + 1)
+    }
+    return m
+  }, [engineers])
+
+  /** 사업부 탭으로 거른 팀. 탭마다 몇인지도 함께 센다. */
+  const teamsByDivision = useMemo(() => {
+    const m = new Map<Division, Team[]>()
+    for (const d of DIVISIONS) m.set(d, [])
+    for (const t of teamsList) m.get(toDivision(t.division))?.push(t)
+    return m
+  }, [teamsList])
+  const shownTeams = teamsByDivision.get(teamTab) ?? []
+
   const teamWrite = async (
     method: 'POST' | 'PATCH' | 'DELETE',
     body: Record<string, unknown>,
@@ -2353,6 +2399,26 @@ function AdminPageInner() {
               <button onClick={closeTeamModal} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
+            {/* 사업부 탭 — 팀은 **사업부에 속한다**(2026-12-01). 섞어 보면 어느 쪽 팀인지
+                한눈에 갈리지 않고, 권한 창의 메뉴 목록도 사업부마다 다르다. */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+              {DIVISIONS.map(d => {
+                const n = (teamsByDivision.get(d) ?? []).length
+                const on = teamTab === d
+                return (
+                  <button key={d} type="button"
+                    onClick={() => { setTeamTab(d); setNewTeamDivision(d) }}
+                    style={{
+                      padding: '7px 14px', borderRadius: R.control, border: `1px solid ${on ? BLUE : BORDER}`,
+                      background: on ? BLUE : CARD_BG, color: on ? '#fff' : GRAY,
+                      fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                    }}>
+                    {`${DIVISION_TAB[d]} ${n}`}
+                  </button>
+                )
+              })}
+            </div>
+
             {/* 팀 추가 — 어쩌다 한 번 쓰므로 접어 둔다. 펼친 내용은 종전과 같다. */}
             {!addTeamOpen ? (
               <button onClick={() => setAddTeamOpen(true)} disabled={!isSuperAdmin(currentEngineer)}
@@ -2371,6 +2437,11 @@ function AdminPageInner() {
                 <input value={newTeamName} onChange={e => { setNewTeamName(e.target.value); teamErr.clearError('teamName') }}
                   onKeyDown={e => e.key === 'Enter' && handleAddTeam()}
                   placeholder="팀 이름 (예: Apps., 5)" style={teamErr.errors.teamName ? { ...inp, flex: 1, border: errBorder } : { ...inp, flex: 1 }} />
+                {/* 사업부 — **필수**다. 만든 뒤에는 바꿀 수 없으니 여기서 한 번에 고른다. */}
+                <select value={newTeamDivision} onChange={e => setNewTeamDivision(toDivision(e.target.value))}
+                  title="만든 뒤에는 바꿀 수 없습니다" style={{ ...inp, width: 130, flex: 'none' }}>
+                  {DIVISIONS.map(d => <option key={d} value={d}>{DIVISION_TAB[d]}</option>)}
+                </select>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: newTeamStats ? BLUE : GRAY, whiteSpace: 'nowrap' }}
                   title="켜면 이 팀의 사람들이 실적 현황·활동 현황·포캐스트 집계에 들어갑니다">
                   <input type="checkbox" checked={newTeamStats} onChange={e => setNewTeamStats(e.target.checked)}
@@ -2385,7 +2456,7 @@ function AdminPageInner() {
               <FieldError message={teamErr.errors.teamName} />
               {/* 메뉴가 14개라 그대로 펼치면 모달을 넘긴다 — 추가 폼에서는 이 안에서만 스크롤한다. */}
               <div style={{ maxHeight: 260, overflowY: 'auto' }}>
-                {permCheckboxes(newTeamPerm, setNewTeamPerm, '계측')}
+                {permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision)}
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
                 <button onClick={() => { setAddTeamOpen(false); setNewTeamName(''); setNewTeamPerm([]); teamErr.clearError('teamName') }}
@@ -2412,38 +2483,57 @@ function AdminPageInner() {
                     position: 'sticky', top: 0, background: CARD_BG, zIndex: Z.thead,
                   }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>팀</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>사업부</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textAlign: 'center' }}>인원</span>
                     <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textAlign: 'center' }} title="실적·활동 집계에 넣는 팀">집계</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textAlign: 'center' }}>권한</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>묶음별</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>보이는 메뉴</span>
                     <span />
                   </div>
 
-                  {teamsList.map(team => {
+                  {shownTeams.map(team => {
                     const keys = teamMenus.get(team.name) ?? new Set<string>()
-                    const summary = permSummary(keys)
+                    const headcount = teamCounts.get(team.name) ?? 0
+                    /** 보이는 메뉴 — 이름 칩 다섯 개와 「+N」. 숫자만으로는 무엇이 열렸는지 모른다. */
+                    const labels = MENU_PERMS.filter(m => keys.has(m.key)).map(m => m.label)
                     return (
-                      <div key={team.id} style={{
+                      <div key={team.id} className="site-row" style={{
                         display: 'grid', gridTemplateColumns: TEAM_GRID, alignItems: 'center',
                         padding: '9px 4px', borderBottom: `1px solid ${BORDER}`,
                       }}>
                         <span style={{ fontWeight: 700, fontSize: 14, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {team.name}
                         </span>
+                        {/* 사업부 — **읽기 전용**이다(만든 뒤에는 바꾸지 않는다). */}
+                        <span style={{ fontSize: 12, color: GRAY }} title="만든 뒤에는 바꿀 수 없습니다">
+                          {DIVISION_TAB[toDivision(team.division)]}
+                        </span>
+                        <span style={{ textAlign: 'center', fontSize: 13, color: headcount > 0 ? TEXT : GRAY }}>
+                          {headcount}
+                        </span>
                         {/* 집계 대상 — 켜져 있으면 ○, 아니면 —. 개인 값으로 덮인 사람은 목표 관리창에서 본다. */}
                         <span style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: team.in_sales_stats ? BLUE : '#6b7280' }}
                           title={team.in_sales_stats ? '실적 집계 대상' : '집계에서 제외'}>
                           {team.in_sales_stats ? '○' : '—'}
                         </span>
-                        <span style={{ display: 'flex', justifyContent: 'center' }}>
-                          <span style={{
-                            background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px',
-                            fontSize: 11, fontWeight: 700, color: keys.size > 0 ? BLUE : '#6b7280', whiteSpace: 'nowrap',
-                          }}>
-                            {keys.size}개
-                          </span>
-                        </span>
-                        <span style={{ fontSize: 12, color: summary ? GRAY : '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {summary || '권한 없음'}
+                        <span style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', overflow: 'hidden' }}>
+                          {labels.length === 0
+                            ? <span style={{ fontSize: 12, color: '#6b7280' }}>권한 없음</span>
+                            : (
+                              <>
+                                {labels.slice(0, TEAM_CHIP_MAX).map(l => (
+                                  <span key={l} style={{
+                                    background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px',
+                                    fontSize: 11, fontWeight: 700, color: GRAY, whiteSpace: 'nowrap',
+                                  }}>{l}</span>
+                                ))}
+                                {labels.length > TEAM_CHIP_MAX && (
+                                  <span title={labels.slice(TEAM_CHIP_MAX).join(' · ')} style={{
+                                    background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px',
+                                    fontSize: 11, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap',
+                                  }}>{`+${labels.length - TEAM_CHIP_MAX}`}</span>
+                                )}
+                              </>
+                            )}
                         </span>
                         <span style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
                           <button onClick={() => openPermEdit(team)} disabled={!isSuperAdmin(currentEngineer) || savingTeamId === team.id}
@@ -2454,8 +2544,11 @@ function AdminPageInner() {
                             }}>
                             편집
                           </button>
-                          <button onClick={() => handleDeleteTeam(team)} disabled={deletingTeam === team.id}
-                            style={{ padding: '4px 12px', background: DANGER, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, opacity: deletingTeam === team.id ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                          {/* 삭제는 **인원이 0일 때만** — 사람이 있는 팀을 지우면 그 사람들의
+                              메뉴가 통째로 사라진다(라우트도 한 번 더 센다). */}
+                          <button onClick={() => handleDeleteTeam(team)} disabled={deletingTeam === team.id || headcount > 0}
+                            title={headcount > 0 ? `재직 중인 직원이 ${headcount}명 있습니다` : '이 팀을 지웁니다'}
+                            style={{ padding: '4px 12px', background: headcount > 0 ? '#f3f4f6' : DANGER, color: headcount > 0 ? GRAY : '#fff', border: 'none', borderRadius: R.icon, cursor: headcount > 0 ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, opacity: deletingTeam === team.id ? 0.6 : 1, whiteSpace: 'nowrap' }}>
                             {deletingTeam === team.id ? '삭제 중...' : '삭제'}
                           </button>
                         </span>
@@ -2480,10 +2573,12 @@ function AdminPageInner() {
               한 함수를 지난다. **겉 상자만** 바꿨다: 폭 560 · 여백 24 · 최대 높이 80vh ·
               속 구조(머리줄·단추 줄)는 옛 모습 그대로다. 카드의 ✕ 는 두지 않는다 —
               이 창은 제 ✕ 를 들고 있다. */}
+          {/* 폭 min(1200, 96vw) · 높이는 내용만큼(2026-12-01) — 묶음을 가로로 늘어놓아
+              메뉴 열여섯이 **스크롤 없이** 한눈에 선다. */}
           <ModalCard
-            width={560}
+            width={1200}
             closeX={false}
-            style={{ boxShadow: '0 20px 60px rgba(0,0,0,0.2)', maxHeight: '80vh' }}
+            style={{ boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}
             bodyStyle={{ padding: 24, display: 'flex', flexDirection: 'column' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -2500,6 +2595,15 @@ function AdminPageInner() {
                 {' '}사업부 {permDivision(permEditTeam) ?? '전부(전환 가능 팀)'}
               </span>
               {' '}메뉴만 보입니다.
+            </div>
+            {/* **항상 보이는 것** — 체크와 상관없이 누구에게나 열린 자리다. 체크칸 사이에
+                두면 「왜 못 끄지」가 되므로 회색 한 줄로 따로 적는다. */}
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
+              background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 12px',
+            }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>항상</span>
+              <span style={{ fontSize: 12, color: GRAY }}>홈 · 명함첩 · 내 설정은 체크와 상관없이 늘 보입니다</span>
             </div>
             {/* 집계 대상 — **메뉴와 무관한 값**이다. 메뉴를 켜고 끄는 것이 실적 집계를 바꾸지 않는다. */}
             <label style={{
@@ -2522,10 +2626,10 @@ function AdminPageInner() {
                 style={{ width: 14, height: 14, accentColor: BLUE, cursor: 'pointer' }} />
               <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>사업부 전환 가능</span>
               <span style={{ fontSize: 11, color: GRAY }}>
-                사이드바에서 계측/반도체를 고를 수 있고, 어느 사업부에 있든 관리·실적 메뉴가 보인다
+                두 사업부 메뉴 모두 보임(임원용)
               </span>
             </label>
-            <div style={{ overflowY: 'auto', flex: 1, paddingRight: 2 }}>
+            <div style={{ paddingRight: 2 }}>
               {permCheckboxes(permEditKeys, setPermEditKeys, permDivision(permEditTeam))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>

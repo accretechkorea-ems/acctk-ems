@@ -1,0 +1,133 @@
+/**
+ * 직원 **역할 세 단계** (2026-12-01, db/teams_division_roles_20261201.sql).
+ *
+ * ── 왜 셋인가 ─────────────────────────────────────────────────────────────
+ *   지금까지는 둘뿐이었다 — 보통 사람과 `superadmin`. 그런데 실제로 필요한 자리가
+ *   가운데 하나 더 있다: **제 사업부의 팀과 직원을 건사하는 사람**(계측 관리자 ·
+ *   PSG 관리자). 그 사람에게 전사 권한을 주면 남의 사업부 자료까지 열리고, 아무것도
+ *   주지 않으면 사람이 들어올 때마다 Kevin 을 부른다.
+ *
+ *     member       제 팀 메뉴만 본다.
+ *     admin        **제 사업부**의 팀·직원을 보고 고친다. **역할은 못 바꾼다.**
+ *     super_admin  전부. 역할도 바꾼다.
+ *
+ * ── 역할을 바꾸는 일만 따로 막는 까닭 ────────────────────────────────────
+ *   역할은 **권한의 권한**이다. admin 이 제 역할을 올릴 수 있으면 세 단계가 한 단계가 된다.
+ *
+ * ── 옛 칸과의 사이 ───────────────────────────────────────────────────────
+ *   `engineers.role` 이 아직 없을 수 있다(42703). 그때는 옛 `permission_level` 로 읽는다 —
+ *   'superadmin' 이던 사람은 **admin** 으로 본다(super_admin 둘은 SQL 이 이름으로 짚는다).
+ *   그러면 적용 전에도 화면이 돌고, 아무도 권한을 더 얻지 않는다.
+ *
+ * 순수 함수만 둔다 — 조회도 화면도 모른다(하네스가 그대로 돌린다).
+ */
+
+import type { Division } from './division'
+import { toDivision } from './division'
+
+export type Role = 'member' | 'admin' | 'super_admin'
+
+export const ROLES: readonly Role[] = ['member', 'admin', 'super_admin']
+
+/** super admin 은 **최소 둘**이다 — 한 사람이 쉬어도 역할을 돌려줄 사람이 남아야 한다. */
+export const MIN_SUPER_ADMINS = 2
+
+/** 마지막 한 사람을 내리려 할 때의 말. 표(트리거)와 라우트와 화면이 **같은 글자**를 쓴다. */
+export const MIN_SUPER_ADMIN_MESSAGE = 'super admin은 최소 2명이어야 합니다'
+
+/** 판정에 쓰는 직원 값. */
+export type RoleUser = {
+  engineer_id?: number | null
+  role?: string | null
+  /** 옛 칸 — role 이 아직 없을 때만 본다. */
+  permission_level?: string | null
+  /** 소속 팀의 사업부. 없으면 계측으로 본다. */
+  perm?: { division?: Division | null } | null
+  teams?: string | null
+}
+
+/**
+ * 그 사람의 역할 — **칸이 없으면 옛 값으로** 떨어진다.
+ * 'superadmin' 은 admin 으로 본다(super_admin 은 SQL 이 둘만 짚는다).
+ */
+export function roleOf(u: RoleUser | null | undefined): Role {
+  const raw = String(u?.role ?? '').trim()
+  if (raw === 'super_admin' || raw === 'admin' || raw === 'member') return raw
+  const old = String(u?.permission_level ?? '').trim()
+  if (old === 'superadmin' || old === 'admin') return 'admin'
+  return 'member'
+}
+
+export const isSuperRole = (u: RoleUser | null | undefined): boolean => roleOf(u) === 'super_admin'
+export const isAdminRole = (u: RoleUser | null | undefined): boolean => roleOf(u) !== 'member'
+
+/** 그 사람이 건사하는 사업부. super_admin 은 전사라 null 이다. */
+export function adminDivision(u: RoleUser | null | undefined): Division | null {
+  if (!u || roleOf(u) === 'member') return null
+  if (roleOf(u) === 'super_admin') return null
+  return toDivision(u.perm?.division)
+}
+
+/**
+ * 그 사업부의 팀·직원을 **볼 수 있나**.
+ *   super_admin 전부 · admin 제 사업부만 · member 아무것도.
+ */
+export function canSeeDivision(u: RoleUser | null | undefined, division: Division): boolean {
+  const role = roleOf(u)
+  if (role === 'super_admin') return true
+  if (role === 'admin') return adminDivision(u) === division
+  return false
+}
+
+/** 그 직원을 **고칠 수 있나**(이름·팀·상태 따위). 역할은 아래 따로 묻는다. */
+export function canEditEngineer(u: RoleUser | null | undefined, target: { division?: unknown }): boolean {
+  return canSeeDivision(u, toDivision(target.division))
+}
+
+/** **역할을 바꿀 수 있나** — super_admin 만. */
+export function canEditRole(u: RoleUser | null | undefined): boolean {
+  return roleOf(u) === 'super_admin'
+}
+
+/**
+ * 그 사람의 역할을 지금 바꿀 수 있나 — 바꿀 수 없으면 **까닭**을 돌려준다.
+ *
+ *   · super_admin 이 아니면 아예 못 바꾼다.
+ *   · super_admin 이 딱 둘뿐일 때 그 둘 중 하나를 내리는 것은 막는다 —
+ *     한 사람만 남으면 그 사람이 쉬는 동안 역할을 돌려줄 사람이 없다.
+ */
+export function roleChangeBlocked(input: {
+  me: RoleUser | null | undefined
+  /** 바꾸려는 사람의 지금 역할. */
+  current: Role
+  next: Role
+  /** 지금 super_admin 이 몇 명인가. */
+  superCount: number
+}): string | null {
+  if (!canEditRole(input.me)) return '역할은 super admin 만 바꿀 수 있습니다'
+  if (input.current === input.next) return null
+  if (input.current === 'super_admin' && input.superCount <= MIN_SUPER_ADMINS) {
+    return MIN_SUPER_ADMIN_MESSAGE
+  }
+  return null
+}
+
+/** 역할 칩에 적는 글자 — admin 은 **어느 사업부의** 관리자인지까지 적는다. */
+export function roleLabel(role: Role, division?: Division | null): string {
+  if (role === 'super_admin') return 'super admin'
+  if (role === 'admin') return `${division ?? '계측'} 관리자`
+  return 'member'
+}
+
+/**
+ * 역할 칩의 색 — 디자인 표의 값만 쓴다.
+ *   super admin 파랑 · 관리자 노랑 · member 회색
+ */
+// 값은 **토큰을 부른다** — 손으로 적으면 직접 표기를 세는 하네스가 막는다
+// (scripts/color-token-check.js). 노랑만 토큰이 따로 없어 경고 토큰을 쓴다.
+export const ROLE_CHIP: Readonly<Record<Role, { bg: string; fg: string }>> = {
+  super_admin: { bg: 'var(--color-brand-tint)', fg: 'var(--color-brand)' },
+  admin: { bg: 'var(--color-warning-tint)', fg: 'var(--color-warning)' },
+  // 중립 배경은 CSS 토큰이 따로 없다(디자인 표의 값이다) — 그 하나만 손으로 적는다.
+  member: { bg: '#f3f4f6', fg: 'var(--color-text-secondary)' },
+}

@@ -108,9 +108,42 @@ export function isDivision(v: unknown): v is Division {
   return v === '계측' || v === '반도체'
 }
 
-/** DB·저장값을 사업부로 읽는다. 비었거나 모르는 값이면 '계측'(teams.division 의 기본값과 같다). */
+// ── 코드와 이름 (2026-12-01) ──────────────────────────────────────────
+/**
+ * 사업부의 **코드** — db/teams_division_roles_20261201.sql 이 teams.division 을 이 값으로
+ * 옮긴다. 부서 이름은 바뀌지만(반도체는 사내에서 PSG 로 부른다) 코드는 그대로 둔다.
+ *
+ * ⚠ 옮기는 동안에는 **두 벌이 섞여 있다** — 아직 안 채운 팀은 '계측'·'반도체' 글자다.
+ *   toDivision 이 둘 다 읽으므로 적용 전·중·후 모두 화면이 그대로 돈다.
+ */
+export type DivisionCode = 'MEA' | 'PSG'
+
+export const DIVISION_CODE: Readonly<Record<Division, DivisionCode>> = {
+  '계측': 'MEA',
+  '반도체': 'PSG',
+}
+
+/** 코드 → 사업부. 모르는 값이면 null. */
+export function divisionOfCode(code: unknown): Division | null {
+  if (code === 'MEA') return '계측'
+  if (code === 'PSG') return '반도체'
+  return null
+}
+
+/**
+ * DB·저장값을 사업부로 읽는다 — **코드와 이름을 둘 다** 받는다.
+ * 비었거나 모르는 값이면 '계측'(teams.division 의 기본값과 같다).
+ */
 export function toDivision(v: unknown): Division {
-  return isDivision(v) ? v : '계측'
+  if (isDivision(v)) return v
+  const raw = String(v ?? '').trim().toUpperCase()
+  return divisionOfCode(raw) ?? '계측'
+}
+
+/** 화면 탭에 적는 글자 — 「계측(MEA)」·「PSG」. 코드를 함께 보여 줘야 SQL 과 이어진다. */
+export const DIVISION_TAB: Readonly<Record<Division, string>> = {
+  '계측': '계측(MEA)',
+  '반도체': 'PSG',
 }
 
 // ── superadmin 의 선택값 저장 ─────────────────────────────────────────

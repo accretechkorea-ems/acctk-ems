@@ -22,7 +22,7 @@ import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { invalidateTeamPerms } from '@/lib/teamPermsServer'
-import { isDivision, isMissingSwitchColumn } from '@/lib/division'
+import { DIVISION_CODE, isDivision, isMissingSwitchColumn, toDivision } from '@/lib/division'
 
 const supabaseAdmin = adminClient()
 
@@ -45,14 +45,26 @@ function teamIdOf(body: Body | null): number | null {
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
-/** 참/거짓 칸만 추려 담는다 — 안 보낸 칸은 건드리지 않는다. */
-function flagsOf(body: Body | null): Record<string, boolean | string> {
+/**
+ * 참/거짓 칸만 추려 담는다 — 안 보낸 칸은 건드리지 않는다.
+ *
+ * 사업부는 **코드로 적는다**(2026-12-01) — db/teams_division_roles_20261201.sql 이
+ * teams.division 을 MEA/PSG 로 옮긴다. 그 SQL 전에는 CHECK 가 이름만 받으므로
+ * 23514 로 떨어지는데, 그때는 **이름으로 한 번 더** 쓴다(아래 putTeam).
+ */
+function flagsOf(body: Body | null, asCode = true): Record<string, boolean | string> {
   const patch: Record<string, boolean | string> = {}
   if (typeof body?.in_sales_stats === 'boolean') patch.in_sales_stats = body.in_sales_stats
   if (typeof body?.can_switch_division === 'boolean') patch.can_switch_division = body.can_switch_division
-  if (isDivision(body?.division)) patch.division = body.division
+  if (isDivision(body?.division)) {
+    const d = toDivision(body?.division)
+    patch.division = asCode ? DIVISION_CODE[d] : d
+  }
   return patch
 }
+
+/** 그 오류가 「사업부 CHECK 에 걸렸다」인가 — 코드로 썼는데 표가 아직 이름만 받는다. */
+const isDivisionCheck = (e: { code?: string | null } | null): boolean => e?.code === '23514'
 
 /** teams.can_switch_division 칸이 아직 없을 때(판정은 lib/division.ts 의 isMissingSwitchColumn). */
 const MISSING_COLUMN_MESSAGE =
@@ -77,11 +89,18 @@ export async function POST(req: Request) {
     .from('teams').select('display_order').order('display_order', { ascending: false }).limit(1).maybeSingle()
   const nextOrder = Number(last?.display_order ?? 0) + 1
 
-  const { data: created, error } = await supabaseAdmin
+  const put = (asCode: boolean) => supabaseAdmin
     .from('teams')
-    .insert({ name, display_order: nextOrder, ...flagsOf(body) })
+    .insert({ name, display_order: nextOrder, ...flagsOf(body, asCode) })
     .select('id, name, display_order, division, in_sales_stats, can_switch_division')
     .single()
+
+  let { data: created, error } = await put(true)
+  // 표가 아직 코드를 모른다(SQL 적용 전) — 이름으로 한 번 더 쓴다.
+  if (error && isDivisionCheck(error)) {
+    console.warn('[team] division CHECK 가 아직 이름만 받는다 — 이름으로 담는다')
+    ;({ data: created, error } = await put(false))
+  }
   if (error || !created) {
     if (isMissingSwitchColumn(error)) {
       return NextResponse.json({ error: MISSING_COLUMN_MESSAGE }, { status: 503 })
