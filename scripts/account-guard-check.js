@@ -145,12 +145,13 @@ const statusOf = async (res) => res.status
   // 그 팀은 두 사업부 메뉴를 다 보므로, 권한 화면에서도 둘 다 켤 수 있어야 한다.
   ok('관리 화면이 그 팀의 사업부를 넘긴다',
     ADMIN.includes('permCheckboxes(permEditKeys, setPermEditKeys, permDivision(permEditTeam))'))
-  ok('전환 가능한 팀은 두 사업부를 다 보여 준다',
-    ADMIN.includes("team.can_switch_division === true || String(team.division ?? '').trim() === '전사'")
-    && ADMIN.includes('? undefined'))
+  // 2026-12-02 — 전사(ALL) 팀은 권한 창에서 **사업부 두 묶음**으로 선다.
+  ok('전사 팀은 두 사업부를 다 보여 준다',
+    ADMIN.includes('isAllDivision(team.division)')
+    && /isAllTeam\(permEditTeam\) \?/.test(ADMIN))
   // 2026-12-01 — 새 팀은 **사업부를 고르고** 만든다. 폼의 메뉴 목록도 그 사업부를 따른다.
   ok('새 팀 폼은 고른 사업부로 그린다',
-    ADMIN.includes('permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision)'))
+    ADMIN.includes('newTeamDivision === ALL_DIVISION ? undefined : newTeamDivision'))
 
   console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
   process.exit(fails === 0 ? 0 : 1)

@@ -23,7 +23,7 @@
  */
 
 import type { Division } from './division'
-import { toDivision } from './division'
+import { isAllDivision, toDivision } from './division'
 import { rawRole } from './permissions'
 
 export type Role = 'member' | 'admin' | 'super_admin'
@@ -128,4 +128,18 @@ export const ROLE_CHIP: Readonly<Record<Role, { bg: string; fg: string }>> = {
   admin: { bg: 'var(--color-warning-tint)', fg: 'var(--color-warning)' },
   // 중립 배경은 CSS 토큰이 따로 없다(디자인 표의 값이다) — 그 하나만 손으로 적는다.
   member: { bg: '#f3f4f6', fg: 'var(--color-text-secondary)' },
+}
+
+// ── 전사 팀 (2026-12-02) ──────────────────────────────────────────────────
+/**
+ * **전사 팀에는 관리자를 두지 않는다.**
+ *
+ * admin 은 「제 사업부를 건사하는 사람」이다. 두 사업부를 다 보는 팀에 그 역할을 주면
+ * 「제 사업부」가 없어 범위가 통째로 열린다 — 그것은 super admin 이다.
+ */
+export const ADMIN_NOT_FOR_ALL = '전사 팀에는 관리자를 둘 수 없습니다'
+
+/** 그 팀(사업부 원본 값)에 admin 을 둘 수 있나. super_admin 은 팀을 가리지 않는다. */
+export function adminAllowedFor(divisionRaw: unknown): boolean {
+  return !isAllDivision(divisionRaw)
 }

@@ -92,6 +92,9 @@ const ALLOWED = new Set([
   'lib/permissions.ts',         // TeamPerm 타입 주석
   'app/admin/page.tsx',         // 팀 관리 모달의 체크 하나(저장 화면)
   'app/api/team/route.ts',      // 그 저장을 받는 라우트
+  // 2026-12-02 — 역할 라우트도 그 깃발을 본다. ALL 을 다 채우기 전까지는 깃발이
+  //   「전사 팀」을 뜻하기 때문이다(전사 팀에는 admin 을 두지 않는다).
+  'app/api/update-engineer/route.ts',
 ])
 const SKIP_DIR = new Set(['node_modules', '.next', '.next-perf', '.git', 'docs', 'db', 'scripts', 'ems-backup'])
 const users = []

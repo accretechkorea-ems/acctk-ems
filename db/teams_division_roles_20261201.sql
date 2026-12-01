@@ -1,7 +1,7 @@
 -- 팀 **사업부 코드** · 직원 **역할 3단계** (2026-12-01)
 --
 -- ── 둘을 담는다 ──────────────────────────────────────────────────────────
---   ① teams.division 을 **코드**로 — 'MEA'(계측) · 'PSG'(반도체)
+--   ① teams.division 을 **코드**로 — 'MEA'(계측) · 'SEM'(반도체) · 'ALL'(전사)
 --   ② engineers.role 세 단계 — 'member' · 'admin' · 'super_admin'
 --
 -- ⚠ **Kevin 이 채울 줄이 둘 있다**(아래 ②-2 와 ③-2). 그 줄을 채우기 전에는 ②-3 의
@@ -11,7 +11,7 @@
 -- ① 지금 어떤가 — [0단계]
 -- ════════════════════════════════════════════════════════════════════════
 --
---   -- 팀과 지금 사업부 값(16팀, 2026-12-01 읽기 확인: '계측' 12 · '반도체' 3 · PSG 는 아직 '계측')
+--   -- 팀과 지금 사업부 값(16팀, 2026-12-01 읽기 확인: '계측' 12 · '반도체' 3 · 팀 PSG 는 아직 '계측')
 --   select id, name, division, display_order from public.teams order by display_order, id;
 --
 --   -- 역할로 옮길 사람들(지금은 permission_level 글자다)
@@ -30,47 +30,64 @@
 --
 -- ── 왜 코드인가 ──────────────────────────────────────────────────────────
 --   지금 값은 '계측'·'반도체'라는 **이름**이다. 부서 이름은 바뀐다(실제로 반도체 쪽은
---   사내에서 PSG 로 부른다). 바뀔 때마다 데이터를 갈아엎지 않으려고 코드로 둔다.
+--   사내에서 반도체·PSG 로 부른다). 바뀔 때마다 데이터를 갈아엎지 않으려고 코드로 둔다.
 --
 --   ⚠ 화면·코드는 **두 벌을 다 읽는다**(lib/division.ts 의 toDivision). 그래서 이 SQL 을
 --     돌리기 전에도, 일부만 채운 중간 상태에서도 화면은 그대로 돈다.
 --
 --       MEA = 계측 (Measuring Equipment)
---       PSG = 반도체 (Process Solution Group)
+--       SEM = 반도체 (Semiconductor)
+--       ALL = 전사   — 두 사업부를 다 보는 팀(임원·경영지원)
+--
+--   ⚠ 2026-12-02 — 반도체 코드를 PSG 에서 **SEM** 으로 바꿨다. PSG 는 **팀 이름**으로도
+--     쓰고 있어(id 53) 사업부 코드와 겹쳤다 — 그 팀 이름은 그대로 둔다.
+--
+-- ── ALL 은 옛 깃발을 대신한다 ────────────────────────────────────────────
+--   teams.can_switch_division(2026-11-23)이 하던 일이다. 「어느 사업부인가」와 「둘 다
+--   보는가」가 다른 칸에 있으면 둘이 어긋난다 — 계측이라고 적힌 팀이 반도체 메뉴를 보고
+--   있었다. 이제 사업부 칸 하나가 말한다. **그 깃발 칸은 지우지 않는다**(되돌릴 길).
 
 -- ②-1. 코드를 받을 수 있게 먼저 **CHECK 를 떼어 둔다**(있으면).
 alter table public.teams drop constraint if exists teams_division_check;
 
--- ②-2. ⚠ **Kevin 이 채운다** — 팀마다 'MEA' 또는 'PSG' 를 적는다.
+-- ②-2. ⚠ **Kevin 이 채운다** — 팀마다 'MEA' · 'SEM' · 'ALL' 중 하나를 적는다.
 --      (괄호 안은 2026-12-01 지금 값과 짐작이다. 짐작일 뿐이니 그대로 믿지 말 것.)
 --
-update public.teams set division = ''  where id = 1;   -- 임원      (지금 계측 · 짐작 MEA)
+update public.teams set division = ''  where id = 1;   -- 임원      (지금 계측 · 전환 가능 · 짐작 ALL)
 update public.teams set division = ''  where id = 2;   -- 영업관리  (지금 계측 · 짐작 MEA)
 update public.teams set division = ''  where id = 10;  -- 80CS      (지금 계측 · 짐작 MEA)
 update public.teams set division = ''  where id = 14;  -- 80영업    (지금 계측 · 짐작 MEA)
-update public.teams set division = ''  where id = 16;  -- Apps.     (지금 계측 · 짐작 PSG)
+update public.teams set division = ''  where id = 16;  -- Apps.     (지금 계측 · 짐작 SEM)
 update public.teams set division = ''  where id = 17;  -- 20수리    (지금 계측 · 짐작 MEA)
 update public.teams set division = ''  where id = 18;  -- 20영업    (지금 계측 · 짐작 MEA)
-update public.teams set division = ''  where id = 21;  -- SK Hynix  (지금 반도체 · 짐작 PSG)
-update public.teams set division = ''  where id = 22;  -- SEC       (지금 반도체 · 짐작 PSG)
-update public.teams set division = ''  where id = 23;  -- OSAT      (지금 반도체 · 짐작 PSG)
-update public.teams set division = ''  where id = 24;  -- 경영지원  (지금 계측 · 짐작 MEA)
-update public.teams set division = ''  where id = 53;  -- PSG       (지금 계측 · 짐작 PSG)
+update public.teams set division = ''  where id = 21;  -- SK Hynix  (지금 반도체 · 짐작 SEM)
+update public.teams set division = ''  where id = 22;  -- SEC       (지금 반도체 · 짐작 SEM)
+update public.teams set division = ''  where id = 23;  -- OSAT      (지금 반도체 · 짐작 SEM)
+update public.teams set division = ''  where id = 24;  -- 경영지원  (지금 계측 · 전환 가능 · 짐작 ALL)
+update public.teams set division = ''  where id = 53;  -- PSG       (지금 계측 · 짐작 SEM)
 update public.teams set division = ''  where id = 54;  -- BGG       (지금 계측 · 짐작 ?)
 update public.teams set division = ''  where id = 55;  -- DSG       (지금 계측 · 짐작 ?)
 update public.teams set division = ''  where id = 56;  -- CMP       (지금 계측 · 짐작 ?)
 update public.teams set division = ''  where id = 57;  -- BGG-EDGE  (지금 계측 · 짐작 ?)
 --
+--   ⚠ 「사업부 전환 가능」이 켜진 팀은 **ALL** 이다. 그 목록을 먼저 뽑아 두고 채운다:
+--     select id, name, division, can_switch_division from public.teams
+--      where can_switch_division is true order by id;
+--     (2026-12-01 읽기 확인: 임원 1 · 경영지원 24 — 그 둘이 켜져 있다)
+--
+--   한 줄로 채우려면 이것만 돌려도 된다(위의 두 줄 대신):
+--     update public.teams set division = 'ALL' where can_switch_division is true;
+--
 --   빈 줄이 남아 있는지 먼저 본다 — 0행이어야 다음으로 간다.
---   select id, name, division from public.teams where division not in ('MEA','PSG');
+--   select id, name, division from public.teams where division not in ('MEA','SEM','ALL');
 
 -- ②-3. **위를 다 채운 뒤에** 돌린다 — 못 박기.
 -- begin;
 -- alter table public.teams
 --   alter column division set not null,
---   add constraint teams_division_check check (division in ('MEA','PSG'));
+--   add constraint teams_division_check check (division in ('MEA','SEM','ALL'));
 -- comment on column public.teams.division is
---   '사업부 코드 — MEA(계측) · PSG(반도체). 이름이 아니라 코드다(부서 이름이 바뀌어도 자료는 그대로 간다).';
+--   '사업부 코드 — MEA(계측) · SEM(반도체) · ALL(전사, 둘 다 본다). 이름이 아니라 코드다. ALL 은 옛 can_switch_division 깃발을 대신한다.';
 -- commit;
 
 -- ════════════════════════════════════════════════════════════════════════
@@ -190,7 +207,7 @@ create trigger engineers_min_super_admins_del
 
 -- ── 확인 ──────────────────────────────────────────────────────────────────
 --   select role, count(*) from public.engineers group by 1 order by 2 desc;   -- super_admin 2
---   select id, name, division from public.teams order by display_order, id;   -- 전부 MEA/PSG
+--   select id, name, division from public.teams order by display_order, id;   -- 전부 MEA/SEM/ALL
 --
 -- ── 적용 전에도 돈다 ─────────────────────────────────────────────────────
 --   · 역할 칸이 없으면(42703) 코드는 옛 permission_level 로 떨어진다(lib/roles.ts 의 roleOf).

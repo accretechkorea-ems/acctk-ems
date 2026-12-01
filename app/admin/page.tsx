@@ -24,9 +24,9 @@ import ActivityTypeManager from '@/components/admin/ActivityTypeManager'
 import PriceListImportModal from '@/components/admin/priceList/PriceListImportModal'
 import { selectableOffices, invalidateOffices, type Office } from '@/lib/offices'
 import { geocodeAddress } from '@/lib/geocode'
-import { DIVISIONS, DIVISION_TAB, toDivision, type Division } from '@/lib/division'
+import { ALL_DIVISION, ALL_TAB, DIVISIONS, DIVISION_TAB, isAllDivision, toDivision, type Division } from '@/lib/division'
 import {
-  MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, roleChangeBlocked, roleLabel, roleOf,
+  ADMIN_NOT_FOR_ALL, MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, roleChangeBlocked, roleLabel, roleOf,
   type Role,
 } from '@/lib/roles'
 import { useToast } from '@/components/common/Toast'
@@ -227,7 +227,8 @@ function AdminPageInner() {
 
   // 팀 관리
   /** 사업부 탭 — 팀도 직원도 **사업부로 갈라 본다**(2026-12-01). */
-  const [teamTab, setTeamTab] = useState<Division>('계측')
+  /** 전사(ALL)는 한쪽이 아니다 — 두 사업부를 다 보는 팀이다(2026-12-02). */
+  const [teamTab, setTeamTab] = useState<Division | 'ALL'>('계측')
   /** 직원 표의 사업부 탭 — null 이면 전체. */
   const [engTab, setEngTab] = useState<Division | null>(null)
   /** 직원 검색 — 이름·이메일·팀. */
@@ -235,7 +236,7 @@ function AdminPageInner() {
   /** 고치는 창에서 고른 역할. 저장할 때 한 번에 보낸다. */
   const [editRole, setEditRole] = useState<Role>('member')
   /** 새 팀의 사업부 — **만들 때 고르고, 만든 뒤에는 바꾸지 않는다**. */
-  const [newTeamDivision, setNewTeamDivision] = useState<Division>('계측')
+  const [newTeamDivision, setNewTeamDivision] = useState<Division | 'ALL'>('계측')
   const [showTeamModal, setShowTeamModal] = useState(false)
 
   // ── 공지 관리 ──
@@ -841,11 +842,15 @@ function AdminPageInner() {
    * 하나로만 걸러, 그 팀에 **반도체 메뉴를 켜 줄 방법이 없었다**(목록에 뜨지 않는다).
    */
   const permDivision = (team: { division?: unknown; can_switch_division?: boolean | null }): Division | undefined =>
-    (team.can_switch_division === true || String(team.division ?? '').trim() === '전사')
+    (team.can_switch_division === true || isAllDivision(team.division) || String(team.division ?? '').trim() === '전사')
       ? undefined
       : toDivision(team.division)
 
-  const permCheckboxes = (value: string[], onChange: Dispatch<SetStateAction<string[]>>, division?: Division) => {
+  /**
+   * 체크 상자 묶음. `skipCommon` 은 **전사 팀의 둘째 열**이 쓴다 — 공통 메뉴가 두 열에
+   * 두 번 서면 같은 체크가 둘이 되어 어느 쪽을 눌렀는지 모른다.
+   */
+  const permCheckboxes = (value: string[], onChange: Dispatch<SetStateAction<string[]>>, division?: Division, skipCommon = false) => {
     const picked = new Set(value)
     const toggle = (key: string, on: boolean) =>
       onChange(prev => (on ? [...new Set([...prev, key])] : prev.filter(k => k !== key)))
@@ -858,7 +863,7 @@ function AdminPageInner() {
        * 눈에 들어오지 않았다. 창이 좁아지면 열이 저절로 줄어든다(auto-fit).
        */
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, alignItems: 'start' }}>
-        {checkableGroups(division).map(g => {
+        {checkableGroups(division, skipCommon).map(g => {
           const keys = g.items.map(i => i.key)
           const allOn = keys.every(k => picked.has(k))
           return (
@@ -1045,14 +1050,25 @@ function AdminPageInner() {
     return m
   }, [engineers])
 
-  /** 사업부 탭으로 거른 팀. 탭마다 몇인지도 함께 센다. */
+  /** 사업부 탭으로 거른 팀. 전사(ALL)는 따로 선다 — 그 팀은 한쪽이 아니다. */
   const teamsByDivision = useMemo(() => {
-    const m = new Map<Division, Team[]>()
+    const m = new Map<Division | 'ALL', Team[]>()
     for (const d of DIVISIONS) m.set(d, [])
-    for (const t of teamsList) m.get(toDivision(t.division))?.push(t)
+    m.set(ALL_DIVISION, [])
+    for (const t of teamsList) {
+      const key = isAllDivision(t.division) || t.can_switch_division === true ? ALL_DIVISION : toDivision(t.division)
+      m.get(key)?.push(t)
+    }
     return m
   }, [teamsList])
   const shownTeams = teamsByDivision.get(teamTab) ?? []
+
+  /**
+   * **전사 팀인가** — 사업부 칸이 ALL 이면 그렇다. 옛 깃발(can_switch_division)은
+   * ALL 을 다 채울 때까지의 다리다(칸은 지우지 않았다).
+   */
+  const isAllTeam = (team: { division?: unknown; can_switch_division?: boolean | null } | null | undefined): boolean =>
+    team != null && (isAllDivision(team.division) || team.can_switch_division === true)
 
   /** 팀 이름 → 사업부. 직원의 사업부는 **소속 팀**이 정한다(사람에게는 그 칸이 없다). */
   const divisionOfTeam = useCallback((teamName: string | null | undefined): Division => {
@@ -2009,9 +2025,16 @@ function AdminPageInner() {
                 <div style={{ display: 'inline-flex', border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden' }}>
                   {(['member', 'admin', 'super_admin'] as Role[]).map(r => {
                     const on = editRole === r
-                    const blocked = roleChangeBlocked({
-                      me: currentEngineer, current: roleOf(editEngineer), next: r, superCount,
-                    })
+                    /**
+                     * admin 은 「제 사업부를 건사하는 사람」이다 — **전사 팀에는 둘 수 없다**
+                     * (제 사업부가 없어 범위가 통째로 열린다. 그것은 super admin 이다).
+                     */
+                    const allTeam = isAllTeam(teamsList.find(t => t.name === editForm.teams))
+                    const blocked = r === 'admin' && allTeam
+                      ? ADMIN_NOT_FOR_ALL
+                      : roleChangeBlocked({
+                        me: currentEngineer, current: roleOf(editEngineer), next: r, superCount,
+                      })
                     return (
                       <button key={r} type="button" disabled={blocked != null}
                         title={blocked ?? undefined}
@@ -2485,7 +2508,7 @@ function AdminPageInner() {
             {/* 사업부 탭 — 팀은 **사업부에 속한다**(2026-12-01). 섞어 보면 어느 쪽 팀인지
                 한눈에 갈리지 않고, 권한 창의 메뉴 목록도 사업부마다 다르다. */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-              {DIVISIONS.map(d => {
+              {([...DIVISIONS, ALL_DIVISION] as (Division | 'ALL')[]).map(d => {
                 const n = (teamsByDivision.get(d) ?? []).length
                 const on = teamTab === d
                 return (
@@ -2496,7 +2519,7 @@ function AdminPageInner() {
                       background: on ? BLUE : CARD_BG, color: on ? '#fff' : GRAY,
                       fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
                     }}>
-                    {`${DIVISION_TAB[d]} ${n}`}
+                    {`${d === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[d]} ${n}`}
                   </button>
                 )
               })}
@@ -2521,9 +2544,10 @@ function AdminPageInner() {
                   onKeyDown={e => e.key === 'Enter' && handleAddTeam()}
                   placeholder="팀 이름 (예: Apps., 5)" style={teamErr.errors.teamName ? { ...inp, flex: 1, border: errBorder } : { ...inp, flex: 1 }} />
                 {/* 사업부 — **필수**다. 만든 뒤에는 바꿀 수 없으니 여기서 한 번에 고른다. */}
-                <select value={newTeamDivision} onChange={e => setNewTeamDivision(toDivision(e.target.value))}
-                  title="만든 뒤에는 바꿀 수 없습니다" style={{ ...inp, width: 130, flex: 'none' }}>
+                <select value={newTeamDivision} onChange={e => setNewTeamDivision(e.target.value === ALL_DIVISION ? ALL_DIVISION : toDivision(e.target.value))}
+                  title="만든 뒤에는 바꿀 수 없습니다" style={{ ...inp, width: 150, flex: 'none' }}>
                   {DIVISIONS.map(d => <option key={d} value={d}>{DIVISION_TAB[d]}</option>)}
+                  <option value={ALL_DIVISION}>{ALL_TAB}</option>
                 </select>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: newTeamStats ? BLUE : GRAY, whiteSpace: 'nowrap' }}
                   title="켜면 이 팀의 사람들이 실적 현황·활동 현황·포캐스트 집계에 들어갑니다">
@@ -2539,7 +2563,7 @@ function AdminPageInner() {
               <FieldError message={teamErr.errors.teamName} />
               {/* 메뉴가 14개라 그대로 펼치면 모달을 넘긴다 — 추가 폼에서는 이 안에서만 스크롤한다. */}
               <div style={{ maxHeight: 260, overflowY: 'auto' }}>
-                {permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision)}
+                {permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision === ALL_DIVISION ? undefined : newTeamDivision)}
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
                 <button onClick={() => { setAddTeamOpen(false); setNewTeamName(''); setNewTeamPerm([]); teamErr.clearError('teamName') }}
@@ -2588,7 +2612,9 @@ function AdminPageInner() {
                         </span>
                         {/* 사업부 — **읽기 전용**이다(만든 뒤에는 바꾸지 않는다). */}
                         <span style={{ fontSize: 12, color: GRAY }} title="만든 뒤에는 바꿀 수 없습니다">
-                          {DIVISION_TAB[toDivision(team.division)]}
+                          {isAllDivision(team.division) || team.can_switch_division === true
+                            ? ALL_TAB
+                            : DIVISION_TAB[toDivision(team.division)]}
                         </span>
                         <span style={{ textAlign: 'center', fontSize: 13, color: headcount > 0 ? TEXT : GRAY }}>
                           {headcount}
@@ -2713,7 +2739,21 @@ function AdminPageInner() {
               </span>
             </label>
             <div style={{ paddingRight: 2 }}>
-              {permCheckboxes(permEditKeys, setPermEditKeys, permDivision(permEditTeam))}
+              {/* 전사 팀은 **두 묶음**으로 보여 준다(2026-12-02) — 어느 사업부의 메뉴를 켰는지
+                  섞여 있으면 알 수 없다. 체크는 한 벌이고(같은 키), 보이는 규칙도 같다:
+                  **체크한 것 + 공통**. 공통 메뉴는 왼쪽 묶음에만 세운다(두 번 서지 않게). */}
+              {isAllTeam(permEditTeam) ? (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+                  {DIVISIONS.map((d, i) => (
+                    <div key={d}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: TEXT, marginBottom: 8 }}>{DIVISION_TAB[d]}</div>
+                      {permCheckboxes(permEditKeys, setPermEditKeys, d, i > 0)}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                permCheckboxes(permEditKeys, setPermEditKeys, permDivision(permEditTeam))
+              )}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button onClick={() => setPermEditTeam(null)} disabled={savingTeamId === permEditTeam.id}

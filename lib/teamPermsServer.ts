@@ -43,6 +43,7 @@ function buildMap(teams: TeamRow[] | null, perms: PermRow[] | null): Map<string,
       division: toDivision(t.division),
       inSalesStats: t.in_sales_stats === true,
       canSwitchDivision: t.can_switch_division === true,
+      divisionRaw: t.division == null ? null : String(t.division),
     })
   }
   for (const p of perms ?? []) {

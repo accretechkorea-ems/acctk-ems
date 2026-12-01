@@ -3,7 +3,7 @@
 //   node scripts/admin-teams-check.js
 //
 // 지키는 약속
-//   ① 사업부 — 팀은 MEA(계측)·PSG(반도체) 둘 중 하나에 속한다. 코드와 이름을 **둘 다** 읽는다.
+//   ① 사업부 — 팀은 MEA(계측)·SEM(반도체)·ALL(전사) 셋 중 하나다. 코드와 이름을 **둘 다** 읽는다.
 //   ② 메뉴 — 권한 창은 **그 팀 사업부 메뉴만** 보여 준다(전환 가능 팀은 둘 다).
 //   ③ 역할 — member · admin · super_admin. 역할을 바꾸는 것은 **super admin 뿐**이고,
 //     super admin 이 둘뿐이면 그 둘을 내리지 못한다.
@@ -55,18 +55,27 @@ const ROUTE = read('app/api/update-engineer/route.ts')
 const TEAM_ROUTE = read('app/api/team/route.ts')
 
 console.log('\n── ① 사업부 — 코드와 이름을 둘 다 읽는다 ──')
-eq('코드 둘', [D.DIVISION_CODE['계측'], D.DIVISION_CODE['반도체']], ['MEA', 'PSG'])
-eq('코드를 되읽는다', [D.divisionOfCode('MEA'), D.divisionOfCode('PSG'), D.divisionOfCode('XX')], ['계측', '반도체', null])
+// 2026-12-02 — 반도체 코드를 PSG 에서 **SEM** 으로 바꿨다(PSG 는 팀 이름으로도 쓴다).
+eq('코드 둘', [D.DIVISION_CODE['계측'], D.DIVISION_CODE['반도체']], ['MEA', 'SEM'])
+eq('코드를 되읽는다', [D.divisionOfCode('MEA'), D.divisionOfCode('SEM'), D.divisionOfCode('XX')], ['계측', '반도체', null])
+// 전사는 **한쪽이 아니다** — 사업부로 접지 않는다.
+eq('ALL 은 한쪽이 아니다', D.divisionOfCode('ALL'), null)
+ok('전사를 가린다', D.isAllDivision('ALL') && D.isAllDivision('all') && !D.isAllDivision('MEA') && !D.isAllDivision(''))
+eq('전사 탭 글자', D.ALL_TAB, '전사')
 // 옮기는 동안에는 두 벌이 섞여 있다 — 둘 다 받아야 화면이 멈추지 않는다.
 eq('이름도 코드도 읽는다',
-  [D.toDivision('계측'), D.toDivision('MEA'), D.toDivision('반도체'), D.toDivision('PSG'), D.toDivision('')],
+  [D.toDivision('계측'), D.toDivision('MEA'), D.toDivision('반도체'), D.toDivision('SEM'), D.toDivision('')],
   ['계측', '계측', '반도체', '반도체', '계측'])
-eq('탭 글자', [D.DIVISION_TAB['계측'], D.DIVISION_TAB['반도체']], ['계측(MEA)', 'PSG'])
-ok('SQL 이 CHECK 를 건다', /check \(division in \('MEA','PSG'\)\)/.test(SQL))
+eq('탭 글자', [D.DIVISION_TAB['계측'], D.DIVISION_TAB['반도체']], ['계측(MEA)', '반도체(SEM)'])
+ok('SQL 이 CHECK 를 건다(셋)', /check \(division in \('MEA','SEM','ALL'\)\)/.test(SQL))
 // ⚠ 팀마다의 값은 **사람이 채운다** — 짐작으로 넣어 두지 않는다.
 ok('팀 줄은 비워 두었다', (SQL.match(/set division = ''\s+where id = \d+;/g) ?? []).length >= 16)
-ok('짐작은 주석으로만', /짐작 MEA/.test(SQL) && /짐작 PSG/.test(SQL))
+ok('짐작은 주석으로만', /짐작 MEA/.test(SQL) && /짐작 SEM/.test(SQL) && /짐작 ALL/.test(SQL))
+// 전환 가능 깃발이 켜진 팀은 **ALL** 이다 — 그 초안 줄이 SQL 에 있다.
+ok('ALL 로 채우는 줄이 있다', /update public\.teams set division = 'ALL' where can_switch_division is true/.test(SQL))
 ok('팀 추가는 코드로 쓰고 안 되면 이름으로', /DIVISION_CODE\[d\]/.test(TEAM_ROUTE) && /isDivisionCheck/.test(TEAM_ROUTE))
+
+const SUPER_FOR_ALL = { engineer_id: 1, role: 'super_admin' }
 
 console.log('\n── ② 사업부별 메뉴 ──')
 const semi = M.checkableGroups('반도체').flatMap(g => g.items.map(i => i.key))
@@ -76,7 +85,21 @@ ok('계측 창에는 없다', !gyechuk.includes('contact_semi'))
 ok('계측 창에 포캐스트가 있다', gyechuk.includes('pipeline'))
 ok('반도체 창에는 없다', !semi.includes('pipeline'))
 ok('화면이 팀 사업부로 거른다', ADMIN.includes('permCheckboxes(permEditKeys, setPermEditKeys, permDivision(permEditTeam))'))
-ok('새 팀 폼도 고른 사업부로', ADMIN.includes('permCheckboxes(newTeamPerm, setNewTeamPerm, newTeamDivision)'))
+ok('새 팀 폼도 고른 사업부로', ADMIN.includes('newTeamDivision === ALL_DIVISION ? undefined : newTeamDivision'))
+// 전사 팀은 **두 묶음**으로 — 어느 사업부의 메뉴를 켰는지 섞이면 알 수 없다.
+ok('전사 팀은 사업부 두 묶음', /isAllTeam\(permEditTeam\) \?/.test(ADMIN)
+  && /permCheckboxes\(permEditKeys, setPermEditKeys, d, i > 0\)/.test(ADMIN))
+ok('공통 메뉴는 한 번만 선다', /checkableGroups\(division, skipCommon\)/.test(ADMIN)
+  && M.checkableGroups('반도체', true).flatMap(g => g.items.map(i => i.key)).includes('suggestions') === false)
+ok('전사 팀원은 사이드바에서 오간다', /isAllDivision\(u\?\.perm\?\.divisionRaw\)/.test(read('lib/division.ts')))
+
+console.log('\n── ②-ⓑ 전사 팀에는 관리자를 두지 않는다 ──')
+eq('말은 한 곳에서', RL.ADMIN_NOT_FOR_ALL, '전사 팀에는 관리자를 둘 수 없습니다')
+ok('ALL 이면 막는다', !RL.adminAllowedFor('ALL') && RL.adminAllowedFor('MEA') && RL.adminAllowedFor('SEM'))
+ok('화면이 그 자리를 잠근다', /r === 'admin' && allTeam/.test(ADMIN) && ADMIN.includes('ADMIN_NOT_FOR_ALL'))
+ok('라우트도 한 번 더 본다', /adminAllowedFor\(team\.division\)/.test(ROUTE))
+// super admin 은 팀을 가리지 않는다.
+eq('super admin 은 그대로', RL.roleChangeBlocked({ me: SUPER_FOR_ALL, current: 'member', next: 'super_admin', superCount: 3 }), null)
 
 console.log('\n── ③ 역할 ──')
 const MEMBER = { engineer_id: 5, role: 'member' }
@@ -120,12 +143,30 @@ ok('그 밖의 메뉴는 팀을 따른다', !P.canViewMenu({ role: 'admin', perm
 ok('super admin 은 전부', P.canViewMenu({ role: 'super_admin', perm: { menus: new Set() } }, 'quote'))
 ok('member 는 팀 체크만', !P.canViewMenu({ role: 'member', perm: { menus: new Set() } }, 'admin'))
 
+console.log('\n── ④-ⓑ 사업부 뜻의 PSG 는 남지 않았다 ──')
+/**
+ * PSG 는 이제 **팀 이름**으로만 쓴다(id 53). 사업부 코드로 쓰인 자리가 남아 있으면
+ * 코드와 자료가 어긋난다 — 그 글자를 **코드 자리에서** 찾는다.
+ */
+const CODE_FILES = ['lib/division.ts', 'lib/roles.ts', 'app/admin/page.tsx', 'app/api/team/route.ts', 'db/teams_division_roles_20261201.sql']
+const psgAsCode = []
+for (const f of CODE_FILES) {
+  for (const line of read(f).split(/\r?\n/)) {
+    // 주석은 뺀다 — **바꿨다는 기록**까지 지울 까닭은 없다.
+    if (/^\s*(\/\/|\*|--|\/\*)/.test(line)) continue
+    if (!/'PSG'|"PSG"|division in \(.*PSG/.test(line)) continue
+    psgAsCode.push(`${f} :: ${line.trim().slice(0, 70)}`)
+  }
+}
+eq('사업부 뜻의 PSG 0건', psgAsCode, [])
+
 console.log('\n── ⑤ 창·표 ──')
 ok('권한 창은 1200', /width=\{1200\}/.test(ADMIN))
 ok('스크롤 없이 — 가로 3~4열', /repeat\(auto-fit, minmax\(240px, 1fr\)\)/.test(ADMIN))
 ok('묶음 머리의 「전체」는 그대로', ADMIN.includes('전체'))
 ok('「항상」 한 줄', ADMIN.includes('홈 · 명함첩 · 내 설정은 체크와 상관없이 늘 보입니다'))
 ok('전환 가능 설명이 바뀌었다', ADMIN.includes('두 사업부 메뉴 모두 보임(임원용)'))
+ok('탭에 전사가 선다', /\[\.\.\.DIVISIONS, ALL_DIVISION\]/.test(ADMIN) && ADMIN.includes('ALL_TAB'))
 ok('팀 표에 사업부·인원·메뉴 칩', ADMIN.includes('>사업부</span>') && ADMIN.includes('>인원</span>')
   && ADMIN.includes('>보이는 메뉴</span>') && /const TEAM_CHIP_MAX = 5/.test(ADMIN))
 ok('삭제는 인원 0일 때만', /disabled=\{deletingTeam === team\.id \|\| headcount > 0\}/.test(ADMIN))

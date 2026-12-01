@@ -1,5 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
-import { ROLES, canEditRole, roleChangeBlocked, roleOf, type Role } from '@/lib/roles'
+import { ADMIN_NOT_FOR_ALL, ROLES, adminAllowedFor, canEditRole, roleChangeBlocked, roleOf, type Role } from '@/lib/roles'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { NextResponse } from 'next/server'
 import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, isInitialsUniqueViolation, normalizeInitials } from '@/lib/initials'
@@ -93,6 +93,18 @@ export async function POST(req: Request) {
       superCount: Number(count ?? 0),
     })
     if (blocked) return NextResponse.json({ error: blocked }, { status: 400 })
+    /**
+     * **전사 팀에는 관리자를 두지 않는다**(2026-12-02) — admin 은 제 사업부를 건사하는
+     * 자리인데 전사 팀에는 그 「제 사업부」가 없다. 화면도 막지만 여기서 한 번 더 본다.
+     */
+    if (role === 'admin') {
+      const teamName = typeof teams === 'string' && teams ? teams : String((before as { teams?: string } | null)?.teams ?? '')
+      const { data: team } = await sb
+        .from('teams').select('division, can_switch_division').eq('name', teamName).maybeSingle()
+      if (team && (!adminAllowedFor(team.division) || team.can_switch_division === true)) {
+        return NextResponse.json({ error: ADMIN_NOT_FOR_ALL }, { status: 400 })
+      }
+    }
     updateData.role = role
   }
 

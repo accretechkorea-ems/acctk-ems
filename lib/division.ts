@@ -46,6 +46,9 @@ export type DivisionUser = EngineerLike
  */
 export function canSwitchDivision(u?: DivisionUser | null): boolean {
   if (isSuperAdmin(u)) return true
+  // **전사 팀**이면 바꿀 수 있다(2026-12-02) — 사업부 칸 하나가 말한다.
+  if (isAllDivision(u?.perm?.divisionRaw)) return true
+  // 옛 깃발은 **다리**다 — ALL 을 다 채우기 전까지만 본다(칸은 지우지 않았다).
   return u?.perm?.canSwitchDivision === true
 }
 
@@ -116,18 +119,42 @@ export function isDivision(v: unknown): v is Division {
  * ⚠ 옮기는 동안에는 **두 벌이 섞여 있다** — 아직 안 채운 팀은 '계측'·'반도체' 글자다.
  *   toDivision 이 둘 다 읽으므로 적용 전·중·후 모두 화면이 그대로 돈다.
  */
-export type DivisionCode = 'MEA' | 'PSG'
+/**
+ * 팀이 가질 수 있는 값 셋.
+ *
+ *   MEA 계측 · SEM 반도체 · **ALL 전사**
+ *
+ * ALL 은 사업부가 아니라 **둘 다**라는 뜻이다(임원·경영지원처럼 양쪽을 보는 팀).
+ * 2026-12-02 에 'PSG' 를 'SEM' 으로 바꿨다 — PSG 는 **팀 이름**으로도 쓰고 있어
+ * 사업부 코드와 겹쳤다(팀 PSG 는 그대로 둔다).
+ */
+export type DivisionCode = 'MEA' | 'SEM'
+export const ALL_DIVISION = 'ALL'
 
 export const DIVISION_CODE: Readonly<Record<Division, DivisionCode>> = {
   '계측': 'MEA',
-  '반도체': 'PSG',
+  '반도체': 'SEM',
 }
 
-/** 코드 → 사업부. 모르는 값이면 null. */
+/** 코드 → 사업부. ALL 과 모르는 값은 null 이다(ALL 은 한쪽이 아니다). */
 export function divisionOfCode(code: unknown): Division | null {
   if (code === 'MEA') return '계측'
-  if (code === 'PSG') return '반도체'
+  if (code === 'SEM') return '반도체'
   return null
+}
+
+/**
+ * **전사 팀인가** — 두 사업부 메뉴를 다 보고, 사이드바에서 둘을 오간다.
+ *
+ * 전에는 teams.can_switch_division 이라는 **따로 있는 깃발**이 그 일을 했다. 그런데
+ * 「어느 사업부인가」와 「둘 다 보는가」가 다른 칸에 있으면 둘이 어긋난다(계측이라고
+ * 적힌 팀이 반도체 메뉴를 보고 있었다). 이제 **사업부 칸 하나**가 말한다.
+ *
+ * ⚠ 그 깃발은 **지우지 않았다**. db/teams_division_roles_20261201.sql 이 ALL 을 채우기
+ *   전까지는 깃발이 다리 노릇을 한다(아래 isAllTeam 이 둘 다 본다).
+ */
+export function isAllDivision(v: unknown): boolean {
+  return String(v ?? '').trim().toUpperCase() === ALL_DIVISION
 }
 
 /**
@@ -140,11 +167,14 @@ export function toDivision(v: unknown): Division {
   return divisionOfCode(raw) ?? '계측'
 }
 
-/** 화면 탭에 적는 글자 — 「계측(MEA)」·「PSG」. 코드를 함께 보여 줘야 SQL 과 이어진다. */
+/** 화면 탭에 적는 글자 — 코드를 함께 보여 줘야 SQL 과 이어진다. */
 export const DIVISION_TAB: Readonly<Record<Division, string>> = {
   '계측': '계측(MEA)',
-  '반도체': 'PSG',
+  '반도체': '반도체(SEM)',
 }
+
+/** 전사 탭의 글자. */
+export const ALL_TAB = '전사'
 
 // ── superadmin 의 선택값 저장 ─────────────────────────────────────────
 // 계정별로 저장한다 — 같은 컴퓨터를 여러 사람이 쓰는 현장이 있다.

@@ -38,6 +38,11 @@ export type TeamPerm = {
    * 그래서 두 사람만 가진 채 굳어 있었다. 판정은 lib/division.ts 의 canSwitchDivision 하나를 지난다.
    */
   canSwitchDivision: boolean
+  /**
+   * teams.division 의 **원본 값** — `MEA`·`SEM`·`ALL` 또는 옛 이름(`계측`·`반도체`).
+   * division 은 그것을 사업부로 접은 값이라 ALL 이 사라진다. 전사 판정은 이 값을 본다.
+   */
+  divisionRaw?: string | null
 }
 
 // 판정 함수에 넘기는 최소 형태. 실제 engineer 객체(추가 필드 다수)를 그대로 넘길 수 있도록 느슨하게 둔다.

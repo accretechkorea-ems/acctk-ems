@@ -368,7 +368,13 @@ export const CHECKABLE_MENUS: MenuPerm[] = MENU_PERMS.filter(m => !m.public && !
  * 직접 보는 has_menu_perm('contact_semi') 로 판정한다 — 아래 contact_semi 줄 주석).
  * 사이드바(visibleMenus)는 이미 같은 규칙으로 거르고 있었다 — 권한 화면만 빠져 있었다.
  */
-export function checkableGroups(division?: Division): { group: MenuGroup; title: string; items: MenuPerm[] }[] {
+/**
+ * 체크할 수 있는 메뉴를 묶음별로.
+ *
+ * `skipCommon` 은 **전사 팀의 둘째 열**이 쓴다(2026-12-02) — 공통 메뉴(건의사항 따위)가
+ * 두 열에 두 번 서면 같은 체크가 둘이 되어 어느 쪽을 눌렀는지 모른다.
+ */
+export function checkableGroups(division?: Division, skipCommon = false): { group: MenuGroup; title: string; items: MenuPerm[] }[] {
   return MENU_GROUPS
     .map(g => ({
       group: g.group,
@@ -378,7 +384,8 @@ export function checkableGroups(division?: Division): { group: MenuGroup; title:
         .filter(m => {
           if (!division) return true
           const d = menuDivision(m)
-          return d === '공통' || d === division
+          if (d === '공통') return !skipCommon
+          return d === division
         })
         .sort((a, b) => a.order - b.order),
     }))
