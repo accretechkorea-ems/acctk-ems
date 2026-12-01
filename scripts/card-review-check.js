@@ -171,7 +171,8 @@ eq('쪽 칩', V.mergeChipLabel([2, 3]), '3·4')
 ok('칩을 누르면 분리한다', REVIEW.includes('onClick={() => split(') && /const split = \(page: number\)/.test(REVIEW))
 
 // ⑥ 하단 — 집계 · 버리기 링크 · 두 단추.
-eq('하단 집계', V.tallyLabel({ approved: 3, wait: 2, skipped: 0, merged: 1, dup: 0, none: 1, empty: 0 }), '승인 3 · 대기 2 · 없음 1 · 합침 1')
+// 2026-12-01 — 한 장씩 버릴 수 있게 되면서 **「버림 N」**이 집계에 들어왔다.
+eq('하단 집계', V.tallyLabel({ approved: 3, wait: 2, skipped: 4, merged: 1, dup: 0, none: 1, empty: 0 }), '승인 3 · 대기 2 · 버림 4 · 없음 1 · 합침 1')
 eq('두 단추 글자', [V.approveAllLabel(2), V.registerLabel(3)], ['남은 2건 전부 승인', '등록 (승인 3건)'])
 ok('하단이 그 글자를 쓴다', REVIEW.includes('approveAllLabel(tally.wait)') && REVIEW.includes('registerLabel(tally.approved)'))
 // 2026-11-25 3차 — 앞뒷면만 합치는 것이 아니다. 「뒷면」 대신 **합쳐 들어간 쪽**을 적는다.
@@ -187,6 +188,29 @@ ok('버린 뒤 목록으로 나간다',
   REVIEW.includes('건을 버렸습니다') && /toast\.success[\s\S]{0,60}leave\(\)/.test(REVIEW))
 ok('라우트에 버리기가 있다', read('app/api/cards/import/route.ts').includes("action === 'discard'"))
 ok('물음이 **되돌릴 수 없다**를 적는다', V.discardQuestion(3).includes('되돌릴 수 없습니다'))
+
+console.log('\n── ④-ⓓ 명함 한 장 버리기 (2026-12-01) ──')
+/**
+ * 묶음을 통째로 버리는 하단 링크와는 **다른 일**이다. 이쪽은 그 줄을 지우지 않는다 —
+ * 「등록하지 않는다」고 표시만 하고, 좌 목록에서 그 줄을 눌러 되살린다. 그래서 묻지 않는다.
+ */
+eq('칩 글자', V.REVIEW_LABEL.skipped, '버림')
+eq('단추 글자 둘', [V.DISCARD_ONE_LABEL, V.RESTORE_ONE_LABEL], ['버리기', '되살리기'])
+// 오른쪽 아래는 **단추 셋**이다 — 이전 · 버리기 · 승인.
+ok('단추 셋', REVIEW.includes('‹ 이전') && REVIEW.includes('{DISCARD_ONE_LABEL}') && REVIEW.includes('승인 → 다음'))
+ok('버리기는 빨간 글자', /\{ \.\.\.btn\(\), color: DANGER \}[\s\S]{0,200}DISCARD_ONE_LABEL/.test(REVIEW))
+ok('묻지 않는다', !/confirm\([\s\S]{0,120}DISCARD_ONE_LABEL/.test(REVIEW))
+ok('버리면 다음 장으로', /const discardOne = useCallback\(\(\) => \{[\s\S]{0,260}goNext\(\)/.test(REVIEW))
+ok('되살릴 수 있다', /const restoreOne = useCallback/.test(REVIEW) && /state: 'wait'/.test(REVIEW))
+ok('Delete 키로도 버린다', /e\.key === 'Delete'[\s\S]{0,60}discardOne\(\)/.test(REVIEW))
+ok('좌 목록은 회색 취소선', /textDecoration: r\.state === 'skipped' \? 'line-through'/.test(REVIEW))
+// 등록에서 빠진다 — 서버에는 아무것도 보내지 않으므로 그 줄은 draft 로 남는다.
+ok('버린 줄은 서버로 가지 않는다', !/action: 'skip', card_id: r\.cardId/.test(REVIEW) || /kids/.test(REVIEW))
+ok('전부 승인에서도 빠진다', /const dropped = rows\.some\(r => r\.state === 'skipped'\)/.test(REVIEW)
+  && /r\.state === 'wait' && r\.mergedIntoPage == null && r\.cardId/.test(REVIEW))
+// 대기 확인창의 N 은 **대기만** 센다(버린 줄은 대기가 아니다).
+eq('버린 줄은 대기에 들지 않는다', V.tallyOf(['wait', 'skipped', 'skipped']).wait, 1)
+eq('버림은 따로 센다', V.tallyOf(['wait', 'skipped', 'skipped']).skipped, 2)
 
 console.log('\n── ⑤ 쪽 이미지는 서버에 가지 않는다 ──')
 ok('메모리에만 둔다(모듈 변수)', read('lib/cardImportSession.ts').includes('let session: ImportSession | null = null'))

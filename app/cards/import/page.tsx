@@ -54,7 +54,7 @@ import { addUsage, clearSession, getSession, markPageRead, setMerge } from '@/li
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
   MERGE_WAY_LABEL, REVIEW_LABEL, approveAllLabel, canMergeDown, canMergeUp, companySuggestLabel,
-  discardQuestion, isFaceless, listSummary, mergeWay,
+  DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, discardQuestion, isFaceless, listSummary, mergeWay,
   mergeChipLabel, mergeFaces, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
   rowLabel, suggestBackBetween, suggestCompany, suggestMerge, tallyLabel, tallyOf,
   type FaceRaw, type ReviewState,
@@ -420,18 +420,63 @@ function ImportReviewInner() {
     }
   }, [rows, at, busy, toast, goNext, batchId])
 
+  /**
+   * **이 한 장을 버린다** (2026-12-01) — 등록에서 빼고 다음 장으로 간다.
+   *
+   * 묻지 않는다. 지우는 것이 아니라 **등록하지 않기로 표시하는 것**이라, 좌 목록에서
+   * 그 줄을 다시 눌러 되살릴 수 있다. 서버에는 아무것도 보내지 않는다 — 그 draft 는
+   * 그대로 남아 다음에 다시 볼 수 있다(묶음을 통째로 버리는 길은 하단 링크다).
+   */
+  const discardOne = useCallback(() => {
+    const row = rows[at]
+    if (!row || row.state !== 'wait') return
+    setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'skipped' } : r)))
+    goNext()
+  }, [rows, at, goNext])
+
+  /** 되살린다 — 버린 줄을 다시 대기로. */
+  const restoreOne = useCallback(() => {
+    const row = rows[at]
+    if (!row || row.state !== 'skipped') return
+    setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'wait' } : r)))
+  }, [rows, at])
+
+  /**
+   * 남은 대기를 전부 승인한다 — **버린 줄은 빼고**.
+   *
+   * 버린 줄이 없으면 라우트의 approve_all 한 번으로 끝낸다(그 쪽이 훨씬 빠르다).
+   * 하나라도 버렸으면 그 길을 쓸 수 없다 — 그 길은 **그 묶음의 대기를 전부** 승인하므로
+   * 버린 줄까지 되살아난다. 그때만 남은 줄을 하나씩 보낸다.
+   */
   const approveAll = async () => {
     if (busy || tally.wait === 0) return
     setBusy(true)
     try {
-      const res = await fetch('/api/cards/import', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'approve_all', import_batch_id: batchId }),
-      })
-      const json = await res.json() as { ok?: boolean; approved?: number; error?: string }
-      if (!json?.ok) { toast.error(json?.error ?? '등록하지 못했습니다'); return }
-      setRows(prev => prev.map(r => (r.state === 'wait' ? { ...r, state: 'approved' } : r)))
-      toast.success(`${json.approved ?? 0}건을 등록했습니다`)
+      const dropped = rows.some(r => r.state === 'skipped')
+      if (!dropped) {
+        const res = await fetch('/api/cards/import', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'approve_all', import_batch_id: batchId }),
+        })
+        const json = await res.json() as { ok?: boolean; approved?: number; error?: string }
+        if (!json?.ok) { toast.error(json?.error ?? '등록하지 못했습니다'); return }
+        setRows(prev => prev.map(r => (r.state === 'wait' ? { ...r, state: 'approved' } : r)))
+        toast.success(`${json.approved ?? 0}건을 등록했습니다`)
+        return
+      }
+      const waiting = rows.filter(r => r.state === 'wait' && r.mergedIntoPage == null && r.cardId)
+      let done = 0
+      for (const r of waiting) {
+        const res = await fetch('/api/cards/import', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'approve', card_id: r.cardId, patch: r.form }),
+        })
+        const json = await res.json() as { ok?: boolean }
+        if (json?.ok) done += 1
+      }
+      const okPages = new Set(waiting.map(r => r.page))
+      setRows(prev => prev.map(r => (okPages.has(r.page) ? { ...r, state: 'approved' } : r)))
+      toast.success(`${done}건을 등록했습니다 — 버린 건은 빠집니다`)
     } finally {
       setBusy(false)
     }
@@ -517,12 +562,14 @@ function ImportReviewInner() {
         mergeAt(visible.findIndex(v => v.i === at))
         return
       }
+      // Delete — 이 한 장을 버린다(되살릴 수 있어 묻지 않는다).
+      if (e.key === 'Delete') { e.preventDefault(); discardOne(); return }
       if (e.key === 'ArrowLeft') { e.preventDefault(); setAt(p => Math.max(0, p - 1)) }
       if (e.key === 'ArrowRight') { e.preventDefault(); setAt(p => Math.min(rows.length - 1, p + 1)) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [approve, mergeAt, visible, at, rows.length])
+  }, [approve, mergeAt, discardOne, visible, at, rows.length])
 
   const leave = () => { clearSession(); router.push('/cards') }
 
@@ -656,9 +703,11 @@ function ImportReviewInner() {
                     }}>
                     <span style={{ width: 18, fontSize: 11, color: MUTED, flexShrink: 0 }}>{r.page + 1}</span>
                     {/* 320 안에서 **말줄임 없이** 한 줄 — 「…」로 잘린 이름은 고를 수 없다. */}
+                    {/* 버린 줄은 **회색 취소선** — 목록에서 한눈에 갈린다(되살릴 수 있다). */}
                     <span style={{
                       flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden',
-                      fontSize: 12, color: dim ? SUB : TEXT,
+                      fontSize: 12, color: r.state === 'skipped' ? MUTED : dim ? SUB : TEXT,
+                      textDecoration: r.state === 'skipped' ? 'line-through' : 'none',
                     }}>
                       {r.state === 'reading'
                         ? '읽는 중…'
@@ -813,6 +862,18 @@ function ImportReviewInner() {
           {/* 단추는 **둘뿐**이다 — 건너뛰기·다음을 걷었다. */}
           <div style={{ padding: '10px 12px', borderTop: `1px solid ${BORDER}`, display: 'flex', gap: 8, alignItems: 'center' }}>
             <button type="button" style={btn()} onClick={() => setAt(p => Math.max(0, p - 1))}>‹ 이전</button>
+            {/* 버리기 — 테두리 단추에 빨간 글자. 되살릴 수 있어 **묻지 않는다**(Delete). */}
+            {cur?.state === 'skipped' ? (
+              <button type="button" style={{ ...btn(), color: BLUE }} onClick={restoreOne}>
+                {RESTORE_ONE_LABEL}
+              </button>
+            ) : (
+              <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy || cur?.state !== 'wait'}
+                title="이 명함을 등록에서 뺍니다 (Delete) — 좌 목록에서 되살릴 수 있습니다"
+                onClick={discardOne}>
+                {DISCARD_ONE_LABEL}
+              </button>
+            )}
             <span style={{ flex: 1 }} />
             <button type="button" style={{ ...btn('primary'), minWidth: 170 }}
               disabled={busy || cur?.state !== 'wait'} onClick={() => void approve()}>

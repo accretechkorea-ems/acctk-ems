@@ -25,7 +25,12 @@ export type ReviewState =
   | 'wait'
   /** 승인했다(active 가 됐다). */
   | 'approved'
-  /** 건너뛰었다(그 draft 를 지웠다). */
+/**
+   * **버렸다** — 이 묶음에서 등록하지 않기로 한 줄.
+   *
+   * ⚠ 지우지 않는다. 그 draft 는 그대로 남고, 좌 목록에서 그 줄을 다시 눌러
+   *   **되살릴 수 있다**. 확인을 묻지 않는 까닭이 그것이다 — 되돌리는 값이 싸다.
+   */
   | 'skipped'
   /** 앞 명함에 합쳐진 면. */
   | 'merged'
@@ -38,7 +43,7 @@ export type ReviewState =
 
 /** 뱃지 글자 — 시안 그대로. */
 export const REVIEW_LABEL: Record<ReviewState, string> = {
-  wait: '대기', approved: '승인', skipped: '건너뜀',
+  wait: '대기', approved: '승인', skipped: '버림',
   merged: '합침', dup: '중복', none: '없음', empty: '빈 면',
 }
 
@@ -181,10 +186,20 @@ export function tallyOf(states: readonly ReviewState[]): ReviewTally {
   return t
 }
 
-/** 하단 왼쪽 — 「승인 N · 대기 N · 없음 N · 합침 N」(2026-11-30 V2). */
+/** 하단 왼쪽 — 「승인 N · 대기 N · 버림 N · 없음 N · 합침 N」(2026-12-01). */
 export function tallyLabel(t: ReviewTally): string {
-  return `승인 ${t.approved} · 대기 ${t.wait} · 없음 ${t.none + t.empty} · 합침 ${t.merged}`
+  return `승인 ${t.approved} · 대기 ${t.wait} · 버림 ${t.skipped} · 없음 ${t.none + t.empty} · 합침 ${t.merged}`
 }
+
+/**
+ * 한 장을 **버린다 / 되살린다** (2026-12-01).
+ *
+ * 묻지 않는다 — 버려도 줄은 그대로 남고(등록만 안 한다) 좌 목록에서 그 줄을 눌러
+ * 되살릴 수 있다. 되돌리는 값이 싼 일에 확인을 걸면 손만 느려진다.
+ * (묶음을 통째로 버리는 하단 링크는 **지우는 일**이라 그쪽은 여전히 묻는다.)
+ */
+export const DISCARD_ONE_LABEL = '버리기'
+export const RESTORE_ONE_LABEL = '되살리기'
 
 /** 하단 오른쪽 두 단추. */
 export function approveAllLabel(wait: number): string {
