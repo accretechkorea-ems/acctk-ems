@@ -26,6 +26,19 @@ comment on column public.engineers.must_change_password is
 -- 미들웨어가 **화면 이동마다** 읽는 자리다. 퇴사 판정과 같은 한 줄 조회에 얹힌다
 -- (engineers.email 로 찾는다 — 그 인덱스가 이미 쓰인다).
 
+-- ── ⚠ 이 칸은 화면에서 고칠 수 없다 (2026-12-02) ─────────────────────────
+--   engineers 는 **열 단위로** 권한을 주는 표다(db/APPLIED.md 2026-10-28,
+--   db/devices_status_grant.sql 머리말). 이 파일은 칸만 더했고
+--   `grant update (must_change_password) on public.engineers to authenticated` 는
+--   돌리지 않았다 — 그래서 로그인 사용자의 update 는 42501 로 거절된다.
+--
+--   그 사실을 모르고 화면이 제 손으로 끄려 했고, 실패를 로그로만 남긴 채 홈으로
+--   옮기니 미들웨어가 다시 비밀번호 화면으로 돌려보내 「이동 중…」에서 멈췄다.
+--
+--   **고친 방향은 grant 가 아니다.** 끄는 일을 service role 라우트로 옮겼다
+--   (app/api/account/password-changed/route.ts). 브라우저에 쓰기 권한을 넓히지
+--   않는 쪽이 좁다 — 그러니 이 칸에 grant update 를 주지 마라.
+
 
 -- ── 확인 ─────────────────────────────────────────────────────────────────
 --   select column_name, data_type, column_default, is_nullable

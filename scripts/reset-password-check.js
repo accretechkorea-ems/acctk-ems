@@ -137,14 +137,65 @@ ok('화면이 있다', fs.existsSync(path.join(ROOT, 'app/account/change-passwor
 ok('길이 규칙은 기존 것을 그대로 쓴다',
   /isPasswordLongEnough/.test(PAGE) && /PASSWORD_SHORT_MESSAGE/.test(PAGE))
 ok('두 번 적게 해 오타를 막는다', /일치하지 않습니다/.test(PAGE))
-ok('저장하면 표식을 끈다', /update\(\{ must_change_password: false \}\)/.test(PAGE))
 ok('지금 비밀번호는 묻지 않는다(임시값으로 이미 들어와 있다)', !/현재 비밀번호/.test(PAGE))
-ok('끈 뒤에 옮긴다', /router\.replace\('\/dashboard'\)/.test(PAGE))
+
+console.log('\n── ④-ⓑ 표식 해제 → 이동 (2026-12-02) ──')
+/**
+ * **멈춤이 없다.**
+ *
+ * engineers 는 열 단위로 권한을 주는 표라 화면에서 must_change_password 를 고치면
+ * 42501 로 거절된다. 전에는 그 실패를 로그로만 남기고 홈으로 옮겼고, 표식이 그대로라
+ * 미들웨어가 다시 이 화면으로 돌려보내 「이동 중…」에서 섰다. 이제는 ① 서버가 끄고
+ * ② 성공 응답을 받은 뒤 ③ 새 토큰을 받고 ④ 통째로 옮긴다. 못 끄면 **로그인 화면**으로
+ * 보낸다 — 세워 두지 않는다.
+ */
+const CLEAR = read('app/api/account/password-changed/route.ts')
+eq('끄는 자리는 한 곳에 적는다', A.CLEAR_FLAG_PATH, '/api/account/password-changed')
+ok('화면은 더 이상 그 칸을 직접 고치지 않는다', !/\.update\(\{ must_change_password/.test(PAGE))
+ok('라우트가 service role 로 끈다',
+  /update\(\{ must_change_password: false \}\)/.test(CLEAR)
+  && /loadCaller\(\{ kind: 'login' \}/.test(CLEAR))
+// 남의 표식을 끄는 길을 열지 않는다 — 몸통에서 번호를 받지 않는다.
+ok('본인 행만 끈다', /\.eq\('engineer_id', caller\.engineer_id\)/.test(CLEAR)
+  && !/req\.json\(\)/.test(CLEAR))
+ok('칸이 없으면 성공으로 돌려준다(끌 것이 없다)',
+  /schemaMissing\(error\.code\)/.test(CLEAR) && /cleared: false/.test(CLEAR))
+ok('그 밖의 실패는 500 으로 알린다', /status: 500/.test(CLEAR))
+// 순서 — 끄기 → 새 토큰 → 이동. 글자가 놓인 차례로 본다.
+{
+  const iClear = PAGE.indexOf(`fetch(CLEAR_FLAG_PATH`)
+  const iCheck = PAGE.indexOf(`if (!cleared)`)
+  const iFresh = PAGE.indexOf(`refreshSession()`)
+  const iGo = PAGE.indexOf(`window.location.replace('/dashboard')`)
+  ok('넷이 다 있다', [iClear, iCheck, iFresh, iGo].every(i => i > 0))
+  ok('끄기 → 확인 → 새 토큰 → 이동 순서다', iClear < iCheck && iCheck < iFresh && iFresh < iGo)
+}
+// 화면 안 이동이 아니라 **통째로** 옮긴다 — 미들웨어가 되돌려보낼 때 멈춘 것처럼 보인다.
+ok('통째로 옮긴다(router.replace 가 아니다)',
+  /window\.location\.replace\('\/dashboard'\)/.test(PAGE) && !/router\.replace/.test(PAGE))
+// 실패 — 비밀번호는 이미 바뀌었다. 그 사실을 적고 로그인으로 보낸다.
+const P = load(path.join(ROOT, 'app/account/change-password/page.tsx'))
+eq('실패 안내는 지시 그대로다', P.RELOGIN_MESSAGE, '바뀌었습니다. 다시 로그인해 주세요')
+ok('실패하면 로그인 화면으로 보낸다',
+  /setNotice\('relogin'\)/.test(PAGE)
+  && /signOut\(\)/.test(PAGE)
+  && /window\.location\.replace\('\/login'\)/.test(PAGE))
+// 로그아웃을 먼저 한다 — 표식이 켜진 채 /login 으로 가면 미들웨어가 다시 떠민다.
+{
+  const iOut = PAGE.indexOf(`signOut()`)
+  const iLogin = PAGE.indexOf(`window.location.replace('/login')`)
+  ok('로그아웃 뒤에 로그인 화면으로', iOut > 0 && iLogin > iOut)
+}
+ok('멈추지 않는다(끝까지 가는 길이 둘 다 있다)',
+  /window\.location\.replace\('\/dashboard'\)/.test(PAGE)
+  && /window\.location\.replace\('\/login'\)/.test(PAGE))
 
 console.log('\n── ⑤ SQL ──')
 const SQL = read('db/must_change_password_20261126.sql')
 ok('칸을 더한다', /add column if not exists must_change_password boolean not null default false/.test(SQL))
 ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(SQL))
+// 함정을 적어 두었다 — 이 칸에 grant update 를 주는 길로 가지 않는다.
+ok('열 권한 함정을 적어 두었다', /42501/.test(SQL) && /grant update \(must_change_password\)/.test(SQL))
 ok('APPLIED.md 에 적어 두었다', /must_change_password_20261126\.sql/.test(read('db/APPLIED.md')))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)

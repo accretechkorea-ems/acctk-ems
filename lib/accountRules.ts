@@ -27,6 +27,14 @@ export const RESIGNED_REASON = 'resigned'
  */
 export const CHANGE_PASSWORD_PATH = '/account/change-password'
 
+/**
+ * 새 비밀번호를 정한 뒤 **표식을 끄는** 라우트 (2026-12-02).
+ *
+ * engineers 는 열 단위로 권한을 주는 표라 화면에서는 그 칸을 고칠 수 없다(42501).
+ * service role 로 끄고, 그 응답을 받은 뒤에야 다음 화면으로 옮긴다.
+ */
+export const CLEAR_FLAG_PATH = '/api/account/password-changed'
+
 /** 비밀번호 최소 길이 — 만들 때도 바꿀 때도 같다. */
 export const PASSWORD_MIN = 8
 

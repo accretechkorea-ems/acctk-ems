@@ -85,14 +85,7 @@ export async function POST(req: Request) {
 
   // 관리자 기록표에도 한 줄 (2026-11-27 야간3 4). ⚠ **값은 넣지 않는다** —
   // writeAdminEvent 가 비밀 열쇠를 한 번 더 턴다(lib/adminEvents.ts 의 scrubDetail).
-  await writeAdminEvent(sb, {
-    actorId: caller.engineer_id, action: 'password_reset',
-    targetType: 'engineer', targetId: engineerId,
-    detail: { targetName: target.name, forced },
-  })
-
-  // 관리자 기록표에도 한 줄 (2026-11-27 야간3 4). ⚠ **값은 넣지 않는다** —
-  // writeAdminEvent 가 비밀 열쇠를 한 번 더 턴다(lib/adminEvents.ts 의 scrubDetail).
+  // 2026-12-02 — 같은 줄을 **두 번** 쓰고 있었다(같은 블록이 두 벌 붙어 있었다). 한 벌로 둔다.
   await writeAdminEvent(sb, {
     actorId: caller.engineer_id, action: 'password_reset',
     targetType: 'engineer', targetId: engineerId,
