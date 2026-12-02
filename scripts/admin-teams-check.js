@@ -381,5 +381,89 @@ eq('아무도 아니면 막는다', RL.isSuperAdminGate(null), false)
   eq('라우트에 permission_level 직접 비교 0건', hits, [])
 }
 
+console.log('\n── admin 은 제 사업부 전체를 본다 (2026-12-02) ──')
+/**
+ * ── 무엇이 잘못돼 있었나 ───────────────────────────────────────────────
+ *   역할이 셋인데(member·admin·super_admin) admin 이 보는 범위는 여전히 **소속 팀**이
+ *   정했다. 사업부를 건사하라고 준 자리인데, 제 사업부 화면을 보려면 「내 팀 체크를
+ *   켜 달라」고 부탁해야 했고 팀을 옮기면 보던 것이 사라졌다.
+ *
+ * ── 지금 지키는 것 ─────────────────────────────────────────────────────
+ *   admin   제 사업부 메뉴 **전부** + 관리 묶음. 팀 체크와 무관하다.
+ *           **다른 사업부 메뉴는 한 칸도** 열리지 않는다.
+ *   member  지금 규칙 그대로 — 소속 팀이 켜 둔 메뉴만.
+ *   명함    **예외** — admin 도 제 것만 본다(아래 마지막 줄).
+ */
+// 권한 판정은 위(50줄)에서 이미 들여왔다 — 메뉴 목록만 더 받는다.
+const MP = load(path.join(ROOT, 'lib/menuPerms.ts'))
+{
+  // 팀 체크가 **하나도 없는** 사람들 — 역할만으로 무엇이 열리는지 본다.
+  const bare = (over) => ({
+    menus: new Set(), division: '계측', inSalesStats: false, canSwitchDivision: false, ...over,
+  })
+  const meaAdmin = { role: 'admin', perm: bare({ division: '계측', divisionRaw: 'MEA' }) }
+  const semAdmin = { role: 'admin', perm: bare({ division: '반도체', divisionRaw: 'SEM' }) }
+  const member = { role: 'member', perm: bare({ division: '계측', divisionRaw: 'MEA' }) }
+  const superAdmin = { role: 'super_admin', perm: null }
+  const allAdmin = { role: 'admin', perm: bare({ division: '계측', divisionRaw: 'ALL' }) }
+
+  const keysOf = (d) => MP.MENU_PERMS.filter(m => MP.menuDivision(m) === d).map(m => m.key)
+  const MEA_KEYS = keysOf('계측')
+  const SEM_KEYS = keysOf('반도체')
+  const COMMON_KEYS = keysOf('공통')
+
+  // ── 사업부 판정 ──
+  eq('MEA 팀 admin → 계측', P.adminDivisionOf(meaAdmin), '계측')
+  eq('SEM 팀 admin → 반도체', P.adminDivisionOf(semAdmin), '반도체')
+  eq('member 는 사업부를 건사하지 않는다', P.adminDivisionOf(member), null)
+  eq('super_admin 은 한쪽이 아니다', P.adminDivisionOf(superAdmin), null)
+  eq('전사(ALL) 팀에는 admin 을 두지 않는다', P.adminDivisionOf(allAdmin), null)
+
+  // ── 메뉴 ──
+  const blocked = (u, keys) => keys.filter(k => !P.canViewMenu(u, k))
+  const opened = (u, keys) => keys.filter(k => P.canViewMenu(u, k))
+  eq('계측 admin — 계측 메뉴가 전부 열린다', blocked(meaAdmin, MEA_KEYS), [])
+  eq('계측 admin — 반도체 메뉴는 0건', opened(meaAdmin, SEM_KEYS), [])
+  eq('반도체 admin — 반도체 메뉴가 전부 열린다', blocked(semAdmin, SEM_KEYS), [])
+  eq('반도체 admin — 계측 메뉴는 관리 묶음뿐',
+    opened(semAdmin, MEA_KEYS).filter(k => !['admin', 'sales'].includes(k)).filter(k => !MP.MENU_BY_KEY[k]?.public), [])
+  eq('공통 메뉴는 둘 다 열린다', [blocked(meaAdmin, COMMON_KEYS), blocked(semAdmin, COMMON_KEYS)], [[], []])
+  // **관리 묶음**(관리·실적 현황)은 사업부를 타지 않는다 — 반도체 admin 도 제 실적을 본다.
+  eq('관리 묶음은 사업부를 타지 않는다',
+    ['admin', 'sales'].map(k => [P.canViewMenu(meaAdmin, k), P.canViewMenu(semAdmin, k)]),
+    [[true, true], [true, true]])
+  // member 는 **팀 체크만** — 체크가 없으면 공개 메뉴 말고는 아무것도 열리지 않는다.
+  eq('member — 팀 체크가 없으면 계측 메뉴 0건',
+    opened(member, MEA_KEYS).filter(k => !MP.MENU_BY_KEY[k]?.public), [])
+  ok('member — 팀이 켜 준 것은 열린다',
+    P.canViewMenu({ role: 'member', perm: bare({ menus: new Set(['quote']) }) }, 'quote'))
+  // 전사(ALL) 팀 admin 은 **팀 체크로 떨어진다**(사업부가 없으므로) — 관리 묶음만 열린다.
+  eq('전사 팀 admin — 관리 묶음만',
+    [P.canViewMenu(allAdmin, 'admin'), P.canViewMenu(allAdmin, 'quote')], [true, false])
+
+  // ── 영역 판정도 같은 답이다(메뉴만 열고 영역을 막으면 들어가서 걸린다) ──
+  eq('계측 admin 은 고객사·견적 영역이 열린다',
+    [P.canViewCustomers(meaAdmin), P.canViewQuote(meaAdmin), P.canViewAdmin(meaAdmin)], [true, true, true])
+  eq('member 는 그대로 닫혀 있다',
+    [P.canViewCustomers(member), P.canViewQuote(member)], [false, false])
+
+  // ── 보는 범위 ──
+  eq('범위 셋', [P.getViewScope(superAdmin), P.getViewScope(meaAdmin), P.getViewScope(member)],
+    ['all', 'division', 'self'])
+  eq('로딩 중(미확정)은 본인만', P.getViewScope(null), 'self')
+
+  // ── 명함은 **예외** ──
+  //   admin 도 제 명함만 본다. 그 판정은 범위 함수를 보지 않고 **주인**을 본다.
+  {
+    const B = load(path.join(ROOT, 'lib/businessCardBulk.ts'))
+    const card = { card_id: 1, owner_engineer_id: 9, engineer_id: 9 }
+    const admin9 = { ...meaAdmin, engineer_id: 1 }
+    ok('admin 은 남의 명함을 못 본다', !B.canSeeCard(admin9, card))
+    ok('super_admin 은 전부 본다', B.canSeeCard({ role: 'super_admin', engineer_id: 1 }, card))
+    ok('주인은 제 것을 본다', B.canSeeCard({ role: 'member', engineer_id: 9 }, card))
+    ok('명함은 범위 함수를 쓰지 않는다', !/getViewScope/.test(read('lib/businessCardBulk.ts')))
+  }
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

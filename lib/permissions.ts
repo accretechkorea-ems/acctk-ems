@@ -10,8 +10,12 @@
 //
 // ※ menuPerms.ts 와 서로를 import 한다(순환). 양쪽 다 상대를 함수 안에서만 부르고
 //   모듈 최상위에서는 쓰지 않으므로 초기화 순서에 영향받지 않는다.
-import { deriveArea, MENU_BY_KEY, type PermArea } from './menuPerms'
+import { deriveArea, MENU_BY_KEY, MENU_PERMS, menuDivision, type PermArea } from './menuPerms'
 import type { Division } from './division'
+// ⚠ 값으로 들여온다(고리) — division.ts 도 이 파일을 부른다. 양쪽 다 **함수 안에서만**
+//   쓰고 모듈 최상위에서는 부르지 않으므로 초기화 순서에 영향받지 않는다
+//   (menuPerms.ts 와 같은 방식이다. 두 파일 다 최상위는 값 선언뿐이다).
+import { teamDivisionOrNull } from './division'
 
 // engineers.permission_level 의 값. 'manager'(팀장)는 폐지했다.
 // 남아 있는 옛 데이터를 만나도 member 와 똑같이 취급되어 깨지지 않는다.
@@ -69,11 +73,14 @@ export function isSuperAdmin(engineer?: EngineerLike | null): boolean {
 }
 
 // 영역 하나를 보는 공통 판정. engineer 미확정(로딩)이면 잠근다.
-// 답은 소속 팀이 켜 둔 메뉴 집합에서 파생 규칙으로 만든다.
+// 답은 **열린 메뉴 집합**에서 파생 규칙으로 만든다(effectiveMenus) — 소속 팀이 켜 둔 것에
+// admin 의 제 사업부 메뉴가 더해진 집합이다. 메뉴만 열고 영역을 안 열면 사이드바에는
+// 보이는데 들어가면 막히는 화면이 된다(가드가 영역을 묻는다).
 function hasPerm(engineer: EngineerLike | null | undefined, area: PermArea): boolean {
   if (!engineer) return false
   if (isSuperAdmin(engineer)) return true
-  return engineer.perm ? deriveArea(engineer.perm.menus, area) : false
+  if (rawRole(engineer) === 'super_admin') return true
+  return deriveArea(effectiveMenus(engineer), area)
 }
 
 /**
@@ -96,14 +103,95 @@ export function rawRole(engineer: EngineerLike | null | undefined): 'member' | '
   return 'member'
 }
 
+/**
+ * **admin 이 건사하는 사업부** — 소속 팀의 사업부다 (2026-12-02).
+ *
+ * 판정의 뿌리이고, 이 파일의 메뉴·범위 판정과 lib/roles.ts 의 직원 관리 판정이
+ * **같은 답**을 쓰도록 여기 하나만 둔다.
+ *
+ *   admin 이 아니면        null (member·super_admin — super_admin 은 전사라 한쪽이 아니다)
+ *   전사(ALL) 팀이면      null — 그 팀에는 admin 을 두지 않는다(lib/roles.ts 의 ADMIN_NOT_FOR_ALL)
+ *   팀 권한을 못 읽었으면 null — 모르는 것은 모르는 채로 둔다(계측으로 접지 않는다)
+ */
+export function adminDivisionOf(engineer: EngineerLike | null | undefined): Division | null {
+  if (rawRole(engineer) !== 'admin') return null
+  return teamDivisionOrNull(engineer)
+}
+
+/**
+ * **관리 묶음** — 사업부를 타지 않는다(관리 · 실적 현황).
+ *
+ * 두 메뉴에는 사업부 표가 없어 기본값인 계측으로 읽힌다(menuDivision). 그대로 두면
+ * 반도체 사업부의 admin 이 **제 실적 현황을 못 보는** 일이 난다 — 회사 하나를 건사하는
+ * 자리라 사업부를 타지 않는 것이 맞다(사이드바도 전환 가능 팀에 같은 예외를 둔다).
+ * 그 안에서 **무엇이 보이는가**는 따로 좁혀진다 — 직원 표는 제 사업부만이다.
+ */
+const ADMIN_GROUP_KEYS: readonly string[] = ['admin', 'sales']
+
+/**
+ * 그 사업부의 admin 에게 열리는 **메뉴 키 집합** — 사업부마다 한 번만 만들어 둔다.
+ *
+ * 공통 메뉴 · 그 사업부 메뉴 · 관리 묶음이다. 키는 두 가지를 다 담는다(key 와 permKey) —
+ * 사이드바는 permKey 로 묻고(재고관리 → purchase), 영역 파생(DERIVED_PERMS)은 key 로 센다.
+ *
+ * ⚠ 늦게 만든다(lazy) — MENU_PERMS 는 고리 건너편(menuPerms.ts)에 있어서, 이 파일이
+ *   읽히는 순간에는 아직 비어 있을 수 있다. 처음 **부를 때**는 이미 다 차 있다.
+ */
+const ADMIN_MENU_CACHE = new Map<Division, Set<string>>()
+function adminMenuKeys(mine: Division): Set<string> {
+  const hit = ADMIN_MENU_CACHE.get(mine)
+  if (hit) return hit
+  const keys = new Set<string>(ADMIN_GROUP_KEYS)
+  for (const m of MENU_PERMS) {
+    const d = menuDivision(m)
+    if (d !== '공통' && d !== mine) continue
+    keys.add(m.key)
+    if (m.permKey) keys.add(m.permKey)
+  }
+  ADMIN_MENU_CACHE.set(mine, keys)
+  return keys
+}
+
+/**
+ * 그 사람에게 **열린 메뉴 키 집합** — 판정의 바탕 하나다 (2026-12-02).
+ *
+ * member 는 소속 팀이 켜 둔 것 그대로이고, admin 은 거기에 **제 사업부 메뉴 전부**가
+ * 더해진다. 더하기만 한다 — 팀이 켜 준 것을 빼지 않는다.
+ */
+export function effectiveMenus(engineer: EngineerLike | null | undefined): Set<string> {
+  const base = engineer?.perm?.menus ?? new Set<string>()
+  const mine = adminDivisionOf(engineer)
+  if (!mine) return base
+  const out = new Set(base)
+  for (const k of adminMenuKeys(mine)) out.add(k)
+  return out
+}
+
+/**
+ * 그 메뉴를 볼 수 있나.
+ *
+ * ── 역할이 먼저다 (2026-12-02) ──────────────────────────────────────
+ *   super_admin  전부.
+ *   admin        **제 사업부 메뉴 전부** + 관리 묶음. **팀 체크와 무관하다** —
+ *                사업부를 건사하라고 준 역할인데 팀 체크가 그 손을 묶고 있었다
+ *                (제 사업부 화면을 보려고 제 팀 체크를 켜 달라고 부탁해야 했다).
+ *                **다른 사업부 메뉴는 한 칸도 열리지 않는다.**
+ *   member       지금 규칙 그대로 — 소속 팀이 켜 둔 메뉴만.
+ *   공개 메뉴(홈·알림·건의사항 …)는 로그인만 확인한다.
+ *
+ * 라우트도 이 함수를 지난다(lib/apiCaller.ts 의 kind:'menu') — 화면과 서버가 같은 답이다.
+ */
 export function canViewMenu(engineer: EngineerLike | null | undefined, key: string): boolean {
   if (!engineer) return false
   if (isSuperAdmin(engineer)) return true
-  // 역할로 열리는 자리 — super admin 은 전부, admin 은 **관리 메뉴**가 열린다(2026-12-01).
   const role = rawRole(engineer)
   if (role === 'super_admin') return true
-  if (role === 'admin' && key === 'admin') return true
   const item = MENU_BY_KEY[key]
+  if (role === 'admin') {
+    const mine = adminDivisionOf(engineer)
+    // 사업부를 모르는 admin(전사 팀·팀 권한 못 읽음)은 관리 묶음만 — 나머지는 팀 체크로 떨어진다.
+    if (mine ? adminMenuKeys(mine).has(key) : ADMIN_GROUP_KEYS.includes(key)) return true
+  }
   if (!item) return false
   if (item.public) return true      // 로그인 여부는 바로 위에서 이미 확인했다
   return engineer.perm?.menus.has(key) === true
@@ -141,12 +229,19 @@ export function canViewAll(e?: EngineerLike | null): boolean { return !!e }
 
 /**
  * 데이터 열람 범위(진입 여부와 별개로 "어디까지 보이는가").
- *  - 'all'  : 전사 전체 (superadmin)
- *  - 'self' : 본인 것만 (그 외 / 미확정)
+ *
+ *   'all'       전사 전체 — super admin
+ *   'division'  **제 사업부 전체** — admin (2026-12-02). 어느 사업부인지는 adminDivisionOf 가 말한다.
+ *   'self'      본인 것만 — 그 밖 · 미확정(로딩 중)
+ *
+ * ⚠ **명함은 예외**다 — admin 도 제 명함만 본다(lib/businessCardBulk.ts 의 canSeeCard).
+ *   명함은 받은 사람의 인맥이고 그 집계가 곧 실적이라 사업부로 넓히지 않는다.
+ *   그래서 명함 화면·라우트는 이 함수를 쓰지 않는다.
  */
-export function getViewScope(engineer?: EngineerLike | null): 'all' | 'self' {
+export function getViewScope(engineer?: EngineerLike | null): 'all' | 'division' | 'self' {
   if (!engineer) return 'self'   // 로딩 중(미확정)엔 본인 것만
-  return isSuperAdmin(engineer) ? 'all' : 'self'
+  if (isSuperAdmin(engineer) || rawRole(engineer) === 'super_admin') return 'all'
+  return adminDivisionOf(engineer) ? 'division' : 'self'
 }
 
 /**

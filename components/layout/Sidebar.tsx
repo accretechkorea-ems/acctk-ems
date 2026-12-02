@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { HOME_STATE_KEY } from '@/lib/home'
-import { type EngineerLike, type TeamPerm } from '@/lib/permissions'
+import { adminDivisionOf, type EngineerLike, type TeamPerm } from '@/lib/permissions'
 // 메뉴 목록·권한 판정은 이 파일 한곳에서만 정한다(1단계).
 import {
   MENU_GROUPS, MENU_PATHS, MENU_PERMS, menuDivision, menuForPath,
@@ -338,16 +338,20 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
   const view = divisionViewOf(me, savedDivision)
   const currentDivision: Division | null = permsReady ? view.division : null
 
-/**
+  /**
    * 한 묶음의 보이는 메뉴. 사업부가 정해지기 전에는 공통 메뉴만.
    *
    * 「관리」 묶음(실적 현황·관리)만 예외다 — **전환 가능 팀은 사업부와 무관하게 본다**(2026-11-23).
    * 두 메뉴는 사업부 표시가 없어 계측으로 읽히는데, 그래서 사업부를 반도체로 바꾸면 관리 화면이
    * 사이드바에서 사라졌다(주소로 들어가면 열렸다 — 가드는 메뉴 권한만 본다).
    * 관리는 회사 하나를 운영하는 일이라 사업부를 타지 않는다. 볼 자격은 종전대로 메뉴 권한이 정한다.
+   *
+   * **admin 도 같다**(2026-12-02). 반도체 사업부의 admin 이 제 실적 현황을 못 보고 있었다 —
+   * 메뉴 판정은 이미 열어 주는데(lib/permissions.ts 의 ADMIN_GROUP_KEYS) 사이드바가 사업부로
+   * 한 번 더 걸렀기 때문이다. 두 곳의 예외를 같은 뜻으로 맞춘다.
    */
   const menusOf = (group: MenuGroup): MenuPerm[] => {
-    if (canSwitch && group === '관리') return visibleMenus(group, engineer)
+    if ((canSwitch || adminDivisionOf(me) !== null) && group === '관리') return visibleMenus(group, engineer)
     return currentDivision
       ? visibleMenus(group, engineer, currentDivision)
       : visibleMenus(group, engineer).filter(m => menuDivision(m) === '공통')

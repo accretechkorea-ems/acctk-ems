@@ -25,7 +25,7 @@
 import type { Division } from './division'
 import { ALL_DIVISION, DIVISIONS, isAllDivision, toDivision } from './division'
 import type { DivisionTabKey } from './division'
-import { rawRole } from './permissions'
+import { adminDivisionOf, rawRole } from './permissions'
 
 export type Role = 'member' | 'admin' | 'super_admin'
 
@@ -60,11 +60,16 @@ export function roleOf(u: RoleUser | null | undefined): Role {
 export const isSuperRole = (u: RoleUser | null | undefined): boolean => roleOf(u) === 'super_admin'
 export const isAdminRole = (u: RoleUser | null | undefined): boolean => roleOf(u) !== 'member'
 
-/** 그 사람이 건사하는 사업부. super_admin 은 전사라 null 이다. */
+/**
+ * 그 사람이 건사하는 사업부. super_admin 은 전사라 null 이다.
+ *
+ * 판정은 lib/permissions.ts 의 adminDivisionOf **하나**를 지난다(2026-12-02) —
+ * 메뉴가 열리는 범위와 직원 표가 보이는 범위가 어긋나면 안 된다. 전에는 여기서
+ * toDivision 으로 접었는데, 그러면 **전사(ALL) 팀과 모르는 값이 계측으로** 보였다
+ * (전사 팀에는 admin 을 두지 않으므로 그 길은 닫혀 있어야 한다).
+ */
 export function adminDivision(u: RoleUser | null | undefined): Division | null {
-  if (!u || roleOf(u) === 'member') return null
-  if (roleOf(u) === 'super_admin') return null
-  return toDivision(u.perm?.division)
+  return adminDivisionOf(u as Parameters<typeof adminDivisionOf>[0])
 }
 
 /**

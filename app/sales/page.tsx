@@ -31,7 +31,8 @@ import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/l
 import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
-import { getViewScope, isSuperAdmin, type TeamPerm } from '@/lib/permissions'
+import { adminDivisionOf, getViewScope, isSuperAdmin, type TeamPerm } from '@/lib/permissions'
+import { teamInDivision } from '@/lib/division'
 import { inSalesStats } from '@/lib/salesScope'
 import {
   ChartLegend, ChartPanel, SummaryBoxes, axisMaxOf,
@@ -1731,8 +1732,27 @@ export default function SalesPage() {
   //   달라진다). 지금은 짚지 않으므로 두지 않는다 — 두면 「쓰이지 않는 지시」로 또 경고다.
   useEffect(() => { fetchAll() }, [])
 
-  // 팀 필터 목록 — 실적 집계 대상만(teams.in_sales_stats · engineers.in_sales_stats).
-  const teams = [...new Set(engineers.filter(e => inSalesStats(e)).map(e => e.teams).filter(Boolean))].sort() as string[]
+  /**
+   * **이 사람이 볼 수 있는 직원인가** — 범위 판정 한 곳 (2026-12-02).
+   *
+   *   super admin  전원
+   *   admin        **제 사업부 전체** — 사업부를 건사하는 자리다
+   *   그 밖        본인만
+   *
+   * 전사(ALL) 팀은 양쪽 사업부에 다 든다(teamInDivision) — 그 팀 사람은 어느 사업부의
+   * admin 에게도 보인다. 실적 집계 대상인지(inSalesStats)는 **따로** 본다.
+   */
+  const myDivision = adminDivisionOf(currentEngineer)
+  const seesEngineer = (e: Engineer): boolean => {
+    if (!currentEngineer) return false
+    const scope = getViewScope(currentEngineer)
+    if (scope === 'all') return true
+    if (scope === 'division') return myDivision ? teamInDivision(e.perm ?? null, myDivision) : false
+    return e.engineer_id === currentEngineer.engineer_id
+  }
+
+  // 팀 필터 목록 — 실적 집계 대상 중 **볼 수 있는 사람**의 팀만(다른 사업부 팀은 서지 않는다).
+  const teams = [...new Set(engineers.filter(e => inSalesStats(e) && seesEngineer(e)).map(e => e.teams).filter(Boolean))].sort() as string[]
   const sortedEngineers = [...engineers].sort((a, b) => (POSITION_ORDER[a.position ?? ''] ?? 99) - (POSITION_ORDER[b.position ?? ''] ?? 99))
 
   // 조회 기간의 시작일(YYYY-MM-DD) — 회계연도 4월 시작 기준
@@ -1754,10 +1774,7 @@ export default function SalesPage() {
 const visibleEngineers = sortedEngineers.filter(e => {
     if (!inSalesStats(e)) return false
     if (!isActiveInPeriod(e.resigned_date, periodStart)) return false
-    if (!currentEngineer) return false
-    const scope = getViewScope(currentEngineer)
-    if (scope === 'all') return true
-    return e.engineer_id === currentEngineer.engineer_id
+    return seesEngineer(e)
   })
 
   // 팀을 고르면 **보이는 사람 중 그 팀**. 「전체」면 보이는 사람 전부(= 권한 범위).

@@ -157,8 +157,9 @@ eq('거르지 않으면 두 메뉴가 다 보인다',
 eq('반도체로 거르면 하나도 안 남는다(이것이 사라지던 까닭)',
   M.visibleMenus('관리', admin, '반도체').map(m => m.key), [])
 const SIDEBAR = read('components/layout/Sidebar.tsx')
-ok('사이드바가 「관리」 묶음만 예외로 둔다',
-  /if \(canSwitch && group === '관리'\) return visibleMenus\(group, engineer\)/.test(SIDEBAR))
+// 2026-12-02 — 그 예외를 **admin 에게도** 준다(반도체 admin 이 제 실적 현황을 못 봤다).
+ok('사이드바가 「관리」 묶음만 예외로 둔다 — 전환 가능 팀과 admin',
+  /\(canSwitch \|\| adminDivisionOf\(me\) !== null\) && group === '관리'/.test(SIDEBAR))
 ok('그 밖의 묶음은 종전대로 사업부로 거른다',
   /visibleMenus\(group, engineer, currentDivision\)/.test(SIDEBAR))
 
@@ -279,6 +280,46 @@ ok('역할 칩도 모르면 계측이라 적지 않는다',
 ok('전사 팀은 양쪽에 든다',
   D.teamInDivision({ divisionRaw: 'ALL' }, '반도체') && D.teamInDivision({ divisionRaw: 'ALL' }, '계측')
   && D.teamInDivision({ divisionRaw: 'SEM' }, '반도체') && !D.teamInDivision({ divisionRaw: 'SEM' }, '계측'))
+
+console.log('\n── admin 의 사업부 메뉴 · 사이드바 (2026-12-02) ──')
+const read2 = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+{
+  const semAdmin = { role: 'admin', perm: team({ division: '반도체', divisionRaw: 'SEM' }) }
+  const meaMember = { role: 'member', perm: team({ division: '계측', divisionRaw: 'MEA' }) }
+  // 사이드바가 묶음마다 부르는 함수 — **사업부로 한 번 더** 거른다.
+  const semMenus = (g) => M.visibleMenus(g, semAdmin, '반도체').map(m => m.key)
+  ok('반도체 admin 은 제 사업부 메뉴를 본다', semMenus('영업').includes('contact_semi'))
+  eq('반도체 admin 에게 계측 메뉴는 서지 않는다',
+    ['고객', '주문'].flatMap(g => M.visibleMenus(g, semAdmin, '반도체').map(m => m.key)), [])
+  // 관리 묶음은 사업부 없이 묻는다(사이드바의 예외) — 그래서 반도체 admin 에게도 선다.
+  ok('관리 묶음은 사업부 없이 묻는다', M.visibleMenus('관리', semAdmin).length > 0)
+  ok('사이드바가 admin 에게도 그 예외를 준다',
+    /\(canSwitch \|\| adminDivisionOf\(me\) !== null\) && group === '관리'/.test(read2('components/layout/Sidebar.tsx')))
+  // member 는 팀 체크만 — 사업부가 같아도 체크가 없으면 서지 않는다.
+  eq('member 는 팀 체크만', M.visibleMenus('고객', meaMember, '계측').map(m => m.key), [])
+}
+
+// ── 실적 현황도 같은 판정을 쓴다(제 사업부 전체) ──
+{
+  const PAGE = read2('app/sales/page.tsx')
+  ok('범위 판정이 한 곳이다', /const seesEngineer = \(e: Engineer\): boolean =>/.test(PAGE))
+  ok('사업부 범위는 teamInDivision 으로 센다', /scope === 'division'/.test(PAGE)
+    && /teamInDivision\(e\.perm \?\? null, myDivision\)/.test(PAGE))
+  ok('팀 필터 목록도 그 범위를 따른다', /inSalesStats\(e\) && seesEngineer\(e\)/.test(PAGE))
+}
+
+// ── DB 쪽 울타리 — db/admin_division_scope_20261202.sql(적용은 Kevin) ──
+{
+  const SQL = read2('db/admin_division_scope_20261202.sql')
+  ok('[0단계] 지금 정책을 먼저 조회한다', /\[0단계\]/.test(SQL) && /from pg_policies/.test(SQL))
+  ok('함수 본문을 바꾸지 않는다(조회만)', /pg_get_functiondef/.test(SQL)
+    && !/create or replace function public\.has_team_perm/.test(SQL))
+  ok('명함은 건너뛴다', /not in \('business_cards', 'business_card_events'\)/.test(SQL))
+  ok('SELECT 정책만 넓힌다', /p\.cmd = 'SELECT'/.test(SQL))
+  ok('재실행에 안전하다(이미 넓혀졌으면 건너뛴다)', /이미 넓혀져 있다/.test(SQL))
+  ok('되돌리는 길이 있다', /policy_backup_20261202/.test(SQL) && /\[4단계\]/.test(SQL))
+  ok('칸이 없으면 표 단위로 떨어진다(42703 폴백)', /information_schema\.columns/.test(SQL))
+}
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
