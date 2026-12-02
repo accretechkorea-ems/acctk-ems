@@ -115,21 +115,41 @@ export function matchesCompanyPick(c: CompanyLike, query: string): boolean {
 }
 
 /**
+ * 검색어를 **or 조건에 안전하게** 끼운다 (2026-12-02, 5절 — 보안 중-2).
+ *
+ * ── 무엇이 문제였나 ─────────────────────────────────────────────────
+ *   `company_name.ilike.%${q}%` 로 **그대로** 끼우고 있었다. PostgREST 의 or 은
+ *   **쉼표로 조건을 가르므로**, 검색칸에 쉼표를 넣으면 조건이 하나 더 붙는다 —
+ *   예: `a,deleted_at.not.is.null` 이면 화면이 숨겨 둔 **지운 줄까지** 긁힌다.
+ *   표를 넘지도 못하고 RLS 도 그대로지만, 화면이 좁혀 둔 범위가 깨진다.
+ *
+ * ── 어떻게 막나 ─────────────────────────────────────────────────────
+ *   값을 **큰따옴표로 감싼다** — PostgREST 가 공식으로 정한 길이다. 따옴표 안에서는
+ *   쉼표·점·괄호가 글자일 뿐이다. 안에 들어 있는 `"` 와 `\` 는 역슬래시로 덮는다.
+ *   `%` 는 **그대로 둔다** — 사람이 적은 `%` 를 와일드카드로 받아 주는 것은 종전과 같다
+ *   (넓게 찾을 뿐 남의 줄을 열지 않는다).
+ */
+export function orValue(raw: string): string {
+  const q = String(raw ?? '').trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  return `"%${q}%"`
+}
+
+/**
  * ⓐ PostgREST 의 or 조건 — 서버에서 이름으로 찾을 때.
  * withNameEn 이 거짓이면 영문명만 빼고 나머지 둘을 본다(칸이 아직 없는 DB).
  * 주소는 2026-11-27 에 뺐다 — 위 머리글의 까닭과 같다.
  */
 export function companySearchOr(query: string, withNameEn: boolean): string {
-  const q = query.trim()
-  const base = [`company_name.ilike.%${q}%`, `site_name.ilike.%${q}%`]
-  if (withNameEn) base.splice(1, 0, `name_en.ilike.%${q}%`)
+  const v = orValue(query)
+  const base = [`company_name.ilike.${v}`, `site_name.ilike.${v}`]
+  if (withNameEn) base.splice(1, 0, `name_en.ilike.${v}`)
   return base.join(',')
 }
 
 /** ⓑ 서버에서 **회사를 고를** 때의 or 조건 — 이름 둘뿐이다. */
 export function companyPickOr(query: string, withNameEn: boolean): string {
-  const q = query.trim()
-  const base = [`company_name.ilike.%${q}%`]
-  if (withNameEn) base.push(`name_en.ilike.%${q}%`)
+  const v = orValue(query)
+  const base = [`company_name.ilike.${v}`]
+  if (withNameEn) base.push(`name_en.ilike.${v}`)
   return base.join(',')
 }

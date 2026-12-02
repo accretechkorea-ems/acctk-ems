@@ -17,6 +17,25 @@ const fs = require('fs')
 const path = require('path')
 
 const ROOT = path.join(__dirname, '..')
+
+// 순수 규칙은 **돌려 본다** — 글자만 보면 「고친 척」도 통과한다(2026-12-02, 5절).
+const Module = require('module')
+const ts = require(path.join(ROOT, 'node_modules/typescript'))
+for (const ext of ['.ts', '.tsx']) {
+  Module._extensions[ext] = (mod, filename) => {
+    mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020,
+        esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX,
+      }, fileName: filename,
+    }).outputText, filename)
+  }
+}
+const origResolve = Module._resolveFilename
+Module._resolveFilename = function (req, ...rest) {
+  if (req.startsWith('@/')) req = path.join(ROOT, req.slice(2))
+  return origResolve.call(this, req, ...rest)
+}
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
 const code = s => s.split(/\r?\n/).filter(l => {
   const t = l.trim()
@@ -108,6 +127,89 @@ const clientImports = CLIENT.filter(f => {
 })
 ok('클라이언트 파일이 서버 입구를 가져가지 않는다', clientImports.map(rel), [])
 ok('nosniff 머리글이 있다', /'X-Content-Type-Options', value: 'nosniff'/.test(read('next.config.ts')))
+
+console.log('── ⑦ 중·하 묶음 (2026-12-02, 5절) ──')
+// 하-1 — X-XSS-Protection 은 **뗐다**. 요즘 브라우저는 무시하고 옛 브라우저에서는
+//   그 필터 자체가 취약점이 된 적이 있다. 막는 일은 CSP 가 한다.
+ok('X-XSS-Protection 을 보내지 않는다', /X-XSS-Protection/.test(code(read('next.config.ts'))), false)
+ok('CSP 는 그대로 있다', /Content-Security-Policy/.test(read('next.config.ts')))
+
+// 중-2 — PostgREST 의 or 은 **쉼표로 조건을 가른다**. 검색어를 그대로 끼우면 조건이 는다.
+{
+  const CS = read('lib/companySearch.ts')
+  ok('검색어를 따옴표로 감싼다', /export function orValue/.test(CS) && /return `"%\$\{q\}%"`/.test(CS))
+  // 같은 자리가 lib/nameEn.ts 에도 있었다 — 둘 다 그 하나를 쓴다.
+  ok('영문명 쪽도 같은 규칙을 쓴다', /const v = orValue\(q\)/.test(read('lib/nameEn.ts')))
+  ok('두 함수가 그 하나를 쓴다',
+    (CS.match(/const v = orValue\(query\)/g) || []).length === 2)
+  // 주석에 **옛 모양**을 적어 두었다 — 설명에 걸리지 않게 주석을 빼고 본다.
+  ok('날것으로 끼우는 자리가 없다', /ilike\.%\$\{q\}%/.test(code(CS)), false)
+  // 값으로도 본다 — 쉼표가 조건을 가르지 못한다.
+  const S = require(path.join(ROOT, 'lib/companySearch.ts'))
+  const out = S.companySearchOr('a,deleted_at.not.is.null', false)
+  ok('쉼표를 넣어도 조건은 둘이다', out.split('.ilike.').length - 1, 2)
+  ok('따옴표·역슬래시를 덮는다', S.orValue('a' + String.fromCharCode(34) + String.fromCharCode(92)),
+    '"%a' + String.fromCharCode(92) + String.fromCharCode(34) + String.fromCharCode(92) + String.fromCharCode(92) + '%"')
+}
+
+// 중-1 — customer-change 는 **로그인만** 보고 있었다(쓰기 action 스물, service role).
+{
+  const CC = read('app/api/customer-change/route.ts')
+  ok('영역 권한을 묻는다', /canViewCustomers\(who\)/.test(CC) && /loadTeamPerms\(\{ fresh: true \}\)/.test(CC))
+  ok('견적·포캐스트 묶음은 따로 센다', /const DEAL_ACTIONS = new Set\(\['forecast-sync', 'quote-forecast-link', 'log-event'\]\)/.test(CC))
+  ok('막으면 403', /return forbidden\(\)/.test(CC) && /status: 403/.test(CC))
+  ok('문턱이 action 을 읽은 **뒤**, 일을 하기 **전**이다',
+    CC.indexOf('const allowed = DEAL_ACTIONS') > CC.indexOf("const action = String(body.action")
+    && CC.indexOf('const allowed = DEAL_ACTIONS') < CC.indexOf("if (action === 'site-status'"))
+}
+
+// 중-3 — 모델을 부르는 길은 **돈이 나간다**. 사람마다 시간당 턱을 둔다.
+for (const f of ['app/api/cards/ocr/route.ts', 'app/api/cards/ocr-bulk/route.ts']) {
+  const SRC = read(f)
+  ok(`${f.replace(/.*api\//, '')} — 사람마다 센다`, /hit\(bucket, String\(caller\.engineer_id \?\? caller\.email\), PER_HOUR/.test(SRC))
+  ok(`${f.replace(/.*api\//, '')} — 넘치면 429`, /status: 429/.test(SRC))
+  ok(`${f.replace(/.*api\//, '')} — 모델을 부르기 전에 센다`, SRC.indexOf('hit(bucket') < SRC.indexOf('ANTHROPIC_API_KEY'))
+}
+
+// 중-7 — DB 가 한 말을 그대로 돌려주지 않는다(표·칸·제약 이름이 그대로 갔다).
+{
+  const leaks = []
+  for (const f of ALL) {
+    if (!/app[\\/]api[\\/]/.test(f)) continue
+    const src = fs.readFileSync(f, 'utf8')
+    if (/error:\s*[A-Za-z_$][\w$]*\.message\b/.test(src)) leaks.push(rel(f))
+  }
+  ok('라우트가 DB 메시지를 그대로 돌려주지 않는다', leaks, [])
+  const AE = read('lib/apiError.ts')
+  ok('아는 까닭은 사람의 말로', /'23505': '이미 같은 값이 있습니다'/.test(AE))
+  ok('모르는 것은 한 문장으로 덮는다', /export const DB_FALLBACK/.test(AE))
+  ok('자세한 것은 로그로만', /console\.error\(`\[\$\{tag\}\] DB 오류`/.test(AE))
+}
+
+// 5절 — teams·engineers 쓰기는 **라우트만**. SQL 초안이 그 못을 박는다(적용은 Kevin).
+{
+  const SQL2 = read('db/teams_engineers_write_rls_20261203.sql')
+  ok('두 표(+메뉴 체크)를 다룬다',
+    ['teams', 'engineers', 'team_permissions'].every(t => new RegExp(`alter table public\\.${t} enable row level security`).test(SQL2)))
+  // 읽기는 전원, 쓰기는 **「내 정보」의 제 줄 하나**뿐이다(그 밖은 라우트가 한다).
+  ok('읽기 정책은 전원', /for select to authenticated using \(true\)/.test(SQL2))
+  ok('쓰기 정책은 engineers 의 제 줄 하나뿐',
+    (SQL2.match(/for (insert|update|delete) to authenticated/g) || []), ['for update to authenticated'])
+  ok('머리에 0단계 조회', SQL2.indexOf('[0' + '단계]') < SQL2.indexOf('begin;'))
+  ok('초안은 주석으로 묶여 있다', SQL2.indexOf('/*') < SQL2.indexOf('begin;'))
+  // 열 권한은 **보고 나서** 거둔다 — engineers 의 update 를 통째로 거두면 「내 정보」가 멈춘다.
+  ok('열 권한 줄은 주석이다', /-- revoke insert, delete on public\.engineers/.test(SQL2)
+    && /-- {3}revoke update \(role\) on public\.engineers/.test(SQL2))
+  // 코드 쪽 — 브라우저가 teams 를 쓰는 자리는 **0**이고, engineers 는 **「내 정보」 하나**뿐이다
+  //   (제 줄의 일곱 칸. 막고 있는 것은 열 단위 GRANT 이고, 위 SQL 이 정책으로 한 벌 더 좁힌다).
+  //   그 하나가 늘면 여기서 걸린다 — 늘릴 때는 라우트로 가는 것이 맞다.
+  const writers = CLIENT.filter(f => /from\('(teams|engineers)'\)[\s\S]{0,80}\.(insert|update|delete|upsert)\(/
+    .test(fs.readFileSync(f, 'utf8')))
+  ok('브라우저가 두 표를 쓰는 자리는 「내 정보」 하나뿐', writers.map(rel), ['app/account/page.tsx'])
+  ok('그 자리는 **제 줄만** 고친다', /\.eq\('engineer_id', engineer\.engineer_id\)/.test(read('app/account/page.tsx')))
+  ok('SQL 이 그 길을 정책으로 좁힌다', /create policy engineers_update_self/.test(SQL2)
+    && /using \(engineer_id = public\.current_engineer_id\(\)\)/.test(SQL2))
+}
 
 if (fails.length > 0) {
   console.error('\n실패:')

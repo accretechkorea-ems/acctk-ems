@@ -19,7 +19,10 @@
 //   그러지 않으면 is_parent·deleted_at 같은 칸까지 아무나 바꿀 수 있다.
 
 import { NextResponse } from 'next/server'
+import { dbMessage } from '@/lib/apiError'
 import { loadCaller } from '@/lib/apiCaller'
+import { loadTeamPerms, attachTeamPerm } from '@/lib/teamPermsServer'
+import { canViewCustomers, canViewPipeline, canViewQuote } from '@/lib/permissions'
 import { disposePatch, restorePatch, DEVICE_IN_USE } from '@/lib/deviceStatus'
 import { todayKST } from '@/lib/date'
 import { forecastPatch, type ForecastNow, type LinkedQuote } from '@/lib/forecastSync'
@@ -128,6 +131,30 @@ function pick(patch: Record<string, unknown>, allowed: Record<string, string>): 
 
 const bad = (message: string) => NextResponse.json({ error: message }, { status: 400 })
 
+// ── 문턱 (2026-12-02, 5절 — 보안 중-1) ──────────────────────────────────
+/**
+ * **이 라우트는 로그인만 보고 있었다.**
+ *
+ * 쓰기 action 이 스물인데(회사·사업장·담당자·장비 고치기, 장비 폐기, 수리 완료,
+ * 포캐스트 연결) 문턱은 「로그인했나」 하나였고, 쓰기는 service role 이라 **RLS 도**
+ * **지나지 않는다**. 고객 메뉴가 없는 직원도 id 만 알면 아무 회사를 고칠 수 있었다.
+ * 화면은 이미 메뉴 권한을 물어보는데 라우트만 열려 있던 셈이다 — 그 둘을 맞춘다.
+ *
+ * 묶음은 둘이다.
+ *   customers  고객 자료를 고치는 일 — 고객 영역이 열려 있어야 한다
+ *              (고객사·20 수리·쇼룸·의뢰서·활동 현황 중 하나라도 켜 있으면 열린다
+ *               — lib/menuPerms.ts 의 DERIVED_PERMS).
+ *   deal       견적·포캐스트를 잇는 일 — 그 셋 중 하나면 된다. 고객 화면에서도,
+ *              견적 화면에서도, 포캐스트 칸반에서도 부르기 때문이다.
+ *
+ * 모르는 action 은 **막는다**(열거에 없으면 거절) — 새 action 을 더할 때 문턱을
+ * 함께 적게 만드는 쪽이, 조용히 열린 채로 두는 쪽보다 낫다.
+ */
+const DEAL_ACTIONS = new Set(['forecast-sync', 'quote-forecast-link', 'log-event'])
+
+/** 403 — 무엇을 하려 했는지 로그에만 남긴다. */
+const forbidden = () => NextResponse.json({ error: '권한이 없습니다' }, { status: 403 })
+
 /** 숫자 id 목록으로 다듬는다(빈 값·문자·중복을 버린다). */
 function ids(raw: unknown): number[] {
   if (!Array.isArray(raw)) return []
@@ -148,6 +175,16 @@ export async function POST(req: Request) {
   const action = String(body.action ?? '')
   const now = new Date().toISOString()
   const actor = caller.engineer_id
+
+  // ── 문턱 — 위 설명. 팀 권한은 **지금** 읽는다(권한을 바꾸면 바로 들어야 한다).
+  const who = attachTeamPerm(await loadTeamPerms({ fresh: true }), caller)
+  const allowed = DEAL_ACTIONS.has(action)
+    ? (canViewQuote(who) || canViewPipeline(who) || canViewCustomers(who))
+    : canViewCustomers(who)
+  if (!allowed) {
+    console.warn(`[${TAG}] 권한 없는 요청`, { action, by: caller.email })
+    return forbidden()
+  }
 
   /** 사건 한 줄 만들기 — actor·시각은 **세션에서** 넣는다. */
   const event = (customerId: number, type: CustomerEventType, payload: Record<string, unknown>): CustomerEventRow =>
@@ -170,10 +207,10 @@ export async function POST(req: Request) {
       .from('customers')
       .select('customer_id, company_name, status, agency_customer_id')
       .in('customer_id', targets)
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
 
     const { error: upErr } = await sb.from('customers').update({ [column]: value }).in('customer_id', targets)
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+    if (upErr) return NextResponse.json({ error: dbMessage(upErr, TAG) }, { status: 500 })
 
     // 대리점 이름 — 사건에 id 만 남기면 나중에 읽을 수 없다.
     const agencyIds = new Set<number>()
@@ -208,10 +245,10 @@ export async function POST(req: Request) {
 
     const { data: beforeRows, error: readErr } = await sb
       .from('customers').select('customer_id, company_name, industry').in('customer_id', targets)
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
 
     const { error: upErr } = await sb.from('customers').update({ industry }).in('customer_id', targets)
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+    if (upErr) return NextResponse.json({ error: dbMessage(upErr, TAG) }, { status: 500 })
 
     const rows = (beforeRows ?? [])
       .filter(r => (r.industry ?? '') !== industry)
@@ -245,11 +282,11 @@ export async function POST(req: Request) {
 
     const { data: before, error: readErr } = await sb
       .from('customers').select('customer_id, company_name, industry, note, is_parent').eq('customer_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('회사를 찾지 못했습니다')
 
     const { error: upErr } = await sb.from('customers').update(patch).eq('customer_id', id)
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+    if (upErr) return NextResponse.json({ error: dbMessage(upErr, TAG) }, { status: 500 })
 
     const rows: CustomerEventRow[] = []
     if ('industry' in patch && String(before.industry ?? '') !== String(patch.industry ?? '')) {
@@ -271,11 +308,11 @@ export async function POST(req: Request) {
 
     const { data: before, error: readErr } = await sb
       .from('customers').select('*').eq('customer_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('사업장을 찾지 못했습니다')
 
     const { error: upErr } = await sb.from('customers').update(patch).eq('customer_id', id)
-    if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+    if (upErr) return NextResponse.json({ error: dbMessage(upErr, TAG) }, { status: 500 })
 
     const changes = fieldChanges(before as Record<string, unknown>, patch, SITE_COLUMNS)
     // ⚠ **사건으로 적지 않는다**(2026-11-27 야간3 2-2). 주소·전화·메모를 고친 것은
@@ -296,7 +333,7 @@ export async function POST(req: Request) {
       if (!Number.isInteger(customerId) || customerId <= 0) return bad('사업장을 찾지 못했습니다')
       const { data: made, error } = await sb.from('contacts')
         .insert({ customer_id: customerId, ...patch }).select('contact_id').single()
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
       const { written } = await writeCustomerEvents(sb, [event(customerId, 'contact_edited', {
         mode: 'add', contact_id: made.contact_id, name: patch.name ?? null,
         changes: trimChanges(fieldChanges(null, patch, CONTACT_COLUMNS)),
@@ -308,11 +345,11 @@ export async function POST(req: Request) {
     if (!Number.isInteger(id) || id <= 0) return bad('담당자를 찾지 못했습니다')
     const { data: before, error: readErr } = await sb
       .from('contacts').select('*').eq('contact_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('담당자를 찾지 못했습니다')
 
     const { error } = await sb.from('contacts').update(patch).eq('contact_id', id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     const changes = fieldChanges(before as Record<string, unknown>, patch, CONTACT_COLUMNS)
     // ⚠ **수정은 사건이 아니다**(2026-11-27 야간3 2-2) — 전화번호를 고친 것은 일이 아니다.
     //   **추가는 그대로 남긴다**(위 contact-add) — 그 사업장에 사람이 하나 생긴 일이다.
@@ -333,7 +370,7 @@ export async function POST(req: Request) {
       const withOwner = deviceNewKnown === false ? patch : { ...patch, created_by: actor }
       const { data: made, error } = await sb.from('devices')
         .insert({ customer_id: customerId, ...withOwner }).select('device_id').single()
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
       const { written } = await writeCustomerEvents(sb, [event(customerId, 'device_edited', {
         mode: 'add', device_id: made.device_id,
         device: [patch.device_name, patch.device_name2].filter(Boolean).join(' ') || null,
@@ -346,11 +383,11 @@ export async function POST(req: Request) {
     if (!Number.isInteger(id) || id <= 0) return bad('장비를 찾지 못했습니다')
     const { data: before, error: readErr } = await sb
       .from('devices').select('*').eq('device_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('장비를 찾지 못했습니다')
 
     const { error } = await sb.from('devices').update(patch).eq('device_id', id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     const changes = fieldChanges(before as Record<string, unknown>, patch, DEVICE_COLUMNS)
     //  **장비 정보 수정은 사건이 아니다**(2026-11-27 야간3 2-2) — 옵션·메모·납입일을
     //   고친 것은 일이 아니다. **추가·폐기·폐기 취소·운용 전환**은 그대로 남긴다(상태가
@@ -386,7 +423,7 @@ export async function POST(req: Request) {
     const { data: before, error: readErr } = await sb
       .from('devices').select('device_id, customer_id, device_name, device_name2')
       .eq('device_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('장비를 찾지 못했습니다')
 
     const from = Number(before.customer_id)
@@ -396,7 +433,7 @@ export async function POST(req: Request) {
     const { data: rows, error: sitesErr } = await sb.from('customers')
       .select('customer_id, company_name, site_name, parent_customer_id, is_parent, deleted_at')
       .in('customer_id', [from, to])
-    if (sitesErr) return NextResponse.json({ error: sitesErr.message }, { status: 500 })
+    if (sitesErr) return NextResponse.json({ error: dbMessage(sitesErr, TAG) }, { status: 500 })
     const src = (rows ?? []).find(r => Number(r.customer_id) === from)
     const dst = (rows ?? []).find(r => Number(r.customer_id) === to)
     if (!dst || dst.deleted_at) return bad('옮길 사업장을 찾지 못했습니다')
@@ -408,7 +445,7 @@ export async function POST(req: Request) {
     }
 
     const { error: moveErr } = await sb.from('devices').update({ customer_id: to }).eq('device_id', id)
-    if (moveErr) return NextResponse.json({ error: moveErr.message }, { status: 500 })
+    if (moveErr) return NextResponse.json({ error: dbMessage(moveErr, TAG) }, { status: 500 })
 
     /**
      * 걸린 기록도 따라간다. 표가 아직 없는 DB 가 있을 수 있어(42P01/PGRST205)
@@ -426,7 +463,7 @@ export async function POST(req: Request) {
           console.warn(`[${TAG}] device-move — ${table} 는 건너뛴다`, error.code)
           continue
         }
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
       }
       moved[table] = count ?? 0
     }
@@ -468,13 +505,13 @@ export async function POST(req: Request) {
     const { data: before, error: readErr } = await sb
       .from('devices').select('device_id, customer_id, device_name, device_name2, status, disposed_at')
       .eq('device_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('장비를 찾지 못했습니다')
 
     const dispose = action === 'device-dispose'
     const patch = dispose ? disposePatch(todayKST()) : restorePatch()
     const { error } = await sb.from('devices').update(patch).eq('device_id', id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const name = [before.device_name, before.device_name2].filter(Boolean).join(' ') || null
     const { written } = await writeCustomerEvents(sb, [event(Number(before.customer_id), 'device_edited', {
@@ -510,11 +547,11 @@ export async function POST(req: Request) {
     const { data: before, error: readErr } = await sb
       .from('devices').select(`device_id, customer_id, device_name, device_name2, ${column}`)
       .eq('device_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('장비를 찾지 못했습니다')
 
     const { error } = await sb.from('devices').update({ [column]: path }).eq('device_id', id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const had = !!(before as Record<string, unknown>)[column]
     const name = [before.device_name, before.device_name2].filter(Boolean).join(' ') || null
@@ -547,14 +584,14 @@ export async function POST(req: Request) {
       .from('repairs')
       .select('repair_id, customer_id, customer_name, product_type, item_type, serial_number, repair_done_at, shipped_date, created_by')
       .eq('repair_id', repairId).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!rep) return bad('수리 건을 찾지 못했습니다')
 
     const mark = `[수리 #${repairId}]`
     // 자국이 붙은 **자동 줄만** 지운다 — 먼저 지우고 다시 넣는다(두 번 눌러도 하나다).
     const { error: delErr } = await sb.from('sales_activities')
       .delete().eq('activity_type', REPAIR_ACTIVITY_TYPE).like('content', `${mark}%`)
-    if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 })
+    if (delErr) return NextResponse.json({ error: dbMessage(delErr, TAG) }, { status: 500 })
 
     if (action === 'repair-undone') {
       console.log(`[${TAG}] repair-undone`, { repairId, by: caller.email })
@@ -577,7 +614,7 @@ export async function POST(req: Request) {
       activity_type: REPAIR_ACTIVITY_TYPE,
       content: `${mark} ${line}`,
     })
-    if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 })
+    if (insErr) return NextResponse.json({ error: dbMessage(insErr, TAG) }, { status: 500 })
     console.log(`[${TAG}] repair-done`, { repairId, customerId, by: caller.email })
     return NextResponse.json({ ok: true, made: true })
   }
@@ -635,7 +672,7 @@ export async function POST(req: Request) {
     const patch = forecastPatch(opp as ForecastNow, (linked ?? []) as LinkedQuote[])
     if (Object.keys(patch).length === 0) return NextResponse.json({ ok: true, changed: false })
     const { error } = await sb.from('sales_opportunities').update(patch).eq('opportunity_id', oppId)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     /**
      * **견적이 끌고 간 단계도 자국을 남긴다** (2026-11-28, 야간4 4-1).
      *
@@ -670,7 +707,7 @@ export async function POST(req: Request) {
 
     const { data: q, error: readErr } = await sb
       .from('quotes').select('quote_id, quote_number, customer_id, opportunity_id').eq('quote_id', quoteId).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!q) return bad('견적을 찾지 못했습니다')
     const before = q.opportunity_id == null ? null : Number(q.opportunity_id)
     if (before === next) return NextResponse.json({ ok: true, changed: false })
@@ -686,7 +723,7 @@ export async function POST(req: Request) {
     }
 
     const { error } = await sb.from('quotes').update({ opportunity_id: next }).eq('quote_id', quoteId)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     // 옛 쪽·새 쪽 모두 다시 셈한다. 하나는 금액이 빠지고 하나는 더해진다.
     for (const id of [before, next]) {
@@ -723,7 +760,7 @@ export async function POST(req: Request) {
     const { data: before, error: readErr } = await sb
       .from('devices').select('device_id, customer_id, device_name, device_name2, status')
       .eq('device_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('장비를 찾지 못했습니다')
     const name = [before.device_name, before.device_name2].filter(Boolean).join(' ') || null
 
@@ -742,7 +779,7 @@ export async function POST(req: Request) {
         .update({ status: DEVICE_IN_USE, serial_number: serial, install_date: installDate }).eq('device_id', id)
       error = again.error
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const { written } = await writeCustomerEvents(sb, [event(Number(before.customer_id), 'device_edited', {
       mode: 'commission', device_id: id, device: name,

@@ -14,6 +14,8 @@
  * 칸이 자리를 잡으면 이 파일을 지우고 호출부를 평범한 조회로 되돌리면 된다.
  */
 
+import { orValue } from './companySearch'
+
 /** PostgREST 가 돌려주는 오류의 최소 모양 — supabase-js 의 PostgrestError 를 포함한다. */
 type PgErrorLike = { code?: string | null; message?: string | null } | null | undefined
 
@@ -26,10 +28,16 @@ export function isMissingNameEn(error: PgErrorLike): boolean {
 /**
  * 고객사 검색의 or 조건. 회사명·사업장명은 늘 보고, 영문명은 칸이 있을 때만 본다.
  * (합친 이름이 company_name 에 들어 있지만 사업장명만으로 찾는 사람도 있어 둘 다 건다.)
+ *
+ * 값은 **따옴표 안**이다(2026-12-02, 5절 — 보안 중-2). PostgREST 의 or 은 쉼표로
+ * 조건을 가르므로, 검색어를 날것으로 끼우면 `a,deleted_at.not.is.null` 같은 입력이
+ * **조건을 하나 더** 만든다(화면이 숨겨 둔 줄까지 긁힌다). 감싸는 규칙은
+ * lib/companySearch.ts 의 orValue 하나다 — 두 벌로 두면 한쪽만 고치는 날이 온다.
  */
 export function searchOr(q: string, withNameEn: boolean): string {
-  const base = `company_name.ilike.%${q}%,site_name.ilike.%${q}%`
-  return withNameEn ? `${base},name_en.ilike.%${q}%` : base
+  const v = orValue(q)
+  const base = `company_name.ilike.${v},site_name.ilike.${v}`
+  return withNameEn ? `${base},name_en.ilike.${v}` : base
 }
 
 /** select 문자열에 영문명을 붙일지 — 칸이 없으면 빼고 읽는다. */

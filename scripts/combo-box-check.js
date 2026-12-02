@@ -111,8 +111,9 @@ eq('주소·사업장명·대리점명으로는 안 걸린다', [
 ok('검색어가 비면 전부 통과', S.matchesCompanyPick(hyundai, '  '))
 eq('칸 이름 둘', S.COMPANY_PICK_FIELDS.length, 2)
 eq('고르기 안내 글', S.COMPANY_PICK_PLACEHOLDER, '회사명 · 영문명')
-eq('서버 조건도 이름 둘', S.companyPickOr('현대', true), 'company_name.ilike.%현대%,name_en.ilike.%현대%')
-eq('영문명 칸이 없으면 하나', S.companyPickOr('현대', false), 'company_name.ilike.%현대%')
+// 2026-12-02 (5절 보안 중-2) — 검색어를 **따옴표로 감싼다**. 쉼표가 조건을 가르지 못하게.
+eq('서버 조건도 이름 둘', S.companyPickOr('현대', true), 'company_name.ilike."%현대%",name_en.ilike."%현대%"')
+eq('영문명 칸이 없으면 하나', S.companyPickOr('현대', false), 'company_name.ilike."%현대%"')
 // 고르는 자리가 ⓐ(넓은 검색)를 쓰면 안 된다.
 const PICKERS = [
   'components/customer/AgencyPicker.tsx',
@@ -129,9 +130,9 @@ eq('고르는 자리에 ⓐ 가 섞이지 않았다',
 
 console.log('\n── ② 서버 조회 조건 ──')
 eq('영문명 칸이 있을 때', S.companySearchOr('현대', true),
-  'company_name.ilike.%현대%,name_en.ilike.%현대%,site_name.ilike.%현대%')
+  'company_name.ilike."%현대%",name_en.ilike."%현대%",site_name.ilike."%현대%"')
 eq('영문명 칸이 없을 때는 그것만 빠진다', S.companySearchOr('현대', false),
-  'company_name.ilike.%현대%,site_name.ilike.%현대%')
+  'company_name.ilike."%현대%",site_name.ilike."%현대%"')
 
 console.log('\n── ③ 손으로 적은 회사명 필터가 없다 ──')
 // 「회사명 한 칸만 보고 거르는」 코드. 자리마다 보는 칸이 갈리던 원인이다.

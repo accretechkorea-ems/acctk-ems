@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'X-XSS-Protection', value: '1; mode=block' },
+  // ⚠ X-XSS-Protection 은 **뗐다**(2026-12-02, 5절). 요즘 브라우저는 무시하고,
+  //   옛 브라우저에서는 그 필터 자체가 취약점이 된 적이 있다(가짜 양성으로 페이지 조각을
+  //   지워 버리는 길). 막는 일은 CSP 가 한다.
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   {

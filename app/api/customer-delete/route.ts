@@ -25,6 +25,7 @@
 //   사건(customer_events)의 payload 에 들어간다.
 
 import { NextResponse } from 'next/server'
+import { dbMessage } from '@/lib/apiError'
 import { loadCaller } from '@/lib/apiCaller'
 import { writeCustomerEvents } from '@/lib/customerEvents'
 import { writeAdminEvent } from '@/lib/adminEvents'
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
         .not('deleted_at', 'is', null)
         .order('deleted_at', { ascending: false })
         .limit(100)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
       return NextResponse.json({
         ok: true,
         rows: (data ?? []).map(r => ({
@@ -104,7 +105,7 @@ export async function POST(req: Request) {
       .not('deleted_at', 'is', null)
       .order('deleted_at', { ascending: false })
       .limit(200)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     return NextResponse.json({
       ok: true,
       rows: (data ?? []).map(r => ({
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
       .eq('event_type', 'company_delete_requested')
       .order('occurred_at', { ascending: false })
       .limit(500)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     // 같은 회사가 두 번 요청됐으면 **가장 최근 것**만 돌려준다.
     const seen = new Map<number, { customer_id: number; occurred_at: string; reason: string | null }>()
     for (const r of data ?? []) {
@@ -192,7 +193,7 @@ export async function POST(req: Request) {
   if (action === 'restore') {
     const { data: before, error: readErr } = await sb
       .from(table).select('*').eq(key, id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('줄을 찾지 못했습니다')
 
     // 자국도 함께 지운다 — 되살아난 줄에 「누가 왜 숨겼나」가 남아 있으면 다음에 읽는
@@ -203,7 +204,7 @@ export async function POST(req: Request) {
       const again = await sb.from(table).update({ deleted_at: null }).eq(key, id)
       error = again.error
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const row = before as Record<string, unknown>
     const customerId = target === 'contact' || target === 'device' ? Number(row.customer_id) : id
@@ -231,7 +232,7 @@ export async function POST(req: Request) {
 
     const { data: before, error: readErr } = await sb
       .from(table).select('*').eq(key, id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!before) return bad('줄을 찾지 못했습니다')
     const row = before as Record<string, unknown>
     if (row.deleted_at) return bad('이미 지워진 줄입니다')
@@ -256,7 +257,7 @@ export async function POST(req: Request) {
       const again = await sb.from(table).update({ deleted_at: now }).eq(key, id)
       error = again.error
     }
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const customerId = target === 'contact' || target === 'device' ? Number(row.customer_id) : id
     const { written } = await writeCustomerEvents(sb, [{
@@ -286,7 +287,7 @@ export async function POST(req: Request) {
 
     const { data: row, error: readErr } = await sb
       .from('customers').select('customer_id, company_name, is_parent, deleted_at').eq('customer_id', id).maybeSingle()
-    if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
     if (!row || row.deleted_at) return bad('회사를 찾지 못했습니다')
     if (!row.is_parent) return bad('회사가 아닙니다')
 

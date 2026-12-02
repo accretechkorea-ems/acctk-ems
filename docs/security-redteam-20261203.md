@@ -6,12 +6,12 @@
 
 **못 본 것** — 운영 DB 의 **실제 RLS 정책**. 열쇠가 없고, 조회도 하지 않았다.
 그래서 「RLS 가 느슨하면 …」 류는 **전제가 확인되지 않은 채**로 적었고, 확인하는 질의를
-항목마다 붙였다(Kevin 이 돌린다). 11-27 조사의 상-1 이 아직 그 상태다.
+항목마다 붙였다(Kevin 이 돌린다). 11-27 조사의 상-1(표 넷)은 **그 뒤에 재어 본 기록**이 있어 중-9 로 내렸다.
 
 | 심각도 | 건수 | 오늘 밤 처리 |
 |---|---:|---|
-| **상** | 3 | 1건 고침(커밋 `42ad458`) · 2건은 Kevin 판단이 필요해 **방안만** |
-| **중** | 8 | 5절에서 처리(이 문서의 표 → `docs/night-20261202.md` 에 결과) |
+| **상** | 2 | 1건 고침(커밋 `42ad458`) · 1건은 Kevin 판단이 필요해 **방안만** |
+| **중** | 9 | 5절에서 처리(이 문서의 표 → `docs/night-20261202.md` 에 결과) |
 | **하** | 6 | 표에 적고 두었다 |
 
 ---
@@ -41,14 +41,20 @@
 | **수정** | `npm i next@16.4.6` (+ `npm audit fix` 로 nanoid·ws·zod·source-map-js·brace-expansion) |
 | **왜 오늘 밤에 안 했나** | 프레임워크 버전을 올리는 일이라 **빌드가 통과해도 런타임 회귀**가 남을 수 있다(라우팅·캐시·이미지). 사람이 없는 밤에 혼자 올릴 변경이 아니다. Kevin 과 함께 올리고 스모크 테스트를 권한다 |
 
-### 상-3. 표 넷의 **RLS 실제 상태가 아직 확인되지 않았다**
+### ~~상-3~~ → **중-9**. 표 넷의 RLS — **바깥에는 이미 닫혀 있다**
+
+> **고쳐 적는다 (조사 중 발견).** 처음에 상으로 적었다가 `db/APPLIED.md:193` 에서
+> **이미 재어 본 기록**을 찾았다 — 「anon 키로(로그인 없이) 네 표를 읽으면 **401**」.
+> 「누구나 읽는다」는 전제가 **사실이 아니다**. 남은 위험은 **로그인한 사람끼리**이고
+> (남의 알림을 읽고 남의 건의를 고친다), 그것은 중이다. SQL 은 이미 쓰여 있다
+> (`db/rls_four_tables_20261128.sql`, 미적용) — **적용만 하면 된다**.
 
 | | |
 |---|---|
-| **심각도** | 상 (꺼져 있다면) |
+| **심각도** | ~~상~~ → **중** (바깥은 401, 안쪽은 열려 있다) |
 | **자리** | `notifications` · `holding_notes` · `inventory_items` · `suggestions` — 저장소의 어느 `*.sql` 에도 `enable row level security` 가 없다(11-27 조사 상-1, **그대로**) |
-| **공격 시나리오** | anon 키는 브라우저 번들에 들어 있다(그래야 동작한다). RLS 가 꺼져 있으면 그 키로 PostgREST 를 직접 불러 **남의 알림을 읽고**, 건의사항을 고치거나 지우고, 재고를 바꿀 수 있다 — 로그인조차 필요 없다 |
-| **재현 단계** | ① 브라우저 콘솔에서 `NEXT_PUBLIC_SUPABASE_ANON_KEY` 를 꺼낸다 ② `curl "$URL/rest/v1/notifications?select=*" -H "apikey: $ANON"` ③ 줄이 내려오면 열린 것이다. **운영에 쏘지 않았다** |
+| **공격 시나리오** | **로그인한** 직원이 제 access token 으로 PostgREST 를 직접 불러 남의 알림을 읽고, 남의 건의를 고치거나 지우고, 재고를 바꾼다. 화면에는 그 길이 없지만 키와 토큰은 브라우저에 있다 |
+| **재현 단계** | ① 로그인한 탭의 콘솔에서 access token 을 꺼낸다 ② `curl "$URL/rest/v1/notifications?select=*&engineer_id=eq.<남의 번호>" -H "apikey: $ANON" -H "Authorization: Bearer <token>"` ③ 줄이 내려오면 열린 것이다. **운영에 쏘지 않았다** (로그인 없이 같은 요청은 **401** — 2026-11-28 에 재어 본 기록이 `db/APPLIED.md:193` 에 있다) |
 | **먼저 할 일(조회만)** | `select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('notifications','holding_notes','inventory_items','suggestions');`<br>`select tablename, policyname, cmd, qual from pg_policies where schemaname='public' and tablename in (...);` |
 | **수정** | 꺼져 있으면 표마다 「본인 것만」 정책 + 쓰기는 라우트로. ⚠ 화면이 이 표들을 **직접** 쓰고 있어(중-5) 정책과 화면을 **한 묶음**으로 바꿔야 한다 |
 
@@ -61,7 +67,7 @@
 | **중-1** | `/api/customer-change` 가 **로그인만** 묻는다 | `app/api/customer-change/route.ts:143` | 쓰기 action 이 **20가지**(회사·사업장·담당자·장비 수정, 장비 폐기, 수리 완료, 포캐스트 연결)인데 문턱은 `kind: 'login'` 뿐이고, 쓰기는 service role 이라 **RLS 를 지나지 않는다**. 고객 메뉴가 없는 직원도 아무 회사·장비를 id 만 알면 고친다. 재현: 로그인 뒤 `POST /api/customer-change {action:'company-edit', customerId:<남의 id>, patch:{…}}` | action 묶음마다 영역 권한을 요구한다(`canViewCustomers` 등). **화면은 이미 메뉴 권한을 묻는데 라우트만 열려 있다** — 그 둘을 맞춘다 |
 | **중-2** | PostgREST **or 필터 주입** | `lib/companySearch.ts:124·132` | 검색어가 `company_name.ilike.%${q}%` 로 **그대로** 끼워진다. `q` 에 쉼표를 넣으면 or 목록이 늘어난다 — 예: `a,deleted_at.not.is.null` 로 **지운 줄까지** 긁는다. 표를 넘지는 못하고 RLS 도 그대로지만, 화면이 좁혀 둔 범위를 깬다. 재현: 고객사 검색칸에 `a,deleted_at.not.is.null` | 값을 큰따옴표로 감싸고 `"`·`\` 를 이스케이프하거나, `q` 에서 `,().:` 를 지운다. 두 함수가 한곳이라 고칠 자리는 둘뿐 |
 | **중-3** | OCR 라우트 **비용 무제한** | `app/api/cards/ocr`·`ocr-bulk` | 로그인한 사람(또는 훔친 세션)이 반복문으로 부르면 Anthropic 요금이 그대로 나간다. bulk 는 한 번에 여러 장이다. 재현: 같은 이미지를 1,000번 POST | `lib/rateLimit.ts` 를 사람(engineer_id)마다 걸고, 하루 장수 상한을 둔다 |
-| **중-4** | 클라이언트가 **직접 쓰는 표 17개** | `sales_opportunities`(8) · `repairs`(6) · `service_history`(5) · `sales_targets`(3) · `quotes`(3) · `inventory_items`(3) · `holding_notes`(3) … | anon 키 + RLS 가 느슨하면 콘솔에서 남의 줄을 고친다. **11-27 의 상-2(기록표 셋)는 이미 라우트 뒤로 갔다** — `audit_log`·`approval_history`·`download_logs` 는 목록에서 사라졌다 | 돈·단계를 바꾸는 것부터(`quotes`·`sales_targets`·`sales_opportunities`) 라우트 뒤로. 그 전에 상-3 의 조회로 RLS 를 확인 |
+| **중-4** | 클라이언트가 **직접 쓰는 표 17개** | `sales_opportunities`(8) · `repairs`(6) · `service_history`(5) · `sales_targets`(3) · `quotes`(3) · `inventory_items`(3) · `holding_notes`(3) … | anon 키 + RLS 가 느슨하면 콘솔에서 남의 줄을 고친다. **11-27 의 상-2(기록표 셋)는 이미 라우트 뒤로 갔다** — `audit_log`·`approval_history`·`download_logs` 는 목록에서 사라졌다 | 돈·단계를 바꾸는 것부터(`quotes`·`sales_targets`·`sales_opportunities`) 라우트 뒤로. 그 전에 중-9 의 조회로 RLS 를 확인 |
 | **중-5** | 공지 이미지가 **공개 버킷** | `app/api/notice/route.ts:59` | `getPublicUrl` 로 만든 주소를 DB 에 넣는다 — 주소만 알면 로그인 없이 열린다. 사내 공지 이미지라 큰 비밀은 아니지만, 다른 버킷은 전부 서명 URL 로 옮겼다(`lib/storagePath.ts`) | 공지도 서명 URL 로. 지난 줄은 읽을 때 경로로 바꿔 받는 길이 이미 있다 |
 | **중-6** | 의존성 **high 8건** | `npm audit` | `xlsx`(프로토타입 오염·ReDoS, **고칠 판이 없다**) · `sharp`/`postcss`(next 를 올리면 함께) · `nanoid`·`ws`·`zod`·`source-map-js`·`brace-expansion`(`npm audit fix` 로 끝) | `npm audit fix` 는 바로. `xlsx` 는 **읽는 자리**를 확인했다 — `XLSX.read` 는 `app/inventory/page.tsx:363`·`app/repair/page.tsx:386` **브라우저에서 제가 고른 파일**을 읽을 때뿐이다(서버는 파싱하지 않는다). 남을 해치지 못하므로 **하**로 내린다. 서버에서 업로드 파일을 파싱하게 되는 날 **상**이 된다 |
 | **중-7** | 라우트가 **DB 오류 메시지를 그대로** 돌려준다 | `app/api/**` 34곳 (`error: xxxErr.message`) | 표·칸 이름·제약 이름이 공격자에게 그대로 간다(`duplicate key value violates unique constraint "quotes_quote_number_key"`). 바로 뚫리지는 않지만 구조를 알려 준다 | 사람에게는 정해진 글자, 자세한 것은 `console.error` 로만 |
@@ -106,7 +112,7 @@
 
 ## ③ RLS·DB
 
-상-3 참조. 그 밖에 `security definer` 함수는 여섯이고(`my_engineer_id`·`i_am_super_admin`·
+중-9 참조. 그 밖에 `security definer` 함수는 여섯이고(`my_engineer_id`·`i_am_super_admin`·
 `my_division_code`·`i_am_division_admin`·`engineer_in_my_division`·`merge_customer_sites`)
 전부 `set search_path = public` 이 박혀 있다 — definer 함수의 고전적인 함정은 피했다.
 동적 SQL(`execute format`)은 `db/admin_division_scope_20261202.sql` 의 정책 다시 세우기
@@ -150,8 +156,8 @@ HSTS 2년 preload · CSP `default-src 'self'` 에서 자리마다 좁힘(`script
 
 | # | 할 일 | 왜 | 규모 | 비고 |
 |---:|---|---|---|---|
-| **R-1** | `admin_events` 적용 + 「다시 보기」·역할 변경까지 전부 기록 | 지금은 관리자 행위를 **나중에 물을 수 없다**. 모든 보안의 바닥이다 | 반나절 (SQL 은 이미 있다) | 상-3·중-8 과 한 묶음 |
-| **R-2** | RLS 실제 상태 점검 → 표마다 정책 + 클라이언트 쓰기 걷기 | anon 키는 공개다. **DB 가 마지막 벽**인데 그 벽의 상태를 모른다 | 2~3일 (표 17개 × 정책 + 화면 고치기) | 상-3 → 중-4 차례 |
+| **R-1** | `admin_events` 적용 + 「다시 보기」·역할 변경까지 전부 기록 | 지금은 관리자 행위를 **나중에 물을 수 없다**. 모든 보안의 바닥이다 | 반나절 (SQL 은 이미 있다) | 중-8·중-9 와 한 묶음 |
+| **R-2** | RLS 실제 상태 점검 → 표마다 정책 + 클라이언트 쓰기 걷기 | anon 키는 공개다. **DB 가 마지막 벽**인데 그 벽의 상태를 모른다 | 2~3일 (표 17개 × 정책 + 화면 고치기) | 중-9 → 중-4 차례 |
 | **R-3** | 라우트 문턱 표 한 장 (action → 필요한 권한) | 지금은 라우트마다 손으로 적는다. 한 장으로 모으면 빠진 곳이 **눈에 보인다** | 2일 | 중-1 이 그 첫 줄 |
 | **R-4** | 레이트 리밋을 **공용**으로 (OCR·메일·내보내기·로그인 실패) | 비용이 나가는 길이 늘고 있다 | 1일 (`lib/rateLimit.ts` 를 넓히면 된다) | 메모리 → Upstash/DB 로 올릴 때 다시 |
 | **R-5** | 키 회전 절차 문서 + 분기 1회 | 유출을 **가정**해야 한다. 지금은 회전해 본 적이 없다 | 반나절 + 분기마다 1시간 | service role·ANON·ANTHROPIC·RESEND·CRON |

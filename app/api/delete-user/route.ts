@@ -1,4 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
+import { dbMessage } from '@/lib/apiError'
 import { isSuperAdminGate } from '@/lib/roles'
 import { NextResponse } from 'next/server'
 import { todayKST } from '@/lib/date'
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
     .eq('engineer_id', engineer_id)
 
   if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 400 })
+    return NextResponse.json({ error: dbMessage(updateError, 'delete-user') }, { status: 400 })
   }
 
   // 2. 로그인(Auth) 계정 삭제 — 더 이상 로그인 불가.

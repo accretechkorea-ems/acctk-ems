@@ -20,6 +20,7 @@
 // ⚠ **되돌릴 수 없다.** 창이 지우기 전에 한 번 묻는다(화면 쪽 ConfirmDialog).
 
 import { NextRequest, NextResponse } from 'next/server'
+import { dbMessage } from '@/lib/apiError'
 import { loadCaller } from '@/lib/apiCaller'
 import { canViewMenu } from '@/lib/permissions'
 import { writeAdminEvent } from '@/lib/adminEvents'
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
     .select('activity_id, customer_id, engineer_id, opportunity_id, activity_date, activity_type, content')
     .eq('activity_id', activityId)
     .maybeSingle()
-  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+  if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
   if (!row) return bad('기록을 찾지 못했습니다', 404)
 
   const mine = row.engineer_id != null && row.engineer_id === caller.engineer_id
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
   const { error } = await sb.from('sales_activities').delete().eq('activity_id', activityId)
   if (error) {
     console.error(`[${TAG}] delete failed`, { activityId, error })
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
   }
 
   console.log(`[${TAG}] deleted`, { activityId, by: caller.email, mine, logged })

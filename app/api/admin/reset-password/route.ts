@@ -18,6 +18,7 @@
 //   응답의 `forced` 가 그 사실을 알려 주고, 화면이 한 줄로 덧붙인다.
 
 import { loadCaller } from '@/lib/apiCaller'
+import { dbMessage } from '@/lib/apiError'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { NextResponse } from 'next/server'
 import { makeTempPassword } from '@/lib/tempPassword'
@@ -46,19 +47,19 @@ export async function POST(req: Request) {
     .select('engineer_id, name, email, resigned_date')
     .eq('engineer_id', engineerId)
     .maybeSingle()
-  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 })
+  if (readErr) return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
   if (!target?.email) return NextResponse.json({ error: '직원을 찾지 못했습니다' }, { status: 404 })
 
   // 로그인 계정을 찾는다. auth 쪽은 이메일로 거를 수 있다.
   const { data: list, error: listErr } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 })
-  if (listErr) return NextResponse.json({ error: listErr.message }, { status: 500 })
+  if (listErr) return NextResponse.json({ error: dbMessage(listErr, TAG) }, { status: 500 })
   const user = list.users.find(u => (u.email ?? '').toLowerCase() === target.email.toLowerCase())
   if (!user) return NextResponse.json({ error: '이 직원의 로그인 계정을 찾지 못했습니다' }, { status: 404 })
 
   const tempPassword = makeTempPassword()
 
   const { error: setErr } = await sb.auth.admin.updateUserById(user.id, { password: tempPassword })
-  if (setErr) return NextResponse.json({ error: setErr.message }, { status: 500 })
+  if (setErr) return NextResponse.json({ error: dbMessage(setErr, TAG) }, { status: 500 })
 
   // 표식 — 칸이 없으면 건너뛴다(초기화는 이미 됐다).
   let forced = true

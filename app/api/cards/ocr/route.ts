@@ -23,8 +23,17 @@
 import { NextResponse } from 'next/server'
 import { loadCaller } from '@/lib/apiCaller'
 import { filledCount, readCard, type ReadFail } from '@/lib/cardOcrServer'
+import { hit, newBucket, sweep, type RateRule } from '@/lib/rateLimit'
 
 const TAG = 'cards-ocr'
+
+// ── 비용 턱 (2026-12-02, 5절 — 보안 중-3) ───────────────────────────────
+// 모델을 부르는 길은 **돈이 나간다**. 로그인한 사람(또는 훔친 세션)이 반복문으로
+// 부르면 요금이 그대로 나가고, 아무도 보고 있지 않으면 한참 뒤에야 안다.
+// 사람마다 한 시간에 120번 — 한 장씩 읽는 길이라 넉넉하다(사람이 손으로 올리는 속도의 몇 배다).
+// ⚠ 메모리로 센다(lib/rateLimit.ts) — 인스턴스마다 제 카운터다. 벽이 아니라 과속방지턱.
+const PER_HOUR: RateRule = { limit: 120, windowMs: 60 * 60 * 1000 }
+const bucket = newBucket()
 
 /** 까닭마다 알맞은 응답 번호 — 열쇠 없음만 200 으로 조용히 알린다. */
 const STATUS: Record<ReadFail, number> = {
@@ -32,8 +41,19 @@ const STATUS: Record<ReadFail, number> = {
 }
 
 export async function POST(req: Request) {
-  const { error: authErr } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
+  const { error: authErr, caller } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
   if (authErr) return authErr
+
+  const now = Date.now()
+  sweep(bucket, PER_HOUR, now)
+  const quota = hit(bucket, String(caller.engineer_id ?? caller.email), PER_HOUR, now)
+  if (!quota.ok) {
+    console.warn(`[${TAG}] 비용 턱`, { by: caller.email, retryAfter: quota.retryAfter })
+    return NextResponse.json(
+      { ok: false, reason: 'too_many' as const },
+      { status: 429, headers: { 'Retry-After': String(quota.retryAfter) } },
+    )
+  }
 
   const key = process.env.ANTHROPIC_API_KEY
   if (!key) {

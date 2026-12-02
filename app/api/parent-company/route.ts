@@ -12,6 +12,7 @@
 //     지우기 직전에 서버가 다시 세어 0 이 아니면 거부한다.
 //   · service role 로 세야 RLS·필터에 가려 실제보다 적게 세는 일이 없다.
 import { adminClient } from '@/lib/supabase/admin'
+import { dbMessage } from '@/lib/apiError'
 import { withNameEnFallback } from '@/lib/nameEn'
 import { INDUSTRIES } from '@/lib/leadOptions'
 import { loadCaller } from '@/lib/apiCaller'
@@ -86,7 +87,8 @@ async function mergeRows(keepId: number, fromIds: number[], dryRun: boolean): Pr
     if (error.code === 'PGRST202' || /function .*merge_customer_sites/i.test(error.message ?? '')) {
       return { ok: false, status: 501, message: 'DB 함수 merge_customer_sites 가 아직 없습니다 (db/merge_customer_sites_20261119.sql 적용 필요)' }
     }
-    return { ok: false, status: 400, message: error.message || '합치지 못했습니다' }
+    // DB 가 한 말은 로그에만 둔다(2026-12-02, 5절 — 보안 중-7).
+    return { ok: false, status: 400, message: dbMessage(error, 'parent-company') }
   }
   return { ok: true, report: data as MergeReport }
 }

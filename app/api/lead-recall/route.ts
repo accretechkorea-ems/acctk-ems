@@ -10,6 +10,7 @@
 // 필수라 고객사 없는 리드는 적을 자리가 없다(그 경우 로그만 남긴다).
 
 import { NextResponse } from 'next/server'
+import { dbMessage } from '@/lib/apiError'
 import { loadCaller } from '@/lib/apiCaller'
 import { writeCustomerEvents } from '@/lib/customerEvents'
 import {
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
   const { data: lead, error: readErr } = await sb.from('leads').select(COLUMNS).eq('lead_id', leadId).maybeSingle()
   if (readErr) {
     if (isMissingRecallColumn(readErr)) return bad(RECALL_SCHEMA_MESSAGE, 503)
-    return NextResponse.json({ error: readErr.message }, { status: 500 })
+    return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
   }
   if (!lead) return bad('리드를 찾지 못했습니다')
   const row = lead as unknown as (Record<string, unknown> & { lead_id: number; lead_no: string | null; recalled_no: string | null })
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
     }).eq('lead_id', leadId)
     if (error) {
       if (isMissingRecallColumn(error)) return bad(RECALL_SCHEMA_MESSAGE, 503)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     }
     const events = await logEvent('lead_recalled', { lead_id: leadId, lead_no: original, reason })
     console.log(`[${TAG}] recall`, { leadId, original, by: caller.email })
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
   if (action === 'restore') {
     // 지금 살아 있는 번호 전부 — 그 번호를 누가 가져갔는지 본다.
     const { data: live, error: liveErr } = await sb.from('leads').select('lead_no').not('lead_no', 'is', null)
-    if (liveErr) return NextResponse.json({ error: liveErr.message }, { status: 500 })
+    if (liveErr) return NextResponse.json({ error: dbMessage(liveErr, TAG) }, { status: 500 })
     const blocked = restoreBlockedReason(row, (live ?? []).map(l => (l as { lead_no: string | null }).lead_no))
     if (blocked) return bad(blocked, 409)
 
@@ -96,7 +97,7 @@ export async function POST(req: Request) {
       // 23505 = 유니크 위반. 방금 사이에 누가 그 번호를 받아 갔다.
       if (error.code === '23505') return bad(`${back} 번호를 다른 리드가 이미 쓰고 있습니다`, 409)
       if (isMissingRecallColumn(error)) return bad(RECALL_SCHEMA_MESSAGE, 503)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
     }
     const events = await logEvent('lead_restored', { lead_id: leadId, lead_no: back })
     console.log(`[${TAG}] restore`, { leadId, back, by: caller.email })

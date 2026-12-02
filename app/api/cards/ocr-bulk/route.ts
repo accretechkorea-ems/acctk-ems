@@ -29,6 +29,7 @@
 
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
+import { hit, newBucket, sweep, type RateRule } from '@/lib/rateLimit'
 import { isDivision } from '@/lib/division'
 import {
   CARD_FIELDS, EN_FIELDS, FIELD_MAX, digitsOf, snapshotOf,
@@ -44,6 +45,14 @@ import {
 
 const supabaseAdmin = adminClient()
 const TAG = 'cards-ocr-bulk'
+
+// ── 비용 턱 (2026-12-02, 5절 — 보안 중-3) ───────────────────────────────
+// 모델을 부르는 길은 **돈이 나간다**. 여기는 한 번에 여러 장이라 한 장짜리보다 비싸다
+// (MAX_PER_REQUEST 장 × 한 번). 사람마다 한 시간에 60번 — 500쪽 PDF 한 벌을 다
+// 넘기고도 남는다(쪽마다 한 번이 아니라 묶음마다 한 번이다).
+// ⚠ 메모리로 센다(lib/rateLimit.ts) — 인스턴스마다 제 카운터다. 벽이 아니라 과속방지턱.
+const PER_HOUR: RateRule = { limit: 60, windowMs: 60 * 60 * 1000 }
+const bucket = newBucket()
 
 /** 담은 방식 — 이 라우트가 담는 줄은 늘 이렇다. */
 const INPUT_METHOD = BULK_METHOD
@@ -101,6 +110,17 @@ async function hasBatchColumn(): Promise<boolean> {
 export async function POST(req: Request) {
   const { error: authErr, caller } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
   if (authErr) return authErr
+
+  const at = Date.now()
+  sweep(bucket, PER_HOUR, at)
+  const quota = hit(bucket, String(caller.engineer_id ?? caller.email), PER_HOUR, at)
+  if (!quota.ok) {
+    console.warn(`[${TAG}] 비용 턱`, { by: caller.email, retryAfter: quota.retryAfter })
+    return NextResponse.json(
+      { ok: false, reason: 'too_many' as const },
+      { status: 429, headers: { 'Retry-After': String(quota.retryAfter) } },
+    )
+  }
 
   const key = process.env.ANTHROPIC_API_KEY
   if (!key) {

@@ -1,4 +1,5 @@
 import { adminClient } from '@/lib/supabase/admin'
+import { dbMessage } from '@/lib/apiError'
 import { applyOrderDate, syncForecastOf } from '@/lib/forecastSync'
 import { pickOrderDate } from '@/lib/quoteOrderDate'
 import { kstYmd, todayKST } from '@/lib/date'
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
       .from('purchase_orders')
       .upload(fileName, arrayBuffer, { contentType: 'application/pdf', upsert: true })
 
-    if (uploadError) return NextResponse.json({ error: uploadError.message }, { status: 500 })
+    if (uploadError) return NextResponse.json({ error: dbMessage(uploadError, 'purchase-order') }, { status: 500 })
 
     const deliveryMethod = formData.get('deliveryMethod') as string | null
     const deliveryAddress = formData.get('deliveryAddress') as string | null
@@ -508,7 +509,7 @@ async function insertPendingDevices(
       console.warn('[purchase-order] devices 의 납품 예정 칸이 아직 없다 — 장비를 만들지 않고 지나간다', error.code)
       return { ok: true, made: 0 }
     }
-    return { ok: false, error: error.message }
+    return { ok: false, error: dbMessage(error, 'purchase-order') }
   }
   // 사업장 활동 이력에 「납품 예정 등록」으로 남는다.
   const now = new Date().toISOString()

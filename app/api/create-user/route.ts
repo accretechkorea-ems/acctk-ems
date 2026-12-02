@@ -1,4 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
+import { dbMessage } from '@/lib/apiError'
 import { NextResponse } from 'next/server'
 import { PASSWORD_SHORT_MESSAGE, isPasswordLongEnough } from '@/lib/accountRules'
 import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, isInitialsUniqueViolation, normalizeInitials } from '@/lib/initials'
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     user_metadata: { name: name.trim() },
   })
 
-  if (authError) return NextResponse.json({ error: authError.message }, { status: 400 })
+  if (authError) return NextResponse.json({ error: dbMessage(authError, 'create-user') }, { status: 400 })
 
   // 실적 집계 개인 설정 — true/false 만 받고, 그 외(미지정)는 null 로 둔다(= 팀 설정을 따른다).
   const scope = typeof in_sales_stats === 'boolean' ? in_sales_stats : null
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
     if (isInitialsUniqueViolation(dbError)) {
       return NextResponse.json({ error: INITIALS_TAKEN_MESSAGE }, { status: 400 })
     }
-    return NextResponse.json({ error: dbError.message }, { status: 400 })
+    return NextResponse.json({ error: dbMessage(dbError, 'create-user') }, { status: 400 })
   }
 
   return NextResponse.json({ success: true })

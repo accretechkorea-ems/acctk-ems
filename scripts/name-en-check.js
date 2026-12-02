@@ -39,8 +39,9 @@ const eq = (name, got, want) => {
 }
 
 console.log('[name-en] ① 검색 조건')
-eq('영문명을 본다', searchOr('현대', true), 'company_name.ilike.%현대%,site_name.ilike.%현대%,name_en.ilike.%현대%')
-eq('영문명을 뺀다', searchOr('현대', false), 'company_name.ilike.%현대%,site_name.ilike.%현대%')
+// 2026-12-02 (5절 보안 중-2) — 값은 따옴표 안이다(쉼표 주입 막기). 차례는 그대로.
+eq('영문명을 본다', searchOr('현대', true), 'company_name.ilike."%현대%",site_name.ilike."%현대%",name_en.ilike."%현대%"')
+eq('영문명을 뺀다', searchOr('현대', false), 'company_name.ilike."%현대%",site_name.ilike."%현대%"')
 eq('select 에 붙인다', colsWithNameEn('customer_id, company_name', true), 'customer_id, company_name, name_en')
 eq('select 에서 뺀다', colsWithNameEn('customer_id, company_name', false), 'customer_id, company_name')
 

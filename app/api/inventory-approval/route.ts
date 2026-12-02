@@ -1,4 +1,5 @@
 import { adminClient } from '@/lib/supabase/admin'
+import { dbMessage } from '@/lib/apiError'
 import { isOwner, loadCaller } from '@/lib/apiCaller'
 import { NextResponse } from 'next/server'
 
@@ -53,14 +54,14 @@ export async function POST(req: Request) {
       .from('inventory_items')
       .update({ quantity: item.quantity - req_data.quantity })
       .eq('item_id', req_data.item_id)
-    if (e1) return NextResponse.json({ error: e1.message }, { status: 500 })
+    if (e1) return NextResponse.json({ error: dbMessage(e1, 'inventory-approval') }, { status: 500 })
 
     // 요청 상태 업데이트
     const { error: e2 } = await supabaseAdmin
       .from('inventory_requests')
       .update({ status: '승인', processed_at: new Date().toISOString(), processed_by: caller.engineer_id })
       .eq('request_id', Number(request_id))
-    if (e2) return NextResponse.json({ error: e2.message }, { status: 500 })
+    if (e2) return NextResponse.json({ error: dbMessage(e2, 'inventory-approval') }, { status: 500 })
 
     // 출고 로그 기록
     const { error: e3 } = await supabaseAdmin
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
         reason: req_data.reason,
         logged_at: new Date().toISOString(),
       }])
-    if (e3) return NextResponse.json({ error: e3.message }, { status: 500 })
+    if (e3) return NextResponse.json({ error: dbMessage(e3, 'inventory-approval') }, { status: 500 })
 
     // 요청자에게 알림
     const { error: notiErr } = await supabaseAdmin.from('notifications').insert([{
@@ -104,7 +105,7 @@ export async function POST(req: Request) {
       processed_by: caller.engineer_id,
     })
     .eq('request_id', Number(request_id))
-  if (e1) return NextResponse.json({ error: e1.message }, { status: 500 })
+  if (e1) return NextResponse.json({ error: dbMessage(e1, 'inventory-approval') }, { status: 500 })
 
   const { error: rejectNotiErr } = await supabaseAdmin.from('notifications').insert([{
     engineer_id: req_data.requester_id,

@@ -23,6 +23,7 @@
 //   화면이 보낸 값을 믿지 않는다.
 
 import { NextResponse } from 'next/server'
+import { dbMessage } from '@/lib/apiError'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { isDivision } from '@/lib/division'
 import { canEditCard } from '@/lib/businessCardBulk'
@@ -182,7 +183,7 @@ export async function POST(req: Request) {
     if (readErr.code === '42P01' || readErr.code === 'PGRST205') {
       return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
     }
-    return NextResponse.json({ error: readErr.message }, { status: 500 })
+    return NextResponse.json({ error: dbMessage(readErr, TAG) }, { status: 500 })
   }
   if (!before) return bad('명함을 찾지 못했습니다')
 

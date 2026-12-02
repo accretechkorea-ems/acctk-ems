@@ -1,4 +1,5 @@
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { dbMessage } from '@/lib/apiError'
 import { isOwner, loadCaller } from '@/lib/apiCaller'
 import { NextRequest, NextResponse } from 'next/server'
 import { canViewMenu, isSuperAdmin } from '@/lib/permissions'
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
       hasCompletedDoc: history === 'completed',
     })
     const verdict = selfDeleteVerdict({ status: quote.status, gate, docs: history })
-    if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 409 })
+    if (!verdict.ok) return NextResponse.json({ error: dbMessage(verdict, 'quote-delete') }, { status: 409 })
 
     // 권한 판정을 quotes 의 RLS(quotes_delete)와 똑같이 맞춘다 —
     // 「superadmin 이거나 quotes.engineer_id = 나」. 여기서만 넓게 열어 두면 아래 DELETE 가
@@ -229,7 +230,7 @@ export async function POST(req: NextRequest) {
       docs: docHistoryOf(quoteDocs.docs.map(d => d.status)),
     })
     if (!requestOk.ok) {
-      return NextResponse.json({ error: requestOk.message }, { status: 409 })
+      return NextResponse.json({ error: dbMessage(requestOk, 'quote-delete') }, { status: 409 })
     }
 
     // 중복 방지 — 같은 견적으로 아직 도는 문서가 있으면 새로 올리지 않는다.
