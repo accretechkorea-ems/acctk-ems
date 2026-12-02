@@ -52,8 +52,19 @@ export async function POST(req: Request) {
   if (resigned_date !== undefined) {
     if (resigned_date === null) {
       updateData.resigned_date = null
+      // 복직하면 **퇴사 시각도 비운다** — 둘이 어긋난 줄을 남기지 않는다.
+      updateData.left_at = null
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(resigned_date)) {
       updateData.resigned_date = resigned_date
+      /**
+       * **퇴사 시각**(2026-12-02, db/engineers_left_20261202.sql).
+       *
+       * 날짜만 있는 resigned_date 로는 「오늘 퇴사 처리했다」와 「오늘이 마지막
+       * 근무일이다」를 가릴 수 없다. 비활성 판정은 **종전대로 resigned_date** 가
+       * 하고(코드 전체가 그것을 본다 — lib/accountRules.ts 의 isResigned), 이 칸은
+       * **언제 처리했는지**를 남긴다. 칸이 아직 없으면 아래에서 그 칸만 빼고 쓴다.
+       */
+      updateData.left_at = new Date().toISOString()
     } else {
       return NextResponse.json({ error: '유효하지 않은 퇴사일 형식입니다.' }, { status: 400 })
     }
@@ -133,10 +144,19 @@ export async function POST(req: Request) {
     }
   }
 
-  const { error } = await sb
-    .from('engineers')
-    .update(updateData)
-    .eq('engineer_id', Number(engineer_id))
+  /**
+   * 퇴사 시각 칸이 아직 없으면(42703) **그 칸만 빼고** 한 번 더 쓴다
+   * (db/engineers_left_20261202.sql 적용 전). 퇴사 처리 자체는 되어야 한다 —
+   * 비활성 판정은 resigned_date 가 하므로 그 칸만으로도 로그인이 막힌다.
+   */
+  const put = (body: Record<string, unknown>) => sb.from('engineers')
+    .update(body).eq('engineer_id', Number(engineer_id))
+  let { error } = await put(updateData)
+  if (error && (error.code === '42703' || error.code === 'PGRST204') && 'left_at' in updateData) {
+    console.warn('[update-engineer] left_at 칸이 아직 없다 — 그 칸을 빼고 쓴다')
+    const { left_at: _dropped, ...rest } = updateData
+    ;({ error } = await put(rest))
+  }
 
   if (error) {
     console.error('[update-engineer] 수정 실패', error)

@@ -258,6 +258,15 @@ function AdminPageInner() {
   const [engTab, setEngTab] = useState<DivisionTabKey>(null)
   /** 직원 검색 — 이름·이메일·팀. */
   const [engQuery, setEngQuery] = useState('')
+  /**
+   * 퇴사자를 **보여 줄까** — 기본은 아니다(2026-12-02).
+   *
+   * 2026-12-01 에는 목록에 함께 세우고 「비활성」으로 적었다(「왜 안 보이지」를 막으려고).
+   * 그런데 89명 가운데 나간 사람이 쌓이면 **지금 일하는 사람을 찾는 일**이 느려진다.
+   * 그래서 기본은 빼고, 탭 줄 오른쪽의 「퇴사자 N명 보기」로 켠다. 켜면 취소선과
+   * 「퇴사」 칩으로 서고, **탭 건수에는 들지 않는다**(건수는 지금 일하는 사람 수다).
+   */
+  const [showResigned, setShowResigned] = useState(false)
   /** 고치는 창에서 고른 역할. 저장할 때 한 번에 보낸다. */
   const [editRole, setEditRole] = useState<Role>('member')
   /** 새 팀의 사업부 — **만들 때 고르고, 만든 뒤에는 바꾸지 않는다**. */
@@ -657,6 +666,45 @@ function AdminPageInner() {
       toast.error('오류가 발생했습니다')
     }
     setEditLoading(false)
+  }
+
+  /**
+   * **퇴사 처리** (2026-12-02) — 오늘로 비활성으로 돌리고 처리 시각을 남긴다.
+   *
+   * 「비활성」과 무엇이 다른가: 그쪽은 날짜를 골라 넣는 자리(소급·복직 되돌리기)이고,
+   * 이쪽은 **지금 나간 사람**을 한 번에 처리한다. 묻는 말이 그 뜻을 그대로 적는다.
+   * 로그인 계정(auth)은 지우지 않는다 — 그 일은 대시보드에서 따로 한다.
+   */
+  const resignNow = async (eng: Engineer) => {
+    const ok = await confirmDialog({
+      title: '퇴사 처리',
+      message: '퇴사 처리합니다. 로그인이 막히고 목록에서 숨겨집니다. 기록은 남습니다.',
+      confirmText: '퇴사',
+      cancelText: '취소',
+      variant: 'danger',
+    })
+    if (!ok) return
+    setEditLoading(true)
+    try {
+      const res = await fetch('/api/update-engineer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engineer_id: eng.engineer_id, resigned_date: todayKST() }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        toast.error((json?.error as string | undefined) ?? '퇴사 처리하지 못했습니다')
+        return
+      }
+      toast.success(`${eng.name} 퇴사 처리했습니다`)
+      setEditEngineer(null)
+      invalidateEngineers()
+      await fetchEngineers()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '퇴사 처리하지 못했습니다')
+    } finally {
+      setEditLoading(false)
+    }
   }
 
   const handleDeleteEngineer = async () => {
@@ -1151,14 +1199,21 @@ function AdminPageInner() {
     })
   }, [engineers, engQuery, divisionKeyOfTeam, myAdminDivision])
 
+  /** 퇴사자 수 — 토글 글자에 적는다(탭 건수에는 들지 않는다). */
+  const resignedCount = useMemo(() => engBase.filter(e => e.resigned_date).length, [engBase])
+  /** 탭 건수·목록이 세는 바탕 — 기본은 **지금 일하는 사람**뿐이다. */
+  const engWorking = useMemo(() => engBase.filter(e => !e.resigned_date), [engBase])
+
   /** 탭으로 한 번 더 거른 목록. 세는 바탕은 engBase 다 — 거른 목록을 다시 세면 합이 틀어진다. */
-  const shownEngineers = useMemo(
-    () => engBase.filter(e => !engTab || divisionKeyOfTeam(e.teams) === engTab),
-    [engBase, engTab, divisionKeyOfTeam],
-  )
+  const shownEngineers = useMemo(() => {
+    // 퇴사자는 **토글을 켰을 때만** 선다. 켜면 지금 일하는 사람 뒤에 붙는다.
+    const base = showResigned ? [...engWorking, ...engBase.filter(e => e.resigned_date)] : engWorking
+    return base.filter(e => !engTab || divisionKeyOfTeam(e.teams) === engTab)
+  }, [engBase, engWorking, showResigned, engTab, divisionKeyOfTeam])
+  // 건수는 **지금 일하는 사람**으로 센다 — 나간 사람을 더하면 「이 사업부에 몇 명인가」가 틀어진다.
   const engCounts = useMemo(
-    () => tabCounts(engBase, e => divisionKeyOfTeam(e.teams)),
-    [engBase, divisionKeyOfTeam],
+    () => tabCounts(engWorking, e => divisionKeyOfTeam(e.teams)),
+    [engWorking, divisionKeyOfTeam],
   )
 
   // 서 있던 탭이 사라지면(역할이 내려간 경우) 전체로 되돌린다.
@@ -1913,9 +1968,22 @@ function AdminPageInner() {
                   </button>
                 )
               })}
+              {/* 퇴사자 보기 — **탭 줄 오른쪽**(2026-12-02). 기본은 꺼져 있고, 켜면
+                  취소선과 「퇴사」 칩으로 선다. 탭 건수에는 들지 않는다. */}
+              {resignedCount > 0 && (
+                <button type="button" onClick={() => setShowResigned(v => !v)}
+                  style={{
+                    marginLeft: 'auto', padding: '6px 12px', borderRadius: R.control,
+                    border: `1px solid ${showResigned ? BLUE : BORDER}`,
+                    background: showResigned ? BLUE : CARD_BG, color: showResigned ? CARD_BG : GRAY,
+                    fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                  }}>
+                  {`퇴사자 ${resignedCount}명 ${showResigned ? '숨기기' : '보기'}`}
+                </button>
+              )}
               <input value={engQuery} onChange={e => setEngQuery(e.target.value)}
                 placeholder="이름 · 이메일 · 팀"
-                style={{ ...inp, width: 220, marginLeft: 'auto' }} />
+                style={{ ...inp, width: 220, marginLeft: resignedCount > 0 ? 0 : 'auto' }} />
             </div>
             <div style={{ overflowY: 'auto', overflowX: 'auto', flex: 1 }}>
               {engineerLoading ? <div style={{ textAlign: 'center', padding: 40, color: GRAY }}>불러오는 중...</div> : (
@@ -1937,7 +2005,17 @@ function AdminPageInner() {
                         onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
                         onMouseLeave={e => (e.currentTarget.style.background = '')}>
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
-                          <div style={{ fontWeight: 700, color: TEXT }}>{`${eng.name} ${eng.position ?? ''}`.trim()}</div>
+                          {/* 퇴사자는 **취소선 + 「퇴사」 칩**이다(2026-12-02) — 목록에 섰을 때
+                              지금 일하는 사람과 한눈에 갈려야 한다. */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{
+                              fontWeight: 700, color: eng.resigned_date ? GRAY : TEXT,
+                              textDecoration: eng.resigned_date ? 'line-through' : 'none',
+                            }}>{`${eng.name} ${eng.position ?? ''}`.trim()}</span>
+                            {eng.resigned_date && (
+                              <span style={{ padding: '1px 7px', borderRadius: R.pill, background: '#f3f4f6', fontSize: 11, fontWeight: 700, color: GRAY }}>퇴사</span>
+                            )}
+                          </div>
                           <div style={{ fontSize: 11, color: GRAY }}>{eng.email || '이메일 없음'}</div>
                         </td>
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', color: GRAY }}>
@@ -2186,6 +2264,14 @@ function AdminPageInner() {
               {/* 되돌릴 수 없는 일은 **왼쪽 끝**이다 — 저장 옆에 두면 잘못 눌린다. */}
               <button onClick={() => { setResignDate(todayKST()); setDeleteEngineer(editEngineer) }}
                 style={{ padding: '11px 16px', background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.tile, fontWeight: 700, color: DANGER, cursor: 'pointer', fontFamily: 'inherit' }}>비활성</button>
+              {/* 「퇴사」 — 날짜를 묻지 않고 **오늘로** 처리한다(2026-12-02). 옆의 「비활성」은
+                  날짜를 골라 넣는 자리다(지난 날로 소급하거나 복직을 되돌릴 때 쓴다).
+                  퇴사 = resigned_date(비활성 판정) + left_at(처리 시각). 로그인 계정은
+                  **지우지 않는다** — 그 일은 대시보드에서 따로 한다. */}
+              {!editEngineer.resigned_date && (
+                <button onClick={() => void resignNow(editEngineer)} disabled={editLoading}
+                  style={{ padding: '11px 16px', background: DANGER, border: 'none', borderRadius: R.tile, fontWeight: 700, color: '#fff', cursor: 'pointer', fontFamily: 'inherit', opacity: editLoading ? 0.7 : 1 }}>퇴사</button>
+              )}
               <span style={{ flex: 1 }} />
               <button onClick={() => setEditEngineer(null)}
                 style={{ padding: '11px 20px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>

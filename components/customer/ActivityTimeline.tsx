@@ -29,7 +29,7 @@ import { timelineKey } from '@/lib/activity'
 import { isChangeEvent, isForecastEvent, isLeadEvent } from '@/lib/customerEvents'
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { eventLine, type CustomerEvent } from '@/lib/customerEventView'
-import { personLabelOf, timelineAuthor } from '@/lib/timelineAuthor'
+import { personLabelOf, timelineAuthor, withResigned } from '@/lib/timelineAuthor'
 import {
   BUSINESSES, businessOfDeviceName, businessOfFormKind, countByBusiness, type Business,
 } from '@/lib/timelineBusiness'
@@ -452,7 +452,13 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
   const { engineers: allEngineers } = useEngineers()
   const nameOf = useCallback((id: number): string => {
     const found = allEngineers.find(e => Number(e.engineer_id) === Number(id))
-    return personLabelOf(found)
+    /**
+     * 나간 사람은 이름 뒤에 **「(퇴사)」**를 적는다(2026-12-02).
+     * 옛 기록의 이름은 지우지 않는다 — 그 일을 한 사람은 그 사람이다. 다만 지금 사람과
+     * 섞이면 「이 사람에게 물어보면 되겠네」가 된다. 글자색은 그 칸의 색을 그대로 물려받는다
+     * (오른쪽 작성자 칸은 이미 흐린 색이다).
+     */
+    return withResigned(personLabelOf(found), !!String(found?.resigned_date ?? '').trim())
   }, [allEngineers])
 
   const items = useMemo<Item[]>(() => {

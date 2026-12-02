@@ -72,6 +72,7 @@ import { CUSTOMER_NAME_SELECT, customerCompanyName } from '@/lib/customerLabel'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 import { exportForecastStatsXlsx, statsKindOf, type StatsRow } from '@/lib/forecastStatsExcel'
 import { STAGES, isClosed } from '@/components/customer/opportunity'
+import { pickableEngineers } from '@/lib/appData/engineers'
 import type { SalesOpportunity } from '@/components/customer/types'
 
 // 실주는 열로 두지 않고 판 아래에 접어둔다 (평소엔 시야에서 빼고, 필요할 때만 펼쳐 본다)
@@ -168,7 +169,13 @@ export default function PipelinePage() {
   const supabase = useMemo(() => createClient(), [])
   const toast = useToast()
   const data = usePipelineData()
-  const { opportunities, activities, engineers, customers, loading, me, reload } = data
+  const { opportunities, activities, engineers: allEngineers, customers, loading, me, reload } = data
+  /**
+   * 고를 수 있는 사람 — **퇴사자를 뺀다**(2026-12-02). 담당 필터·담당 드롭다운·
+   * Composer 의 담당이 모두 이 목록을 본다. 지난 기회에 붙은 이름은 그대로 보인다
+   * (그 값은 기회 줄이 들고 있다 — ownerName 이 engineers 를 뒤지는 것은 보조다).
+   */
+  const engineers = useMemo(() => pickableEngineers(allEngineers), [allEngineers])
 
   const opp = useOpportunityCrud({ customerId: null, engineerId: me.engineer_id, role: me.role, fetchDetail: reload })
   /** 상세 모달 — 한 건의 모든 것이 여기 있다(2026-11-30). 「포캐스트 수정」 창을 대신한다. */

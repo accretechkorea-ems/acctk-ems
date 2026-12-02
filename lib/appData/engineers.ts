@@ -41,6 +41,18 @@ const COLUMNS_WITH_ROLE = `${COLUMNS}, role`
 
 let cache: Promise<EngineerRow[]> | null = null
 
+/**
+ * **고를 수 있는 사람** — 퇴사자를 뺀다 (2026-12-02).
+ *
+ * 담당자 드롭다운·명함 주인·활동 담당·팀 인원이 전부 이것을 쓴다. 나간 사람을
+ * 고르게 두면 그 사람에게 일이 붙고, 목록에서는 보이지 않아 아무도 모른다.
+ * **지난 기록의 이름은 그대로 둔다** — 그쪽은 「(퇴사)」를 붙여 보여 준다
+ * (lib/timelineAuthor.ts 의 withResigned).
+ */
+export function pickableEngineers<T extends { resigned_date?: string | null }>(rows: readonly T[]): T[] {
+  return rows.filter(e => !String(e.resigned_date ?? '').trim())
+}
+
 /** 직원을 더하거나 고친 뒤 부른다. 다음 호출에서 다시 읽는다. */
 export function invalidateEngineers(): void {
   cache = null

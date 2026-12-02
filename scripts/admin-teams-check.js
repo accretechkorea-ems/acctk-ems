@@ -214,7 +214,8 @@ eq('member 는 전사를 못 본다', RL.divisionTabsFor({ role: 'member' }), [n
 ok('화면이 공용 부품을 쓴다',
   /divisionTabsFor\(currentEngineer, myAdminDivision\)/.test(ADMIN)
   && ADMIN.includes('{divisionTabs.map(d => {')
-  && /tabCounts\(engBase, e => divisionKeyOfTeam\(e\.teams\)\)/.test(ADMIN)
+  // 2026-12-02 — 건수의 바탕이 engBase 에서 **engWorking**(퇴사자를 뺀 것)으로 바뀌었다.
+  && /tabCounts\(engWorking, e => divisionKeyOfTeam\(e\.teams\)\)/.test(ADMIN)
   && /tabCounts\(visibleTeams, t => divisionKeyOfTeam\(t\.name\)\)/.test(ADMIN))
 // 판정은 **한 곳**이다 — 옛 깃발을 직접 보는 자리가 이 화면에 남아 있지 않다.
 ok('화면에 isSuperAdmin 호출이 없다', !/isSuperAdmin\(/.test(ADMIN) && /const isSuper = isSuperRole\(currentEngineer\)/.test(ADMIN))
@@ -234,6 +235,95 @@ ok('「비활성」은 창 왼쪽', /비활성<\/button>/.test(ADMIN))
 // 2026-12-02 — 명함이 전원 공개가 되어 체크 대상에서 하나 빠졌다(16 → 15).
 eq('고를 수 있는 메뉴 수', M.checkableGroups().reduce((n, g) => n + g.items.length, 0), 15)
 ok('실적 집계 대상은 그대로', ADMIN.includes('실적 집계 대상'))
+
+console.log('\n── ⑦ 퇴사 (2026-12-02) ──')
+/**
+ * ── 무엇을 두었나 ───────────────────────────────────────────────────────
+ *   퇴사 = `resigned_date`(비활성 판정 — 코드 전체가 이미 그것을 본다) +
+ *   `left_at`(**처리 시각**, db/engineers_left_20261202.sql 미적용).
+ *
+ *   ⚠ `is_active` 칸을 새로 만들지 않았다 — 이 표의 비활성 표식이 이미 resigned_date 라,
+ *     깃발을 하나 더 두면 셋이 어긋난다(그 까닭은 SQL 머리말에 적어 두었다).
+ *
+ *   직원 관리는 **기본으로 퇴사자를 뺀다**. 탭 줄 오른쪽의 「퇴사자 N명 보기」로 켜면
+ *   취소선 + 「퇴사」 칩으로 서고, **탭 건수에는 들지 않는다**.
+ */
+// ─ 「퇴사」 단추와 묻는 말 ─
+ok('「비활성」 옆에 「퇴사」가 있다', ADMIN.includes('>퇴사</button>') && ADMIN.includes('>비활성</button>'))
+ok('묻는 말이 지시 그대로다',
+  ADMIN.includes('퇴사 처리합니다. 로그인이 막히고 목록에서 숨겨집니다. 기록은 남습니다.'))
+ok('공용 확인창을 쓴다(alert 아님)', /await confirmDialog\(\{/.test(ADMIN) && !/\balert\(/.test(ADMIN))
+// 이미 나간 사람에게는 그 단추를 세우지 않는다(두 번 할 일이 아니다).
+ok('이미 나간 사람에게는 없다', /\{!editEngineer\.resigned_date && \(/.test(ADMIN))
+// 퇴사 = 오늘 날짜로. 로그인 계정은 지우지 않는다.
+ok('오늘로 처리한다', /resigned_date: todayKST\(\)/.test(ADMIN))
+ok('로그인 계정을 지우지 않는다', !/auth\.admin\.deleteUser/.test(ADMIN))
+
+// ─ 라우트 — 시각까지 남긴다 ─
+{
+  const UP = read('app/api/update-engineer/route.ts')
+  ok('퇴사하면 시각을 남긴다', /updateData\.left_at = new Date\(\)\.toISOString\(\)/.test(UP))
+  // 복직하면 **둘 다** 비운다 — 어긋난 줄을 남기지 않는다.
+  ok('복직하면 시각도 비운다', /updateData\.resigned_date = null[\s\S]{0,200}updateData\.left_at = null/.test(UP))
+  // 칸이 아직 없으면 그 칸만 빼고 쓴다 — 퇴사 처리 자체는 되어야 한다.
+  ok('칸이 없으면 빼고 쓴다', /'left_at' in updateData/.test(UP) && /const \{ left_at: _dropped, \.\.\.rest \} = updateData/.test(UP))
+}
+
+// ─ 목록 — 기본은 지금 일하는 사람 ─
+ok('기본은 퇴사자를 뺀다', /const engWorking = useMemo\(\(\) => engBase\.filter\(e => !e\.resigned_date\)/.test(ADMIN))
+ok('토글이 탭 줄에 선다', /퇴사자 \$\{resignedCount\}명/.test(ADMIN) && /setShowResigned\(v => !v\)/.test(ADMIN))
+// 건수는 지금 일하는 사람으로 센다 — 나간 사람을 더하면 「몇 명인가」가 틀어진다.
+ok('건수에는 퇴사자가 들지 않는다', /tabCounts\(engWorking, e => divisionKeyOfTeam\(e\.teams\)\)/.test(ADMIN))
+ok('켜면 취소선 + 「퇴사」 칩', /textDecoration: eng\.resigned_date \? 'line-through' : 'none'/.test(ADMIN)
+  && /}}>퇴사<\/span>/.test(ADMIN))
+// 팀 인원도 나간 사람을 세지 않는다(2026-12-01부터 그랬다 — 그대로 둔다).
+ok('팀 인원도 뺀다', /for \(const e of engineers\) \{[\s\S]{0,80}if \(e\.resigned_date\) continue/.test(ADMIN))
+
+// ─ 고를 수 있는 사람 — 한 함수에서 ─
+{
+  const E = load(path.join(ROOT, 'lib/appData/engineers.ts'))
+  eq('퇴사자를 뺀다',
+    E.pickableEngineers([{ engineer_id: 1 }, { engineer_id: 2, resigned_date: '2026-01-01' }]).map(x => x.engineer_id),
+    [1])
+  eq('빈 글자는 재직이다', E.pickableEngineers([{ engineer_id: 3, resigned_date: '' }]).map(x => x.engineer_id), [3])
+  ok('포캐스트가 그 함수를 쓴다', /pickableEngineers\(allEngineers\)/.test(read('app/pipeline/page.tsx')))
+}
+// 옛 기록의 이름 뒤에는 「(퇴사)」를 적는다 — 이름을 지우지 않는다.
+{
+  const A = load(path.join(ROOT, 'lib/timelineAuthor.ts'))
+  eq('꼬리표', A.RESIGNED_SUFFIX, '(퇴사)')
+  eq('퇴사자면 붙는다', A.withResigned('홍길동 책임', true), '홍길동 책임 (퇴사)')
+  eq('재직자면 그대로', A.withResigned('홍길동 책임', false), '홍길동 책임')
+  eq('이름이 없으면 빈 글자', A.withResigned('', true), '')
+  ok('활동 이력이 그것을 쓴다', /withResigned\(personLabelOf\(found\)/.test(read('components/customer/ActivityTimeline.tsx')))
+}
+
+// ─ SQL 둘 ─
+{
+  const LEFT = read('db/engineers_left_20261202.sql')
+  ok('칸 하나를 더한다', /add column if not exists left_at timestamptz/.test(LEFT))
+  ok('[0단계] 로 지금 비활성자를 먼저 본다', /\[0단계\]/.test(LEFT) && /where resigned_date is not null/.test(LEFT))
+  // Kevin 이 채울 줄 — **값이 비어 있다**(우리가 시각을 짐작해 넣지 않는다).
+  ok('채울 줄이 비어 있다', /update public\.engineers set left_at = '' where engineer_id = ;/.test(LEFT))
+  ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(LEFT))
+  ok('is_active 를 만들지 않는다는 것을 적어 두었다', /is_active` 를 새로 만들지 않았다/.test(LEFT))
+
+  const DEL = read('db/delete_test_engineer_20261202.sql')
+  // 번호로 박는다 — ilike 로 걸면 소문자 e2e 사원까지 걸린다.
+  ok('번호로 박는다', /engineer_id = 227/.test(DEL))
+  ok('ilike 를 쓰지 않는다', /ilike/i.test(DEL), false)
+  ok('대소문자를 가려 한 번 더 본다', /email = 'E2E@accretechkorea\.com'/.test(DEL))
+  ok('남길 줄도 적어 두었다', /engineer_id = 226/.test(DEL))
+  // FK 전수를 [0단계] 에서 본다 · 표마다 건수.
+  ok('[0단계] 에 FK 전수가 있다', /pg_constraint/.test(DEL) && /confrelid = 'public\.engineers'::regclass/.test(DEL))
+  ok('표마다 건수를 센다', /union all select 'quotes'/.test(DEL))
+  // 한 트랜잭션 · 자식 → 본 줄. 그리고 **주석으로 묶여 있다**(실행 금지).
+  ok('한 트랜잭션이다', /begin;[\s\S]*delete from public\.engineers where engineer_id = 227;[\s\S]*commit;/.test(DEL))
+  ok('실행 금지로 묶여 있다', /실행 금지/.test(DEL) && /^\/\*$/m.test(DEL) && /^\*\/$/m.test(DEL))
+  ok('auth 계정은 대시보드에서 지운다고 적어 두었다', /Authentication → Users/.test(DEL))
+  ok('APPLIED.md 에 둘 다 적어 두었다',
+    /engineers_left_20261202\.sql/.test(read('db/APPLIED.md')) && /delete_test_engineer_20261202\.sql/.test(read('db/APPLIED.md')))
+}
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
