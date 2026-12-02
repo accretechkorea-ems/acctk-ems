@@ -409,10 +409,17 @@ const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
       q({ quote_id: 12, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 300 }),
       // 남의 담당 — 보는 사람이 아니면 빠진다.
       q({ quote_id: 13, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 999, engineer_id: 2 }),
+      // **수주 단계인데 발주서가 아직 없다** — 실적 막대에 서지 않았으므로 포캐스트의 아래 층이다.
+      q({ quote_id: 14, status: '수주', quote_date: '2027-02-10', total_supply: 100 }),
+      // 같은 수주 단계인데 **발주서가 있다** — 실적 막대에 섰다. 포캐스트에는 한 푼도 서지 않는다.
+      q({ quote_id: 15, status: '수주', quote_date: '2027-02-10', purchase_order_at: '2027-02-20T01:00:00Z', total_supply: 555 }),
     ],
     opportunities: [
-      // 「수주」 단계 영업기회 — 아래 층.
+      // 「수주」 단계 영업기회 — **끝난 건**이다. 그 돈은 견적으로 옮겨 가 실적이 된다.
       opp({ opportunity_id: 21, stage: '수주', expected_close: '2027-02-28', expected_amount: 100 }),
+      // 끝난 시각이 찍힌 진행 단계 — 단계가 무엇이든 **끝난 것**은 포캐스트가 아니다.
+      opp({ opportunity_id: 24, stage: '협상', expected_close: '2027-02-28', expected_amount: 777,
+        closed_at: '2026-11-30T01:00:00Z' }),
       // 진행 단계 — 위 층.
       opp({ opportunity_id: 22, stage: '협상', expected_close: '2027-02-28', expected_amount: 50 }),
       // 실주 — 어느 층에도 들지 않는다.
@@ -423,19 +430,38 @@ const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
   const mapOf = (ids) => SF.forecastByMonth(rows, { engineerIds: ids })
   const map = mapOf([1])
 
-  // 미래 달(2027-02) — 아래 100 · 위 50. 실주 9999 는 어디에도 없다.
+  // 꾸며 넣은 줄이 **예상한 달에** 떨어졌는지 먼저 본다 — 수주류 견적의 달은 발주월이고,
+  //   발주서가 없으면 견적일의 달이다(lib/forecast.ts 의 toForecastRow).
+  eq('발주서 없는 수주 건의 달', rows.find(r => r.source === 'quote' && r.id === 14).month, '2027-02')
+
+  // 미래 달(2027-02) — 아래 100(발주서 없는 수주 건) · 위 50. 실주 9999 는 어디에도 없다.
   eq('미래 달의 두 층', SF.spanLayer(map, ['2027-02']), { order: 100, open: 50 })
   eq('층 합', SF.layerTotal(SF.spanLayer(map, ['2027-02'])), 150)
 
-  // **두 번 세지 않는다** — 발주 등록된 견적은 그 달의 **실적 막대**다. 옆 막대에 또 세우지 않는다.
-  eq('견적 수주확정은 포캐스트가 아니다', SF.spanLayer(map, ['2026-10', '2026-11', '2026-12']), { order: 0, open: 0 })
+  // ── 2중 집계 방지 (2026-12-02) ──────────────────────────────────────
+  // **발주서가 있는 수주 단계 건(555)은 포캐스트 0** — 실적 막대에 이미 섰다.
+  ok('발주서 있는 수주 단계 건은 포캐스트에 없다',
+    SF.layerTotal(SF.spanLayer(map, ['2027-01', '2027-02', '2027-03'])) === 150)
+  eq('그 줄은 포캐스트 셈에서 통째로 빠진다',
+    SF.layerTotal(SF.spanLayer(SF.forecastByMonth(rows.filter(r => r.id === 15 && r.source === 'quote'), { engineerIds: [1] }), ['2027-01', '2027-02', '2027-03'])), 0)
+  // 발주 등록된 견적은 상태를 묻지 않고 전부 뺀다(그 달의 실적 막대다).
+  eq('발주서 있는 견적은 어느 층에도 없다', SF.spanLayer(map, ['2026-10', '2026-11', '2026-12']), { order: 0, open: 0 })
+  // **끝난 영업기회**(수주·실주·closed_at)는 포캐스트가 아니다.
+  eq('수주로 끝난 영업기회(100)는 빠진다',
+    SF.layerTotal(SF.spanLayer(SF.forecastByMonth(rows.filter(r => r.source === 'opportunity' && r.id === 21), { engineerIds: [1] }), ['2027-02'])), 0)
+  eq('끝난 시각이 찍힌 줄(777)도 빠진다',
+    SF.layerTotal(SF.spanLayer(SF.forecastByMonth(rows.filter(r => r.source === 'opportunity' && r.id === 24), { engineerIds: [1] }), ['2027-02'])), 0)
+  ok('끝난 시각·발주 시각을 줄에 싣는다',
+    rows.find(r => r.id === 24 && r.source === 'opportunity').closedAt !== null
+    && rows.find(r => r.id === 15 && r.source === 'quote').orderedAt !== null
+    && rows.find(r => r.id === 14 && r.source === 'quote').orderedAt === null)
 
   // **매출 쪽 층은 아예 없다**(v3) — 세는 함수가 하나뿐이고 그것이 수주 그래프의 것이다.
   eq('매출 전용 셈이 없다', typeof SF.forecastByMonth(rows, { engineerIds: [1], kind: 'sales' }).get('2026-12'), 'undefined')
   ok('kind 를 받지 않는다(인자가 하나다)', !/kind/.test(read('lib/salesForecast.ts').split('export function forecastByMonth')[1].slice(0, 400)))
 
-  // 보는 사람이 바뀌면 층도 바뀐다 — 남의 담당(999)은 견적 수주확정이라 어느 쪽에도 없다.
-  eq('남의 담당 견적도 포캐스트가 아니다', SF.layerTotal(SF.spanLayer(mapOf([1, 2]), ['2026-12'])), 0)
+  // 보는 사람이 바뀌어도 발주 등록된 견적(999)은 어느 쪽에도 없다.
+  eq('남의 담당 발주 건도 포캐스트가 아니다', SF.layerTotal(SF.spanLayer(mapOf([1, 2]), ['2026-12'])), 0)
 
   // 칸의 합은 **달별 합을 더한 것**이다 — 칸이 길어도 셈이 늘지 않는다.
   eq('여러 달을 품은 칸', SF.spanLayer(map, ['2027-01', '2027-02', '2027-03']), { order: 100, open: 50 })

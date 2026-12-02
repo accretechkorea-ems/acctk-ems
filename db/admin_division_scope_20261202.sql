@@ -30,6 +30,16 @@
 --   pg_policies 에서 그대로 꺼내 뒤에 or 를 붙여 다시 만든다. 그래도 지금 무엇이
 --   걸려 있는지 눈으로 보고 시작해야 한다.
 --
+-- ── 적용 기록 ────────────────────────────────────────────────────────────
+--   2026-12-02 Kevin 적용. 한 가지를 고쳐서 돌렸다 —
+--   **engineer_in_my_division 의 인자를 integer → bigint** 로. sales_activities.engineer_id 가
+--   bigint 라, integer 를 받는 함수에 넘기면 정책을 만들 때 형이 맞지 않는다.
+--   이 파일의 정의도 bigint 로 고쳤다(다시 돌려도 같은 함수 하나가 된다).
+--   ⚠ integer 판을 먼저 만든 DB 가 있다면 **덮어쓰이지 않고 둘이 된다**(오버로드).
+--     그때는 쓰지 않는 쪽을 지운다 —
+--       drop function if exists public.engineer_in_my_division(integer);
+--     (정책이 그 판을 가리키고 있으면 지워지지 않는다. 그 경우 [4단계]로 되돌린 뒤 다시 돌린다.)
+
 -- 재실행 안전 — 함수는 create or replace, 정책은 「이미 넓혀졌으면 건너뛴다」.
 -- 되돌리기 — [2단계]가 옛 조건식을 public.policy_backup_20261202 에 **저장**한다([4단계]).
 
@@ -192,7 +202,10 @@ comment on function public.i_am_division_admin() is
  * 임원·관리처럼 사업부를 가로지르는 자리라, 어느 사업부의 admin 에게도 보인다.
  * 담당자가 비어 있는 줄(engineer_id is null)은 **아무에게도** 사업부로 열리지 않는다.
  */
-create or replace function public.engineer_in_my_division(target integer)
+-- ⚠ 인자는 **bigint** 다(2026-12-02 적용 때 고쳤다) — sales_activities.engineer_id 가
+--   bigint 이고, integer 를 받는 함수에는 그 칸을 넘길 수 없다. engineers.engineer_id 가
+--   integer 라도 비교는 PostgreSQL 이 알아서 맞춘다.
+create or replace function public.engineer_in_my_division(target bigint)
 returns boolean
 language sql
 stable
@@ -219,14 +232,14 @@ as $$
          end
 $$;
 
-comment on function public.engineer_in_my_division(integer) is
+comment on function public.engineer_in_my_division(bigint) is
   '그 담당자가 내(=admin) 사업부 사람인가. 전사(ALL) 팀은 양쪽에 든다.';
 
 grant execute on function public.my_engineer_id() to authenticated;
 grant execute on function public.i_am_super_admin() to authenticated;
 grant execute on function public.my_division_code() to authenticated;
 grant execute on function public.i_am_division_admin() to authenticated;
-grant execute on function public.engineer_in_my_division(integer) to authenticated;
+grant execute on function public.engineer_in_my_division(bigint) to authenticated;
 
 
 -- ════════════════════════════════════════════════════════════════
@@ -372,6 +385,6 @@ commit;
 --   end $$;
 --
 -- 함수 넷은 남겨도 해가 없다(아무도 부르지 않으면 아무 일도 하지 않는다).
--- 굳이 지우려면 — drop function if exists public.engineer_in_my_division(integer); …
+-- 굳이 지우려면 — drop function if exists public.engineer_in_my_division(bigint); …
 
 notify pgrst, 'reload schema';

@@ -120,6 +120,17 @@ export type ForecastRow = {
   updatedAt: string | null
   /** 저장된 견적서 PDF 경로(견적 줄만). 집계에는 쓰지 않고 화면이 열 때만 쓴다. */
   pdfUrl: string | null
+  /**
+   * **끝난 시각** — sales_opportunities.closed_at. 견적 줄은 늘 null 이다.
+   * 끝난 건(수주로 갔거나 실주)은 더 이상 포캐스트가 아니다(lib/salesForecast.ts).
+   */
+  closedAt: string | null
+  /**
+   * **발주서를 등록한 시각** — quotes.purchase_order_at. 영업기회 줄은 null 이다.
+   * 이 값이 있으면 그 돈은 **실적 막대**에 선다(lib/salesStats.ts 의 inOrderPeriod) —
+   * 포캐스트 막대가 그 줄을 또 세우지 않도록 여기 실어 보낸다.
+   */
+  orderedAt: string | null
 }
 
 // ── 날짜 ────────────────────────────────────────────────────────────────────
@@ -221,6 +232,9 @@ export function toForecastRow(
       // quotes 에 updated_at 칸이 없다. 있는 척하지 않는다.
       updatedAt: null,
       pdfUrl: q.pdf_url ?? null,
+      // 견적에는 「끝난 시각」 칸이 없다 — 상태가 그 자리를 한다.
+      closedAt: null,
+      orderedAt: q.purchase_order_at ?? null,
     }
   }
 
@@ -243,6 +257,9 @@ export function toForecastRow(
     month, status, amount: o.expected_amount ?? 0,
     rawStatus: o.stage, createdAt: o.created_at, updatedAt: o.updated_at,
     pdfUrl: null,
+    closedAt: o.closed_at,
+    // 영업기회에는 발주서가 없다 — 견적이 생긴 뒤의 일이다.
+    orderedAt: null,
   }
 }
 

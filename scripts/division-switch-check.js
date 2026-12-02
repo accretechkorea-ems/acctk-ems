@@ -319,6 +319,12 @@ const read2 = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
   ok('재실행에 안전하다(이미 넓혀졌으면 건너뛴다)', /이미 넓혀져 있다/.test(SQL))
   ok('되돌리는 길이 있다', /policy_backup_20261202/.test(SQL) && /\[4단계\]/.test(SQL))
   ok('칸이 없으면 표 단위로 떨어진다(42703 폴백)', /information_schema\.columns/.test(SQL))
+  // 2026-12-02 적용 — Kevin 이 인자를 bigint 로 고쳐 돌렸다(sales_activities.engineer_id 가 bigint).
+  //   파일과 DB 가 어긋나면 다시 돌릴 때 **오버로드로 둘**이 된다.
+  ok('담당자 인자는 bigint 다', /engineer_in_my_division\(target bigint\)/.test(SQL)
+    && !/engineer_in_my_division\(target integer\)/.test(SQL))
+  ok('적용 기록이 APPLIED.md 에 있다',
+    /admin_division_scope_20261202\.sql` \| 2026-12-02 \| Kevin/.test(read2('db/APPLIED.md')))
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
