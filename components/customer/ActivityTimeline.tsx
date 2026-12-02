@@ -7,7 +7,7 @@
 // visit_date 가 없는 서비스 기록이 1000건 넘게 남아 있어, 날짜순 사이에 끼워 넣지 않고
 // 맨 아래 "날짜 미상"으로 접어둔다. 견적은 quote_date 가 항상 있어 여기 해당하지 않는다.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EditIconButton, ICON_BUTTON_SM } from '@/components/common/IconButton'
 import TimelineFilterModal from '@/components/customer/TimelineFilterModal'
 import { SERVICE_TYPE_COLORS, TIMELINE_KIND_COLORS, getCategoryColor, salesStatusLabel } from '@/lib/categoryColors'
@@ -29,6 +29,8 @@ import { timelineKey } from '@/lib/activity'
 import { isChangeEvent, isForecastEvent, isLeadEvent } from '@/lib/customerEvents'
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { eventLine, type CustomerEvent } from '@/lib/customerEventView'
+import { personLabelOf, timelineAuthor } from '@/lib/timelineAuthor'
+import { useEngineers } from '@/lib/appData/engineers'
 import { R } from '@/lib/radius'
 import { TITLE } from '@/lib/textTokens'
 import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
@@ -172,14 +174,19 @@ const contactLabel = (c?: { name: string | null; position: string | null } | nul
 }
 
 // 담당자 표기는 어디서나 "이름 직급". 직급이 없으면 이름만.
-const withPosition = (e?: { name: string; position: string | null } | null) =>
-  e ? `${e.name} ${e.position ?? ''}`.trim() : ''
+/** 「이름 직급」 — 글자를 만드는 규칙은 lib/timelineAuthor.ts 한 곳이다. */
+const withPosition = (e?: { name: string; position: string | null } | null) => personLabelOf(e)
 
+/**
+ * 방문 엔지니어 — 여러 명일 수 있어 조인으로 받는다. 조인이 비면 적어 둔 방문자 글자.
+ * 2026-12-02 — 아무것도 없으면 **빈 글자**다(전에는 「-」를 적었다. 빈 칸은 「모른다」,
+ * 「-」는 「없다」로 읽힌다).
+ */
 function engineerNames(h: ServiceHistory): string {
   if (h.service_engineers && h.service_engineers.length > 0) {
-    return h.service_engineers.map(se => withPosition(se.engineers)).join(', ')
+    return h.service_engineers.map(se => withPosition(se.engineers)).filter(Boolean).join(', ')
   }
-  return h.visitor ?? '-'
+  return (h.visitor ?? '').trim()
 }
 
 // 보이지 않는 sizer 를 같은 칸에 겹쳐 깔아 최소 폭을 만든다.
@@ -407,6 +414,19 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
     [devices],
   )
 
+  /**
+   * 번호 → 「이름 직급」 (2026-12-02).
+   *
+   * 의뢰서·사건 줄은 사람을 **조인해 오지 않는다** — 번호 칸만 있다(created_by ·
+   * actor_engineer_id). 그래서 그 줄들은 작성자 칸이 빈 채로 섰다. 공용 직원 목록
+   * (lib/appData/engineers.ts — 모듈 캐시라 왕복이 늘지 않는다)으로 이름을 찾는다.
+   */
+  const { engineers: allEngineers } = useEngineers()
+  const nameOf = useCallback((id: number): string => {
+    const found = allEngineers.find(e => Number(e.engineer_id) === Number(id))
+    return personLabelOf(found)
+  }, [allEngineers])
+
   const items = useMemo<Item[]>(() => {
     const serviceItems: Item[] = history.map(h => ({
       key: timelineKey('service', h.service_id),
@@ -558,7 +578,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       title: q.inquiry_no ?? '(번호 없음)',
       body: (q.title ?? '').trim(),
       badge: q.status === 'cancelled' ? '취소' : q.status === 'drafting' ? '작성 중' : undefined,
-      owner: '',
+      // 작성자 — 의뢰서는 사람을 조인하지 않는다. 번호 칸을 표에서 찾아 읽는다.
+      owner: timelineAuthor('의뢰', q as unknown as Record<string, unknown>, nameOf),
       onClick: () => { window.location.href = `/inquiries/${q.id}` },
       sortAt: sortKey(q.created_at, q.issued_date),
       // 의뢰서 id 는 uuid 라 숫자 보조키가 없다 — 같은 시각이면 날짜만으로 가른다.
@@ -588,14 +609,19 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
         dot: '#d1d5db',
         title: line.title,
         body: line.body,
-        owner: line.owner,
+        /**
+         * 작성자 — **그 일을 한 사람**(actor_engineer_id)이다. 2026-12-02 에 들였다.
+         * 사건 줄의 line.owner 는 「담당으로 배정된 사람」처럼 **대상**을 적는 자리라,
+         * 작성자를 찾지 못했을 때만 그쪽으로 떨어진다.
+         */
+        owner: timelineAuthor('사건', e as unknown as Record<string, unknown>, nameOf) || line.owner,
         sortAt: sortKey(e.occurred_at, (e.occurred_at ?? '').slice(0, 10) || null),
         sortId: e.id,
       }
     })
 
     return [...serviceItems, ...quoteItems, ...salesItems, ...holdingItems, ...forecastItems, ...inquiryItems, ...eventItems]
-  }, [history, quotes, activities, holdings, events, opportunities, stageHistories, inquiries, customerId, deviceNameOf, disposedIds, onOpenQuotePdf, onOpenHolding, onEditActivity, canEditActivity])
+  }, [history, quotes, activities, holdings, events, opportunities, stageHistories, inquiries, customerId, deviceNameOf, disposedIds, onOpenQuotePdf, onOpenHolding, onEditActivity, canEditActivity, nameOf])
 
   /** 필터를 모두 걸어 남은 줄. */
   const scoped = useMemo(() => applyFilter(items, filter, available), [items, filter, available])

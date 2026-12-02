@@ -19,6 +19,7 @@
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { CHART_COLORS } from '@/lib/categoryColors'
 import { TEXT_DISABLED } from '@/lib/textTokens'
+import { dealAuthorId, type DealAuthorKind } from '@/lib/timelineAuthor'
 
 /** 줄의 종류. 점 색이 이것으로 갈린다. */
 export type DealTimelineKind = 'activity' | 'quote' | 'task' | 'stage' | 'lost' | 'life'
@@ -163,6 +164,15 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
   const { deal, nameOf } = input
   const amount = input.amountText ?? (() => '')
   const rows: DealTimelineRow[] = []
+  /**
+   * 그 줄을 쓴 사람 — **어느 칸을 보는지는 lib/timelineAuthor.ts 의 표가 정한다**
+   * (2026-12-02). 표마다 칸 이름이 달라(engineer_id · created_by · changed_by) 화면마다
+   * 따로 적다 보면 적지 않은 종류가 빈 칸으로 선다. 못 찾으면 **빈 글자**다.
+   */
+  const whoOf = (kind: DealAuthorKind, row: unknown): string => {
+    const id = dealAuthorId(kind, row as Record<string, unknown>)
+    return id == null ? '' : nameOf(id)
+  }
 
   // ① 생성 — 늘 한 줄. 이 건의 시작이다.
   rows.push({
@@ -170,7 +180,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
     kind: 'life',
     label: '생성',
     title: str(deal.title),
-    who: nameOf(deal.engineer_id),
+    who: whoOf('life', deal),
     date: day(deal.created_at),
     body: '포캐스트를 만들었습니다',
     at: sortAt(deal.created_at),
@@ -186,7 +196,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
       kind: 'stage',
       label: '단계',
       title: `${from} → ${to}`,
-      who: nameOf(s.changed_by),
+      who: whoOf('stage', s),
       date: day(s.changed_at),
       body: '',
       at: sortAt(s.changed_at),
@@ -200,7 +210,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
       kind: 'activity',
       label: '활동',
       title: str(a.activity_type) || '활동',
-      who: nameOf(a.engineer_id),
+      who: whoOf('activity', a),
       date: day(a.activity_date ?? a.created_at),
       body: oneLine(a.content),
       at: sortAt(a.activity_date, a.created_at),
@@ -215,7 +225,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
       kind: 'quote',
       label: '견적',
       title: str(q.quote_number) || `#${q.quote_id}`,
-      who: nameOf(q.engineer_id),
+      who: whoOf('quote', q),
       date: day(q.quote_date ?? q.created_at),
       body: [str(q.status), money].filter(Boolean).join(' · '),
       at: sortAt(q.quote_date, q.created_at),
@@ -233,7 +243,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
       kind: 'task',
       label: '할 일',
       title: str(t.title),
-      who: nameOf(t.created_by ?? t.engineer_id),
+      who: whoOf('task', t),
       date: day(done || t.created_at || t.due_date),
       body: [done ? '끝냄' : '남음', due ? `기한 ${due}` : '', oneLine(t.memo, 60)].filter(Boolean).join(' · '),
       at: sortAt(done || t.created_at || t.due_date),
@@ -249,7 +259,7 @@ export function buildDealTimeline(input: BuildInput): DealTimelineRow[] {
       kind: lost ? 'lost' : 'life',
       label: lost ? '실주' : '종료',
       title: lost ? '실주 처리' : `${str(deal.stage) || '종료'}로 닫음`,
-      who: nameOf(deal.engineer_id),
+      who: whoOf(lost ? 'lost' : 'life', deal),
       date: day(deal.lost_at || deal.closed_at),
       body: why,
       at: sortAt(deal.lost_at || deal.closed_at),

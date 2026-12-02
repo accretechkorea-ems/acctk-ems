@@ -171,5 +171,57 @@ ok('겹쳐 띄우던 절대 자리를 걷었다', !/position: 'absolute', top: 6
 ok('툴팁 글은 그대로다', TL.includes('label=' + String.fromCharCode(34) + '영업 기록 수정' + String.fromCharCode(34)))
 ok('✎ 의 눌림이 줄로 번지지 않는다', /onClick={e => e[.]stopPropagation[(][)]}/.test(TL))
 ok('행 호버 회색 띠는 그대로', /onMouseEnter={e => { if [(]clickable[)]/.test(TL))
+console.log('\n── 작성자 — 종류마다 어느 칸을 보는가 (2026-12-02) ──')
+/**
+ * ── 무엇이 틀렸었나 ───────────────────────────────────────────────────
+ *   활동 이력은 여덟 군데에서 오고 표마다 작성자 칸 이름이 다르다(engineer_id ·
+ *   created_by · actor_engineer_id). 화면이 종류마다 따로 적다 보니 **적지 않은 종류는
+ *   빈 칸으로** 섰다 — 의뢰서 줄은 owner 가 빈 글자였고, 사건 줄은 「배정된 사람」이
+ *   작성자 자리에 앉았다.
+ *
+ * ── 지금 지키는 것 ───────────────────────────────────────────────────
+ *   매핑 표가 **한 곳**(lib/timelineAuthor.ts)이고, 종류 아홉이 모두 칸을 지정한다.
+ *   못 찾으면 **빈 글자**다 — 「-」·「—」를 적지 않는다.
+ */
+const A = load(path.join(ROOT, 'lib', 'timelineAuthor.ts'))
+
+// 필터의 종류 아홉이 모두 표에 있다 — 하나라도 빠지면 그 줄이 빈 칸으로 선다.
+eq('종류마다 작성자 칸이 지정돼 있다',
+  KINDS.filter(k => (A.TIMELINE_AUTHOR_FIELDS[k] ?? []).length === 0), [])
+eq('포캐스트 타임라인 종류도 다 있다',
+  ['activity', 'quote', 'task', 'stage', 'lost', 'life'].filter(k => (A.DEAL_AUTHOR_FIELDS[k] ?? []).length === 0), [])
+
+// 칸을 차례로 본다 — 먼저 적은 것이 이긴다.
+eq('의뢰서는 만든 사람', A.authorIdOf('의뢰', { created_by: 7, requested_by: 9 }), 7)
+eq('만든 사람이 없으면 시킨 사람', A.authorIdOf('의뢰', { requested_by: 9 }), 9)
+eq('사건은 그 일을 한 사람', A.authorIdOf('사건', { actor_engineer_id: 4 }), 4)
+eq('단계는 옮긴 사람', A.dealAuthorId('stage', { changed_by: 5 }), 5)
+eq('아무 칸도 없으면 없음', A.authorIdOf('사건', { payload: {} }), null)
+eq('0 이나 음수는 사람이 아니다', A.authorIdOf('견적', { engineer_id: 0 }), null)
+
+// 글자 — 「이름 직급」, 직급이 없으면 이름만. 못 찾으면 **빈 글자**다.
+eq('이름 직급', A.personLabelOf({ name: '홍길동', position: '책임' }), '홍길동 책임')
+eq('직급이 없으면 이름만', A.personLabelOf({ name: '홍길동' }), '홍길동')
+eq('사람이 없으면 빈 글자', A.personLabelOf(null), '')
+eq('조인해 온 사람이 정본이다',
+  A.timelineAuthor('견적', { engineer_id: 9 }, () => '김철수 선임', { name: '홍길동', position: '책임' }),
+  '홍길동 책임')
+eq('조인이 없으면 번호로 찾는다',
+  A.timelineAuthor('의뢰', { created_by: 7 }, (id) => (id === 7 ? '임꺽정 수석' : ''), null),
+  '임꺽정 수석')
+eq('아무것도 없으면 빈 글자', A.timelineAuthor('사건', {}, () => '아무개', null), '')
+
+// 화면 — 의뢰서 줄과 사건 줄이 그 표를 지난다.
+ok('의뢰서 줄에 작성자가 선다', /owner: timelineAuthor\('의뢰'/.test(TL))
+ok('사건 줄은 그 일을 한 사람을 쓴다', /owner: timelineAuthor\('사건'/.test(TL))
+ok('빈 칸에 「-」를 적지 않는다', !/return h\.visitor \?\? '-'/.test(TL))
+// 포캐스트 모달도 같은 표를 쓰고, 작성자를 **날짜 아래 오른쪽**에 적는다.
+{
+  const DEAL = fs.readFileSync(path.join(ROOT, 'lib', 'dealTimeline.ts'), 'utf8')
+  const MODAL = fs.readFileSync(path.join(ROOT, 'components', 'forecast', 'DealDetailModal.tsx'), 'utf8')
+  ok('포캐스트 타임라인도 표를 지난다', /dealAuthorId\(kind, row/.test(DEAL) && !/nameOf\(deal\.engineer_id\)/.test(DEAL))
+  ok('작성자가 날짜 아래 오른쪽이다', /\{r\.who && <span style=\{\{ marginLeft: 'auto'/.test(MODAL))
+}
+
 if (fail > 0) { console.error(`\n실패 ${fail}건`); process.exit(1) }
 console.log('\n모두 통과')

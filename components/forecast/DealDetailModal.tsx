@@ -759,9 +759,14 @@ export default function DealDetailModal({
                         <b style={{ color: TEXT, fontWeight: LABEL_WEIGHT, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</b>
                         <span style={{ marginLeft: 'auto', color: MUTED, fontSize: 11, whiteSpace: 'nowrap' }}>{dashDay(r.date)}</span>
                       </div>
+                      {/* 둘째 줄 — 내용은 왼쪽, **작성자는 오른쪽 날짜 아래**다
+                          (2026-12-02). 활동 이력의 오른쪽 칸과 같은 자리·같은 글자다.
+                          전에는 내용과 가운뎃점으로 이어 붙여 어느 쪽이 사람인지 읽히지
+                          않았다. 작성자 칸은 lib/timelineAuthor.ts 의 표가 정한다. */}
                       {(r.body || r.who) && (
-                        <div style={{ fontSize: 12, color: TEXT_NOTE, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {[r.body, r.who].filter(Boolean).join(' · ')}
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12, color: TEXT_NOTE, marginTop: 2, minWidth: 0 }}>
+                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.body}</span>
+                          {r.who && <span style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{r.who}</span>}
                         </div>
                       )}
                     </div>
