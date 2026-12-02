@@ -66,6 +66,13 @@ eq('조건이 걸렸는지', [Q.hasFilter(Q.EMPTY_FILTER), Q.hasFilter({ ...Q.EM
  * 다른 규칙을 보는 자리라, 소유자를 「전체」로 열어 두고 센다.
  */
 const ALL_OWNERS = { ...Q.EMPTY_FILTER, owner: 'all' }
+/**
+ * 2026-12-02 — 명함은 주인의 것이 되어, **전체를 보는 것은 super admin 뿐**이다
+ * (lib/businessCardQuery.ts 의 applyCardFilter 마지막 인자. 기본값은 제 것만이다).
+ * 이 묶음은 소유자 말고 **다른 조건들**을 보는 자리라, 그 자리를 열어 두고 센다 —
+ * 소유자 범위 자체는 scripts/card-owner-check.js 의 ⑥이 지킨다.
+ */
+const seen = (f, allow) => Q.applyCardFilter(CARDS, f, allow, null, true)
 
 const CARDS = [
   { card_id: 1, name: '홍길동', company: '가나정밀', division: '계측', registered_at: '2026-11-20T00:00:00Z', engineer_id: 7, registered_team: '80CS' },
@@ -73,20 +80,20 @@ const CARDS = [
   { card_id: 3, name: '박민수', company: '젠트', division: '계측', registered_at: '2024-01-01T00:00:00Z', engineer_id: 7, registered_team: '80CS', deleted_at: '2026-11-01' },
 ]
 eq('볼 수 있는 사업부가 **조건보다 먼저** 걸린다',
-  Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측']).map(c => c.card_id), [1])
-eq('양쪽을 보면 둘 다', Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측', '반도체']).map(c => c.card_id), [1, 2])
+  seen(ALL_OWNERS, ['계측']).map(c => c.card_id), [1])
+eq('양쪽을 보면 둘 다', seen(ALL_OWNERS, ['계측', '반도체']).map(c => c.card_id), [1, 2])
 ok('주소를 손으로 고쳐도 남의 사업부는 안 보인다',
-  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, division: '반도체' }, ['계측']).length === 0)
+  seen({ ...ALL_OWNERS, division: '반도체' }, ['계측']).length === 0)
 eq('지워진 줄은 안 보인다',
-  Q.applyCardFilter(CARDS, ALL_OWNERS, ['계측', '반도체']).some(c => c.card_id === 3), false)
+  seen(ALL_OWNERS, ['계측', '반도체']).some(c => c.card_id === 3), false)
 eq('등록자로 거른다',
-  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, engineerId: 8 }, ['계측', '반도체']).map(c => c.card_id), [2])
+  seen({ ...ALL_OWNERS, engineerId: 8 }, ['계측', '반도체']).map(c => c.card_id), [2])
 eq('팀으로 거른다',
-  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, team: '임원' }, ['계측', '반도체']).map(c => c.card_id), [2])
+  seen({ ...ALL_OWNERS, team: '임원' }, ['계측', '반도체']).map(c => c.card_id), [2])
 eq('기간으로 거른다',
-  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, from: '2026-11-01' }, ['계측', '반도체']).map(c => c.card_id), [1])
+  seen({ ...ALL_OWNERS, from: '2026-11-01' }, ['계측', '반도체']).map(c => c.card_id), [1])
 eq('검색어로 거른다',
-  Q.applyCardFilter(CARDS, { ...ALL_OWNERS, q: '대한' }, ['계측', '반도체']).map(c => c.card_id), [2])
+  seen({ ...ALL_OWNERS, q: '대한' }, ['계측', '반도체']).map(c => c.card_id), [2])
 
 console.log('\n── ② 엑셀 ──')
 const aoa = X.cardRowsAoA([CARDS[0]], '2026-11-23T00:00:00Z')

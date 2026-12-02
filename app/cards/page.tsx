@@ -26,12 +26,14 @@ import { canSwitchDivision, teamDivisionOf } from '@/lib/division'
 import {
   defaultDivision, registrarLabel, ownerColumnMissing, ownerIdOf, personLabel, proxyCreateQuestion,
   COMPANY_PHONE_MARK, displayPhone, visibleDivisions, type BusinessCard, type CardForm,
+  OWNER_COLUMN,
 } from '@/lib/businessCard'
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { applyCardFilter, cardFileName, filterFromQuery, queryFromFilter, type CardFilter } from '@/lib/businessCardQuery'
-import { canDeleteCard, selectionTitle, skippedNotice } from '@/lib/businessCardBulk'
+import { canChangeCardOwner, canDeleteCard, selectionTitle, skippedNotice } from '@/lib/businessCardBulk'
+import { isSuperRole } from '@/lib/roles'
 import {
   STATUS_ACTIVE, STATUS_DRAFT, discardQuestion, pageRangeLabel, pendingBannerLabel, readFileName,
 } from '@/lib/cardReview'
@@ -187,16 +189,40 @@ function CardsPageInner() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  /**
+   * **전부 볼 수 있는 사람인가** — super_admin 뿐이다(2026-12-02).
+   * admin 도 제 것만 본다. 사업부 범위는 팀의 일이고 명함은 사람의 일이다.
+   */
+  const seesAllCards = isSuperRole(me)
+
   const load = useCallback(async () => {
-    const read = (cols: string) => supabase
+    /**
+     * **읽는 것부터 좁힌다** (2026-12-02).
+     *
+     * 화면에서 거르는 것만으로는 남의 명함이 브라우저까지 내려온다. super admin 이
+     * 아니면 조회에 범위를 얹는다 — 주인이 나이거나, 내가 담은 줄(대신 담아 준 건의
+     * 검토 띠가 그 줄을 쓴다. 목록에는 applyCardFilter 가 주인만 남긴다).
+     * 주인 칸이 아직 없는 DB 에서는 담은 사람이 주인이므로 engineer_id 로만 좁힌다.
+     * RLS 로도 같은 규칙을 거는 SQL 이 있다(db/cards_rls_20261202.sql, 미적용).
+     */
+    const myId = Number(me?.engineer_id ?? 0)
+    const scope = <T extends { or: (f: string) => T; eq: (c: string, v: number) => T }>(q: T, hasOwner: boolean): T => {
+      if (seesAllCards) return q
+      return hasOwner
+        ? q.or(`${OWNER_COLUMN}.eq.${myId},engineer_id.eq.${myId}`)
+        : q.eq('engineer_id', myId)
+    }
+    const read = (cols: string, hasOwner: boolean) => scope(supabase
       .from('business_cards').select(cols)
-      .is('deleted_at', null)
+      .is('deleted_at', null), hasOwner)
       .order('registered_at', { ascending: false })
       .limit(2000)
+    // 범위 안에 아무것도 들 수 없는 사람(번호가 없다) — 조회를 아끼고 빈 목록으로 둔다.
+    if (!seesAllCards && !(myId > 0)) { setRows([]); setDrafts([]); setLoading(false); return }
     // 아직 없는 칸이 섞여 있으면 42703 으로 **조회 전체가 거절된다** — 짧은 것으로 내려간다.
-    let { data, error } = await read(SELECT_TRIES[0])
+    let { data, error } = await read(SELECT_TRIES[0], true)
     for (let i = 1; i < SELECT_TRIES.length && error?.code === '42703'; i++) {
-      ({ data, error } = await read(SELECT_TRIES[i]))
+      ({ data, error } = await read(SELECT_TRIES[i], false))
     }
     if (error) {
       // 표가 아직 없으면 화면이 깨지는 대신 무엇을 돌려야 하는지 말해 준다.
@@ -210,7 +236,7 @@ function CardsPageInner() {
     setRows(all.filter(r => String(r.status ?? STATUS_ACTIVE) === STATUS_ACTIVE))
     setDrafts(all.filter(r => String(r.status ?? '') === STATUS_DRAFT && Number(r.engineer_id ?? 0) === Number(me?.engineer_id ?? -1)))
     setLoading(false)
-  }, [supabase, me?.engineer_id])
+  }, [supabase, me?.engineer_id, seesAllCards])
 
   useEffect(() => { void load() }, [load])
 
@@ -221,8 +247,8 @@ function CardsPageInner() {
   )
   // 소유자 「나」를 가리려면 내가 누구인지 함께 넘겨야 한다(2026-12-01).
   const shown = useMemo(
-    () => applyCardFilter(rows, filter, allowed, me?.engineer_id ?? null),
-    [rows, filter, allowed, me?.engineer_id],
+    () => applyCardFilter(rows, filter, allowed, me?.engineer_id ?? null, seesAllCards),
+    [rows, filter, allowed, me?.engineer_id, seesAllCards],
   )
 
   /** 조건을 주소에 적는다 — 새로고침·공유에도 같은 화면이 뜬다. */
@@ -511,7 +537,9 @@ function CardsPageInner() {
           background: CARD_BG, outline: 'none', fontFamily: 'inherit',
         }} />
 
-      {/* 소유자 — 가장 자주 바꾸는 조건이라 바에 둔다. 기본은 **나**다. */}
+      {/* 소유자 — 가장 자주 바꾸는 조건이라 바에 둔다. 기본은 **나**다.
+          2026-12-02 — **super admin 에게만** 선다. 그 밖의 사람은 고를 것이 없다(제 것만 본다). */}
+      {seesAllCards && (
       <div style={{ display: 'inline-flex', border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden', height: 34, flexShrink: 0 }}>
         {([['me', '내 명함'], ['all', '전체']] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setFilter({ owner: k })}
@@ -528,6 +556,7 @@ function CardsPageInner() {
           </span>
         )}
       </div>
+      )}
 
       {/* 필터 — 고객사 목록과 같은 단추·아이콘. 걸려 있으면 숫자가 붙는다. */}
       <button type="button" onClick={() => setFilterOpen(true)} title="필터" aria-label="필터"
@@ -623,8 +652,8 @@ function CardsPageInner() {
             }}>
             삭제
           </button>
-          {/* 소유자 변경 — 주인 본인·등록자·admin 만 할 수 있다(라우트가 다시 판정한다). */}
-          {ownerReady !== false && (
+          {/* 소유자 변경 — **super admin 만**(2026-12-02). 라우트가 다시 판정한다. */}
+          {ownerReady !== false && canChangeCardOwner(me) && (
             <button type="button" disabled={busy || people.length === 0}
               title="고른 명함의 주인을 옮깁니다"
               onClick={() => setOwnerOpen(true)}
@@ -873,11 +902,12 @@ function CardsPageInner() {
       {filterOpen && (
         <CardFilterModal
           value={filter}
-          options={{ divisions: allowed, registrars, batches, people }}
+          /* 「명함 주인」 고르기는 super admin 에게만 — 그 밖의 사람은 고를 것이 없다. */
+          options={{ divisions: allowed, registrars, batches, people: seesAllCards ? people : [] }}
           today={today}
           meId={me?.engineer_id ?? null}
           // 미리 보는 수도 **같은 함수**로 센다 — 창에서 본 수와 목록의 수가 어긋나지 않는다.
-          matchCount={next => applyCardFilter(rows, next, allowed, me?.engineer_id ?? null).length}
+          matchCount={next => applyCardFilter(rows, next, allowed, me?.engineer_id ?? null, seesAllCards).length}
           onApply={next => { setPicked(new Set()); setFilter(next) }}
           onClose={() => setFilterOpen(false)}
         />

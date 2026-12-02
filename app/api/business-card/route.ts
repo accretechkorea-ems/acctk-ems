@@ -1,10 +1,13 @@
 // 명함 — 담고 · 고치고 · 확인하고 · 지운다 (2026-11-23).
 //
 // ── 누가 ─────────────────────────────────────────────────────────────────
-//   담기·고치기·확인 — **로그인한 사람이면 된다.** 남이 등록한 명함도 고칠 수 있다.
-//     받은 명함은 회사의 것이지 등록한 사람의 것이 아니다. 대신 **누가 무엇을 고쳤는지**
-//     사건으로 남긴다(아래 logChange).
-//   지우기 — **슈퍼관리자만**, 그리고 소프트다(deleted_at). 고객사와 같은 규칙이다.
+//   담기 — **로그인한 사람이면 된다.** 남의 이름으로 대신 담는 길도 있다(owner_engineer_id).
+//   고치기·지우기 — **명함 주인(owner_engineer_id)만**, super_admin 은 전체
+//     (2026-12-02, lib/businessCardBulk.ts 의 canEditCard = canDeleteCard = canSeeCard).
+//     전에는 「로그인하면 남의 명함도 고친다 · 지우기는 슈퍼관리자」였다. 명함은 받은
+//     사람의 인맥이고 그 집계가 곧 실적이라, 보는 범위와 고치는 범위를 같게 두었다.
+//     지우기는 그대로 소프트다(deleted_at). 누가 무엇을 고쳤는지는 사건으로 남는다.
+//   ⚠ 화면이 단추를 숨기는 것으로 끝내지 않는다 — 줄을 다시 읽어 여기서 한 번 더 묻는다.
 //
 // ── 쓰기는 여기서만 ──────────────────────────────────────────────────────
 //   business_cards 에는 authenticated 쓰기 정책이 없다(db/business_cards_20261123.sql).
@@ -22,6 +25,7 @@
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { isDivision } from '@/lib/division'
+import { canEditCard } from '@/lib/businessCardBulk'
 import {
   CARD_FIELDS, EN_FIELDS, FIELD_MAX, MEMO_MAX, cardBlockedReason, isInputMethod, ownerColumnMissing, snapshotOf,
   type CardField,
@@ -94,11 +98,8 @@ export async function POST(req: Request) {
   if (!body) return bad('요청을 읽지 못했습니다')
   const action = String(body.action ?? '')
 
-  // 지우기·되돌리기만 슈퍼관리자다. 나머지는 로그인이면 된다.
-  const needsAdmin = action === 'delete' || action === 'restore'
-  const { error: authErr, caller } = needsAdmin
-    ? await loadCaller({ kind: 'superadmin' }, { tag: TAG, req, method: 'POST' })
-    : await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
+  // 로그인이면 들어온다. 줄마다의 범위는 **그 줄을 읽은 뒤**에 묻는다(아래 canEditCard).
+  const { error: authErr, caller } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
   if (authErr) return authErr
 
   const now = new Date().toISOString()
@@ -185,6 +186,17 @@ export async function POST(req: Request) {
   }
   if (!before) return bad('명함을 찾지 못했습니다')
 
+  /**
+   * **그 줄을 건드릴 수 있는 사람인가** (2026-12-02).
+   *
+   * 주인이 아니면 「찾지 못했습니다」로 돌려준다 — 「권한이 없습니다」는 그 명함이
+   * 있다는 것을 알려 준다. 남의 인맥이 있는지 없는지도 알 일이 아니다.
+   */
+  if (!canEditCard(caller, before)) {
+    console.warn(`[${TAG}] 범위 밖`, { cardId, by: caller.engineer_id, action })
+    return bad('명함을 찾지 못했습니다')
+  }
+
   // ── 고치기 ─────────────────────────────────────────────────────────────
   if (action === 'update') {
     const fields = pickFields(body.patch)
@@ -208,7 +220,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, changed: changes.length })
   }
 
-  // ── 지우기·되돌리기 — 슈퍼관리자. 소프트다 ────────────────────────────
+  // ── 지우기·되돌리기 — 주인(또는 super admin). 소프트다 ────────────────
   if (action === 'delete' || action === 'restore') {
     const del = action === 'delete'
     if (del && before.deleted_at) return bad('이미 지워진 명함입니다')

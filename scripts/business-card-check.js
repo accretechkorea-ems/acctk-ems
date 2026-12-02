@@ -76,9 +76,14 @@ ok('변경 기록 표가 있다', /create table if not exists public\.business_c
 ok('스키마를 다시 읽힌다', /notify pgrst, 'reload schema'/.test(SQL))
 
 console.log('\n── ② 권한 ──')
-ok('지우기·되돌리기만 슈퍼관리자',
-  /const needsAdmin = action === 'delete' \|\| action === 'restore'/.test(ROUTE))
-ok('그 밖에는 로그인이면 된다', /: await loadCaller\(\{ kind: 'login' \}/.test(ROUTE))
+// 2026-12-02 — 문이 **등급**에서 **줄마다의 범위**로 바뀌었다. 로그인이면 들어오고,
+//   그 줄을 건드릴 수 있는지는 줄을 읽은 뒤에 묻는다(명함은 주인의 것이다 —
+//   lib/businessCardBulk.ts 의 canSeeCard = canEditCard = canDeleteCard).
+ok('로그인이면 들어온다', /await loadCaller\(\{ kind: 'login' \}/.test(ROUTE))
+ok('고치기·지우기는 줄마다 다시 묻는다', /canEditCard\(caller, before\)/.test(ROUTE))
+ok('등급 문은 걷었다', !/kind: 'superadmin'/.test(ROUTE) && !/needsAdmin/.test(ROUTE))
+// 「권한이 없습니다」로 답하지 않는다 — 그 명함이 있다는 것까지 알려 주게 된다.
+ok('범위 밖은 「찾지 못했습니다」', /범위 밖/.test(ROUTE) && /명함을 찾지 못했습니다/.test(ROUTE))
 ok('고친 자국을 남긴다', /business_card_events/.test(ROUTE) && /card_edited/.test(ROUTE))
 ok('등록자는 세션에서 만든다', /snapshotOf\(caller, division\)/.test(ROUTE) && !/registered_name: body\./.test(ROUTE))
 // 「마지막 확인」은 2026-11-25 에 걷었다 — 그 자취가 남아 있지 않아야 한다.

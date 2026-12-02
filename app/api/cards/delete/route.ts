@@ -10,7 +10,9 @@
 //      묶음 id 를 갖지 않으므로 손대지 않는다.
 //
 // ── 누가 ─────────────────────────────────────────────────────────────────
-//   본인이 등록한 줄은 누구나, admin 이상은 전체(lib/businessCardBulk.ts canDeleteCard).
+//   **주인(owner_engineer_id)만**, super_admin 은 전체(2026-12-02,
+//   lib/businessCardBulk.ts 의 canDeleteCard = canSeeCard). 대신 담아 준 사람은 지울 수
+//   없다 — 주인이 제 인맥이 사라지는 것을 막을 수 없게 되기 때문이다.
 //   **화면이 보낸 목록을 믿지 않는다** — 받은 id 를 다시 읽어 한 줄씩 판정하고,
 //   권한 밖인 줄은 조용히 빼고 그 수를 돌려준다(skipped).
 //
@@ -20,10 +22,18 @@
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { EVENT_DELETED, canDeleteCard, isBatchId } from '@/lib/businessCardBulk'
+import { ownerColumnMissing } from '@/lib/businessCard'
 
 const supabaseAdmin = adminClient()
 const TAG = 'cards-delete'
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
+
+/**
+ * 판정에 쓰는 한 줄. 열 목록을 **글자가 아닌 변수**로 주면 supabase-js 가 줄의 꼴을
+ * 잃어버리므로(GenericStringError) 읽은 자리에서 한 번만 꼴을 되찾아 준다.
+ */
+type CardRow = { card_id: number; name: string | null; engineer_id: number | null; owner_engineer_id?: number | null }
+const asRows = (data: unknown): CardRow[] => (data ?? []) as CardRow[]
 
 /** 한 번에 받는 수 — 화면의 전체 선택이 이보다 많으면 나눠 보낸다. */
 const MAX_IDS = 500
@@ -41,18 +51,23 @@ export async function POST(req: Request) {
     const batchId = String(body.import_batch_id ?? '')
     if (!isBatchId(batchId)) return bad('가져오기 묶음을 찾지 못했습니다')
 
-    const { data: rows, error: readErr } = await supabaseAdmin
+    // 주인 칸까지 읽는다 — 판정이 그 칸을 본다. 칸이 아직 없으면 빼고 한 번 더 읽는다.
+    const readBatch = (cols: string) => supabaseAdmin
       .from('business_cards')
-      .select('card_id, name, engineer_id')
+      .select(cols)
       .eq('import_batch_id', batchId)
       .is('deleted_at', null)
+    let { data: rows, error: readErr } = await readBatch('card_id, name, engineer_id, owner_engineer_id')
+    if (readErr && ownerColumnMissing(readErr)) {
+      ;({ data: rows, error: readErr } = await readBatch('card_id, name, engineer_id'))
+    }
     if (readErr) {
       if (readErr.code === '42703') return bad('묶음 칸이 아직 없습니다 — db/business_cards_batch_20261125.sql 을 먼저 적용해 주세요', 503)
       console.error(`[${TAG}] batch read failed`, readErr)
       return NextResponse.json({ error: '묶음을 읽지 못했습니다' }, { status: 500 })
     }
 
-    const mine = (rows ?? []).filter(r => canDeleteCard(caller, r))
+    const mine = asRows(rows).filter(r => canDeleteCard(caller, r))
     const skipped = (rows ?? []).length - mine.length
     const ids = mine.map(r => r.card_id)
     if (ids.length > 0) {
@@ -72,17 +87,22 @@ export async function POST(req: Request) {
   if (asked.length === 0) return bad('지울 명함을 고르지 않았습니다')
   if (asked.length > MAX_IDS) return bad(`한 번에 ${MAX_IDS}건까지 지울 수 있습니다`)
 
-  const { data: rows, error: readErr } = await supabaseAdmin
+  // 주인 칸까지 읽는다 — 판정이 그 칸을 본다(칸이 없으면 담은 사람이 주인이다).
+  const readPicked = (cols: string) => supabaseAdmin
     .from('business_cards')
-    .select('card_id, name, engineer_id')
+    .select(cols)
     .in('card_id', asked)
     .is('deleted_at', null)
+  let { data: rows, error: readErr } = await readPicked('card_id, name, engineer_id, owner_engineer_id')
+  if (readErr && ownerColumnMissing(readErr)) {
+    ;({ data: rows, error: readErr } = await readPicked('card_id, name, engineer_id'))
+  }
   if (readErr) {
     console.error(`[${TAG}] read failed`, readErr)
     return NextResponse.json({ error: '명함을 읽지 못했습니다' }, { status: 500 })
   }
 
-  const mine = (rows ?? []).filter(r => canDeleteCard(caller, r))
+  const mine = asRows(rows).filter(r => canDeleteCard(caller, r))
   // 권한 밖 + 이미 지워졌거나 없는 줄 — 둘 다 「제외」로 센다.
   const skipped = asked.length - mine.length
   if (mine.length === 0) {

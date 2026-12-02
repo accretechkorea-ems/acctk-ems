@@ -116,6 +116,12 @@ export function hasFilter(f: CardFilter): boolean {
  * 조건에 맞는 명함만.
  * `allowed` 는 그 사람이 볼 수 있는 사업부다(lib/businessCard.ts 의 visibleDivisions) —
  * **조건보다 먼저** 걸린다. 주소를 손으로 고쳐도 남의 사업부는 보이지 않는다.
+ *
+ * ── 범위가 조건보다 먼저다 (2026-12-02) ───────────────────────────────
+ *   명함은 주인의 것이다. `seesAll` 이 아니면 **주인이 나인 줄만** 남는다 —
+ *   주소의 own= 을 손으로 고쳐도, 조건을 다 지워도 남의 명함은 서지 않는다.
+ *   `seesAll` 은 super_admin 에게만 준다(lib/businessCardBulk.ts 의 canSeeCard).
+ *   기본값은 **false** 다 — 넘기는 것을 잊으면 더 보이는 쪽이 아니라 덜 보이는 쪽이다.
  */
 export function applyCardFilter(
   rows: readonly BusinessCard[],
@@ -123,13 +129,18 @@ export function applyCardFilter(
   allowed: readonly string[],
   /** 지금 보는 사람 — 소유자 「나」를 가리는 데 쓴다. 없으면 「나」는 아무도 고르지 못한다. */
   meId?: number | null,
+  /** 전부 볼 수 있는 사람인가(super_admin). 적지 않으면 **제 것만** 본다. */
+  seesAll = false,
 ): BusinessCard[] {
+  const myId = Number(meId ?? 0)
   return rows.filter(c => {
     if (c.deleted_at) return false
     if (!allowed.includes(c.division)) return false
-    // 소유자 — 칸이 아직 없으면 담은 사람이 주인이다(lib/businessCard.ts 의 ownerIdOf).
+    // 범위 — 전부 볼 수 있는 사람이 아니면 **주인이 나인 줄만**이다. 조건보다 먼저다.
+    if (!seesAll && !(myId > 0 && ownerIdOf(c) === myId)) return false
+    // 소유자 조건 — 칸이 아직 없으면 담은 사람이 주인이다(lib/businessCard.ts 의 ownerIdOf).
     if (f.owner !== 'all') {
-      const want = f.owner === 'me' ? Number(meId ?? 0) : f.owner
+      const want = f.owner === 'me' ? myId : f.owner
       if (!(want > 0) || ownerIdOf(c) !== want) return false
     }
     if (f.division && c.division !== f.division) return false

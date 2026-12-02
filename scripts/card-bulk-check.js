@@ -362,20 +362,33 @@ ok('고른 줄은 **소프트** 삭제', /update\(\{ deleted_at: now \}\)\.in\('
 ok("사건 'card_deleted' 를 남긴다", /event_type: EVENT_DELETED/.test(D) && B.EVENT_DELETED === 'card_deleted')
 ok('묶음 되돌리기는 진짜 지운다', /action === 'batch'/.test(D) && /\.delete\(\)\.in\('card_id', ids\)/.test(D))
 ok('묶음은 그 묶음 줄만 본다', /\.eq\('import_batch_id', batchId\)/.test(D))
+// 2026-12-02 — 판정이 **주인 칸**까지 본다. 그 칸이 없는 DB 에서는 빼고 한 번 더 읽는다.
 ok('화면이 보낸 목록을 믿지 않는다 — 다시 읽어 판정한다',
-  /\.select\('card_id, name, engineer_id'\)/.test(D) && /canDeleteCard\(caller, r\)/.test(D))
+  /'card_id, name, engineer_id, owner_engineer_id'/.test(D)
+  && /'card_id, name, engineer_id'/.test(D)
+  && /canDeleteCard\(caller, r\)/.test(D)
+  && /ownerColumnMissing\(readErr\)/.test(D))
 ok('묶음 칸이 없으면 무엇을 돌려야 하는지 말한다',
   /42703/.test(D) && /business_cards_batch_20261125\.sql/.test(D))
 
 console.log('\n── ⑮ 누가 지울 수 있나 ──')
-const me = (level, id) => ({ engineer_id: id, permission_level: level })
-eq('본인이 등록한 줄은 누구나',
+/**
+ * 2026-12-02 — **보는 범위와 같아졌다**(canDeleteCard = canSeeCard). 전에는
+ * 「담은 사람이면 누구나 · admin 이상은 전체」였는데, 담은 사람이 남의 명함을 지울 수
+ * 있으면 주인은 제 인맥이 사라지는 것을 막을 수 없다.
+ */
+const me = (role, id) => ({ engineer_id: id, role })
+eq('주인인 줄은 지운다',
+  B.canDeleteCard(me('member', 7), { engineer_id: 8, owner_engineer_id: 7 }), true)
+eq('칸이 없으면 담은 사람이 주인이다',
   B.canDeleteCard(me('member', 7), { engineer_id: 7 }), true)
-eq('남의 줄은 member 가 못 지운다',
+eq('남의 줄은 못 지운다',
   B.canDeleteCard(me('member', 7), { engineer_id: 8 }), false)
-eq('admin 이상은 전체',
-  [B.canDeleteCard(me('admin', 7), { engineer_id: 8 }),
-    B.canDeleteCard(me('superadmin', 7), { engineer_id: 8 })], [true, true])
+// **대신 담아 준 줄** — 담은 사람은 나지만 주인이 남이다. 못 지운다.
+eq('대리 등록한 줄도 못 지운다',
+  B.canDeleteCard(me('member', 7), { engineer_id: 7, owner_engineer_id: 8 }), false)
+eq('admin 도 제 것만', B.canDeleteCard(me('admin', 7), { engineer_id: 8 }), false)
+eq('super admin 은 전체', B.canDeleteCard(me('super_admin', 7), { engineer_id: 8 }), true)
 eq('등록자가 비면 남의 줄이다', B.canDeleteCard(me('member', 7), { engineer_id: null }), false)
 eq('사람이 없으면 거짓', B.canDeleteCard(null, { engineer_id: 7 }), false)
 eq('제외 안내', [B.skippedNotice(3), B.skippedNotice(0)], ['권한 없는 3건은 제외됩니다', ''])
@@ -524,11 +537,12 @@ console.log('\n── ⑱ 묶음 고르기 ──')
 eq('주소에 남는다', Q.queryFromFilter({ ...Q.EMPTY_FILTER, batch: 'abc' }), '?batch=abc')
 eq('주소에서 읽는다', Q.filterFromQuery(new URLSearchParams('batch=abc')).batch, 'abc')
 // 소유자가 조건에 들어왔다(2026-12-01) — 여기서는 묶음만 보려고 전체로 연다.
+// 2026-12-02 — 전체로 여는 것은 **super admin 뿐**이라 마지막 인자로 그 뜻을 넘긴다.
 eq('묶음으로 거른다', Q.applyCardFilter([
   { card_id: 1, name: 'ㄱ', division: '계측', registered_at: '2026-11-25', import_batch_id: 'A' },
   { card_id: 2, name: 'ㄴ', division: '계측', registered_at: '2026-11-25', import_batch_id: 'B' },
   { card_id: 3, name: 'ㄷ', division: '계측', registered_at: '2026-11-25' },
-], { ...Q.EMPTY_FILTER, owner: 'all', batch: 'A' }, ['계측']).map(r => r.card_id), [1])
+], { ...Q.EMPTY_FILTER, owner: 'all', batch: 'A' }, ['계측'], null, true).map(r => r.card_id), [1])
 const PAGE_SRC = read('app/cards/page.tsx')
 const FILTER_SRC = read('components/cards/CardFilterModal.tsx')
 // 2026-11-25 — 묶음 고르기는 **필터 창** 안으로 들어갔다.

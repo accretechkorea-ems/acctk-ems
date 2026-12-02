@@ -7,6 +7,9 @@
  * 화면도 함께 쓰므로 **서버 전용 코드를 넣지 않는다**(모델 호출은 lib/cardOcrServer.ts).
  */
 
+import { ownerIdOf } from './businessCard'
+import { isSuperRole } from './roles'
+
 /**
  * 한 요청에 보내는 파일 수.
  *
@@ -392,22 +395,56 @@ export function hasContact(row: {
   return [row.mobile, row.email, row.phone].some(v => String(v ?? '').trim() !== '')
 }
 
-// ── 누가 지울 수 있나 ─────────────────────────────────────────────────────
+// ── 누가 볼 수 있나 · 고칠 수 있나 · 지울 수 있나 ────────────────────────
 /**
- * 그 명함을 지울 수 있는 사람인가.
- *   · 본인이 등록한 줄 — 누구나 지운다(자기가 넣은 것을 치우는 길).
- *   · admin 이상 — 전체.
+ * **명함은 주인의 것이다** (2026-12-02).
+ *
+ * ── 왜 이렇게 좁혔나 ───────────────────────────────────────────────────
+ *   명함은 받은 사람의 인맥이고, 그 집계가 곧 실적이다. 남의 인맥을 들여다볼
+ *   까닭이 없다 — 전에는 로그인한 사람이면 전부 보고 고쳤다.
+ *
+ *     owner_engineer_id = 나   본다 · 고친다 · 지운다.
+ *     super_admin              전부(소유자 필터로 사람을 골라 본다).
+ *     그 밖(admin 포함)        **제 것만**. admin 의 사업부 범위는 여기 없다 —
+ *                              사업부는 팀의 일이고 명함은 사람의 일이다.
+ *
+ *   **대신 담아 준 사람**(engineer_id)은 등록 직후 확인 화면까지만 본다
+ *   (그 화면은 draft 를 engineer_id 로 읽는다 — app/api/cards/import). 승인된
+ *   뒤로는 목록에 서지 않는다. 주인이 아니기 때문이다.
+ *
+ * ── 어디서 걸리나 ─────────────────────────────────────────────────────
+ *   ① 목록·검색·상세·엑셀 — lib/businessCardQuery.ts 의 applyCardFilter.
+ *   ② 조회 자체 — RLS(db/cards_rls_20261202.sql, **미적용**)와 화면 조회의 범위.
+ *   ③ 고치기·지우기 — 라우트가 줄을 다시 읽어 한 줄씩 묻는다(화면을 믿지 않는다).
+ */
+export function canSeeCard(
+  me: CardActor,
+  card: { engineer_id?: number | null; owner_engineer_id?: number | null },
+): boolean {
+  if (!me) return false
+  if (isSuperRole(me)) return true
+  const mine = Number(me.engineer_id ?? 0)
+  return mine > 0 && ownerIdOf(card) === mine
+}
+
+/** 고칠 수 있나 — **보는 범위와 같다**. 두 규칙으로 갈리면 한쪽만 고치는 날이 온다. */
+export const canEditCard = canSeeCard
+
+/** 판정에 쓰는 사람. 역할이 먼저고, 없을 때만 옛 깃발이다(lib/roles.ts 의 roleOf). */
+export type CardActor = { engineer_id?: number | null; role?: string | null; permission_level?: string | null } | null | undefined
+
+/**
+ * 그 명함을 지울 수 있는 사람인가 — **보는 범위와 같다**(2026-12-02).
+ *
+ * 전에는 「담은 사람이면 누구나 · admin 이상은 전체」였다. 담은 사람이 남의 명함을
+ * 지울 수 있으면 주인은 제 인맥이 사라지는 것을 막을 수 없다.
  * 판정은 라우트와 화면이 **같은 함수**를 쓴다. 화면이 보낸 값을 라우트가 다시 센다.
  */
 export function canDeleteCard(
-  me: { engineer_id?: number | null; permission_level?: string | null } | null | undefined,
-  card: { engineer_id?: number | null },
+  me: CardActor,
+  card: { engineer_id?: number | null; owner_engineer_id?: number | null },
 ): boolean {
-  if (!me) return false
-  const level = String(me.permission_level ?? '')
-  if (level === 'admin' || level === 'superadmin') return true
-  const mine = Number(me.engineer_id ?? 0)
-  return mine > 0 && Number(card.engineer_id ?? 0) === mine
+  return canSeeCard(me, card)
 }
 
 /** 「권한 없는 N건은 제외됩니다」 — 0이면 빈 글자(안내를 띄우지 않는다). */
@@ -473,26 +510,16 @@ export function chunk<T>(items: readonly T[], size = MAX_PER_REQUEST): T[][] {
 }
 
 /**
- * **소유자를 옮길 수 있나** (2026-12-01).
+ * **소유자를 옮길 수 있나** — super admin 뿐이다 (2026-12-02).
  *
- * 셋만 할 수 있다 — 지금 주인 · 담은 사람 · admin 이상.
- *   · 주인  : 제 명함을 남에게 넘기는 일(인수인계).
- *   · 등록자: 대신 담아 주고 주인을 잘못 고른 것을 바로잡는 일.
- *   · admin : 사람이 나가거나 팀이 바뀐 뒤 정리하는 일.
+ * 2026-12-01 에는 셋이었다(지금 주인 · 담은 사람 · admin 이상). 그런데 주인을 옮기는
+ * 일은 **남의 인맥을 제 것으로 끌어오는 길**이기도 하다 — 집계가 곧 실적이라서,
+ * 그 길은 한 사람 손에만 둔다. 인수인계·대신 담기 바로잡기는 super admin 에게 부탁한다.
  *
- * 그 밖의 사람은 남의 인맥을 제 것으로 끌어올 수 없다 — 집계가 곧 실적이라서다.
- * ⚠ 화면이 보낸 목록을 믿지 않는다. 라우트가 줄을 다시 읽어 한 줄씩 묻는다.
+ * ⚠ 화면이 보낸 목록을 믿지 않는다. 라우트가 다시 묻는다.
  */
-export function canChangeCardOwner(
-  me: { engineer_id?: number | null; permission_level?: string | null } | null | undefined,
-  card: { engineer_id?: number | null; owner_engineer_id?: number | null },
-): boolean {
-  if (!me) return false
-  const level = String(me.permission_level ?? '')
-  if (level === 'admin' || level === 'superadmin') return true
-  const mine = Number(me.engineer_id ?? 0)
-  if (!(mine > 0)) return false
-  return Number(card.owner_engineer_id ?? 0) === mine || Number(card.engineer_id ?? 0) === mine
+export function canChangeCardOwner(me: CardActor): boolean {
+  return isSuperRole(me)
 }
 
 /** 소유자를 옮겼다는 자국. */

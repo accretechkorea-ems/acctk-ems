@@ -4,7 +4,9 @@
 //   남의 명함을 대신 담는 일이 잦다(비서가 임원 것을, 전시회 뒤 한 사람이 묶음을 통째로).
 //   담은 사람과 주인이 다른 건을 **주인 쪽으로** 돌려놓는 자리다.
 //
-//   누가 — 지금 주인 · 담은 사람 · admin 이상(lib/businessCardBulk.ts canChangeCardOwner).
+//   누가 — **super_admin 뿐**(2026-12-02, lib/businessCardBulk.ts canChangeCardOwner).
+//     주인을 옮기는 일은 남의 인맥을 제 것으로 끌어오는 길이기도 하다 — 집계가 곧
+//     실적이라서 그 길은 한 사람 손에만 둔다. 전에는 주인·등록자·admin 셋이었다.
 //   **화면이 보낸 목록을 믿지 않는다** — 받은 id 를 다시 읽어 한 줄씩 판정하고, 권한 밖인
 //   줄은 조용히 빼고 그 수를 돌려준다(skipped). 지우기 라우트와 같은 태도다.
 //
@@ -34,6 +36,8 @@ const MAX_IDS = 500
 export async function POST(req: Request) {
   const { error: authErr, caller } = await loadCaller({ kind: 'login' }, { tag: TAG, req, method: 'POST' })
   if (authErr) return authErr
+  // 여기서 한 번 더 — 화면이 단추를 숨기는 것으로 끝내지 않는다.
+  if (!canChangeCardOwner(caller)) return bad('명함 주인을 옮길 수 있는 사람이 아닙니다', 403)
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return bad('요청을 읽지 못했습니다')
@@ -65,7 +69,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: '명함을 읽지 못했습니다' }, { status: 500 })
   }
 
-  const mine = (rows ?? []).filter(r => canChangeCardOwner(caller, r))
+  const mine = (rows ?? []).filter(() => canChangeCardOwner(caller))
   const skipped = (rows ?? []).length - mine.length
   const targets = mine.map(r => Number(r.card_id))
   if (targets.length === 0) return NextResponse.json({ ok: true, moved: 0, skipped })
