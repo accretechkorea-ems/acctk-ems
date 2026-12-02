@@ -49,6 +49,13 @@ export type TeamPerm = {
 // teams 는 표시·매칭용 이름이며 권한 판정에는 쓰지 않는다.
 export type EngineerLike = {
   permission_level?: PermissionLevel | string | null
+  /**
+   * 역할 — member · admin · super_admin(engineers.role).
+   *
+   * **이것이 먼저다.** 옛 permission_level 은 이 칸이 비었을 때만 본다(rawRole).
+   * 화면이 사람을 꾸려 넘길 때 이 칸을 빠뜨리면 super admin 이 「관리자」로 보인다.
+   */
+  role?: string | null
   teams?: string | null
   perm?: TeamPerm | null
 }

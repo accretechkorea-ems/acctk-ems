@@ -72,8 +72,14 @@ export type Caller = EngineerLike & {
 }
 
 /** 호출자 행에서 읽는 칸 — 판정에 필요한 것만. */
-export const CALLER_COLUMNS =
+export const CALLER_COLUMNS_BASE =
   'engineer_id, name, position, email, permission_level, teams, resigned_date'
+/**
+ * 역할 칸까지 — **이것을 먼저 쓴다**(2026-12-02). 역할이 깃발보다 먼저이므로
+ * 판정 자료에 role 이 빠지면 super admin 이 admin 으로 떨어진다. 그 칸이 아직 없는
+ * DB 에서는 42703 으로 조회 전체가 거절되므로 아래 짧은 것으로 한 번 내려간다.
+ */
+export const CALLER_COLUMNS = `${CALLER_COLUMNS_BASE}, role`
 
 /** 최소한의 요청 모양 — NextRequest 를 그대로 넘기면 된다(시험에서는 가짜를 넘긴다). */
 export type RequestLike = {
@@ -217,11 +223,15 @@ export async function loadCaller<N extends Need>(
   if (!email) return out(fail(unauthorized()))
 
   const sb = deps.admin()
-  const { data, error } = await sb
+  const readCaller = (cols: string) => sb
     .from('engineers')
-    .select(CALLER_COLUMNS)
+    .select(cols)
     .eq('email', email)
     .maybeSingle()
+  let { data, error } = await readCaller(CALLER_COLUMNS)
+  if (error && ((error as { code?: string }).code === '42703' || (error as { code?: string }).code === 'PGRST204')) {
+    ;({ data, error } = await readCaller(CALLER_COLUMNS_BASE))
+  }
   if (error) {
     // 판정 자료를 못 읽었다 — 허용으로 떨어뜨리지 않는다(머리말).
     console.error(`[${opts.tag}] caller lookup failed`, { email, error })

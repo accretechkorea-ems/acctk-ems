@@ -27,6 +27,8 @@ export type Me = {
   position: string | null
   teams: string | null
   permission_level: string | null
+  /** 역할 — member · admin · super_admin. 칸이 없는 DB 에서는 오지 않는다. */
+  role?: string | null
   office: string | null
   email: string | null
   tel: string | null
@@ -54,6 +56,12 @@ export type Me = {
 
 // 사업부 전환 권한은 여기 없다 — 2026-11-23 에 팀 속성(teams.can_switch_division)으로 옮겼고, perm 이 들고 온다.
 const COLUMNS = 'engineer_id, name, position, teams, permission_level, office, email, tel, initials, resigned_date, in_sales_stats, home_address, home_lat, home_lng'
+/**
+ * **역할 칸은 따로 읽는다**(2026-12-02) — 그 칸이 없는 DB 가 아직 있어서, 긴 목록에
+ * 그냥 넣으면 42703 으로 **조회 전체가 거절된다**. 길게 한 번 읽어 보고 안 되면 짧은
+ * 것으로 내려간다(lib/division.ts 의 TEAM_PERM_COLUMNS_LEGACY 와 같은 길이다).
+ */
+const COLUMNS_WITH_ROLE = `${COLUMNS}, role`
 
 /** 세션과 본인 행. 로그인하지 않았으면 둘 다 비어 있다. */
 export type MeResult = {
@@ -129,11 +137,15 @@ export function loadMe(): Promise<MeResult> {
       cache = null
       return { email: null, me: null, error: null }
     }
-    const { data, error } = await supabase
+    const read = (cols: string) => supabase
       .from('engineers')
-      .select(COLUMNS)
+      .select(cols)
       .eq('email', email)
       .maybeSingle()
+    let { data, error } = await read(COLUMNS_WITH_ROLE)
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      ;({ data, error } = await read(COLUMNS))
+    }
     if (error) {
       // 실패하면 캐시를 비워 다음 호출에서 다시 시도한다.
       console.error('[me] engineers 조회 실패', error)

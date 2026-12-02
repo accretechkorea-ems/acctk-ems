@@ -111,6 +111,26 @@ eq('칸이 없으면 옛 값', RL.roleOf({ permission_level: 'superadmin' }), 'a
 eq('그 밖은 member', RL.roleOf({ permission_level: 'member' }), 'member')
 ok('판정은 한 곳이다', /return rawRole\(/.test(read('lib/roles.ts')) && /export function rawRole/.test(read('lib/permissions.ts')))
 
+/**
+ * **깃발과 무관하게 super admin 칩**(2026-12-02 긴급).
+ *
+ * DB 에서 role = super_admin 인 사람이 화면에 「계측 관리자」로 떴다. rawRole 의 순서는
+ * 처음부터 role 먼저였는데, 직원 목록·본인 조회의 **열 목록에 role 이 없어서** 역할이
+ * 아예 오지 않았고 옛 permission_level 로 떨어졌다. 두 가지를 한꺼번에 못 박는다 —
+ * ① 깃발이 무엇이든 role 이 이기고, ② 사람을 읽는 모든 자리가 role 을 싣는다.
+ */
+eq('role=super_admin 이면 깃발과 무관하게 super admin 칩',
+  [RL.roleLabel(RL.roleOf({ role: 'super_admin', permission_level: 'superadmin' })),
+   RL.roleLabel(RL.roleOf({ role: 'super_admin', permission_level: 'admin' })),
+   RL.roleLabel(RL.roleOf({ role: 'super_admin', permission_level: null }))],
+  ['super admin', 'super admin', 'super admin'])
+ok('사람을 읽는 자리마다 role 을 싣는다',
+  /COLUMNS}, role/.test(read('lib/appData/me.ts'))
+  && /COLUMNS}, role/.test(read('lib/appData/engineers.ts'))
+  && /CALLER_COLUMNS_BASE}, role/.test(read('lib/apiCaller.ts'))
+  && /ENGINEER_BASE \+ ', role'/.test(ADMIN)
+  && /\{ role, permission_level/.test(read('components/layout/Sidebar.tsx')))
+
 // 역할을 바꾸는 것은 super admin 뿐이다 — admin 이 제 역할을 올리면 세 단계가 한 단계가 된다.
 eq('admin 은 역할을 못 바꾼다',
   RL.roleChangeBlocked({ me: ADMIN_U, current: 'member', next: 'admin', superCount: 3 }),

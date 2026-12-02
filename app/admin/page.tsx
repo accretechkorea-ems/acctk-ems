@@ -57,6 +57,8 @@ type Engineer = {
   teams: string | null
   email: string | null
   initials: string | null
+  /** 역할 — member · admin · super_admin. 칸이 없으면 오지 않는다. */
+  role?: string | null
   permission_level: string
   resigned_date: string | null
   office: string | null
@@ -132,6 +134,27 @@ const POSITION_ORDER: Record<string, number> = {
   '총괄': 0, '관리자': 1, '수석': 2, '책임': 3, '선임': 4, '사원': 5,
 }
 
+/**
+ * 직원 목록이 읽는 칸. **역할(role)은 따로 붙인다** — 그 칸이 없는 DB 에서는 42703 으로
+ * 조회 전체가 거절되므로, 길게 한 번 읽어 보고 안 되면 짧은 것으로 내려간다.
+ */
+const ENGINEER_BASE = 'engineer_id, name, position, teams, email, initials, permission_level, resigned_date, office, in_sales_stats'
+const ENGINEER_COLUMNS = ENGINEER_BASE + ', role'
+
+/**
+ * 직원 목록을 읽는다 — **두 자리에서 똑같이** 쓴다. 역할 칸이 없는 DB 에서는 42703
+ * 으로 조회 전체가 거절되므로 짧은 목록으로 한 번 더 내려간다. 열 목록을 글자가 아닌
+ * 변수로 주면 supabase-js 가 줄의 꼴을 잃어버리므로(GenericStringError) 여기서 한 번만
+ * 꼴을 되찾아 준다.
+ */
+async function readEngineers(db: ReturnType<typeof createClient>): Promise<Engineer[]> {
+  const read = (cols: string) => db.from('engineers').select(cols).order('engineer_id')
+  let { data, error } = await read(ENGINEER_COLUMNS)
+  if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+    ;({ data, error } = await read(ENGINEER_BASE))
+  }
+  return (data ?? []) as unknown as Engineer[]
+}
 const POSITIONS = ['사장', '총괄', '수석', '책임', '선임', '사원']
 
 /**
@@ -413,15 +436,15 @@ function AdminPageInner() {
     setTargetLoading(true)
     // 팀 값(in_sales_stats)도 같이 읽는다 — 목록을 집계 대상/제외로 가르는 데 쓴다.
     // loadTeamPerms 는 모듈 캐시라 이미 읽었으면 왕복이 늘지 않는다.
-    const [{ data: eData }, { data: tData }, permMap] = await Promise.all([
+    const [eData, { data: tData }, permMap] = await Promise.all([
       // 열을 꼽아 적는다(규칙 5). **자택 주소 세 칸은 넣지 않는다** — 남의 사는 곳은
       // 화면에 그리지 않아도 목록에 실으면 브라우저까지 나간다(lib/appData/me.ts).
-      supabase.from('engineers').select('engineer_id, name, position, teams, email, initials, permission_level, resigned_date, office, in_sales_stats').order('engineer_id'),
+      readEngineers(supabase),
       supabase.from('sales_targets').select('*').eq('year', targetYear).is('quarter', null),
       loadTeamPerms(),
     ])
     setTeamScope(new Map([...permMap].map(([name, p]) => [name, p.inSalesStats])))
-    const sorted = (eData || []).sort((a: Engineer, b: Engineer) =>
+    const sorted = eData.sort((a: Engineer, b: Engineer) =>
       (POSITION_ORDER[a.position ?? ''] ?? 99) - (POSITION_ORDER[b.position ?? ''] ?? 99)
     )
     setEngineers(sorted)
@@ -525,8 +548,8 @@ function AdminPageInner() {
     setEngineerLoading(true)
     invalidateEngineers()
     // 위 조회와 같은 열 목록이다 — 자택 주소 세 칸은 넣지 않는다.
-    const { data } = await supabase.from('engineers').select('engineer_id, name, position, teams, email, initials, permission_level, resigned_date, office, in_sales_stats').order('engineer_id')
-    const sorted = (data || []).sort((a: Engineer, b: Engineer) =>
+    const data = await readEngineers(supabase)
+    const sorted = data.sort((a: Engineer, b: Engineer) =>
       (POSITION_ORDER[a.position ?? ''] ?? 99) - (POSITION_ORDER[b.position ?? ''] ?? 99)
     )
     setEngineers(sorted)

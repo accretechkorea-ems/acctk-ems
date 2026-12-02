@@ -200,6 +200,8 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
   const position = me?.position ?? null
   const teams = me?.teams ?? null
   const permissionLevel = me?.permission_level ?? null
+  /** 역할 — 깃발보다 먼저 본다(lib/permissions.ts 의 rawRole). 빠뜨리면 깃발로 떨어진다. */
+  const role = me?.role ?? null
   const teamPerm: TeamPerm | null = me?.perm ?? null
   /** 팀 권한(과 팀 사업부)을 다 읽었는지. 팀이 없는 사람은 teamPerm 이 null 로 끝나므로 따로 둔다. */
   const permsReady = !meLoading
@@ -316,7 +318,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
     return () => clearTimeout(t)
   }, [collapsed])
 
-  const engineer: EngineerLike | null = email ? { permission_level: permissionLevel, teams, perm: teamPerm } : null
+  const engineer: EngineerLike | null = email ? { role, permission_level: permissionLevel, teams, perm: teamPerm } : null
 
   // ── 현재 사업부 ──
   //   전환 가능 팀(teams.can_switch_division, lib/division.ts 의 canSwitchDivision) — 고른 값,
