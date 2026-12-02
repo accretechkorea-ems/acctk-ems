@@ -8,7 +8,13 @@
 //   ② 재검증 — 길이·형식·등록표(업종·관심제품·경쟁사·예산·구매시기) 전부 여기서 다시 본다.
 //      화면의 검증은 편의일 뿐이다.
 //   ③ 중복 검사 — 같은 값이 겹쳐 오는 것을 막는다(경쟁사 중복 등).
-// 속도 제한·캡차는 **없다.** 남용이 보이면 그때 더한다(지금은 들어오는 양이 적다).
+//   ④ **속도 제한**(2026-12-02, 8절 보안 조사) — 주소마다 10분에 5번, 서버 한 대가
+//      하루에 200번. 넘으면 429 다. 캡차는 아직 없다.
+//      그 전에는 제한이 없었다 — 바깥에서 반복문 하나로 리드 표에 쓰레기를 쌓고
+//      **우리 메일 계정으로 제가 적은 주소에** 「접수 확인」 메일을 계속 보낼 수 있었다
+//      (수신 주소가 폼의 입력값이다). 저장·발송 비용이 들고 발신 평판이 깎인다.
+//      ⚠ 메모리로 센다 — 인스턴스마다 제 카운터다. **벽이 아니라 과속방지턱**이고,
+//        진짜 벽은 앞단(WAF)이다(docs/security-redteam-20261203.md 로드맵).
 //
 // 따라서 화면의 검증은 편의일 뿐이고, 여기서 하는 재검증이 유일한 방어선이다.
 // 저장은 service role 로 한다(anon 정책에 기대지 않는다). 알림도 여기서만 만든다 —
@@ -26,11 +32,25 @@ import { josa } from '@/lib/josa'
 import { isMissingRecallColumn, nextLeadNo as nextLeadNoFrom } from '@/lib/leadRecall'
 import { parseDataUrlImage } from '@/lib/imageUpload'
 import { todayKST } from '@/lib/date'
+import { callerIp, hit, newBucket, sweep, type RateRule } from '@/lib/rateLimit'
 
 // 호출자가 없어도 클라이언트는 **한 곳에서** 받는다(lib/apiCaller.ts 의 adminClient).
 const supabaseAdmin = adminClient()
 
 type Body = Record<string, unknown>
+
+// ── 속도 제한 ────────────────────────────────────────────────────────────
+/** 한 주소가 10분에 다섯 번. 사람이 폼 하나를 내는 데 다섯 번이면 넉넉하다. */
+const PER_IP: RateRule = { limit: 5, windowMs: 10 * 60 * 1000 }
+/** 서버 한 대가 하루에 200번 — **메일 계정을 지키는 마지막 턱**이다. */
+const PER_DAY: RateRule = { limit: 200, windowMs: 24 * 60 * 60 * 1000 }
+const ipBucket = newBucket()
+const dayBucket = newBucket()
+/** 넘쳤을 때의 글자 — 봇이 아니라 사람이 볼 수도 있다. */
+const TOO_MANY = '요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.'
+
+const tooMany = (retryAfter: number) =>
+  NextResponse.json({ error: TOO_MANY }, { status: 429, headers: { 'Retry-After': String(retryAfter) } })
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const bad = (message: string) => NextResponse.json({ error: message }, { status: 400 })
@@ -106,6 +126,20 @@ function isValidDate(s: string): boolean {
 }
 
 export async function POST(req: Request) {
+  // ── 속도 제한이 **맨 앞**이다 — 몸통을 읽기 전에 돌려보낸다(읽는 것도 일이다). ──
+  const now = Date.now()
+  sweep(ipBucket, PER_IP, now)
+  const byIp = hit(ipBucket, callerIp(req), PER_IP, now)
+  if (!byIp.ok) {
+    console.warn('[lead] 속도 제한 — 주소별', { retryAfter: byIp.retryAfter })
+    return tooMany(byIp.retryAfter)
+  }
+  const byDay = hit(dayBucket, 'all', PER_DAY, now)
+  if (!byDay.ok) {
+    console.error('[lead] 속도 제한 — 하루 상한', { retryAfter: byDay.retryAfter })
+    return tooMany(byDay.retryAfter)
+  }
+
   let body: Body
   try {
     body = (await req.json()) as Body
