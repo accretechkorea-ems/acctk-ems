@@ -253,7 +253,7 @@ function AdminPageInner() {
   /** 전사(ALL)는 한쪽이 아니다 — 두 사업부를 다 보는 팀이다(2026-12-02). */
   const [teamTab, setTeamTab] = useState<Division | 'ALL'>('계측')
   /** 직원 표의 사업부 탭 — null 이면 전체. */
-  const [engTab, setEngTab] = useState<Division | null>(null)
+  const [engTab, setEngTab] = useState<Division | 'ALL' | null>(null)
   /** 직원 검색 — 이름·이메일·팀. */
   const [engQuery, setEngQuery] = useState('')
   /** 고치는 창에서 고른 역할. 저장할 때 한 번에 보낸다. */
@@ -1099,6 +1099,22 @@ function AdminPageInner() {
     return toDivision(t?.division)
   }, [teamsList])
 
+  /**
+   * 팀 이름 → **탭 열쇠**. 전사(ALL) 팀은 한쪽이 아니므로 따로 선다 — 위 divisionOfTeam
+   * 은 모르는 값을 계측으로 접기 때문에(toDivision) 전사 사람이 계측에 섞여 버린다.
+   */
+  const divisionKeyOfTeam = useCallback((teamName: string | null | undefined): Division | 'ALL' => {
+    const t = teamsList.find(x => x.name === String(teamName ?? '').trim())
+    if (t && (isAllDivision(t.division) || t.can_switch_division === true)) return ALL_DIVISION
+    return toDivision(t?.division)
+  }, [teamsList])
+
+  /** 그 열쇠의 탭 글자 — 표의 「사업부 · 팀」과 탭이 같은 말을 쓴다. */
+  const divisionTabOfTeam = useCallback((teamName: string | null | undefined): string => {
+    const k = divisionKeyOfTeam(teamName)
+    return k === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[k]
+  }, [divisionKeyOfTeam])
+
   /** 지금 super_admin 이 몇인가 — 둘뿐이면 그 둘의 역할 칸을 잠근다. */
   const superCount = useMemo(() => engineers.filter(e => roleOf(e) === 'super_admin').length, [engineers])
 
@@ -1106,17 +1122,43 @@ function AdminPageInner() {
    * 표에 세울 직원 — 탭·검색·**내가 볼 수 있는 사업부**로 거른다.
    * admin 은 제 사업부만 본다(라우트도 같은 규칙으로 한 번 더 막는다).
    */
-  const shownEngineers = useMemo(() => {
+  const engBase = useMemo(() => {
     const q = engQuery.trim().toLowerCase()
     const mine = roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null
     return engineers.filter(e => {
-      const d = divisionOfTeam(e.teams)
+      const d = divisionKeyOfTeam(e.teams)
+      // admin 은 제 사업부만 — 전사(ALL) 팀 사람은 어느 쪽도 아니므로 보이지 않는다.
       if (mine && d !== mine) return false
-      if (engTab && d !== engTab) return false
       if (!q) return true
       return [e.name, e.email, e.teams, e.position].some(v => String(v ?? '').toLowerCase().includes(q))
     })
-  }, [engineers, engQuery, engTab, divisionOfTeam, currentEngineer])
+  }, [engineers, engQuery, divisionKeyOfTeam, divisionOfTeam, currentEngineer])
+
+  /** 탭으로 한 번 더 거른 목록. 탭 건수는 engBase 로 센다 — 안 그러면 고른 탭만 숫자가 남는다. */
+  const shownEngineers = useMemo(
+    () => engBase.filter(e => !engTab || divisionKeyOfTeam(e.teams) === engTab),
+    [engBase, engTab, divisionKeyOfTeam],
+  )
+
+  /**
+   * 직원 탭 — **팀 관리와 같은 순서**(전체 · 계측(MEA) · 반도체(SEM) · 전사).
+   * 전사는 super admin 에게만 선다 — admin 은 제 사업부만 건사한다.
+   */
+  const seesAll = roleOf(currentEngineer) === 'super_admin'
+  const engTabs = useMemo<(Division | 'ALL' | null)[]>(() => (
+    seesAll ? [null, ...DIVISIONS, ALL_DIVISION] : [null, ...DIVISIONS]
+  ), [seesAll])
+
+  /** 팀 관리 탭 — 직원 탭과 같은 규칙이다(전체 칸만 없다). */
+  const teamTabs = useMemo<(Division | 'ALL')[]>(() => (
+    seesAll ? [...DIVISIONS, ALL_DIVISION] : [...DIVISIONS]
+  ), [seesAll])
+
+  // 전사 탭이 사라졌는데 그 탭에 서 있으면(역할이 내려간 경우) 제자리로 되돌린다.
+  useEffect(() => {
+    if (engTab && !engTabs.includes(engTab)) setEngTab(null)
+    if (!teamTabs.includes(teamTab)) setTeamTab('계측')
+  }, [engTabs, engTab, teamTabs, teamTab])
 
   const teamWrite = async (
     method: 'POST' | 'PATCH' | 'DELETE',
@@ -1274,7 +1316,17 @@ function AdminPageInner() {
     fetchPresets()
   }
 
-  const teamsOptions = teamsList.map(t => t.name)
+  /**
+   * 직원 창의 팀 드롭다운 — **사업부 접두를 달아** 「전사 · 임원」처럼 보여 준다
+   * (이름만으로는 그 팀이 어느 사업부인지 알 수 없다, 2026-12-02).
+   * admin 에게는 **제 사업부 팀만** 선다 — 전사 팀은 super admin 만 둔다.
+   */
+  const teamsOptions = useMemo(() => {
+    const mine = roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null
+    return teamsList
+      .filter(t => !mine || divisionKeyOfTeam(t.name) === mine)
+      .map(t => ({ name: t.name, label: `${divisionTabOfTeam(t.name)} · ${t.name}` }))
+  }, [teamsList, currentEngineer, divisionOfTeam, divisionKeyOfTeam, divisionTabOfTeam])
 
   const inp: React.CSSProperties = {
     padding: '8px 12px', border: `1px solid ${BORDER}`, borderRadius: R.control,
@@ -1817,9 +1869,9 @@ function AdminPageInner() {
             </div>
             {/* 사업부 탭과 검색 — 사람이 백 명을 넘기면 눈으로 찾을 수 없다(2026-12-01). */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-              {([null, ...DIVISIONS] as (Division | null)[]).map(d => {
+              {engTabs.map(d => {
                 const on = engTab === d
-                const n = d == null ? shownEngineers.length : shownEngineers.filter(e => divisionOfTeam(e.teams) === d).length
+                const n = d == null ? engBase.length : engBase.filter(e => divisionKeyOfTeam(e.teams) === d).length
                 return (
                   <button key={d ?? 'all'} type="button" onClick={() => setEngTab(d)}
                     style={{
@@ -1827,7 +1879,7 @@ function AdminPageInner() {
                       background: on ? BLUE : CARD_BG, color: on ? '#fff' : GRAY,
                       fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
                     }}>
-                    {d == null ? `전체 ${n}` : `${DIVISION_TAB[d]} ${n}`}
+                    {d == null ? `전체 ${n}` : `${d === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[d]} ${n}`}
                   </button>
                 )
               })}
@@ -1859,7 +1911,7 @@ function AdminPageInner() {
                           <div style={{ fontSize: 11, color: GRAY }}>{eng.email || '이메일 없음'}</div>
                         </td>
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', color: GRAY }}>
-                          {`${DIVISION_TAB[divisionOfTeam(eng.teams)]} · ${eng.teams || '팀 없음'}`}
+                          {`${eng.teams ? divisionTabOfTeam(eng.teams) : DIVISION_TAB[divisionOfTeam(eng.teams)]} · ${eng.teams || '팀 없음'}`}
                         </td>
                         {/* 역할 칩 — admin 은 **어느 사업부의** 관리자인지까지 적는다. */}
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
@@ -1926,7 +1978,7 @@ function AdminPageInner() {
                   <div style={{ fontSize: 12, color: GRAY, marginBottom: 5 }}>팀 *</div>
                   <select value={addForm.teams} onChange={e => { setAddForm(p => ({ ...p, teams: e.target.value })); addEngErr.clearError('teams') }} style={addEngErr.errors.teams ? { ...inp, border: errBorder } : inp}>
                     <option value="" disabled hidden>팀 선택</option>
-                    {teamsOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                    {teamsOptions.map(t => <option key={t.name} value={t.name}>{t.label}</option>)}
                   </select>
                   <FieldError message={addEngErr.errors.teams} />
                 </div>
@@ -2006,7 +2058,7 @@ function AdminPageInner() {
                   <div style={{ fontSize: 12, color: GRAY, marginBottom: 5 }}>팀 *</div>
                   <select value={editForm.teams} onChange={e => { setEditForm(p => ({ ...p, teams: e.target.value })); editEngErr.clearError('teams') }} style={editEngErr.errors.teams ? { ...inp, border: errBorder } : inp}>
                     <option value="" disabled hidden>팀 선택</option>
-                    {teamsOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                    {teamsOptions.map(t => <option key={t.name} value={t.name}>{t.label}</option>)}
                   </select>
                   <FieldError message={editEngErr.errors.teams} />
                 </div>
@@ -2531,7 +2583,7 @@ function AdminPageInner() {
             {/* 사업부 탭 — 팀은 **사업부에 속한다**(2026-12-01). 섞어 보면 어느 쪽 팀인지
                 한눈에 갈리지 않고, 권한 창의 메뉴 목록도 사업부마다 다르다. */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-              {([...DIVISIONS, ALL_DIVISION] as (Division | 'ALL')[]).map(d => {
+              {teamTabs.map(d => {
                 const n = (teamsByDivision.get(d) ?? []).length
                 const on = teamTab === d
                 return (

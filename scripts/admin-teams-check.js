@@ -187,6 +187,14 @@ ok('묶음 머리의 「전체」는 그대로', ADMIN.includes('전체'))
 ok('「항상」 한 줄', ADMIN.includes('홈 · 명함첩 · 내 설정은 체크와 상관없이 늘 보입니다'))
 ok('전환 가능 설명이 바뀌었다', ADMIN.includes('두 사업부 메뉴 모두 보임(임원용)'))
 ok('탭에 전사가 선다', /\[\.\.\.DIVISIONS, ALL_DIVISION\]/.test(ADMIN) && ADMIN.includes('ALL_TAB'))
+// 2026-12-02 — 직원 탭도 같은 순서(전체 · 계측 · 반도체 · 전사)다. 전사는 super admin 에게만
+//   서고, 직원 창의 팀 드롭다운은 「전사 · 임원」처럼 사업부 접두를 달고 admin 범위로 걸러진다.
+ok('직원 탭에 전사 · 전사는 super admin 만 · 팀 드롭다운에 사업부 접두',
+  /seesAll \? \[null, \.\.\.DIVISIONS, ALL_DIVISION\] : \[null, \.\.\.DIVISIONS\]/.test(ADMIN)
+  && ADMIN.includes('{engTabs.map(d => {')
+  && /label: `\$\{divisionTabOfTeam\(t\.name\)\} · \$\{t\.name\}`/.test(ADMIN)
+  && ADMIN.includes('<option key={t.name} value={t.name}>{t.label}</option>')
+  && /divisionKeyOfTeam\(t\.name\) === mine/.test(ADMIN))
 ok('팀 표에 사업부·인원·메뉴 칩', ADMIN.includes('>사업부</span>') && ADMIN.includes('>인원</span>')
   && ADMIN.includes('>보이는 메뉴</span>') && /const TEAM_CHIP_MAX = 5/.test(ADMIN))
 ok('삭제는 인원 0일 때만', /disabled=\{deletingTeam === team\.id \|\| headcount > 0\}/.test(ADMIN))
