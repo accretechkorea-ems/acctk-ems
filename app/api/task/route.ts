@@ -18,6 +18,7 @@
 
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
+import { roleOf } from '@/lib/roles'
 import { TASK_SCHEMA_MESSAGE, isTaskKind, isTaskRefType, type TaskRow } from '@/lib/tasks'
 
 const supabaseAdmin = adminClient()
@@ -147,7 +148,12 @@ export async function POST(req: Request) {
   }
   if (!row) return bad('할 일을 찾지 못했습니다', 404)
   const mine = Number(row.engineer_id) === me || Number(row.created_by) === me
-  const boss = caller.permission_level === 'admin' || caller.permission_level === 'superadmin'
+  /**
+   * 남의 할 일도 고칠 수 있는 사람 — **역할로** 본다(2026-12-02).
+   * `roleOf` 는 role 이 먼저고 없으면 옛 깃발이다(superadmin 이던 사람은 admin).
+   * 그래서 깃발만 있는 사람도 종전처럼 통과한다 — 아무도 권한을 잃지 않는다.
+   */
+  const boss = roleOf(caller) !== 'member'
   if (!mine && !boss) {
     console.warn(`[${TAG}] 권한 없는 요청`, { id, action, by: caller.email })
     return NextResponse.json({ error: '이 할 일을 고칠 권한이 없습니다' }, { status: 403 })

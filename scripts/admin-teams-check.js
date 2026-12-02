@@ -311,7 +311,7 @@ ok('팀 인원도 뺀다', /for \(const e of engineers\) \{[\s\S]{0,80}if \(e\.r
   const DEL = read('db/delete_test_engineer_20261202.sql')
   // 번호로 박는다 — ilike 로 걸면 소문자 e2e 사원까지 걸린다.
   ok('번호로 박는다', /engineer_id = 227/.test(DEL))
-  ok('ilike 를 쓰지 않는다', /ilike/i.test(DEL), false)
+  ok('ilike 를 쓰지 않는다', !/^\s*[^-\s].*ilike/im.test(DEL.split(/\r?\n/).filter(l => !/^\s*--/.test(l)).join('\n')))
   ok('대소문자를 가려 한 번 더 본다', /email = 'E2E@accretechkorea\.com'/.test(DEL))
   ok('남길 줄도 적어 두었다', /engineer_id = 226/.test(DEL))
   // FK 전수를 [0단계] 에서 본다 · 표마다 건수.
@@ -323,6 +323,62 @@ ok('팀 인원도 뺀다', /for \(const e of engineers\) \{[\s\S]{0,80}if \(e\.r
   ok('auth 계정은 대시보드에서 지운다고 적어 두었다', /Authentication → Users/.test(DEL))
   ok('APPLIED.md 에 둘 다 적어 두었다',
     /engineers_left_20261202\.sql/.test(read('db/APPLIED.md')) && /delete_test_engineer_20261202\.sql/.test(read('db/APPLIED.md')))
+}
+
+console.log('\n── ⑧ 라우트의 관리자 문 — role 우선 (2026-12-02) ──')
+/**
+ * ── 무엇이 틀렸었나 ───────────────────────────────────────────────────
+ *   `loadCaller({ kind: 'superadmin' })` 는 **옛 깃발만** 보는 isSuperAdmin 이 지켰다.
+ *   역할 칸이 생긴 뒤로는 깃발이 비어도 super admin 일 수 있어서, role 만 있는 사람이
+ *   **화면은 열리는데 저장이 403** 이 되는 모양이 생긴다. 라우트 21곳이 그 문을 쓴다.
+ *
+ * ── 지금 지키는 것 ───────────────────────────────────────────────────
+ *   문은 **한 곳**(lib/roles.ts 의 isSuperAdminGate)이고 규칙은 「role 이 있으면 role 로,
+ *   없으면 옛 깃발로」다. roleOf 를 그대로 쓸 수 없는 까닭: 그쪽은 옛 깃발 superadmin 을
+ *   **admin 으로** 접으므로(아무도 권한을 더 얻지 않는 쪽), 그 규칙을 문에 쓰면 role 칸을
+ *   채우기 전까지 **지금 들어오는 사람들이 전부 막힌다**.
+ *   그리고 라우트에 `permission_level` 을 직접 견주는 자리가 **0건**이어야 한다.
+ */
+eq('role 이 super_admin 이면 통과', RL.isSuperAdminGate({ engineer_id: 1, role: 'super_admin' }), true)
+// role 이 있으면 **그것이 이긴다** — 깃발이 superadmin 이어도 admin 은 막힌다.
+eq('role 이 admin 이면 막는다', RL.isSuperAdminGate({ engineer_id: 1, role: 'admin', permission_level: 'superadmin' }), false)
+eq('role 이 member 면 막는다', RL.isSuperAdminGate({ engineer_id: 1, role: 'member', permission_level: 'superadmin' }), false)
+// role 칸을 채우기 전 — 옛 깃발이 문을 연다(지금 들어오는 사람들이다).
+eq('role 이 없으면 옛 깃발로', RL.isSuperAdminGate({ engineer_id: 1, permission_level: 'superadmin' }), true)
+eq('빈 글자도 없는 것으로 본다', RL.isSuperAdminGate({ engineer_id: 1, role: '', permission_level: 'superadmin' }), true)
+eq('깃발이 admin 이면 막는다', RL.isSuperAdminGate({ engineer_id: 1, permission_level: 'admin' }), false)
+eq('아무도 아니면 막는다', RL.isSuperAdminGate(null), false)
+
+// 라우트 문이 그 함수를 지난다 — 21곳이 한 줄을 공유한다.
+{
+  const CALLER = read('lib/apiCaller.ts')
+  ok('문이 그 함수를 본다', /case 'superadmin': return isSuperAdminGate\(caller\)/.test(CALLER))
+  ok('옛 깃발 판정을 직접 부르지 않는다', !/isSuperAdmin\(caller\)/.test(CALLER))
+  // 본인이거나 관리자인가 — 같은 문을 쓴다(수정·삭제 권한의 가장 흔한 모양).
+  ok('본인·관리자 판정도 같은 문', /isOwner\(row, caller\) \|\| isSuperAdminGate\(caller\)/.test(CALLER))
+}
+
+// **라우트에 permission_level 직접 비교 0건** — 역할 칸이 생긴 뒤로 그 비교는 틀린다.
+{
+  const dir = path.join(ROOT, 'app/api')
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (
+    e.isDirectory() ? walk(path.join(d, e.name))
+      : /\.ts$/.test(e.name) ? [path.join(d, e.name)] : []
+  ))
+  const hits = []
+  for (const f of walk(dir)) {
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/)
+    lines.forEach((l, i) => {
+      // 주석은 뺀다 — 바꿨다는 기록까지 지울 까닭은 없다.
+      if (/^\s*(\/\/|\*|\/\*)/.test(l)) return
+      // 글자를 견주는 자리만 본다(조회 열 목록·타입 선언은 아니다).
+      // 「그 칸을 보냈나」(!== undefined)는 글자 비교가 아니다 — 그 자리는 뺀다.
+      if (/permission_level\s*!==\s*undefined/.test(l)) return
+      if (!/permission_level\s*(===|!==)|\.eq\(\s*'permission_level'/.test(l)) return
+      hits.push(`${path.relative(ROOT, f).replace(/\\/g, '/')}:${i + 1}`)
+    })
+  }
+  eq('라우트에 permission_level 직접 비교 0건', hits, [])
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)

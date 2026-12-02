@@ -1,5 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
-import { ADMIN_NOT_FOR_ALL, ROLES, adminAllowedFor, canEditRole, roleChangeBlocked, roleOf, type Role } from '@/lib/roles'
+import { ADMIN_NOT_FOR_ALL, ROLES, adminAllowedFor, canEditRole, isSuperAdminGate, roleChangeBlocked, roleOf, type Role } from '@/lib/roles'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { NextResponse } from 'next/server'
 import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, isInitialsUniqueViolation, normalizeInitials } from '@/lib/initials'
@@ -26,10 +26,11 @@ export async function POST(req: Request) {
   if (Number(engineer_id) !== caller.engineer_id) {
     const { data: target } = await sb
       .from('engineers')
-      .select('permission_level')
+      .select('permission_level, role')
       .eq('engineer_id', Number(engineer_id))
       .single()
-    if (target?.permission_level === 'superadmin' && caller.permission_level !== 'superadmin') {
+    // 관리자를 고치는 것은 **관리자만** — 판정은 한 곳이다(isSuperAdminGate).
+    if (isSuperAdminGate(target) && !isSuperAdminGate(caller)) {
       return NextResponse.json({ error: '해당 계정을 수정할 권한이 없습니다.' }, { status: 403 })
     }
   }
@@ -119,9 +120,9 @@ export async function POST(req: Request) {
     updateData.role = role
   }
 
-  // permission_level 변경은 superadmin만 가능
+  // 옛 깃발(permission_level) 변경도 관리자만 — 판정은 한 곳이다(isSuperAdminGate).
   if (permission_level !== undefined) {
-    if (caller.permission_level !== 'superadmin') {
+    if (!isSuperAdminGate(caller)) {
       return NextResponse.json({ error: '권한 변경은 최고관리자만 가능합니다.' }, { status: 403 })
     }
     if (!ALLOWED_PERMISSIONS.includes(permission_level)) {

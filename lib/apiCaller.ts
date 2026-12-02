@@ -34,9 +34,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { adminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { canViewMenu, isSuperAdmin, type EngineerLike } from '@/lib/permissions'
+import { canViewMenu, type EngineerLike } from '@/lib/permissions'
 import { RESIGNED_MESSAGE, isResigned } from '@/lib/accountRules'
 import { canAccessSemiContact } from '@/lib/division'
+import { isSuperAdminGate } from './roles'
 import { sessionEmailForRead } from '@/lib/sessionEmail'
 import { withTeamPerm as realWithTeamPerm } from '@/lib/teamPermsServer'
 
@@ -55,7 +56,7 @@ export type Need =
   | { kind: 'login' }
   /** 메뉴 권한 — **하나라도** 통과하면 된다(`/api/device-image` 의 고객사 ‖ 쇼룸). */
   | { kind: 'menu'; keys: string[] }
-  /** 관리자 전용(canManageEngineers 와 같은 판정이다). */
+  /** 관리자 전용 — role 우선, 없으면 옛 깃발(lib/roles.ts 의 isSuperAdminGate). */
   | { kind: 'superadmin' }
   /** 접촉 보고서 — 사업부 + contact_semi(lib/division.ts). */
   | { kind: 'semi' }
@@ -169,7 +170,9 @@ const defaultDeps: CallerDeps = {
 export function meetsNeed(need: Need, caller: Caller): boolean {
   switch (need.kind) {
     case 'login': return true
-    case 'superadmin': return isSuperAdmin(caller)
+    // **role 우선, 없으면 옛 깃발**(2026-12-02, lib/roles.ts 의 isSuperAdminGate).
+    //   전에는 옛 깃발만 보는 판정이라 role 만 있는 super admin 이 라우트에서 막혔다.
+    case 'superadmin': return isSuperAdminGate(caller)
     case 'semi': return canAccessSemiContact(caller)
     // 키를 **하나라도** 통과하면 된다. 빈 목록은 거부한다 —
     // 실수로 keys: [] 를 넘겼을 때 통과하는 것이 가장 나쁘다.
@@ -300,7 +303,10 @@ export function isOwner(row: unknown, caller: Pick<Caller, 'engineer_id'> | null
   return owner !== null && owner.id === caller.engineer_id
 }
 
-/** 본인이거나 관리자인가 — 수정·삭제 권한에서 가장 많이 쓰는 모양(28곳 중 19곳). */
+/**
+ * 본인이거나 관리자인가 — 수정·삭제 권한에서 가장 많이 쓰는 모양(28곳 중 19곳).
+ * 관리자 판정은 **라우트 문과 같은 것**이다(2026-12-02) — role 우선, 없으면 옛 깃발.
+ */
 export function isOwnerOrSuperAdmin(row: unknown, caller: Caller | null | undefined): boolean {
-  return isOwner(row, caller) || isSuperAdmin(caller)
+  return isOwner(row, caller) || isSuperAdminGate(caller)
 }

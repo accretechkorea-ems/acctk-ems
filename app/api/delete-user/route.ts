@@ -1,4 +1,5 @@
 import { loadCaller } from '@/lib/apiCaller'
+import { isSuperAdminGate } from '@/lib/roles'
 import { NextResponse } from 'next/server'
 import { todayKST } from '@/lib/date'
 
@@ -37,11 +38,16 @@ export async function POST(req: Request) {
   // (계정 관리 자체가 superadmin 전용이라 지금은 항상 통과하지만, 권한이 넓어져도 안전하도록 남긴다)
   const { data: target } = await sb
     .from('engineers')
-    .select('permission_level')
+    .select('permission_level, role')
     .eq('engineer_id', engineer_id)
     .single()
 
-  if (target?.permission_level === 'superadmin' && caller.permission_level !== 'superadmin') {
+  /**
+   * 관리자를 퇴사 처리하는 것은 **관리자만** — 판정은 라우트 문과 같은 한 곳이다
+   * (2026-12-02, lib/roles.ts 의 isSuperAdminGate: role 우선, 없으면 옛 깃발).
+   * 전에는 `permission_level` 을 직접 견줬다 — 역할 칸이 생긴 뒤로는 그 비교가 틀린다.
+   */
+  if (isSuperAdminGate(target) && !isSuperAdminGate(caller)) {
     return NextResponse.json({ error: '해당 계정을 퇴사 처리할 권한이 없습니다.' }, { status: 403 })
   }
 

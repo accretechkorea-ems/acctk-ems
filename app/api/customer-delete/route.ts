@@ -308,7 +308,7 @@ export async function POST(req: Request) {
     // 「요청했는데 아무 자국이 없다」가 가장 나쁘다.
     const { data: admins } = await sb
       .from('engineers').select('engineer_id')
-      .eq('permission_level', 'superadmin').is('resigned_date', null)
+      .or('role.eq.super_admin,permission_level.eq.superadmin').is('resigned_date', null)
     const targets = (admins ?? []).map(a => Number(a.engineer_id)).filter(n => Number.isInteger(n))
     if (targets.length > 0) {
       const { error: notiErr } = await sb.from('notifications').insert(targets.map(engineer_id => ({

@@ -131,8 +131,10 @@ eq('활동 이력 한 줄', V.eventLine({
 }).label, '삭제 요청')
 ok('회사만 요청할 수 있다', /if \(target !== 'company'\) return bad\('회사만 삭제 요청할 수 있습니다'\)/.test(CD))
 ok('사업장이 남아 있으면 막는다', /action === 'request'[\s\S]{0,900}사업장 \$\{count\}곳이 묶여 있습니다/.test(CD))
+// 2026-12-02 — 받을 사람을 **역할로도** 고른다(role 칸이 생겼다). 옛 깃발만 보면
+//   role 만 있는 super admin 이 알림을 못 받는다. 둘 중 하나면 받는다.
 ok('슈퍼관리자 전원에게 알린다',
-  /permission_level', 'superadmin'[\s\S]{0,400}from\('notifications'\)\.insert/.test(CD))
+  /role\.eq\.super_admin,permission_level\.eq\.superadmin[\s\S]{0,400}from\('notifications'\)\.insert/.test(CD))
 ok('알림이 실패해도 요청은 남는다', /if \(notiErr\) console\.error/.test(CD))
 
 console.log('\n── ⑤ 병합 창의 말 ──')

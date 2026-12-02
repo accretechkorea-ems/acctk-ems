@@ -146,6 +146,32 @@ export const ROLE_CHIP: Readonly<Record<Role, { bg: string; fg: string }>> = {
 export const ADMIN_NOT_FOR_ALL = '전사 팀에는 관리자를 둘 수 없습니다'
 
 /**
+ * **라우트의 관리자 문** — `loadCaller({ kind: 'superadmin' })` 가 이것을 본다 (2026-12-02).
+ *
+ * ── 왜 따로 있나 ───────────────────────────────────────────────────────
+ *   그 문은 `isSuperAdmin`(옛 `permission_level` 만 보는 깃발)이 지키고 있었다. 역할 칸이
+ *   생긴 뒤로는 깃발이 비어도 super admin 일 수 있어서, **role 만 있는 사람이 라우트에서
+ *   막혔다**(화면은 열리는데 저장이 403 이 되는 모양이다).
+ *
+ *   그런데 `roleOf` 를 그대로 쓸 수는 없다 — 그쪽은 옛 깃발 `superadmin` 을 **admin 으로**
+ *   접는다(아무도 권한을 더 얻지 않는 쪽으로 기운 규칙이다). 그 규칙을 라우트 문에 그대로
+ *   쓰면 **지금 들어오는 사람들이 전부 막힌다**(role 칸을 채우기 전이다).
+ *
+ *   그래서 이 문만 「**role 이 있으면 role 로, 없으면 옛 깃발로**」다 —
+ *     role = super_admin        → 통과
+ *     role = admin · member     → 막는다 (깃발이 superadmin 이어도)
+ *     role 이 비었고 깃발 superadmin → 통과 (칸을 채우기 전의 다리)
+ *
+ *   role 칸이 다 채워지면 이 함수는 role 만 보게 된다 — 깃발 줄은 그때 걷는다.
+ */
+export function isSuperAdminGate(u: RoleUser | null | undefined): boolean {
+  if (!u) return false
+  const raw = String((u as { role?: unknown }).role ?? '').trim()
+  if (raw) return raw === 'super_admin'
+  return String(u.permission_level ?? '').trim() === 'superadmin'
+}
+
+/**
  * 사업부 탭 — **전체 · 전사 · 계측(MEA) · 반도체(SEM)** 넷, 이 순서(2026-12-02).
  *
  * super admin 에게는 넷 다, admin 에게는 **전체(제 사업부만)와 제 사업부** 둘만 선다.
