@@ -190,7 +190,7 @@ export type ChartKind = 'order' | 'sales'
  * kind 가 그리는 값을 고른다 — 'order' 는 수주(파랑), 'sales' 는 매출(초록). 두 패널이
  * 같은 자료(UnitBar[])를 받아 제 칸만 꺼내 쓰므로, 한쪽만 다른 집계를 보는 일이 없다.
  */
-export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey }: {
+export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick }: {
   kind: ChartKind
   bars: readonly UnitBar[]
   axisMax: number
@@ -205,6 +205,13 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey }: {
    * 「지금」인지 「고른 것」인지 말해 주지 않아 둘이 다를 때 읽히지 않았다.
    */
   selectedKey?: string | null
+  /**
+   * **막대를 누르면 그 기간을 고른다** (2026-12-02).
+   *
+   * 주지 않으면 누를 수 없다(개인 그래프 모달이 그 길이다). 과녁은 막대 폭이 아니라
+   * **그 칸 전체**다 — 1%짜리 막대는 몇 px 라 손이 닿지 않는다.
+   */
+  onPick?: (key: string) => void
 }) {
   const isOrder = kind === 'order'
   const title = isOrder ? '수주' : '매출'
@@ -270,6 +277,16 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey }: {
         const t = targetOf(b)
         return (
           <g key={b.key}>
+            {/* 과녁 — 칸 전체. 투명한 사각형을 **맨 아래** 깔아 작은 막대도 누르게 한다. */}
+            {onPick && (
+              <rect
+                x={cx - slot / 2} y={PAD_T} width={slot} height={PLOT_H + 30}
+                fill="transparent" style={{ cursor: 'pointer' }}
+                onClick={() => onPick(b.key)}
+              >
+                <title>{b.label}</title>
+              </rect>
+            )}
             {/* 고른 칸 — **배경 띠·테두리를 두지 않는다**(1-4). 막대를 진하게 칠하고
                 라벨 아래 2px 파란 밑줄만 긋는다(아래 label 뒤). */}
             {has && (

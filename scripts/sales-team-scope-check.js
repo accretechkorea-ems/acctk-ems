@@ -84,8 +84,9 @@ ok('전사만 보던 옛 집합이 없다', !/allFilteredQuotes/.test(PAGE) && !
 ok('그래프·연간 누적은 전부터 팀을 따른다', /engineerIds=\{filteredEngineerIds\}/.test(PAGE) && /engineerIds: filteredEngineerIds/.test(PAGE))
 // 여섯 칸·그래프·연간 누적이 **한 목록**을 본다 — 한 화면에서 위아래가 다른 말을 하지 않게.
 ok('전사만 보던 목록이 화면에 남아 있지 않다', !/allEngineers/.test(PAGE) && !/allEngineerIds/.test(PAGE))
+// 2026-12-02 — 기간 이름은 **고른 칸**이 만든다(lib/salesWindow.ts 의 spanTitle).
 ok('제목이 팀 이름과 잔여 일수를 적는다',
-  /\{teamFilter \? teamFilter : '계측사업부'\} \{periodTitle\(mode, fy, month\)\} 실적/.test(PAGE) && /remainingLabel/.test(PAGE))
+  /\{teamFilter \? teamFilter : '계측사업부'\} \{spanTitle\(span\)\} 실적/.test(PAGE) && /remainingLabel/.test(PAGE))
 
 console.log('\n── ③ 그래프 범위가 기간을 따른다 ──')
 // 단위는 늘 달이고, 기간은 **보여 주는 범위**만 바꾼다. 한 칸의 수치는 어디서 보든 같다.
@@ -104,7 +105,14 @@ eq('월별은 그 달에 밑줄', PG.selectedBarKey('month', 2026, 11), '2026-11
 eq('1~3월은 다음 해로 센다', PG.selectedBarKey('month', 2026, 2), '2027-2')
 eq('연간에는 고른 칸이 없다', PG.selectedBarKey('year', 2026, 11), null)
 eq('분기에도 없다', PG.selectedBarKey('q3', 2026, 11), null)
-ok('그린 뒤 기간에 맞는 달만 남긴다', /\.filter\(b => months\.includes\(Number\(b\.key\.split\('-'\)\[1\]\)\)\)/.test(PAGE))
+/**
+ * 2026-12-02 — 「회계연도 열두 칸을 그린 뒤 기간에 맞는 달만 남긴다」가 **창**으로 바뀌었다.
+ * 이제 칸마다 그 칸의 달들을 모아 센다(창이 회계연도를 넘어가므로 자르는 것으로는 안 된다).
+ * 값이 달 단위에서 나온다는 것은 그대로다 — 어느 단위로 보든 한 달의 수치는 같다.
+ */
+ok('칸마다 그 칸의 달을 모은다',
+  /const mine = ms\.filter\(b => sp\.months\.some\(x => b\.key === `\$\{x\.y\}-\$\{x\.m\}`\)\)/.test(PAGE))
+ok('값은 달 단위에서 나온다', /unitBars\(quotes, targets, \{ engineerIds, fy: sp\.fy, unit: 'month', today \}\)/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n실패 ${fails}건`)
 process.exit(fails === 0 ? 0 : 1)

@@ -1,7 +1,7 @@
 //실적현황 페이지
 'use client'
 
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useMemo, useState, useRef } from 'react'
 import Icon from '@/components/common/Icon'
 import { createClient } from '@/lib/supabase/client'
 import { loadMe } from '@/lib/appData/me'
@@ -21,6 +21,11 @@ import {
   matchPeriod as matchPeriodOf,
   scopeEngineersOf, unitBars, yearSummary, type ChartUnit,
 } from '@/lib/salesStats'
+import {
+  UNIT_LABEL, WINDOW_LEN, WINDOW_UNITS, currentSpan, periodWindow, shiftSpan,
+  spanRangeLabel, spanTarget, spanTitle, withYearMarks,
+  type PeriodSpan, type WindowUnit,
+} from '@/lib/salesWindow'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
 import { getViewScope, isSuperAdmin, type TeamPerm } from '@/lib/permissions'
@@ -322,33 +327,70 @@ export function selectedBarKey(mode: PeriodMode, fy: number, month: number): str
   return null       // 연간·H1·H2·분기는 **범위**다 — 그 안의 한 칸을 고른 것이 아니다
 }
 
-function PerformanceChart({ quotes, fy, targets, engineerIds, mode, month }: {
+/**
+ * 실적 그래프 두 단 — **막대 = 창의 한 칸**이다 (2026-12-02).
+ *
+ * 창은 현재에서 왼쪽으로 뻗고(lib/salesWindow.ts), 막대를 누르면 그 칸이 선택된다.
+ * 값은 **달마다** 내서 칸의 달들을 더한다 — 어느 단위로 보든 한 달의 수치는 같다.
+ * 목표도 **그 칸의 달 목표를 더한다**(분기 3 · 반기 6 · 연간 12).
+ */
+function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect }: {
   quotes: Quote[]
-  fy: number
   targets: SalesTarget[]
   /** 집계 대상 담당자 — 화면이 이미 걸러 둔 목록이다(목표 합도 이 사람들로 낸다). */
   engineerIds: number[]
-  /** 상단 필터의 기간 — 가로축 단위와 「고른 칸」이 이것을 따른다(1-4). */
-  mode: PeriodMode
-  month: number
+  /** 가로축의 칸들 — 오른쪽 끝이 지금이다. */
+  spans: readonly PeriodSpan[]
+  selected: PeriodSpan
+  onSelect: (span: PeriodSpan) => void
 }) {
   const today = todayKST()
-  const unit = chartUnitOf(mode)
 
-  // 값은 **달마다** 낸 뒤 기간에 맞는 달만 남긴다 — 자르는 것은 보여 주는 범위뿐이고,
-  // 한 칸의 수치는 어느 기간에서 보든 같다(1-2).
-  const months = chartMonthsOf(mode)
-  const bars = unitBars(quotes, targets, { engineerIds, fy, unit, today })
-    .filter(b => months.includes(Number(b.key.split('-')[1])))
+  /** 그 회계연도의 **월 목표** — 연간 목표 ÷ 12(화면에 보이는 그 값이다). */
+  const monthlyTarget = (field: 'order_target_amount' | 'target_amount') => (y: number) => {
+    const sum = targets
+      .filter(t => t.engineer_id != null && engineerIds.includes(t.engineer_id) && t.year === y && t.quarter === null)
+      .reduce((s2, t) => s2 + (t[field] || 0), 0)
+    return Math.round(sum / 12)
+  }
+  const orderMonthly = monthlyTarget('order_target_amount')
+  const salesMonthly = monthlyTarget('target_amount')
+
+  const bars = useMemo(() => spans.map(sp => {
+    // 그 칸의 달들을 모아 한 번에 센다 — 달 단위 값이 정본이다.
+    const ms = unitBars(quotes, targets, { engineerIds, fy: sp.fy, unit: 'month', today })
+    const mine = ms.filter(b => sp.months.some(x => b.key === `${x.y}-${x.m}`))
+    const orderedAmt = mine.reduce((s2, b) => s2 + b.orderedAmt, 0)
+    const revenueAmt = mine.reduce((s2, b) => s2 + b.revenueAmt, 0)
+    const orderTarget = spanTarget(sp, orderMonthly)
+    const salesTarget = spanTarget(sp, salesMonthly)
+    return {
+      key: sp.key,
+      label: sp.label,
+      sub: sp.sub,
+      orderedAmt, revenueAmt,
+      profitAmt: mine.reduce((s2, b) => s2 + b.profitAmt, 0),
+      orderTarget, salesTarget,
+      orderAchieve: orderTarget > 0 ? (orderedAmt / orderTarget) * 100 : null,
+      salesAchieve: salesTarget > 0 ? (revenueAmt / salesTarget) * 100 : null,
+      isNow: sp.key === currentSpan(sp.unit, today).key,
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [spans, quotes, targets, engineerIds.join(','), today])
+
   // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
   const axisMax = axisMaxOf(bars)
-  const unitLabel = unit === 'month' ? '월 목표' : unit === 'quarter' ? '분기 목표' : '연간 목표'
-  const selected = selectedBarKey(mode, fy, month)
+  const unit = selected.unit
+  const unitLabel = `${UNIT_LABEL[unit]} 목표`
+  const pick = (key: string) => {
+    const found = spans.find(sp => sp.key === key)
+    if (found) onSelect(found)
+  }
 
   return (
     <>
-      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected} />
-      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected} />
+      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected.key} onPick={pick} />
+      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected.key} onPick={pick} />
     </>
   )
 }
@@ -1509,11 +1551,31 @@ export default function SalesPage() {
   const [loading, setLoading] = useState(true)
   // 조회가 실패했는지. 빈 실적과 구분해서 알려주기 위한 것이다.
   const [loadError, setLoadError] = useState(false)
-  const currentFY = getCurrentFY()
-  const thisMonth = nowKSTParts().m
-  const [fy, setFy] = useState(currentFY)
-  const [mode, setMode] = useState<PeriodMode>('month')
-  const [month, setMonth] = useState(thisMonth)
+  // ⚠ 2026-12-02 — FY 드롭다운·달 스테퍼와 함께 쓰던 currentFY·thisMonth 를 걷었다.
+  //   지금은 고른 칸(span) 하나가 회계연도와 달을 들고 있다(lib/salesWindow.ts).
+  /**
+   * **고른 기간 하나가 정본이다** (2026-12-02).
+   *
+   * 전에는 셋이었다 — FY 드롭다운 · 기간 세그먼트 · 달 스테퍼. 그 셋이 서로 어긋날 수
+   * 있었고(FY2025 를 고른 채 「11월」을 누르면 어느 11월인가), 지난 1년을 보려면 FY 를
+   * 뒤로 돌려 두 화면을 머릿속에서 이어 붙여야 했다.
+   *
+   * 이제 **고른 칸(span)** 하나가 전부를 정한다 — 아래 fy·mode·month 는 그 칸에서
+   * 나온다(집계 규칙은 한 줄도 바뀌지 않았다. lib/salesWindow.ts 머리말).
+   */
+  const [unit, setUnit] = useState<WindowUnit>('month')
+  const [span, setSpan] = useState<PeriodSpan>(() => currentSpan('month', todayKST()))
+  /** 창 — 오른쪽 끝이 늘 지금이다. 고른 칸이 창 밖이면 그 칸을 오른쪽 끝에 붙여 보여 준다. */
+  const window0 = useMemo(() => {
+    const base = periodWindow(unit, todayKST())
+    if (base.some(x => x.key === span.key)) return base
+    const len = WINDOW_LEN[unit]
+    return withYearMarks(Array.from({ length: len }, (_, i) => shiftSpan(span, i - (len - 1))))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit, span.key])
+  const fy = span.fy
+  const mode = span.mode
+  const month = span.month
   const [teamFilter, setTeamFilter] = useState<string | null>(null)
   /**
    * 차트 창에 띄울 사람 — **그 창이 받는 그 타입**이다(아래 EngineerQuoteModal 의 engineer).
@@ -1576,7 +1638,6 @@ export default function SalesPage() {
   // 2026-11-26 — 전에는 사후 실적 담기(saveBackfill)도 fetchAll 을 불러서 검사기가 이 경고를
   // 내지 않았다. 그 단추가 홈으로 옮겨가며(F6) 부르는 곳이 이 효과 하나로 줄자 비로소 떴다.
   // **코드는 그대로다** — 그래서 끄고 이유를 적어 둔다(활동 현황·결재 상세와 같은 방식).
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchAll() }, [])
 
   // 팀 필터 목록 — 실적 집계 대상만(teams.in_sales_stats · engineers.in_sales_stats).
@@ -1696,7 +1757,6 @@ const visibleEngineers = sortedEngineers.filter(e => {
     await fetchAll()
   }
 
-  const inp: React.CSSProperties = { padding: '6px 10px', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', background: '#fff', boxSizing: 'border-box' }
 
   if (!authorized) return <AccessGate loading={guardLoading} />
 
@@ -1727,39 +1787,24 @@ const visibleEngineers = sortedEngineers.filter(e => {
             아래에 선 하나를 둔다. 층은 표 머리줄(Z.thead)보다 위, 떠 있는 것들보다는 아래다. */}
         <div style={{ background: CARD_BG, borderRadius: R.control, padding: '0 14px', marginBottom: 12, border: `1px solid ${BORDER}`, minHeight: 46, display: 'flex', alignItems: 'center', position: 'sticky', top: 0, zIndex: Z.inPage, boxShadow: '0 1px 0 rgba(0,0,0,0.06)' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
-            <select value={fy} onChange={e => setFy(Number(e.target.value))} style={{ ...inp, width: 96, fontWeight: 700 }}>
-              {[currentFY + 1, currentFY, currentFY - 1].map(y => <option key={y} value={y}>FY{y}</option>)}
-            </select>
+            {/* FY 드롭다운은 **걷었다**(2026-12-02) — 창이 현재에서 왼쪽으로 뻗으므로
+                회계연도를 손으로 고를 까닭이 없다. 지난 해를 보려면 ‹ 로 밀거나 막대를 누른다. */}
             <SegmentedControl
-              options={[
-                { label: '연간', value: 'year' },
-                { label: 'H1', value: 'h1' },
-                { label: 'H2', value: 'h2' },
-                { label: '분기', value: 'quarter' },
-                { label: '월별', value: 'month' },
-              ]}
-              // q1~q4 는 '분기' 세그먼트로 묶어 표시, 실제 선택은 옆 스테퍼로 옮긴다.
-              value={isQuarterMode(mode) ? 'quarter' : mode}
+              options={WINDOW_UNITS.map(u => ({ label: UNIT_LABEL[u], value: u }))}
+              value={unit}
               onChange={v => {
-                if (v === 'quarter') { if (!isQuarterMode(mode)) setMode(`q${getFiscalQuarter(todayKST())}` as PeriodMode) }
-                else setMode(v as PeriodMode)
+                const next = v as WindowUnit
+                setUnit(next)
+                // 단위를 바꾸면 **그 단위의 지금**으로 간다 — 창의 오른쪽 끝이다.
+                setSpan(currentSpan(next, todayKST()))
               }}
             />
-            {/* 스테퍼 — 드롭다운이던 것을 ‹ › 로 바꿨다. 한 칸씩 앞뒤로 보는 일이
-                대부분이라 목록을 펴고 고르는 두 손길이 한 손길이 된다. */}
-            {(mode === 'month' || isQuarterMode(mode)) && (
-              <Stepper
-                label={mode === 'month' ? `${month}월` : quarterStepLabel(mode)}
-                onPrev={() => {
-                  if (mode === 'month') setMonth(m => (m === 1 ? 12 : m - 1))
-                  else setMode(`q${Number(mode.slice(1)) === 1 ? 4 : Number(mode.slice(1)) - 1}` as PeriodMode)
-                }}
-                onNext={() => {
-                  if (mode === 'month') setMonth(m => (m === 12 ? 1 : m + 1))
-                  else setMode(`q${Number(mode.slice(1)) === 4 ? 1 : Number(mode.slice(1)) + 1}` as PeriodMode)
-                }}
-              />
-            )}
+            {/* 스테퍼 — **선택을 한 칸** 옮긴다(단위를 가리지 않는다). */}
+            <Stepper
+              label={spanTitle(span)}
+              onPrev={() => setSpan(sp => shiftSpan(sp, -1))}
+              onNext={() => setSpan(sp => shiftSpan(sp, 1))}
+            />
             <div style={{ flex: 1 }} />
             {/* 「＋ 사후 실적」은 2026-11-26 에 **홈 「내 견적」 카드 머리로 옮겼다**(지시 F6). */}
             <span style={{ fontSize: 11, color: MUTED, fontWeight: 600, letterSpacing: '0.2px' }}>팀</span>
@@ -1790,7 +1835,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, minHeight: 22 }}>
             <span style={{ flex: 1, minWidth: 0 }} />
             <span style={{ fontSize: 15, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px', whiteSpace: 'nowrap', textAlign: 'center' }}>
-              {teamFilter ? teamFilter : '계측사업부'} {periodTitle(mode, fy, month)} 실적
+              {teamFilter ? teamFilter : '계측사업부'} {spanTitle(span)} 실적
+              {/* 기간 범위 — 「(26.11.1–11.30)」. 제목만으로는 분기·반기가 어느 달까지인지
+                  알 수 없다(2026-12-02). 글자는 lib/salesWindow.ts 가 만든다. */}
+              <span style={{ fontSize: 13, fontWeight: 400, color: MUTED, marginLeft: 6 }}>{spanRangeLabel(span)}</span>
               {remainingLabel && (
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#b91c1c', marginLeft: 8 }}>· {remainingLabel}</span>
               )}
@@ -1821,7 +1869,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
 
           {/* ── 차트 두 단 (1-4) — 단위는 **상단 필터**를 따른다(제 토글을 걷었다) ── */}
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
-          <PerformanceChart quotes={quotes} fy={fy} targets={targets} engineerIds={filteredEngineerIds} mode={mode} month={month} />
+          <PerformanceChart
+            quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
+            spans={window0} selected={span} onSelect={setSpan}
+          />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}
           <SummaryBoxes sum={yearSummary(quotes, targets, { engineerIds: filteredEngineerIds, fy, today: todayKST() })} />
@@ -1833,7 +1884,7 @@ const visibleEngineers = sortedEngineers.filter(e => {
           <div style={{ marginBottom: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
               <span style={{ fontSize: 15, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>
-                {periodTitle(mode, fy, month)} · 팀별 실적
+                {spanTitle(span)} · 팀별 실적
               </span>
             </div>
            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
