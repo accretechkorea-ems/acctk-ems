@@ -47,6 +47,8 @@ function DashboardPageInner() {
   // ?quoteTab=견적중 — 「내 견적」 모달을 그 상태 탭으로 연다.
   // 카드의 상태 줄이 이 주소로 보낸다(다른 화면에서 보낼 때도 같은 열쇠를 쓴다).
   const quoteTab = useSearchParams().get('quoteTab')
+  // ?reason=<견적번호> — 할 일의 「실주 사유 입력 필요」를 누르면 그 견적의 사유 창을 연다.
+  const reasonQuoteId = useSearchParams().get('reason')
   // 본인 정보는 MeProvider 가 앱 당 한 번 읽은 것이다(여기서 다시 조회하지 않는다).
   const { me, loading } = useMe()
   const [activityYm, setActivityYm] = useState(() => { const n = nowKSTParts(); return { y: n.y, m: n.m } })
@@ -258,10 +260,11 @@ function DashboardPageInner() {
               <MyQuoteCard
                 // 주소의 탭이 바뀌면 카드를 새로 만든다 — 처음 상태로 모달을 여는 구조라
                 // 같은 화면에 머문 채 주소만 바뀌는 경우를 이렇게 받는다.
-                key={quoteTab ?? ''}
+                key={`${quoteTab ?? ''}|${reasonQuoteId ?? ''}`}
                 engineerId={me.engineer_id}
                 slot={cards.quotes}
                 initialTab={quoteTab}
+                openReasonFor={reasonQuoteId ? Number(reasonQuoteId) : null}
                 onReload={() => { void cards.reloadQuotes() }}
                 // 「＋ 사후 실적」은 2026-11-26 에 실적 현황에서 여기로 왔다(F6).
                 // 창은 같은 창이고, 슈퍼관리자에게만 선다(단추가 스스로 판정하지 않는다 —

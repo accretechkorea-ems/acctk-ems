@@ -242,7 +242,7 @@ type EditStatus = QuoteStatus
  */
 const SUB_PADS = keepPads({ x: 24, top: 24, bottom: 24 }, 0, 0)
 
-export default function MyQuotesPanel({ engineerId, fitToHeight = false, initialStatus, controlsTarget = null }: {
+export default function MyQuotesPanel({ engineerId, fitToHeight = false, initialStatus, controlsTarget = null, openReasonFor = null }: {
   engineerId: number
   fitToHeight?: boolean
   /**
@@ -250,6 +250,11 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
    * (2026-11-28, 야간4 2-3). 주지 않으면 패널 안에 제 줄로 선다.
    */
   controlsTarget?: HTMLElement | null
+  /**
+   * 열자마자 **실주 사유 창**을 띄울 견적 번호 (2026-12-03, 3절 3-3).
+   * 할 일의 「실주 사유 입력 필요」가 주소로 넘겨 준다 — 그 건을 다시 찾지 않아도 된다.
+   */
+  openReasonFor?: number | null
   /** 처음에 걸어 둘 상태 탭. 홈의 「내 견적」 카드가 상태 줄을 눌러 열 때 쓴다. */
   initialStatus?: string
 }) {
@@ -342,6 +347,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
    *   failPicked  — 실패로 바꾸는 창에서 고른 값. 상태 변경과 **함께** 저장된다.
    */
   const [reasonQuote, setReasonQuote] = useState<Quote | null>(null)
+  /** 주소로 들어온 사유 창을 **한 번만** 연다(아래 loadData). */
+  const reasonOpenedRef = useRef(false)
   const [reasonBusy, setReasonBusy] = useState(false)
   const [failPicked, setFailPicked] = useState<{ lost_reason_id: number | null; competitor: string | null; lost_at: string } | null>(null)
   const [failPickOpen, setFailPickOpen] = useState(false)
@@ -432,6 +439,19 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
     const { data: tgts } = await supabase.from('sales_targets').select('year, target_amount, order_target_amount').eq('engineer_id', engineerId).is('quarter', null)
     const tmap: Record<number, { target: number; orderTarget: number }> = {}
     for (const t of tgts ?? []) if (t.year != null) tmap[t.year] = { target: t.target_amount || 0, orderTarget: t.order_target_amount || 0 }
+    /**
+     * 주소로 들어온 **실주 사유 창**을 연다 (2026-12-03, 3절 3-3).
+     *   할 일의 「실주 사유 입력 필요」 → /dashboard?reason=<번호> → 여기.
+     *   목록을 읽은 **뒤**에 연다(그 줄을 찾아야 한다). 한 번만 연다 —
+     *   닫고 나서 목록을 다시 읽을 때마다 또 뜨면 빠져나갈 수 없다.
+     */
+    if (openReasonFor && !reasonOpenedRef.current) {
+      const hit = list.find(q => Number(q.quote_id) === Number(openReasonFor))
+      if (hit) {
+        reasonOpenedRef.current = true
+        setReasonQuote(hit as unknown as Quote)
+      }
+    }
     setQuotes(list.map(q => ({
       ...q,
       // 사명이 **없는** 건과 **못 보는** 건은 다른 글자다(2026-11-28, 야간4 8-2).

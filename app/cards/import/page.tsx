@@ -18,7 +18,12 @@
  *   되돌릴 길이 없었다(「다시 읽어야 합니다」).
  *
  *   보이는 값 = **그 면의 원본 + 뒷면들이 채우는 빈 칸**. 그래서 합치거나 풀 때마다
- *   값이 제자리를 찾는다. ⚠ 손으로 고쳐 둔 값은 그때 **원본으로 돌아간다**.
+ *   값이 제자리를 찾는다.
+ *
+ *   **손으로 고친 값은 그대로 남는다**(2026-12-03, 3절 3-2). 전에는 합치거나 풀 때마다
+ *   원본으로 돌아가서, 이름을 고쳐 둔 뒤 뒷면을 붙이면 고친 것이 사라졌다 — 고치고 합치고를
+ *   오가는 화면에서 그것은 「고치지 말고 기다려라」는 말과 같다. 되돌리고 싶을 때는
+ *   **「원본으로」**를 누른다(그 줄의 고친 값만 지우고 읽은 값으로 되돌린다).
  *
  * ── 읽기도 여기서 한다 ───────────────────────────────────────────────────
  *   등록 창은 쪽을 쪼개 넘기기만 한다. 한 요청에 **한 면씩** 보낸다 — 여러 면을 함께
@@ -556,8 +561,9 @@ function ImportReviewInner() {
       return prev.map(r => {
         if (r.page === page) return { ...r, mergedIntoPage: parent }
         if (r.page !== parent) return r
-        const form = mergeCardFaces(faces)
-        return { ...r, form, auto: new Set(Object.keys(form)) }
+        // 손으로 고친 칸은 **덮지 않는다**(3절 3-2) — 되돌리려면 「원본으로」를 누른다.
+        const form = { ...mergeCardFaces(faces), ...pickEdited(r) }
+        return { ...r, form, auto: autoOf(form, r) }
       })
     })
     setAt(parentIndex)
@@ -599,7 +605,7 @@ function ImportReviewInner() {
 
   /**
    * 쪽 칩을 누르면 **분리**한다 — 읽을 때 합쳐진 면도 똑같이 풀린다.
-   * 두 줄 모두 제 원본으로 돌아간다(손으로 고친 값은 그때 사라진다).
+   * 두 줄 모두 제 원본으로 돌아가되, **손으로 고친 칸은 그대로 남는다**(3절 3-2).
    */
   const split = (page: number) => {
     const child = rows.find(r => r.page === page)
@@ -609,18 +615,41 @@ function ImportReviewInner() {
     setRows(prev => prev.map(r => {
       if (r.page === page) {
         // 떼어 낸 면도 **제 칸에** 놓는다(로마자뿐인 이름은 영문 이름으로).
-        const form = placeFace(r.raw)
-        return { ...r, mergedIntoPage: null, state: r.state === 'merged' ? 'wait' : r.state, form, auto: new Set(Object.keys(form)) }
+        //   손으로 고친 칸은 덮지 않는다(3절 3-2).
+        const form = { ...placeFace(r.raw), ...pickEdited(r) }
+        return { ...r, mergedIntoPage: null, state: r.state === 'merged' ? 'wait' : r.state, form, auto: autoOf(form, r) }
       }
       if (r.page !== parent) return r
       const faces = prev
         .filter(k => (k.mergedIntoPage === parent && k.page !== page) || k.page === parent)
         .sort((a, b) => a.page - b.page)
         .map(k => k.raw)
-      const form = mergeCardFaces(faces)
+      const form = { ...mergeCardFaces(faces), ...pickEdited(r) }
+      return { ...r, form, auto: autoOf(form, r) }
+    }))
+  }
+
+  /**
+   * **「원본으로」** — 그 줄의 손댄 값을 전부 버리고 읽힌 값으로 되돌린다 (3절 3-2).
+   * 합쳐진 줄이면 그 묶음의 면들을 다시 합친 값이다(지금 보이는 것과 같은 규칙).
+   */
+  const resetRow = (page: number) => {
+    setRows(prev => prev.map(r => {
+      if (r.page !== page) return r
+      const faces = prev
+        .filter(k => k.mergedIntoPage === page || k.page === page)
+        .sort((a, b) => a.page - b.page)
+        .map(k => k.raw)
+      const form = faces.length > 1 ? mergeCardFaces(faces) : placeFace(r.raw)
       return { ...r, form, auto: new Set(Object.keys(form)) }
     }))
   }
+
+  /** 지금 줄에 **손댄 칸**이 있나 — 「원본으로」가 그때만 눌린다(3절 3-2). */
+  const hasEdits = useMemo(() => {
+    const row = rows[at]
+    return !!row && Object.keys(pickEdited(row)).length > 0
+  }, [rows, at])
 
   /** Enter = 승인, M = 위에 합치기, ←/→ = 이동. 글자를 치는 중에는 Enter 만 듣는다. */
   useEffect(() => {
@@ -903,7 +932,8 @@ function ImportReviewInner() {
                 })}
               </div>
             )}
-            {/* 합치기 — **방향을 사람이 고른다**. 할 수 없는 쪽은 눌리지 않는다. */}
+            {/* 합치기 — **방향을 사람이 고른다**. 할 수 없는 쪽은 눌리지 않는다.
+                넷째는 「원본으로」다 — 고친 값을 버리고 읽힌 값으로 되돌린다. */}
             <div style={{ display: 'flex', gap: 6 }}>
               <button type="button" disabled={!mergeAbility.up} onClick={() => mergeToward(-1)}
                 title="이 면을 위 명함의 뒷면으로 합칩니다 (M)"
@@ -921,6 +951,12 @@ function ImportReviewInner() {
                 }}
                 title="이 묶음을 풉니다"
                 style={faceBtn(mergeAbility.split)}>분리</button>
+              {/* **원본으로** — 합치기·분리는 이제 손으로 고친 값을 그대로 둔다(3절 3-2).
+                  되돌리고 싶을 때만 누른다. 고친 칸이 하나도 없으면 눌리지 않는다. */}
+              <button type="button" disabled={!hasEdits}
+                onClick={() => { const row = rows[at]; if (row) resetRow(row.page) }}
+                title="손으로 고친 값을 버리고 읽힌 값으로 되돌립니다"
+                style={faceBtn(hasEdits)}>원본으로</button>
             </div>
           </div>
         </div>
@@ -1045,6 +1081,15 @@ function ImportReviewInner() {
       </div>
     </main>
   )
+}
+
+/**
+ * 합친 뒤의 **자동 칸 목록** — 손댄 칸은 그 목록에서 뺀다 (2026-12-03, 3절 3-2).
+ * 이것이 이어져야 다음 합치기·분리에서도 그 칸을 다시 지킬 수 있다.
+ */
+function autoOf(form: Record<string, string>, row: Row): Set<string> {
+  const edited = new Set(Object.keys(pickEdited(row)))
+  return new Set(Object.keys(form).filter(k => !edited.has(k)))
 }
 
 /** 사람이 손으로 고친 칸만 — 목록을 다시 읽어도 그 값은 지키려고. */

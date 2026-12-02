@@ -246,5 +246,40 @@ ok('자동 줄은 표에 쓰지 않는다고 적어 두었다', /\*\*이 표에 
 ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(SQL))
 ok('APPLIED.md 에 적어 두었다', /tasks_20261126\.sql/.test(read('db/APPLIED.md')))
 
+console.log('\n── 실주 사유 — 할 일 맨 위 · 눌러서 바로 적는다 (3절 3-3) ──')
+/**
+ * ── 무엇을 확인했나 ───────────────────────────────────────────────────
+ *   「실주 사유 미입력」 줄은 **이미** 할 일 맨 위에 선다(2026-11-26 L3 · 묶음2 A2) —
+ *   견적(quote-reason:)과 포캐스트(lost:) 둘 다, 기한 없이 pin 으로 맨 위다.
+ *   빨간 글자 링크도 「내 견적」 목록에 이미 있었다.
+ *
+ * ── 오늘 더한 것 ───────────────────────────────────────────────────────
+ *   그 줄을 누르면 **그 견적의 사유 창**이 열린다. 전에는 견적 화면으로만 보내서
+ *   거기서 그 건을 다시 찾아야 했다.
+ */
+{
+  const T = load(path.join(ROOT, 'lib/tasks.ts'))
+  const items = T.reasonPendingItems([{ quote_id: 7, quote_number: 'Q-7', company: '가나' }])
+  eq('견적 줄의 열쇠·글자', [items[0].key, items[0].title],
+    ['quote-reason:7', '가나 » Q-7 — 실주 사유 입력 필요'])
+  ok('기한이 없고 맨 위다', items[0].due === null && items[0].pin === true)
+  const lost = T.lostReasonItems([{ opportunity_id: 3, title: '증설', company: '다라' }])
+  ok('포캐스트 줄도 맨 위다', lost[0].pin === true && lost[0].key === 'lost:3')
+  // 맨 위 — 기한이 지난 줄보다도 먼저 선다.
+  const sorted = T.sortItems([{ key: 'a', title: 'a', due: '2020-01-01', real: true }, items[0]], '2026-12-03')
+  eq('기한 지난 줄보다 위다', sorted[0].key, 'quote-reason:7')
+}
+{
+  const TODAY = read('components/dashboard/TodayCards.tsx')
+  ok('누르면 그 견적의 사유 창으로 간다',
+    /dashboard\?reason=\$\{it\.refId\}/.test(TODAY))
+  const PAGE = read('app/dashboard/page.tsx')
+  ok('홈이 그 열쇠를 받는다', /useSearchParams\(\)\.get\('reason'\)/.test(PAGE)
+    && /openReasonFor=\{reasonQuoteId \? Number\(reasonQuoteId\) : null\}/.test(PAGE))
+  const PANEL = read('components/dashboard/MyQuotesPanel.tsx')
+  ok('목록을 읽은 뒤 한 번만 연다', /if \(openReasonFor && !reasonOpenedRef\.current\)/.test(PANEL)
+    && /reasonOpenedRef\.current = true/.test(PANEL))
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

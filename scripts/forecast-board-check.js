@@ -9,14 +9,12 @@
 //   ③ 띠는 **판에 보이는 줄만** 센다(분포만 분기를 고르기 전 줄에서 센다 — 다른 분기로
 //     옮겨 갈 수 있어야 한다).
 //   ④ 카드에 「＋ 할 일」 · 「견적 쓰기」 · 연결 견적 뱃지가 있다.
-
 const load = module.require.bind(module)
 const path = load('path')
 const fs = load('fs')
 const Module = load('module')
 const ROOT = path.join(__dirname, '..')
 const ts = load(path.join(ROOT, 'node_modules/typescript'))
-
 for (const ext of ['.ts', '.tsx']) {
   Module._extensions[ext] = (mod, filename) => {
     mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
@@ -32,9 +30,7 @@ Module._resolveFilename = function (req, ...rest) {
   if (req.startsWith('@/')) req = path.join(ROOT, req.slice(2))
   return origResolve.call(this, req, ...rest)
 }
-
 const B = load(path.join(ROOT, 'lib/forecastBoard.ts'))
-
 let fails = 0
 const eq = (name, got, want) => {
   const good = JSON.stringify(got) === JSON.stringify(want)
@@ -47,7 +43,6 @@ const ok = (name, cond, hint) => {
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-
 console.log('── ① 금액 축약 ──')
 eq('억·만을 둘 다 적는다', B.krwShort(126000000), '1억 2,600만')
 eq('억만 있으면 억만', B.krwShort(200000000), '2억')
@@ -59,7 +54,6 @@ eq('억 자리가 네 자리면 쉼표', B.krwShort(123400000000), '1,234억')
 eq('억·만이 있으면 원 단위는 적지 않는다', B.krwShort(100000300), '1억')
 eq('호버는 전체 자릿수', B.krwFull(126000000), '₩126,000,000')
 ok('1.3억 식으로 뭉개지 않는다', !/\./.test(B.krwShort(130000000)) && !/\./.test(B.krwShort(125000000)))
-
 console.log('\n── ② 분기 ──')
 eq('달력 분기다 — 12월은 4Q', B.quarterKeyOf('2026-12-31'), '26 4Q')
 eq('1월은 다음 해 1Q', B.quarterKeyOf('2027-01-31'), '27 1Q')
@@ -67,7 +61,6 @@ eq('3월도 1Q', B.quarterKeyOf('2027-03-31'), '27 1Q')
 eq('4월은 2Q', B.quarterKeyOf('2027-04-30'), '27 2Q')
 eq('마감일이 없으면 빈 열쇠', B.quarterKeyOf(null), '')
 eq('그 글자는 「미정」', B.quarterLabel(''), '미정')
-
 const deals = [
   { opportunity_id: 1, stage: '협상', expected_amount: 210000000, expected_close: '2026-12-31' },
   { opportunity_id: 2, stage: '견적제출', expected_amount: 64000000, expected_close: '2027-01-31' },
@@ -78,7 +71,6 @@ const slices = B.quarterSlices(deals)
 eq('이른 분기부터, 미정은 끝', slices.map(s => s.label), ['26 4Q', '27 1Q', '미정'])
 eq('건수와 합계를 함께 센다', [slices[0].count, slices[0].sum], [2, 210000000])
 eq('금액이 빈 건도 건수로는 센다', slices[0].count, 2)
-
 console.log('\n── ③ 띠의 수 ──')
 const STAGES = ['상담', '사양검토', '견적제출', '협상', '수주']
 const sum = B.boardSummary(deals, STAGES, '2026-12-05')
@@ -90,12 +82,10 @@ eq('다른 달에 보면 0', B.boardSummary(deals, STAGES, '2027-02-05').soon, 0
 eq('목록에 없는 단계는 세지 않는다(합계는 센다)',
   B.boardSummary([{ opportunity_id: 9, stage: '실주', expected_amount: 1000, expected_close: null }], STAGES, '2026-12-05')
     .byStage.reduce((s, x) => s + x.count, 0), 0)
-
 console.log('\n── ④ 분기 고르기 ──')
 ok('아무것도 고르지 않으면 전부', deals.every(d => B.inQuarter(d, null)))
 eq('고른 분기만 남는다', deals.filter(d => B.inQuarter(d, '26 4Q')).map(d => d.opportunity_id), [1, 4])
 eq('미정도 고를 수 있다', deals.filter(d => B.inQuarter(d, '')).map(d => d.opportunity_id), [3])
-
 console.log('\n── ⑤ 화면 ──')
 const PAGE = read('app/pipeline/page.tsx')
 const CARD = read('components/pipeline/OpportunityCard.tsx')
@@ -199,7 +189,6 @@ ok('그 접힘은 임시다(저장값을 건드리지 않는다)', /접힘은 �
 // 주석에는 compactKRW 라는 이름이 남아 있다(왜 바꿨는지 적어 둔 글이다) — **부르는 자리**만 본다.
 ok('열 합계도 같은 축약이다(카드와 글자가 같다)',
   PAGE.includes('krwShort(col.sum)') && !PAGE.includes('{compactKRW('))
-
 console.log('\n── 포캐스트 조회에 FK 힌트가 박혀 있다 ──')
 /**
  * 2026-11-30 — sales_opportunities 에 **created_by** 가 생기면서 engineers 로 가는 길이
@@ -233,6 +222,22 @@ for (const [name, file] of OPP_SELECTS) {
   // 힌트 없는 맨 `engineers(` 가 그 조회에 남아 있으면 PGRST201 로 다시 멈춘다.
   ok(`${name} — 힌트 없는 engineers 임베드가 없다`, !/[^!]\bengineers\(/.test(near.replace(OWNER, '')))
 }
-
+console.log('\n── 포캐스트 종류 — 자유 입력 + 기존 값 제안 (3절 3-4, 확인만) ──')
+/**
+ * 값 목록을 **못 박지 않았다**. 사람이 아무 글자나 적을 수 있고, 이미 쓰인 값만
+ * datalist 로 권한다 — 「교체·증설(2호기)」처럼 그때그때 다른 말이 오기 때문이다.
+ * 오늘은 **동작만 확인했다**(고치지 않았다). 되돌아가지 않게 여기 못 박아 둔다.
+ */
+{
+  for (const [name, f, id] of [
+    ['등록 창', 'components/forecast/OpportunityCreateModal.tsx', 'opp-create-kind'],
+    ['상세 창', 'components/forecast/DealDetailModal.tsx', 'deal-kind-list'],
+  ]) {
+    const SRC = read(f)
+    ok(`${name} — 자유 입력이다(고르는 칸이 아니다)`, new RegExp(`list="${id}"`).test(SRC))
+    ok(`${name} — 이미 쓰인 값만 권한다`, new RegExp(`<datalist id="${id}">`).test(SRC)
+      && /new Set\(/.test(SRC))
+  }
+}
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

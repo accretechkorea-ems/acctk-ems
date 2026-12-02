@@ -48,6 +48,12 @@ const tagStyle = (tone?: 'late' | 'today'): CSSProperties => ({
 /** 합성 줄을 누르면 가는 곳. 대상이 지워졌으면 아무 데도 가지 않는다. */
 function hrefOf(it: TaskItem): string | null {
   if (!it.refId) return null
+  /**
+   * 실주 사유 줄은 **그 견적의 사유 창**으로 간다(2026-12-03, 3절 3-3).
+   * 전에는 견적 화면(/quote)으로만 보냈다 — 거기서 그 건을 다시 찾아야 했다.
+   * 홈의 「내 견적」이 그 창을 들고 있으므로 주소로 열쇠를 넘긴다.
+   */
+  if (it.refType === 'quote' && it.key.startsWith('quote-reason:')) return `/dashboard?reason=${it.refId}`
   if (it.refType === 'quote') return '/quote'
   if (it.refType === 'lead') return '/leads'
   if (it.refType === 'forecast') return '/pipeline'

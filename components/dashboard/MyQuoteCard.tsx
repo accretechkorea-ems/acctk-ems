@@ -35,6 +35,12 @@ export type MyQuoteCardProps = {
    * 할 일 카드의 「유효기간이 끝나는 견적」과 이 카드의 상태 줄이 같은 길을 쓴다.
    */
   initialTab?: string | null
+  /**
+   * 주소(?reason=)로 들어온 **견적 번호** — 그 건의 **실주 사유 창**을 바로 연다
+   * (2026-12-03, 3절 3-3). 할 일의 「실주 사유 입력 필요」가 이 길로 온다.
+   * 창을 열려면 목록이 떠 있어야 하므로 **실패 탭**으로 함께 연다.
+   */
+  openReasonFor?: number | null
   /** 모달을 닫은 뒤 카드 건수를 다시 읽는다. */
   onReload: () => void
   /**
@@ -44,10 +50,10 @@ export type MyQuoteCardProps = {
   headerRight?: ReactNode
 }
 
-export default function MyQuoteCard({ engineerId, slot, initialTab, onReload, headerRight }: MyQuoteCardProps) {
+export default function MyQuoteCard({ engineerId, slot, initialTab, openReasonFor, onReload, headerRight }: MyQuoteCardProps) {
   // 열린 모달이 보고 있는 상태 탭. null 이면 닫혀 있다.
   // 주소로 들어온 값은 **처음 상태**로 넣는다(effect 로 열면 화면이 한 번 깜빡인다).
-  const [openTab, setOpenTab] = useState<string | null>(initialTab ?? null)
+  const [openTab, setOpenTab] = useState<string | null>(initialTab ?? (openReasonFor ? '실패' : null))
   const counts = quoteStatusCounts(slot.data, engineerId)
   const rows: CountRow[] = counts.map(({ status, count }) => {
     const sc = getCategoryColor(SALES_STATUS_COLORS, status)
@@ -128,7 +134,8 @@ export default function MyQuoteCard({ engineerId, slot, initialTab, onReload, he
                   두고 넘치는 만큼 이 상자가 내려간다.
                 바깥 상자에 display:flex 를 쓰지 않는 것도 같은 이유다 — flex 자식은 늘어나는
                   대신 눌려서, 넘칠 일이 생기지 않는다(= 스크롤이 생기지 않는다). */}
-            <MyQuotesPanel engineerId={engineerId} initialStatus={openTab} controlsTarget={controlsBox} />
+            <MyQuotesPanel engineerId={engineerId} initialStatus={openTab} controlsTarget={controlsBox}
+              openReasonFor={openReasonFor ?? null} />
           </ModalCard>
         </ModalOverlay>
       )}

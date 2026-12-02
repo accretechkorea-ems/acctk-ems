@@ -467,7 +467,8 @@ ok('라우트가 면의 원본을 함께 내려보낸다', /const face = \{ \.\.
 ok('세션이 면의 원본을 들고 있다', /raw: FaceRaw \| null/.test(SESSION2))
 ok('합침은 묶음 정보일 뿐이다', /export function setMerge/.test(SESSION2) && /mergedIntoPage: parent/.test(SESSION2))
 // 2026-12-01 — 떼어 낸 면도 **제 칸에** 놓는다(로마자뿐인 이름은 영문 이름으로).
-ok('분리하면 원본으로 돌아간다', REVIEW.includes('const form = placeFace(r.raw)'))
+// 2026-12-03(3절 3-2) — 떼어 낸 면은 제 원본으로 돌아가되 **손댄 칸은 남는다**.
+ok('분리하면 그 면의 원본으로 돌아간다', REVIEW.includes('placeFace(r.raw)'))
 ok('「다시 읽어야 합니다」 토스트가 사라졌다', !REVIEW.includes('읽을 때 합쳐진 면입니다'))
 ok('떼어 낸 면도 승인된다(줄을 세운다)', /action: 'create_draft'/.test(REVIEW) && read('app/api/cards/import/route.ts').includes("action === 'create_draft'"))
 ok('합친 상태는 나갔다 와도 남는다', /setMerge\(page, parent, 'user'\)/.test(REVIEW) && /setMerge\(r\.page, r\.mergedIntoPage, 'ocr'\)/.test(REVIEW))
@@ -480,6 +481,36 @@ eq('남이면 권하지 않는다', V.suggestCompany('대진정밀', ['다라전
 eq('이미 같은 글자면 권하지 않는다', V.suggestCompany('가나정밀', ['가나정밀']), null)
 eq('제안 줄 글자', V.companySuggestLabel('대진정밀(주)'), '기존: 대진정밀(주) ← 이걸로')
 ok('누를 때만 바뀐다', /onClick=\{\(\) => setField\('company', companyHit\)\}/.test(REVIEW))
+
+console.log('\n── 손으로 고친 값은 합치고 풀어도 남는다 (2026-12-03, 3절 3-2) ──')
+/**
+ * ── 무엇이 잘못돼 있었나 ───────────────────────────────────────────────
+ *   합치거나 풀 때마다 보이는 값이 **원본으로 돌아갔다**. 이름을 고쳐 둔 뒤 뒷면을
+ *   붙이면 고친 것이 사라진다 — 고치고 합치고를 오가는 화면에서 그것은
+ *   「고치지 말고 기다려라」는 말과 같다.
+ *
+ * ── 지금 지키는 것 ─────────────────────────────────────────────────────
+ *   합치기·분리 모두 **손댄 칸을 덮지 않는다**(pickEdited). 손댄 표시도 이어진다
+ *   (autoOf) — 그래야 다음 합치기에서도 그 칸을 다시 지킨다.
+ *   되돌리려면 **「원본으로」**를 누른다.
+ */
+ok('합칠 때 손댄 칸을 덮지 않는다', /const form = \{ \.\.\.mergeCardFaces\(faces\), \.\.\.pickEdited\(r\) \}/.test(REVIEW))
+ok('풀 때도 덮지 않는다', /const form = \{ \.\.\.placeFace\(r\.raw\), \.\.\.pickEdited\(r\) \}/.test(REVIEW))
+ok('손댄 표시가 이어진다', /function autoOf\(form: Record<string, string>, row: Row\): Set<string>/.test(REVIEW)
+  && (REVIEW.match(/auto: autoOf\(form, r\)/g) || []).length === 3)
+ok('「원본으로」가 있다', /onClick=\{\(\) => \{ const row = rows\[at\]; if \(row\) resetRow\(row\.page\) \}\}/.test(REVIEW)
+  && /style=\{faceBtn\(hasEdits\)\}>원본으로<\/button>/.test(REVIEW))
+ok('고친 칸이 없으면 눌리지 않는다', /disabled=\{!hasEdits\}/.test(REVIEW))
+ok('되돌리면 읽힌 값이다', /const resetRow = \(page: number\) => \{/.test(REVIEW)
+  && /const form = faces\.length > 1 \? mergeCardFaces\(faces\) : placeFace\(r\.raw\)/.test(REVIEW))
+
+console.log('\n── 팩스 (3절 3-1 · 이미 되어 있었다) ──')
+// 2026-11-26 지시로 이미 들어가 있던 둘을 **못 박아 둔다** — 되돌아가지 않게.
+{
+  const FORM = read('components/cards/CardFormModal.tsx')
+  ok('값이 없으면 열람에서 자리를 차지하지 않는다', /if \(f === 'fax' && !v\) return null/.test(FORM))
+  ok('폼에서는 맨 아래다', FORM.indexOf("{row('fax')}") > FORM.indexOf("{row('website')}"))
+}
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
