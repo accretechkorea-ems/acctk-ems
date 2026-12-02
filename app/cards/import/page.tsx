@@ -50,13 +50,14 @@ import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/appData/MeProvider'
-import { addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
+import { pageBlob, setPaused, addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
   REVIEW_LABEL, approveAllLabel, companySuggestLabel,
   DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, discardQuestion, isFaceless, listSummary,
   tallyLabel, tallyOf,
   mergeChipLabel, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
+  LOST_SOURCE_NOTE, PAUSE_LABEL, RESUME_LABEL, pausedLabel,
   mergeCardFaces, placeFace, rowLabel, suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
 } from '@/lib/cardReview'
@@ -218,6 +219,12 @@ function ImportReviewInner() {
       made.clear()
     }
   }, [])
+  /**
+   * 보고 있는 쪽의 이미지 — **그때 뽑는다**(2026-12-02). 캐시는 최근 20쪽이고,
+   * 넘치면 오래된 것부터 비운다(lib/cardImportSession.ts 의 pageBlob).
+   * 원본이 없으면 null — 그때는 글자만 보며 검토한다.
+   */
+  const [shownBlob, setShownBlob] = useState<Blob | null>(null)
   const blobOf = (page: number): Blob | null => getSession()?.pages.find(p => p.page === page)?.blob ?? null
   const urlOf = (page: number): string | null => {
     const blob = blobOf(page)
@@ -303,11 +310,24 @@ function ImportReviewInner() {
    * **읽기** — 아직 읽지 않은 쪽이 있으면 이 화면이 읽는다. 한 면이 끝날 때마다
    * 그 면의 원본을 세션에 적고, **합칠 만한 면이면 제안**한다(C-8·C-9).
    */
+  /**
+   * 읽기를 한 번만 걸어 두는 깃발. **「이어서 읽기」가 이것을 푼다**(2026-12-02) —
+   * 500쪽은 30분 전후라 중간에 멈추고 다시 거는 길이 있어야 한다.
+   */
   const started = useRef(false)
+  /** 읽기를 거는 횟수 — 이 값이 바뀌면 아래 효과가 다시 돈다(이어서 읽기). */
+  const [runAt, setRunAt] = useState(0)
   useEffect(() => {
     const live = getSession()
     if (!live || started.current) return
-    const todo = live.pages.filter(p => !p.read && p.blob)
+    // 멈춰 둔 묶음은 사람이 「이어서 읽기」를 누를 때까지 가만히 둔다.
+    if (live.paused) return
+    /**
+     * 아직 읽지 않은 쪽 — **이미지가 손에 있는지는 보지 않는다**(2026-12-02).
+     * 쪽은 보낼 때 뽑으므로, 뽑는 법(piece)만 있으면 읽을 수 있다. 탭을 닫았다
+     * 돌아오면 그 법도 없다 — 그때는 읽을 쪽이 0이고 아래 안내가 선다.
+     */
+    const todo = live.pages.filter(p => !p.read && (p.piece || p.blob))
     if (todo.length === 0) return
     started.current = true
     setReading(true)
@@ -316,11 +336,14 @@ function ImportReviewInner() {
       let prevPage: number | null = null
       let prevRaw: FaceRaw = {}
       await readCardPages({
-        pieces: todo.map(p => ({ file: p.blob as File, label: `${p.page + 1}쪽` })),
+        // 뽑는 법을 그대로 넘긴다 — 파일은 보낼 때 하나씩 만들어진다.
+        pieces: todo.map(p => p.piece ?? { file: p.blob as File, label: `${p.page + 1}쪽` }),
         pageFrom: todo[0].page,
         division: live.division,
         batchId: live.batchId,
         onUsage: (i, o) => addUsage(i, o),
+        // 멈춤은 **묶음 사이**에서만 본다 — 보낸 요청은 끝까지 간다(이미 담겼다).
+        shouldStop: () => getSession()?.paused === true,
         onPage: r => {
           const raw = r.fields ?? {}
           markPageRead(r.page, { reason: r.reason, cardId: r.cardId, raw })
@@ -350,9 +373,21 @@ function ImportReviewInner() {
         },
       })
       setReading(false)
+      // 다시 걸 수 있게 깃발을 푼다 — 멈춰서 끝났으면 「이어서 읽기」가 이어 간다.
+      started.current = false
       void load()
     })()
-  }, [load])
+  }, [load, runAt])
+
+  /** 멈추기 — 보낸 요청은 끝까지 가고, 다음 쪽부터 서지 않는다. */
+  const pauseRead = () => { setPaused(true); setReading(false) }
+  /** 이어서 읽기 — 멈춤을 풀고 효과를 다시 건다. */
+  const resumeRead = () => { setPaused(false); setRunAt(n => n + 1) }
+  /** 아직 안 읽었는데 **뽑을 법도 없는** 쪽 — 탭을 닫았다 돌아온 경우다. */
+  const lostPages = useMemo(
+    () => (session?.pages ?? []).filter(p => !p.read && !p.piece && !p.blob).length,
+    [session],
+  )
 
   const cur = rows[at]
   /** 보이는 줄 — 다른 줄에 합쳐진 면은 **제 줄을 갖지 않는다**. */
@@ -609,6 +644,18 @@ function ImportReviewInner() {
     return () => window.removeEventListener('keydown', onKey)
   }, [approve, mergeToward, discardOne, visible, at, rows.length])
 
+  /**
+   * 보고 있는 쪽 — 이 값으로 이미지를 뽑는다. **이른 return 앞**에 두어야 한다
+   * (훅은 render 마다 같은 차례로 불려야 한다).
+   */
+  const viewPage = face?.at === at ? face.page : rows[at]?.page ?? 0
+  // 보고 있는 쪽이 바뀌면 그 쪽 이미지를 뽑는다(캐시에 있으면 그대로 온다).
+  useEffect(() => {
+    let dead = false
+    void pageBlob(viewPage).then(b => { if (!dead) setShownBlob(b) })
+    return () => { dead = true }
+  }, [viewPage])
+
   const leave = () => { clearSession(); router.push('/cards') }
 
   /**
@@ -686,7 +733,7 @@ function ImportReviewInner() {
 
   const group = cur ? groupOf(cur.page) : []
   const shownPage = face?.at === at ? face.page : cur?.page ?? 0
-  const blob = blobOf(shownPage)
+  const blob = shownBlob ?? blobOf(shownPage)
   const isPdf = blob?.type === 'application/pdf'
   const imgSrc = !isPdf ? urlOf(shownPage) : null
   /** 읽힌 회사명에 맞는 기존 고객사 — 자동으로 바꾸지 않고 한 줄로 권한다. */
@@ -709,15 +756,37 @@ function ImportReviewInner() {
               fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap',
               overflow: 'hidden', textOverflow: 'ellipsis',
             }}>{fileName || '검토 대기'}</div>
-            <div style={{ fontSize: 11, color: SUB, marginTop: 3 }}>
-              {reading
-                ? readingLabel(readDone, totalPages)
-                : listSummary({
-                  pages: totalPages,
-                  cards: tally.approved + tally.wait + tally.skipped + tally.dup,
-                  approved: tally.approved,
-                  wait: tally.wait,
-                })}
+            <div style={{ fontSize: 11, color: SUB, marginTop: 3, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>
+                {reading
+                  ? readingLabel(readDone, totalPages)
+                  : readDone < totalPages && lostPages === 0
+                    ? pausedLabel(readDone, totalPages)
+                    : listSummary({
+                      pages: totalPages,
+                      cards: tally.approved + tally.wait + tally.skipped + tally.dup,
+                      approved: tally.approved,
+                      wait: tally.wait,
+                    })}
+              </span>
+              {/* 멈추기 · 이어서 읽기 — 500쪽은 30분 전후다(2026-12-02). 멈춰도 읽은 쪽은
+                  그대로 남고, 이어서 읽기가 **안 읽은 쪽부터** 간다. */}
+              {reading && (
+                <button type="button" onClick={pauseRead}
+                  style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  {PAUSE_LABEL}
+                </button>
+              )}
+              {!reading && readDone < totalPages && lostPages === 0 && (
+                <button type="button" onClick={resumeRead}
+                  style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
+                  {RESUME_LABEL}
+                </button>
+              )}
+              {/* 탭을 닫았다 돌아왔다 — 원본이 없어 이어서 읽을 수 없다. */}
+              {!reading && lostPages > 0 && (
+                <span style={{ fontSize: 11, color: DANGER }}>{LOST_SOURCE_NOTE}</span>
+              )}
             </div>
           </div>
           <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 1, overflowY: 'auto' }}>

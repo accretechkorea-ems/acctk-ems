@@ -19,13 +19,23 @@
 
 import type { BulkReason } from './businessCardBulk'
 import type { FaceRaw } from './cardReview'
+import { PAGE_CACHE_MAX } from './cardReview'
+import type { PdfSource, ReadPiece } from './cardBulkRead'
 
 /** 한 쪽. */
 export type ImportPage = {
   /** 전체에서 몇 쪽인가(0부터). */
   page: number
-  /** 쪽 이미지 — PDF 한 장 또는 사진. **메모리에만** 둔다. */
+  /**
+   * 쪽 이미지 — PDF 한 장 또는 사진. **메모리에만** 둔다.
+   *
+   * 2026-12-02 — 이 칸은 이제 **캐시**다. 500쪽을 다 들고 있으면 메모리가 두 배로
+   * 드므로, 보여 준 쪽만 최근 PAGE_CACHE_MAX 장 남기고 비운다. 비어 있으면 `piece`
+   * 로 다시 뽑는다(원본은 세션이 한 부 들고 있다).
+   */
   blob: Blob | null
+  /** 그 쪽을 뽑는 법. 사진 한 장은 file 이 그대로 들어 있다. */
+  piece: ReadPiece | null
   /** 읽었나. 거짓이면 검토 화면이 이 쪽을 읽는다. */
   read: boolean
   /** 읽은 결과의 판정. */
@@ -53,6 +63,16 @@ export type ImportSession = {
   /** 이 묶음의 쪽 전부. 읽힌 것과 아직 읽지 않은 것이 함께 있다. */
   pages: ImportPage[]
   usage: { input: number; output: number }
+  /**
+   * 원본 PDF — **한 부**만 들고 있는다(2026-12-02). 쪽은 여기서 뽑는다.
+   * 사진만 올린 묶음에는 없다(쪽마다 파일이 이미 있다).
+   */
+  sources?: PdfSource[]
+  /**
+   * 읽기를 **멈춰 두었나**. 사람이 「멈추기」를 누르면 참이 되고, 「이어서 읽기」로 푼다.
+   * 보낸 요청은 끝까지 간다 — 멈춤은 **묶음 사이**에서만 본다(lib/cardBulkRead.ts).
+   */
+  paused?: boolean
 }
 
 let session: ImportSession | null = null
@@ -92,7 +112,62 @@ export function addUsage(input: number, output: number): void {
   session = { ...session, usage: { input: session.usage.input + input, output: session.usage.output + output } }
 }
 
+/**
+ * 그 쪽의 이미지 — 없으면 **그때 뽑고** 캐시에 넣는다 (2026-12-02).
+ *
+ * 캐시는 최근 PAGE_CACHE_MAX 장이다. 넘치면 **먼저 담긴 것부터** 비운다 — 검토는
+ * 위에서 아래로 내려가므로 지나간 쪽을 다시 볼 일이 드물고, 다시 보면 또 뽑으면 된다.
+ * 원본이 없으면(탭을 닫았다 돌아왔다) null 이다 — 그때는 글자만 보며 검토한다.
+ */
+export async function pageBlob(page: number): Promise<Blob | null> {
+  const live = session
+  if (!live) return null
+  const found = live.pages.find(p => p.page === page)
+  if (!found) return null
+  if (found.blob) return found.blob
+  if (!found.piece) return null
+  try {
+    const { pieceFile } = await import('./cardBulkRead')
+    const file = await pieceFile(found.piece)
+    putBlob(page, file)
+    return file
+  } catch {
+    return null
+  }
+}
+
+/** 캐시에 담긴 쪽 차례 — 넘칠 때 먼저 담긴 것부터 비운다. */
+let cached: number[] = []
+
+/** 그 쪽 이미지를 캐시에 넣는다. 넘치면 오래된 것을 비운다. */
+export function putBlob(page: number, blob: Blob): void {
+  if (!session) return
+  cached = [...cached.filter(p => p !== page), page]
+  const drop = new Set(cached.slice(0, Math.max(0, cached.length - PAGE_CACHE_MAX)))
+  cached = cached.filter(p => !drop.has(p))
+  session = {
+    ...session,
+    pages: session.pages.map(p => (
+      p.page === page ? { ...p, blob }
+        : drop.has(p.page) ? { ...p, blob: null }
+          : p
+    )),
+  }
+}
+
+/** 지금 캐시에 든 쪽 수 — 하네스가 상한을 본다. */
+export function cachedPageCount(): number {
+  return cached.length
+}
+
+/** 멈춤을 켜고 끈다. 「이어서 읽기」가 이것을 끈다. */
+export function setPaused(next: boolean): void {
+  if (!session) return
+  session = { ...session, paused: next }
+}
+
 /** 창을 닫을 때 — object URL 을 거두고 메모리를 비운다. */
 export function clearSession(): void {
   session = null
+  cached = []
 }

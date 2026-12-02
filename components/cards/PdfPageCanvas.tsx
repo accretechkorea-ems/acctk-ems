@@ -55,6 +55,14 @@ export default function PdfPageCanvas({ blob, rotate, big }: Props) {
 
   useEffect(() => {
     let dead = false
+    /**
+     * 이 그림에 쓴 pdf.js 문서 — **끝나면 거둔다**(2026-12-02).
+     *
+     * 전에는 거두지 않았다. 쪽을 하나만 그리므로 한 장은 가볍지만, 500쪽을 넘겨 보면
+     * 그 수만큼 문서와 일꾼 쪽 버퍼가 쌓인다(쓰레기 치우기를 기다리는 동안).
+     * 쪽을 바꿀 때마다 destroy 로 거두고, 쪽은 cleanup 으로 비운다.
+     */
+    let doc: { cleanup?: () => unknown; destroy?: () => unknown } | null = null
     void (async () => {
       const canvas = canvasRef.current
       if (!canvas || box.w === 0 || box.h === 0) return
@@ -64,9 +72,10 @@ export default function PdfPageCanvas({ blob, rotate, big }: Props) {
           'pdfjs-dist/build/pdf.worker.min.mjs',
           import.meta.url,
         ).toString()
-        const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise
+        const opened = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise
+        doc = opened as unknown as { cleanup?: () => unknown; destroy?: () => unknown }
         if (dead) return
-        const page = await doc.getPage(1)
+        const page = await opened.getPage(1)
         if (dead) return
 
         // 회전을 먼저 걸고, **그 모양**을 칸에 맞춘다(가로 쪽을 돌리면 높이가 폭이 된다).
@@ -85,12 +94,18 @@ export default function PdfPageCanvas({ blob, rotate, big }: Props) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.clearRect(0, 0, viewport.width, viewport.height)
         await page.render({ canvas, canvasContext: ctx, viewport }).promise
+        // 그린 뒤 그 쪽의 속살을 비운다 — 다시 그릴 때 어차피 다시 읽는다.
+        page.cleanup()
         if (!dead) setFailed(false)
       } catch {
         if (!dead) setFailed(true)
       }
     })()
-    return () => { dead = true }
+    return () => {
+      dead = true
+      // 거두지 못해도 그림은 이미 끝났다 — 조용히 넘어간다.
+      try { doc?.destroy?.() } catch { /* 그림은 이미 끝났다 */ }
+    }
   }, [blob, rotate, big, box.w, box.h])
 
   return (

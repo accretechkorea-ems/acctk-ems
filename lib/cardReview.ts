@@ -51,25 +51,84 @@ export const REVIEW_LABEL: Record<ReviewState, string> = {
 export const isPending = (s: ReviewState) => s === 'wait'
 
 /**
- * 한 번에 올릴 수 있는 쪽 수 (2026-11-30, V2).
+ * 한 번에 올릴 수 있는 쪽 수 — **500** (2026-12-02. 그 전에는 40).
  *
- * 전에는 **20쪽씩 끊어 읽고** 「다음 20쪽 읽기」로 이어 갔다. 그 길은 쓰는 사람에게
- * 세 가지를 떠넘겼다 — 어디까지 읽었는지 외우기, 창을 떠나지 않기(메모리에만 있다),
- * 그리고 이어 읽기를 누를 때마다 기다리기. 이제 **한 묶음을 전부 읽는다**. 대신
- * 묶음이 너무 크면 **올리기 전에 거절한다** — 40쪽이면 읽는 데 2분 남짓이고,
- * 그보다 길면 중간에 창을 닫을 일이 생긴다.
+ * ── 왜 40 이었나 ──────────────────────────────────────────────────────
+ *   40쪽이면 2분 남짓이라 창을 떠날 일이 없었다. 그보다 길면 중간에 닫을 일이 생긴다.
+ *
+ * ── 왜 500 으로 올렸나 ───────────────────────────────────────────────
+ *   명함첩을 통째로 스캔해 오는 일이 있다. 40쪽씩 나눠 올리라는 것은 **그 사람에게
+ *   쪽수를 세게 하는 일**이다. 조사해 보니 막는 것은 업로드도 서버도 아니었다 —
+ *   **브라우저 메모리**였다(500쪽을 미리 다 쪼개 들고 있었다). 그 자리를 게으르게
+ *   고쳐(쪽은 보낼 때 뽑는다) 500쪽이 들어간다.
+ *
+ *   대신 둘을 받아들였다 —
+ *     · 원본 **한 부**는 메모리에 남는다(파일 크기만큼). 그래서 파일 상한을 둔다.
+ *     · 500쪽은 **30분 전후** 걸린다. 그 사이 중단·이어서 읽기를 둔다(같은 탭 안).
+ *       탭을 닫으면 쪽 이미지는 사라진다 — 그때는 남은 쪽부터 다시 올린다.
  */
-export const MAX_PDF_PAGES = 40
+export const MAX_PDF_PAGES = 500
+
+/**
+ * 파일 하나의 상한 — **150MB** (2026-12-02).
+ *
+ * 쪼개기가 게을러져도 **원본 한 부는 메모리에 남는다**(그 자리에서 쪽을 뽑는다).
+ * 그래서 쪽수와 따로 바이트로도 막는다 — 500쪽이라도 150MB 를 넘으면 브라우저가
+ * 버티지 못한다.
+ */
+export const MAX_PDF_BYTES = 150 * 1024 * 1024
 
 /** 쪽이 너무 많을 때 — **올리기 전에** 띄운다(읽지 않으므로 돈도 들지 않는다). */
 export function tooManyPagesMessage(pages: number): string {
   return `${pages}쪽입니다 — ${MAX_PDF_PAGES}쪽 이하로 나눠서 올려 주세요`
 }
 
-/** 읽는 동안 좌 목록 머리에 서는 글자. 읽힌 줄은 **그때그때 검토할 수 있다**. */
-export function readingLabel(done: number, total: number): string {
-  return `읽는 중 ${done}/${total}`
+/** 파일이 너무 클 때 — 쪽수가 적어도 막는다. */
+export function tooBigMessage(bytes: number): string {
+  const mb = Math.round(bytes / (1024 * 1024))
+  return `${mb}MB 입니다 — ${Math.round(MAX_PDF_BYTES / (1024 * 1024))}MB 이하로 나눠서 올려 주세요`
 }
+
+/**
+ * 한 쪽을 읽는 데 걸리는 **대중 시간**(초). 남은 시간을 어림잡는 데만 쓴다.
+ * 2026-12-02 어림: 모델 호출 + 쪽 뽑기 + 망 왕복으로 쪽당 2~5초다.
+ */
+export const SEC_PER_PAGE = 3.5
+
+/** 「약 3분」 — 1분 미만은 「1분 안」. */
+export function etaLabel(pagesLeft: number, secPerPage: number = SEC_PER_PAGE): string {
+  if (pagesLeft <= 0) return ''
+  const min = Math.ceil((pagesLeft * secPerPage) / 60)
+  return min <= 1 ? '약 1분' : `약 ${min}분`
+}
+
+/**
+ * 읽는 동안 좌 목록 머리에 서는 글자 — 「읽는 중 123/500 · 약 22분」.
+ * 읽힌 줄은 **그때그때 검토할 수 있다**. 남은 시간은 어림이라 「약」을 붙인다.
+ */
+export function readingLabel(done: number, total: number): string {
+  const eta = etaLabel(Math.max(0, total - done))
+  return `읽는 중 ${done}/${total}${eta ? ` · ${eta}` : ''}`
+}
+
+/** 멈춰 둔 동안의 글자 — 「멈춤 123/500 · 이어서 읽기」는 단추가 말한다. */
+export function pausedLabel(done: number, total: number): string {
+  return `멈춤 ${done}/${total}`
+}
+
+/** 이어서 읽기 단추의 글자. */
+export const RESUME_LABEL = '이어서 읽기'
+/** 읽는 중에 멈추는 단추의 글자. */
+export const PAUSE_LABEL = '멈추기'
+
+/**
+ * 탭을 닫았다 돌아온 사람에게 — **원본이 없으면 이어서 읽을 수 없다**.
+ * 브라우저가 고른 파일을 영구히 들고 있을 길이 없다(2026-12-02).
+ */
+export const LOST_SOURCE_NOTE = '남은 쪽부터 다시 올려 주세요'
+
+/** 쪽 이미지를 몇 장까지 들고 있을까 — **최근 20쪽**. */
+export const PAGE_CACHE_MAX = 20
 
 /** 좌 목록 머리의 요약 — 「40쪽 · 명함 15장 · 승인 0 · 대기 15」. */
 export function listSummary(x: { pages: number; cards: number; approved: number; wait: number }): string {

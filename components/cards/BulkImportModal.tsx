@@ -26,8 +26,8 @@ import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SUB, TEXT
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { putSession } from '@/lib/cardImportSession'
-import { MAX_PDF_PAGES, tooManyPagesMessage, writeFileName } from '@/lib/cardReview'
-import { pdfPageCount, shrink, splitPdf, type ReadPiece } from '@/lib/cardBulkRead'
+import { MAX_PDF_BYTES, MAX_PDF_PAGES, tooBigMessage, tooManyPagesMessage, writeFileName } from '@/lib/cardReview'
+import { openPdf, pdfPageCount, shrink, type PdfSource, type ReadPiece } from '@/lib/cardBulkRead'
 import { newBatchId } from '@/lib/businessCardBulk'
 
 const PADS = keepPads({ x: 16, top: 14, bottom: 10 }, 10, 12)
@@ -71,18 +71,45 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
   /** 이 묶음이 몇 쪽인가 — PDF 는 쪽 수, 사진은 한 장이 한 쪽. */
   const totalPages = picked.reduce((n, p) => n + (p.file.type === 'application/pdf' ? (p.pages ?? 1) : 1), 0)
   const tooMany = totalPages > MAX_PDF_PAGES
+  /** 파일 하나가 너무 큰가 — 원본 한 부가 메모리에 남으므로 쪽수와 따로 본다. */
+  const tooBig = picked.find(p => p.file.size > MAX_PDF_BYTES) ?? null
 
   const start = async () => {
     if (busy || picked.length === 0) return
     if (tooMany) { setNote(tooManyPagesMessage(totalPages)); return }
+    // 파일 하나가 너무 크면 열어 보기 전에 막는다 — 원본 한 부가 메모리에 남는다.
+    if (tooBig) { setNote(tooBigMessage(tooBig.file.size)); return }
     setBusy(true)
     setNote('파일을 준비하는 중…')
     try {
+      /**
+       * 준비 — **쪼개지 않는다**(2026-12-02). 원본을 한 번 열어 두고 「쪽을 뽑는 법」만
+       * 모은다. 전에는 여기서 쪽마다 새 PDF 를 만들어, 500쪽이면 메인 스레드가 수십 초
+       * 멎고 메모리를 두 배로 썼다.
+       *
+       * 파일마다 await 로 끊어 가며 진행을 적는다 — 「준비 중 3/7」. 한 줄로 돌면
+       * 화면이 멎어 아무것도 알려 주지 못한다.
+       */
       const pieces: ReadPiece[] = []
+      const sources: PdfSource[] = []
+      let at = 0
       for (const { file } of picked) {
+        at += 1
+        setNote(`파일을 준비하는 중… ${at}/${picked.length}`)
+        // 다음 그림이 나가게 한 틈 준다 — 큰 파일을 여는 사이 화면이 멎지 않는다.
+        await new Promise(r => setTimeout(r, 0))
         if (file.type === 'application/pdf') {
+          // 파일 크기 — 원본 한 부가 메모리에 남으므로 쪽수와 따로 막는다.
+          if (file.size > MAX_PDF_BYTES) { setNote(tooBigMessage(file.size)); return }
           try {
-            pieces.push(...await splitPdf(file))
+            const src = await openPdf(file)
+            sources.push(src)
+            for (let i = 0; i < src.count; i++) {
+              pieces.push({
+                get: () => src.pageFile(i),
+                label: src.count > 1 ? `${file.name} ${i + 1}쪽` : file.name,
+              })
+            }
           } catch {
             pieces.push({ file, label: `${file.name}(쪼개지 못함)` })
           }
@@ -90,7 +117,7 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
           pieces.push({ file: await shrink(file), label: file.name })
         }
       }
-      // 쪼갠 뒤에 다시 센다 — 쪽 수를 못 읽은 PDF 가 섞여 있을 수 있다.
+      // 열어 본 뒤에 다시 센다 — 쪽 수를 못 읽은 PDF 가 섞여 있을 수 있다.
       if (pieces.length > MAX_PDF_PAGES) { setNote(tooManyPagesMessage(pieces.length)); return }
 
       const batchId = newBatchId()
@@ -101,10 +128,13 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
         total: pieces.length,
         division,
         pages: pieces.map((p, i) => ({
-          page: i, blob: p.file, read: false, reason: null, cardId: null,
+          // 이미지는 **보여 줄 때·보낼 때** 뽑는다. 사진 한 장은 이미 손에 있다.
+          page: i, blob: p.file ?? null, piece: p, read: false, reason: null, cardId: null,
           mergedIntoPage: null, mergedBy: null, raw: null,
         })),
         usage: { input: 0, output: 0 },
+        sources,
+        paused: false,
       })
       if (fileName) writeFileName(batchId, fileName)
       router.push('/cards/import')
@@ -152,7 +182,7 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
             <div style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>파일을 끌어다 놓거나 눌러서 고르세요</div>
             <div style={{ fontSize: 12, color: SUB, marginTop: 6, lineHeight: 1.7 }}>
               사진 여러 장 또는 PDF — 스캐너가 만든 PDF 는 한 쪽에 명함 한 장이면 됩니다<br />
-              한 번에 {MAX_PDF_PAGES}쪽까지 · 사진·PDF 는 저장하지 않습니다
+              한 번에 {MAX_PDF_PAGES}쪽 · 파일 하나 {Math.round(MAX_PDF_BYTES / (1024 * 1024))}MB 까지 · 사진·PDF 는 저장하지 않습니다
             </div>
           </div>
           <input ref={pickRef} type="file" accept="image/*,application/pdf" multiple hidden

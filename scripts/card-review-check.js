@@ -147,14 +147,93 @@ eq('쪽 글자', [V.pageLabel(13), V.pageRangeLabel(0, 19)], ['14쪽', '1~20쪽'
 
 console.log('\n── ④-ⓑ V2 — 한 묶음 40쪽 · 한 줄 · 칸 열셋 ──')
 // ① 40쪽 판정은 **올리기 전에** 한다(pdf-lib getPageCount). 읽지 않으므로 돈도 안 든다.
-eq('한 번에 40쪽', V.MAX_PDF_PAGES, 40)
+/**
+ * ── 쪽 제한 40 → **500** (2026-12-02) ─────────────────────────────────
+ *   조사해 보니 막는 것은 업로드도 서버도 아니었다 —
+ *     업로드: PDF 를 **브라우저에서** 쪼개 **쪽마다 한 요청**으로 보낸다. 본문은 한 쪽뿐이라
+ *             Vercel 4.5MB 와 무관하고, Storage 업로드도 없다.
+ *     서버:   요청마다 한 쪽이라 40쪽 때와 같다. 요청은 **순차**라 동시 폭주도 없다.
+ *     막힌 곳: **브라우저 메모리** — 500쪽을 미리 다 쪼개 들고 있었고(원본 크기만큼 두 배),
+ *             그 반복이 메인 스레드를 수십 초 멎게 했다.
+ *   그래서 쪼개기를 **게으르게** 고쳤다(보낼 때 그 쪽만). 원본 한 부는 메모리에 남으므로
+ *   **파일 상한 150MB** 를 따로 두고, 쪽 이미지는 **최근 20쪽**만 들고 있는다.
+ */
+eq('한 번에 500쪽', V.MAX_PDF_PAGES, 500)
+eq('파일 하나 150MB', V.MAX_PDF_BYTES, 150 * 1024 * 1024)
 ok('고르는 즉시 쪽 수를 센다', /await pdfPageCount\(p\.file\)/.test(MODAL) && /export async function pdfPageCount/.test(read('lib/cardBulkRead.ts')))
 ok('넘으면 시작이 눌리지 않는다', /const tooMany = totalPages > MAX_PDF_PAGES/.test(MODAL) && /disabled=\{picked\.length === 0 \|\| tooMany/.test(MODAL))
-ok('거절 문구', V.tooManyPagesMessage(63).includes('40쪽 이하로 나눠서 올려 주세요'))
+ok('쪽 거절 문구', V.tooManyPagesMessage(630).includes('500쪽 이하로 나눠서 올려 주세요'))
+ok('크기 거절 문구', V.tooBigMessage(200 * 1024 * 1024).includes('150MB 이하로 나눠서 올려 주세요'))
+// 쪽수가 적어도 파일이 크면 막는다 — 원본 한 부가 메모리에 남는다.
+ok('크기로도 막는다', /const tooBig = picked\.find\(p => p\.file\.size > MAX_PDF_BYTES\)/.test(MODAL)
+  && /if \(file\.size > MAX_PDF_BYTES\) \{ setNote\(tooBigMessage\(file\.size\)\); return \}/.test(MODAL))
+
+// ①-ⓑ 준비 단계 — **쪼개지 않는다**. 원본을 한 번 열고 「뽑는 법」만 모은다.
+ok('준비는 원본을 열기만 한다', /const src = await openPdf\(file\)/.test(MODAL)
+  && !/splitPdf/.test(MODAL))
+ok('쪽은 보낼 때 뽑는다', /get: \(\) => src\.pageFile\(i\)/.test(MODAL))
+// 메인 스레드가 멎지 않게 파일마다 끊고 진행을 적는다.
+ok('준비 진행을 적는다', /파일을 준비하는 중… \$\{at\}\/\$\{picked\.length\}/.test(MODAL)
+  && /await new Promise\(r => setTimeout\(r, 0\)\)/.test(MODAL))
+// 보내는 쪽도 그때 하나만 만든다.
+{
+  const BULK = read('lib/cardBulkRead.ts')
+  ok('보낼 때 한 쪽만 만든다', /const f = await pieceFile\(p\)/.test(BULK))
+  ok('게으른 장을 받는다', /get\?: \(\) => Promise<File>/.test(BULK))
+  ok('원본은 한 번만 연다', /export async function openPdf/.test(BULK) && /pageFile: async \(i: number\)/.test(BULK))
+}
+
+// ①-ⓒ 쪽 이미지는 **최근 20쪽**만. 넘치면 오래된 것부터 비운다.
+{
+  const S = load(path.join(ROOT, 'lib/cardImportSession.ts'))
+  eq('캐시 상한', V.PAGE_CACHE_MAX, 20)
+  S.putSession({
+    batchId: 'b', fileName: 'f.pdf', total: 30, division: '계측',
+    pages: Array.from({ length: 30 }, (_, i) => ({
+      page: i, blob: null, piece: null, read: false, reason: null, cardId: null,
+      mergedIntoPage: null, mergedBy: null, raw: null,
+    })),
+    usage: { input: 0, output: 0 },
+  })
+  for (let i = 0; i < 30; i++) S.putBlob(i, new Blob([new Uint8Array(1)]))
+  eq('30쪽을 담아도 20쪽만 남는다', S.cachedPageCount(), 20)
+  {
+    const live = S.getSession()
+    eq('남은 것은 **최근** 20쪽이다', live.pages.filter(p => p.blob != null).map(p => p.page),
+      Array.from({ length: 20 }, (_, k) => 10 + k))
+  }
+  S.clearSession()
+  eq('창을 닫으면 캐시도 빈다', S.cachedPageCount(), 0)
+}
+// pdf.js 문서는 쪽을 바꿀 때 거둔다 — 500쪽을 넘겨 보면 그 수만큼 쌓인다.
+{
+  const CANVAS = read('components/cards/PdfPageCanvas.tsx')
+  ok('그린 뒤 쪽을 비운다', /page\.cleanup\(\)/.test(CANVAS))
+  ok('쪽을 바꿀 때 문서를 거둔다', /doc\?\.destroy\?\.\(\)/.test(CANVAS))
+}
 
 // ② 읽는 일은 **검토 화면**이 한다 — 1쪽이 읽히면 그 줄부터 검토할 수 있다.
 ok('검토 화면이 읽는다', REVIEW.includes('readCardPages({') && REVIEW.includes('onPage: r =>'))
-eq('읽는 중 머리글', V.readingLabel(21, 40), '읽는 중 21/40')
+// 「읽는 중 123/500 · 약 N분」 — 남은 시간은 어림이라 「약」을 붙인다.
+eq('읽는 중 머리글', V.readingLabel(123, 500), '읽는 중 123/500 · 약 22분')
+eq('다 읽으면 남은 시간이 없다', V.readingLabel(500, 500), '읽는 중 500/500')
+eq('1분 미만도 약 1분', V.etaLabel(5), '약 1분')
+eq('쪽당 대중 시간', V.SEC_PER_PAGE, 3.5)
+
+// ②-ⓑ 중단·이어서 읽기 — 500쪽은 30분 전후다.
+eq('멈춤 글자', V.pausedLabel(123, 500), '멈춤 123/500')
+eq('단추 글자', [V.PAUSE_LABEL, V.RESUME_LABEL], ['멈추기', '이어서 읽기'])
+ok('멈춤은 묶음 사이에서만 본다', /shouldStop: \(\) => getSession\(\)\?\.paused === true/.test(REVIEW))
+ok('멈추면 다음 쪽부터 서지 않는다', /const pauseRead = \(\) => \{ setPaused\(true\)/.test(REVIEW))
+// 이어서 읽기 — 깃발을 풀고 효과를 다시 건다(안 읽은 쪽부터).
+ok('이어서 읽기가 다시 건다', /const resumeRead = \(\) => \{ setPaused\(false\); setRunAt\(n => n \+ 1\) \}/.test(REVIEW)
+  && /\}, \[load, runAt\]\)/.test(REVIEW))
+ok('멈춰 둔 묶음은 저절로 돌지 않는다', /if \(live\.paused\) return/.test(REVIEW))
+// 탭을 닫았다 돌아오면 **원본이 없다** — 이어서 읽을 수 없고, 그 사실을 적는다.
+eq('안내 글자', V.LOST_SOURCE_NOTE, '남은 쪽부터 다시 올려 주세요')
+ok('그 안내를 화면이 쓴다', /\{LOST_SOURCE_NOTE\}/.test(REVIEW) && /const lostPages = useMemo/.test(REVIEW))
+// 읽을 쪽은 **뽑는 법**으로 고른다(이미지를 들고 있는지는 보지 않는다).
+ok('뽑는 법만 있으면 읽는다', /!p\.read && \(p\.piece \|\| p\.blob\)/.test(REVIEW))
 ok('그 글자를 좌 목록 머리에 쓴다', REVIEW.includes('readingLabel(readDone, totalPages)'))
 eq('요약 줄', V.listSummary({ pages: 40, cards: 15, approved: 0, wait: 15 }), '40쪽 · 명함 15장 · 승인 0 · 대기 15')
 

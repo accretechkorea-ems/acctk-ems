@@ -120,11 +120,15 @@ console.log('\n── ④ 한 묶음을 한 번에 (2026-11-30 V2) ──')
  * 읽었는지 외우게 하고, 창을 떠나지 못하게 했다. 이제 한 묶음(≤40쪽)을 한 번에 읽고,
  * 너무 크면 **올리기 전에** 거절한다.
  */
-eq('한 번에 40쪽', V.MAX_PDF_PAGES, 40)
-ok('거절은 쪽 수를 적는다', V.tooManyPagesMessage(63).includes('63쪽') && V.tooManyPagesMessage(63).includes('40쪽 이하로 나눠서 올려 주세요'))
+// 2026-12-02 — 40 → **500**. 막던 것은 업로드가 아니라 **브라우저 메모리**였고,
+//   쪼개기를 게으르게 고쳐 풀었다(자세한 것은 scripts/card-review-check.js 가 본다).
+eq('한 번에 500쪽', V.MAX_PDF_PAGES, 500)
+ok('거절은 쪽 수를 적는다', V.tooManyPagesMessage(630).includes('630쪽') && V.tooManyPagesMessage(630).includes('500쪽 이하로 나눠서 올려 주세요'))
 ok('이어 읽기 글자는 사라졌다', V.nextChunkLabel === undefined && V.REVIEW_CHUNK === undefined)
 ok('등록 창은 고르기만 한다', !read('components/cards/BulkImportModal.tsx').includes('REVIEW_CHUNK'))
 ok('세션에 「남은 쪽」이 없다', !/rest/.test(SESSION) && /read: boolean/.test(SESSION))
+// 2026-12-02 — 쪽 이미지는 **캐시**다(최근 20쪽). 뽑는 법(piece)이 그 자리를 메운다.
+ok('이미지는 캐시다', /piece: ReadPiece \| null/.test(SESSION) && /export async function pageBlob/.test(SESSION))
 ok('검토 화면이 이어 읽기로 보내지 않는다', !/resume=1/.test(REVIEW))
 ok('목록 화면도 그 길을 받지 않는다', !/resumeFromSession/.test(CARDS))
 console.log('\n── ⑤ 이메일이 없을 때 ──')

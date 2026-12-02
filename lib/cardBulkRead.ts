@@ -33,8 +33,29 @@ import type { FaceRaw } from './cardReview'
  */
 export const FACES_PER_REQUEST = 1
 
-/** 한 장 — 보낼 파일과 「몇 번째 장인가」. */
-export type ReadPiece = { file: File; label: string }
+/**
+ * 한 장 — 보낼 파일과 「몇 번째 장인가」.
+ *
+ * ── 왜 `get()` 인가 (2026-12-02) ─────────────────────────────────────
+ *   전에는 `file` 하나였고, 그래서 올리는 순간 **500쪽을 다 쪼개** 들고 있어야 했다
+ *   (스캔본은 쪽마다 이미지를 품으므로 원본 크기만큼 다시 쌓인다 — 150MB 짜리면
+ *   쪼갠 것까지 300MB+). 이제 **보낼 때 그 쪽만** 뽑는다.
+ *   사진 한 장처럼 이미 파일이 있는 자리는 `file` 을 그대로 쓴다 — 둘 다 받는다.
+ */
+export type ReadPiece = {
+  /** 이미 손에 있는 파일(사진 한 장). */
+  file?: File
+  /** 보낼 때 그 쪽을 뽑는다(PDF). 둘 중 하나는 있어야 한다. */
+  get?: () => Promise<File>
+  label: string
+}
+
+/** 그 장의 파일 — 게으른 것은 그때 뽑는다. */
+export async function pieceFile(p: ReadPiece): Promise<File> {
+  if (p.file) return p.file
+  if (!p.get) throw new Error('보낼 파일이 없다')
+  return p.get()
+}
 
 const MAX_EDGE = 1200
 const QUALITY = 0.8
@@ -78,24 +99,51 @@ export async function shrink(file: File): Promise<File> {
  * PDF 를 페이지마다 한 장짜리 PDF 로 쪼갠다. **브라우저에서만** 돈다 —
  * pdf-lib 는 누를 때 불러온다(명함 화면을 열기만 한 사람에게 내리지 않는다).
  */
-export async function splitPdf(file: File): Promise<ReadPiece[]> {
+/**
+ * 원본 PDF 를 **한 번 열어 두고** 쪽을 하나씩 뽑는다 (2026-12-02).
+ *
+ * 원본 한 부가 메모리에 남는다(파일 크기만큼) — 그래서 파일 상한이 따로 있다
+ * (lib/cardReview.ts 의 MAX_PDF_BYTES). 500쪽을 미리 다 쪼개는 것보다 **한 부**가 낫다.
+ */
+export type PdfSource = {
+  name: string
+  count: number
+  /** i 쪽(0부터)만 한 장짜리 PDF 로 뽑는다. */
+  pageFile: (i: number) => Promise<File>
+}
+
+export async function openPdf(file: File): Promise<PdfSource> {
   const { PDFDocument } = await import('pdf-lib')
   const src = await PDFDocument.load(await file.arrayBuffer())
   const count = src.getPageCount()
-  const out: ReadPiece[] = []
-  for (let i = 0; i < count; i++) {
-    const one = await PDFDocument.create()
-    const [page] = await one.copyPages(src, [i])
-    one.addPage(page)
-    const bytes = await one.save()
-    // ArrayBuffer 로 한 번 복사해 넘긴다 — Uint8Array 를 그대로 주면 타입이 어긋난다.
-    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
-    out.push({
-      file: new File([buf], `page-${i + 1}.pdf`, { type: 'application/pdf' }),
-      label: count > 1 ? `${file.name} ${i + 1}쪽` : file.name,
-    })
+  return {
+    name: file.name,
+    count,
+    pageFile: async (i: number) => {
+      const one = await PDFDocument.create()
+      const [page] = await one.copyPages(src, [i])
+      one.addPage(page)
+      const bytes = await one.save()
+      // ArrayBuffer 로 한 번 복사해 넘긴다 — Uint8Array 를 그대로 주면 타입이 어긋난다.
+      const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+      return new File([buf], `page-${i + 1}.pdf`, { type: 'application/pdf' })
+    },
   }
-  return out
+}
+
+/**
+ * PDF 를 페이지마다 한 장짜리 PDF 로 쪼갠다 — **게으르게**. 돌려주는 것은 「뽑는 법」이고,
+ * 실제로 뽑는 일은 보낼 때·보여 줄 때 일어난다.
+ *
+ * ⚠ 2026-12-02 전에는 여기서 500쪽을 **다 만들어** 돌려줬다. 그 반복이 메인 스레드를
+ *   수십 초~수 분 멎게 했고(진행 표시도 없었다) 메모리를 두 배로 썼다.
+ */
+export async function splitPdf(file: File): Promise<ReadPiece[]> {
+  const src = await openPdf(file)
+  return Array.from({ length: src.count }, (_, i) => ({
+    get: () => src.pageFile(i),
+    label: src.count > 1 ? `${file.name} ${i + 1}쪽` : file.name,
+  }))
 }
 
 /**
@@ -187,7 +235,11 @@ export async function readCardPages(opts: {
         body.append('prev_card_id', String(at.prevId))
         body.append('prev_page', String(at.prevPage))
       }
-      for (const p of group) body.append('files', p.file, p.file.name)
+      // 게으른 쪽은 **여기서** 뽑는다 — 보낼 때 하나씩이라 메모리가 한 쪽만 쓴다.
+      for (const p of group) {
+        const f = await pieceFile(p)
+        body.append('files', f, f.name)
+      }
       try {
         const res = await fetch('/api/cards/ocr-bulk', { method: 'POST', body })
         const json = await res.json() as {
@@ -250,7 +302,8 @@ export async function readCardPages(opts: {
       const page = pageFrom + base + got[k].index
       const p = group[got[k].index]
       if (!p) continue
-      const flipped = await flip(p.file)
+      // 돌려 보려면 그 쪽의 파일이 있어야 한다 — 게으른 쪽은 여기서 한 번 뽑는다.
+      const flipped = await flip(await pieceFile(p))
       if (!flipped) continue
       const again = await send([{ file: flipped, label: p.label }], {
         pageBase: page, prevId: cardByPage.get(page - 1) ?? null, prevPage: page - 1, retry: true,
