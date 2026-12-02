@@ -1,5 +1,7 @@
 import { adminClient } from '@/lib/supabase/admin'
-import { syncForecastOf } from '@/lib/forecastSync'
+import { applyOrderDate, syncForecastOf } from '@/lib/forecastSync'
+import { pickOrderDate } from '@/lib/quoteOrderDate'
+import { kstYmd, todayKST } from '@/lib/date'
 import { DEVICE_PENDING } from '@/lib/deviceStatus'
 import { draftsBlocked, type DeliveryDraft } from '@/lib/deliveryPending'
 import { writeCustomerEvents } from '@/lib/customerEvents'
@@ -113,10 +115,20 @@ export async function POST(req: Request) {
     const rawMemo = formData.get('requestMemo') as string | null
     const requestMemo = (rawMemo ?? '').trim().slice(0, REQUEST_MEMO_MAX)
 
+    /**
+     * **발주일** — 사람이 고른 날(기본 오늘·미래 불가)의 09:00 KST 다 (2026-12-02).
+     *
+     * 전에는 「발주서를 올린 순간」이었다. 발주서는 며칠 지나 올라오는 일이 흔해서
+     * (주말·출장·메일 확인) 11월 말 발주가 12월 실적으로 잡혔다. 규칙은
+     * lib/quoteOrderDate.ts 하나이고 화면도 같은 함수로 막는다 — 서버가 마지막으로 본다.
+     */
+    const picked = pickOrderDate(formData.get('orderDate') as string | null, todayKST())
+    if (!picked.ok) return NextResponse.json({ error: picked.error }, { status: 400 })
+
     const { error: updErr } = await supabaseAdmin.from('quotes').update({
       status: '발주(주문 대기)',
       purchase_order_url: `purchase_orders/${fileName}`,
-      purchase_order_at: new Date().toISOString(),
+      purchase_order_at: picked.at,
       delivery_method: deliveryMethod || null,
       delivery_info: deliveryAddress || null,
       ...(rawMemo === null ? null : { order_request_memo: requestMemo || null }),
@@ -143,6 +155,8 @@ export async function POST(req: Request) {
     // 연결된 포캐스트를 **수주**로 올린다(2026-11-26) — 단계·금액·수주일(= 발주일).
     // 규칙은 lib/forecastSync.ts 한 곳이고 **올리는 쪽으로만** 간다. 실패해도 발주는 그대로다.
     await syncForecastOf(supabaseAdmin, Number(quoteId))
+    // 고른 발주일을 **종료일·수주 전환 이력**에도 맞춘다(2026-12-02) — 셋이 한 날이어야 한다.
+    await applyOrderDate(supabaseAdmin, Number(quoteId), picked.at, caller.engineer_id)
 
     // 알림에 메모 첫 줄을 덧붙인다 — 목록을 열기 전에 무슨 건인지 보이게.
     const memoPreview = requestMemo.split('\n')[0].trim().slice(0, MEMO_PREVIEW_MAX)
@@ -301,22 +315,56 @@ export async function POST(req: Request) {
   // 출하일정/메모 수정
   if (action === 'update_schedule') {
     const shippingDate = formData.get('shippingDate') as string | null
+    /**
+     * **발주일 고치기** (2026-12-02) — 보낸 경우에만 손댄다.
+     *
+     * 문턱은 이 라우트의 공통 판정이 이미 세웠다(발주 메뉴가 있는 팀·관리자, 또는
+     * **그 견적의 작성자**). 미래 날짜는 여기서 한 번 더 막는다 — 화면을 고쳐도 통하지 않게.
+     */
+    const rawOrderDate = formData.get('orderDate') as string | null
+    const pickedEdit = rawOrderDate === null ? null : pickOrderDate(rawOrderDate, todayKST())
+    if (pickedEdit && !pickedEdit.ok) return NextResponse.json({ error: pickedEdit.error }, { status: 400 })
     // 메모는 **보낸 경우에만** 갱신한다 — 목록의 메모 팝오버가 따로 저장하기 때문에
     // 이 길에서는 아예 보내지 않는 경우가 있다(안 보낸 칸을 null 로 지우면 안 된다).
     const orderMemo = formData.get('orderMemo') as string | null
 
     const { data: quote, error: quoteErr } = await supabaseAdmin
       .from('quotes')
-      .select('quote_number, engineer_id')
+      .select('quote_number, engineer_id, customer_id, purchase_order_at')
       .eq('quote_id', Number(quoteId))
       .single()
     if (quoteErr) console.error(' quote lookup failed', { action, quoteId, error: quoteErr })
 
+    // 발주일이 **정말 바뀌었나** — 같은 날을 다시 보낸 것은 바꾼 것이 아니다.
+    const beforeAt = quote?.purchase_order_at ?? null
+    const beforeDate = beforeAt ? kstYmd(beforeAt).slice(0, 10) : ''
+    const orderMoved = !!(pickedEdit && pickedEdit.ok && beforeAt && pickedEdit.date !== beforeDate)
+
     const { error: updErr } = await supabaseAdmin.from('quotes').update({
       shipping_date: shippingDate || null,
+      ...(orderMoved && pickedEdit.ok ? { purchase_order_at: pickedEdit.at } : null),
       ...(orderMemo === null ? null : { order_memo: orderMemo.trim() || null }),
     }).eq('quote_id', Number(quoteId))
     if (updErr) console.error(' quotes update failed', { action, quoteId, error: updErr })
+
+    // 바꿨으면 **자국을 남기고** 포캐스트의 종료일·수주 전환 이력도 같은 날로 맞춘다.
+    if (orderMoved && pickedEdit.ok) {
+      await applyOrderDate(supabaseAdmin, Number(quoteId), pickedEdit.at, caller.engineer_id)
+      if (quote?.customer_id) {
+        await writeCustomerEvents(supabaseAdmin, [{
+          customer_id: quote.customer_id,
+          event_type: 'quote_order_date_changed',
+          occurred_at: new Date().toISOString(),
+          actor_engineer_id: caller.engineer_id,
+          payload: {
+            quote_id: Number(quoteId),
+            quote_number: quote?.quote_number ?? null,
+            before: beforeDate || null,
+            after: pickedEdit.date,
+          },
+        }])
+      }
+    }
 
     if (quote?.engineer_id && quote.engineer_id !== caller.engineer_id) {
       const parts: string[] = []

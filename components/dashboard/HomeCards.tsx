@@ -9,13 +9,18 @@
 // 알림·결재 둘만 예외다. 사이드바 배지가 **같은 자료**를 쓰므로 조회를 앱 당 한 벌로 모았고
 // (lib/appData/notifications.ts·approvalInbox.ts), 두 카드는 그 스토어를 직접 본다.
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import DashCard from './DashCard'
 import { CountList, CountTotal, type CountRow } from '@/components/common/CountList'
 import EngineerStatCard, { type StatCardEngineer } from '@/components/sales/EngineerStatCard'
 import EngineerChartModal from '@/components/sales/EngineerChartModal'
 import { engineerStat, type StatQuote, type StatTarget } from '@/lib/salesStats'
 import { countByKey, stageBars, type CardOpportunity } from '@/lib/homeCards'
+// 포캐스트 막대 — 집계 규칙은 파이프라인·실적 현황과 **같은 함수**다(새로 만들지 않는다).
+import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
+import { forecastByMonth } from '@/lib/salesForecast'
+import { todayKST } from '@/lib/date'
+import type { CardQuote } from '@/lib/homeCards'
 import { DOC_TYPE_DOT_COLORS, NOTI_GROUP_DOT_COLORS, STAGE_DOT_COLORS, dotColorOf } from '@/lib/categoryColors'
 import { DOC_TYPE_KEYS, docTypeOf } from '@/lib/approval/docTypes'
 import { NOTI_GROUPS, notiGroupOf } from '@/lib/notificationGroups'
@@ -28,6 +33,43 @@ const TEXT = '#111827'
 // ── 내 실적 ─────────────────────────────────────────────────────────────────
 
 /**
+ * 홈의 견적·영업기회 줄 → **포캐스트 모듈이 보는 칸만**.
+ *
+ * 홈은 카드 넷에 필요한 칸만 읽는다(조회를 가볍게 두려고). 포캐스트 줄을 만들 때
+ * 없는 칸은 null 로 떨어뜨린다 — 그 칸들은 달·층 판정에 쓰이지 않는다
+ * (분류·대리점·PDF 는 포캐스트 화면의 표가 쓰는 값이다).
+ */
+const homeForecastQuote = (q: StatQuote & Partial<CardQuote>): ForecastQuote => ({
+  quote_id: Number(q.quote_id ?? 0),
+  quote_number: null,
+  status: q.status ?? null,
+  quote_date: q.quote_date ?? null,
+  purchase_order_at: q.purchase_order_at ?? null,
+  fail_reason: q.fail_reason ?? null,
+  total_supply: q.total_supply ?? null,
+  category: null,
+  form_kind: null,
+  engineer_id: q.engineer_id ?? null,
+  customer_id: null,
+  dealer_id: null,
+  opportunity_id: q.opportunity_id ?? null,
+  created_at: null,
+  pdf_url: null,
+})
+
+const homeForecastOpp = (o: CardOpportunity): ForecastOpportunity => ({
+  opportunity_id: o.opportunity_id,
+  stage: o.stage,
+  expected_close: o.expected_close ?? null,
+  expected_amount: o.expected_amount,
+  engineer_id: o.engineer_id,
+  customer_id: null,
+  closed_at: o.closed_at,
+  created_at: o.created_at,
+  updated_at: null,
+})
+
+/**
  * 본인 한 명분 실적 — **실적 현황의 개인 카드 그대로**다(부품을 함께 쓴다).
  *
  * 카드 껍데기(DashCard)를 두르지 않는다. 두르면 테두리 안에 테두리, 제목 아래 또 제목이
@@ -37,18 +79,35 @@ const TEXT = '#111827'
  * 다른 것은 누를 때뿐이다: 실적 현황은 견적 목록으로 가지만, 홈은 카드 어디를 눌러도
  * **월별 매출 그래프**가 바로 열린다(견적 목록은 옆의 「내 견적」 카드가 맡는다).
  *
- * 회계연도 전체(mode: 'year')를 본다 — 홈에서 먼저 보고 싶은 것은 올해 성적이다.
- * 기간 선택은 실적 현황에서 한다.
+ * 카드는 **회계연도 전체**를 본다 — 홈에서 먼저 보고 싶은 것은 올해 성적이다.
+ * 눌러서 여는 그래프에서는 기간을 고를 수 있다(2026-12-02) — 실적 현황과 **같은 부품**이라
+ * 세그먼트 넷·‹ ›·막대 클릭·창 규칙·포캐스트 막대가 한 벌이다.
  */
-export function MyStatCard({ engineer, quotes, targets, fy, loading, error }: {
+export function MyStatCard({ engineer, quotes, targets, opportunities, fy, loading, error }: {
   engineer: StatCardEngineer
   quotes: StatQuote[]
   targets: StatTarget[]
+  /**
+   * 내 영업기회 — 그래프 **미래 칸의 포캐스트 막대**를 만든다(2026-12-02).
+   * 주지 않으면 미래 칸이 빈다(카드 숫자는 영향을 받지 않는다).
+   */
+  opportunities?: CardOpportunity[]
   fy: number
   loading: boolean
   error: boolean
 }) {
   const [chartOpen, setChartOpen] = useState(false)
+  /**
+   * 내 담당 **포캐스트 월별 두 층** — 집계 규칙은 lib/forecast.ts(파이프라인·실적 현황과
+   * 같은 함수)이고, 층을 가르는 규칙은 lib/salesForecast.ts 다. 여기서 새로 만들지 않는다.
+   * 창을 만지는 동안 다시 세지 않도록 자료가 바뀔 때만 만든다.
+   */
+  const fcMap = useMemo(() => forecastByMonth(buildForecast({
+    quotes: quotes.map(homeForecastQuote),
+    opportunities: (opportunities ?? []).map(homeForecastOpp),
+    targets: [],
+    today: todayKST(),
+  }).rows, { engineerIds: [engineer.engineer_id] }), [quotes, opportunities, engineer.engineer_id])
   const stat = engineerStat(quotes, targets, { engineerId: engineer.engineer_id, fy, mode: 'year', month: 1 })
   // 숫자를 못 읽었을 때만 껍데기를 쓴다 — 0 원과 「못 읽었다」는 전혀 다른 일이다.
   if (loading || error) return <DashCard title={`내 실적 · FY${fy}`} loading={loading} error={error}>{null}</DashCard>
@@ -69,6 +128,7 @@ export function MyStatCard({ engineer, quotes, targets, fy, loading, error }: {
           quotes={quotes}
           targets={targets}
           fy={fy}
+          fcMap={fcMap}
           onClose={() => setChartOpen(false)}
         />
       )}

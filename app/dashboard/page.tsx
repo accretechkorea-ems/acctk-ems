@@ -244,6 +244,8 @@ function DashboardPageInner() {
                 engineer={me}
                 quotes={cards.quotes.data}
                 targets={cards.targets.data}
+                // 그래프 미래 칸의 **내 포캐스트 막대**(2026-12-02) — 카드 숫자는 그대로다.
+                opportunities={cards.opportunities.data}
                 fy={fiscalYear}
                 loading={cards.quotes.loading || cards.targets.loading}
                 error={cards.quotes.error || cards.targets.error}

@@ -12,6 +12,8 @@ import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
 import { useQuoteSelection } from '@/hooks/useQuoteSelection'
 import AccessGate from '@/components/common/AccessGate'
 import ModalOverlay from '@/components/common/ModalOverlay'
+import { todayKST } from '@/lib/date'
+import { isFutureOrderDate, orderDateOf, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import Popover from '@/components/common/Popover'
 import MemoPopover from '@/components/common/MemoPopover'
@@ -167,6 +169,11 @@ export default function PurchasePage() {
   const [assigneeOpen, setAssigneeOpen] = useState(false)
   // 출하일정/메모 편집 모달
   const [editScheduleModal, setEditScheduleModal] = useState<PurchaseQuote | null>(null)
+  /**
+   * 고치는 **발주일** (2026-12-02). 창을 열 때 그 견적의 날짜로 채운다.
+   * 이 날이 실적이 서는 달을 정하므로, 늦게 올라온 발주서를 바로잡는 자리다.
+   */
+  const [editOrderDate, setEditOrderDate] = useState('')
   const [editShippingDate, setEditShippingDate] = useState('')
   const [editSaving, setEditSaving] = useState(false)
 
@@ -437,13 +444,22 @@ export default function PurchasePage() {
 
   const handleEditSchedule = async () => {
     if (!editScheduleModal) return
+    // 미래 날짜는 보내지 않는다 — 서버도 400 으로 막지만 창에서 먼저 말해 준다.
+    if (isFutureOrderDate(editOrderDate, todayKST())) { toast.error(ORDER_DATE_FUTURE); return }
     setEditSaving(true)
     const fd = new FormData()
     fd.append('quoteId', String(editScheduleModal.quote_id))
     fd.append('action', 'update_schedule')
     fd.append('shippingDate', editShippingDate)
-    await fetch('/api/purchase-order', { method: 'POST', body: fd })
+    // **보낸 경우에만** 서버가 손댄다. 같은 날을 다시 보내면 아무 일도 하지 않는다.
+    if (editOrderDate) fd.append('orderDate', editOrderDate)
+    const res = await fetch('/api/purchase-order', { method: 'POST', body: fd })
     setEditSaving(false)
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}))
+      toast.error(j.error || '저장하지 못했습니다')
+      return
+    }
     setEditScheduleModal(null)
     await reload()
   }
@@ -740,7 +756,7 @@ export default function PurchasePage() {
                           )}
                         </div>
                         <button
-                          onClick={() => { setEditScheduleModal(q); setEditShippingDate(q.shipping_date || '') }}
+                          onClick={() => { setEditScheduleModal(q); setEditShippingDate(q.shipping_date || ''); setEditOrderDate(orderDateOf(q.purchase_order_at)) }}
                           style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED }}
                           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f3f4f6'; (e.currentTarget as HTMLButtonElement).style.color = GRAY }}
                           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.color = MUTED }}>
@@ -915,7 +931,7 @@ export default function PurchasePage() {
             closeX={false}
             {...MODAL_PADS}
             title={<>
-              <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 4 }}>출하 일정 수정</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 4 }}>발주·출하 일정 수정</div>
               <div style={{ fontSize: 12, color: GRAY, marginBottom: 20 }}>{editScheduleModal.quote_number} · {custMap[editScheduleModal.customer_id ?? 0] ?? '-'}</div>
             </>}
             footer={<>
@@ -929,6 +945,22 @@ export default function PurchasePage() {
               </button>
             </>}
           >
+            {/* **발주일** — 이 날이 실적이 서는 달을 정한다(2026-12-02).
+                늦게 올라온 발주서를 바로잡는 자리다. 미래는 고를 수 없고, 바꾸면
+                사건으로 남으며 포캐스트의 종료일·수주 전환 이력도 같은 날로 맞춰진다.
+                고칠 수 있는 사람은 **발주 메뉴가 있는 팀·관리자와 그 견적의 작성자**다
+                — 이 화면이 이미 그 문턱이고, 라우트가 한 번 더 본다. */}
+            {editScheduleModal.purchase_order_at && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 11, color: GRAY, marginBottom: 5, fontWeight: 600 }}>발주일</div>
+                <input type="date" className="date-fit" value={editOrderDate} max={todayKST()}
+                  onChange={e => setEditOrderDate(e.target.value)}
+                  style={{ ...inp, colorScheme: 'light' }} />
+                {isFutureOrderDate(editOrderDate, todayKST()) && (
+                  <div style={{ fontSize: 11, color: '#b91c1c', fontWeight: 600, marginTop: 5 }}>{ORDER_DATE_FUTURE}</div>
+                )}
+              </div>
+            )}
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontSize: 11, color: GRAY, marginBottom: 5, fontWeight: 600 }}>출하 예정일</div>
               <input type="date" className="date-fit" value={editShippingDate} onChange={e => setEditShippingDate(e.target.value)}

@@ -226,6 +226,14 @@ ${full}` : head,
         owner: '',
       }
     }
+    // 발주일을 뒤에서 고쳤다 — 그 견적의 실적이 **다른 달로 옮겨 간다**.
+    case 'quote_order_date_changed':
+      return {
+        label: '발주일 변경',
+        title: str(p.quote_number),
+        body: `${str(p.before) || '없음'} → ${str(p.after)}`,
+        owner: '',
+      }
     // 지울 수 없는 사람이 지워 달라고 한 자국. **아무것도 지워지지 않았다.**
     case 'company_delete_requested':
       return {

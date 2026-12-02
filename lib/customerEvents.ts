@@ -47,6 +47,14 @@ export type CustomerEventType =
    */
   | 'quote_dealer_moved'
   /**
+   * **발주일을 고친 자국** (2026-12-02).
+   *
+   * 발주 시각(purchase_order_at)은 실적이 어느 달에 서는지를 정한다. 그 날을 뒤에서
+   * 고치면 **지난 달의 수주 합계가 바뀐다** — 누가 언제 무엇을 어떻게 바꿨는지 남긴다.
+   * payload: { quote_id, quote_number, before, after }
+   */
+  | 'quote_order_date_changed'
+  /**
    * ── 2026-11-27 야간3 2-2 에서 더한 것 ──────────────────────────────────
    * 「이 사업장에 **무슨 일이 있었나**」를 타임라인이 다 말하게 한다. 전에는 리드와
    * 고친 자국만 남아, 홀딩이 걸려 있어도·포캐스트가 끝나도·수리품이 들어와도
@@ -90,6 +98,8 @@ export const CHANGE_EVENT_TYPES: readonly CustomerEventType[] = [
   'customer_deleted', 'customer_restored', 'quote_forecast_linked',
   // 견적의 사명·대리점 칸을 바로잡은 것은 **고친 자국**이다 — 밖에서 벌어진 일이 아니다.
   'quote_dealer_moved',
+  // 발주일을 고친 것도 고친 자국이다(실적이 선 달이 바뀐다).
+  'quote_order_date_changed',
 ]
 
 /**

@@ -62,7 +62,8 @@ export function useDashboardCards(engineerId: number | null, fiscalYear: number)
     if (engineerId == null) return
     setQuotes(s => ({ ...s, loading: true }))
     const { data, error } = await supabase.from('quotes')
-      .select('status, quote_date, purchase_order_at, tax_invoice_completed_at, total_supply, total_profit, engineer_id')
+      // 뒤의 셋(quote_id·fail_reason·opportunity_id)은 **포캐스트 막대**가 쓴다(2026-12-02).
+      .select('quote_id, status, quote_date, purchase_order_at, tax_invoice_completed_at, total_supply, total_profit, engineer_id, fail_reason, opportunity_id')
       .eq('engineer_id', engineerId)
     if (error) console.error('[dashboard] quotes load failed', error)
     setQuotes({ data: (data ?? []) as CardQuote[], loading: false, error: !!error, message: error ? messageOf(error) : undefined })
@@ -102,7 +103,8 @@ export function useDashboardCards(engineerId: number | null, fiscalYear: number)
 
     void run<CardOpportunity[]>('opportunities', setOpportunities, [], async () => {
       const { data, error } = await supabase.from('sales_opportunities')
-        .select('opportunity_id, stage, expected_amount, closed_at, created_at, engineer_id')
+        // expected_close 는 **포캐스트 막대가 서는 달**이다(2026-12-02).
+        .select('opportunity_id, stage, expected_amount, closed_at, created_at, engineer_id, expected_close')
         .eq('engineer_id', engineerId)
       return { data: (data ?? []) as CardOpportunity[], error }
     })

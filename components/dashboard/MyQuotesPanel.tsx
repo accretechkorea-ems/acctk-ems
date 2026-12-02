@@ -51,6 +51,7 @@ import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
 import BackdatedMark from '@/components/quote/BackdatedMark'
 import { nowKSTParts, todayKST } from '@/lib/date'
+import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import { R } from '@/lib/radius'
 import { errMessage } from '@/lib/errMessage'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
@@ -352,6 +353,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
   const [poQuote, setPoQuote] = useState<Quote | null>(null)
   const [poFile, setPoFile] = useState<File | null>(null)
   const [poDelivery, setPoDelivery] = useState<'직납' | '택배발송'>('직납')
+  /** 발주일 — 창을 열 때 오늘로 채운다(lib/quoteOrderDate.ts 의 규칙). */
+  const [poOrderDate, setPoOrderDate] = useState(todayKST())
   const [poAddress, setPoAddress] = useState('')
   const [poAddressMode, setPoAddressMode] = useState<'company' | 'direct'>('company')
   const [poCompanyAddress, setPoCompanyAddress] = useState<string | null>(null)
@@ -774,6 +777,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
     const result = await uploadPurchaseOrder({
       quoteId: poQuote.quote_id, quoteNumber: poQuote.quote_number, file: poFile, deliveryMethod: poDelivery, deliveryAddress,
       devices: poNeedsDevices ? poDevices : undefined,
+      orderDate: poOrderDate,
     })
     setPoUploading(false)
     if (!result.ok) { toast.error(`발주서 등록 실패: ${result.error}`); return }
@@ -1138,7 +1142,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                         )}
                         {/* 수주 전환·계산서 요청은 승인 게이트가 허용할 때만 낸다(서버도 409 로 막는다). */}
                         {q.status === '견적중' && q.quote_type !== 'repair_domestic' && allowsFor(q) && (
-                          <button onClick={() => { setPoQuote(q); setPoFile(null) }}
+                          <button onClick={() => { setPoQuote(q); setPoFile(null); setPoOrderDate(todayKST()) }}
                             style={{ padding: '3px 7px', background: '#f5f3ff', border: '1px solid #c4b5fd', borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#7c3aed', whiteSpace: 'nowrap' }}>
                             발주서 등록
                           </button>
@@ -1280,6 +1284,21 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                 disabled={poUploading}
               />
             )}
+            {/* 발주일 — **종이의 날짜**다(2026-12-02). 기본은 오늘이고 과거는 고를 수 있다.
+                발주서는 며칠 지나 올라오는 일이 흔해서(주말·출장·메일 확인), 올린 순간을
+                쓰면 11월 말 발주가 12월 실적으로 잡혔다. 미래는 막는다 — 아직 나지 않은
+                수주를 실적에 넣을 수 없다(서버도 같은 함수로 한 번 더 본다). */}
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>발주일</div>
+              <input
+                type="date" className="date-fit" value={poOrderDate} max={todayKST()}
+                onChange={e => setPoOrderDate(e.target.value)} disabled={poUploading}
+                style={{ width: '100%', padding: '8px 10px', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', background: '#fff', boxSizing: 'border-box', colorScheme: 'light' }}
+              />
+              {isFutureOrderDate(poOrderDate, todayKST()) && (
+                <div style={{ fontSize: 11, color: '#b91c1c', fontWeight: 600, marginTop: 5 }}>{ORDER_DATE_FUTURE}</div>
+              )}
+            </div>
             <div style={{ marginBottom: 14 }}>
               <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>배송 방법</div>
               <div style={{ display: 'flex', gap: 8 }}>

@@ -14,6 +14,7 @@
 
 import { STAGES } from '@/components/customer/opportunity'
 import { isOrdered } from '@/lib/quoteStatus'
+import { recordStageChange, STAGE_HISTORY_TABLE, stageTableMissing } from '@/lib/opportunityStageHistory'
 
 /** 연결 견적 한 줄 — 동기화에 필요한 것만. */
 export type LinkedQuote = {
@@ -108,5 +109,63 @@ export async function syncForecastOf(
   if (Object.keys(patch).length === 0) return { changed: false }
   const { error } = await sb.from('sales_opportunities').update(patch).eq('opportunity_id', oppId)
   if (error) { console.error('[forecastSync] update failed', { oppId, error }); return { changed: false } }
+  return { changed: true }
+}
+
+/**
+ * **발주일을 포캐스트에 맞춘다** (2026-12-02).
+ *
+ * 사람이 고른 발주일 하나가 세 곳을 함께 정한다 — 견적의 purchase_order_at(실적 집계),
+ * 포캐스트의 closed_at(종료일), 그리고 **수주 전환 이력의 changed_at**. 셋이 어긋나면
+ * 같은 건이 화면마다 다른 날에 선다.
+ *
+ * 위 syncForecastOf 는 closed_at 을 **비어 있을 때만** 적는다(사람이 적어 둔 값을 덮지
+ * 않으려고). 발주일을 **고쳐** 넣는 길에서는 그 값이 이미 있으므로, 여기서 못 박는다.
+ *
+ * 이력 줄이 없으면 **하나 만든다** — 발주서 등록이 단계를 「수주」로 올리는데 그 자국을
+ * 남기는 자리가 없었다(자동 동기화는 단계만 올렸다). 표가 아직 없는 DB 에서는 조용히 넘어간다.
+ *
+ * 본 일(발주)을 막지 않는다 — 실패해도 false 만 돌려준다.
+ */
+export async function applyOrderDate(
+  sb: { from: (t: string) => any },   // eslint-disable-line @typescript-eslint/no-explicit-any
+  quoteId: number,
+  at: string,
+  changedBy?: number | null,
+): Promise<{ changed: boolean }> {
+  if (!Number.isInteger(quoteId) || quoteId <= 0 || !at) return { changed: false }
+  const { data: q } = await sb.from('quotes').select('opportunity_id').eq('quote_id', quoteId).maybeSingle()
+  const oppId = Number(q?.opportunity_id ?? 0)
+  if (!oppId) return { changed: false }
+
+  const { data: opp } = await sb.from('sales_opportunities')
+    .select('opportunity_id, stage').eq('opportunity_id', oppId).maybeSingle()
+  // 수주로 올라간 건에만 뜻이 있다 — 아직 겨루는 건의 종료일을 적을 까닭이 없다.
+  if (!opp || opp.stage !== AUTO_STAGE_WON) return { changed: false }
+
+  const date = String(at).slice(0, 10)
+  const { error: oppErr } = await sb.from('sales_opportunities')
+    .update({ closed_at: date }).eq('opportunity_id', oppId)
+  if (oppErr) console.error('[forecastSync] closed_at 맞추기 실패', { oppId, error: oppErr })
+
+  // 이력 — 있으면 날짜를 맞추고, 없으면 그 자국을 하나 남긴다.
+  const { data: rows, error: histErr } = await sb.from(STAGE_HISTORY_TABLE)
+    .select('id').eq('opportunity_id', oppId).eq('to_stage', AUTO_STAGE_WON)
+  if (histErr) {
+    if (!stageTableMissing(histErr)) console.error('[forecastSync] 이력 조회 실패', { oppId, error: histErr })
+    return { changed: !oppErr }
+  }
+  if ((rows ?? []).length > 0) {
+    const { error } = await sb.from(STAGE_HISTORY_TABLE)
+      .update({ changed_at: at }).eq('opportunity_id', oppId).eq('to_stage', AUTO_STAGE_WON)
+    if (error) console.error('[forecastSync] 이력 날짜 맞추기 실패', { oppId, error })
+  } else {
+    await recordStageChange(sb as never, {
+      opportunityId: oppId,
+      toStage: AUTO_STAGE_WON,
+      changedAt: at,
+      changedBy: changedBy ?? null,
+    })
+  }
   return { changed: true }
 }

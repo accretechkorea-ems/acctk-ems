@@ -1,10 +1,15 @@
 'use client'
 
-// 담당자 한 명의 **FY 월별 실적** 그래프 모달 — 실적 현황과 개인 대시보드가 같이 쓴다.
+// 담당자 한 명의 실적 그래프 모달 — 실적 현황과 개인 대시보드(홈)가 같이 쓴다.
 //
-// 그리는 일은 전부 components/sales/salesChart.tsx 가 한다(사업부 전체 그래프와 **같은
-// 조각**이다 — 패널 두 장·목표선·달성 색·보조 지표 다섯). 이 파일에 남은 것은 모달 껍데기와
-// 「누구의 어느 해인가」뿐이다.
+// 그리는 일은 전부 components/sales/SpanChart.tsx 가 한다(실적 현황의 사업부 그래프와
+// **같은 부품**이다 — 창 규칙 13·7·5·FY12 · 현재 정중앙 · 포캐스트 막대 · 색 · 고른 칸
+// 강조 · 막대 클릭). 이 파일에 남은 것은 모달 껍데기와 「누구의 어느 기간인가」뿐이다.
+//
+// 2026-12-02 — 전에는 **FY 열두 달 고정**이었다. 홈에서 그래프를 열면 기간을 바꿀 길이
+//   없어, 「이번 달 내 수주가 어떻게 되고 있나」를 보려면 실적 현황으로 건너가야 했다.
+//   이제 같은 세그먼트(연간·반기·분기·월별)와 ‹ › 가 여기에도 있고, 미래 칸에는
+//   **내 담당 포캐스트**가 선다.
 //
 // 숫자는 전부 lib/salesStats.ts 가 만든다 — 그래프와 아래 요약이 같은 함수를 본다.
 // 수주는 발주일, 매출은 세금계산서 완료일, 월 목표는 연간 목표 ÷ 12 다.
@@ -15,10 +20,14 @@ import { TEAM_COLORS, getCategoryColor } from '@/lib/categoryColors'
 import { todayKST } from '@/lib/date'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
-import { unitBars, yearSummary, type StatQuote, type StatTarget } from '@/lib/salesStats'
+import { useState } from 'react'
+import { yearSummary, type StatQuote, type StatTarget } from '@/lib/salesStats'
 import {
-  ChartLegend, ChartPanel, SummaryBoxes, axisMaxOf, numKR,
+  ChartLegend, SummaryBoxes, numKR,
 } from '@/components/sales/salesChart'
+import { SpanChart, SpanPicker } from '@/components/sales/SpanChart'
+import { currentSpan, spanRangeLabel, spanTarget, spanTitle, type PeriodSpan } from '@/lib/salesWindow'
+import type { ForecastLayer } from '@/lib/salesForecast'
 import { R } from '@/lib/radius'
 
 const CARD_BG = '#ffffff'
@@ -27,22 +36,33 @@ const TEXT = '#111113'
 const GRAY = '#4b5563'
 const MUTED = '#6b7280'
 
+/** 포캐스트를 주지 않은 화면의 빈 지도 — 새 Map 을 매 그림마다 만들지 않는다. */
+const EMPTY_FC: Map<string, ForecastLayer> = new Map()
+
 export type ChartEngineer = { engineer_id: number; name: string | null; position: string | null; teams: string | null }
 
-export default function EngineerChartModal({ engineer, quotes, targets, fy, onClose }: {
+export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMap, onClose }: {
   engineer: ChartEngineer
   quotes: StatQuote[]
   targets: StatTarget[]
+  /** 아래 **연간 누적** 다섯 칸이 보는 회계연도. 고른 기간과 별개다. */
   fy: number
+  /**
+   * 내 담당 **포캐스트 월별 두 층**(lib/salesForecast.ts). 주지 않으면 미래 칸이 빈다 —
+   * 영업기회를 읽지 않는 화면도 이 모달을 쓸 수 있어야 한다.
+   */
+  fcMap?: Map<string, ForecastLayer>
   onClose: () => void
 }) {
   const today = todayKST()
+  /** 고른 기간 — **기본은 월별**이다(홈에서 먼저 묻는 것은 이번 달이다). */
+  const [span, setSpan] = useState<PeriodSpan>(() => currentSpan('month', today))
 
-  const bars = unitBars(quotes, targets, { engineerId: engineer.engineer_id, fy, unit: 'month', today })
   const sum = yearSummary(quotes, targets, { engineerId: engineer.engineer_id, fy, today })
-  // Y축은 두 패널 공통이다(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
-  const axisMax = axisMaxOf(bars)
   const tc = getCategoryColor(TEAM_COLORS, engineer.teams)
+  /** 고른 기간의 목표 — 월 목표(연간 ÷ 12)를 그 칸의 달 수만큼 더한다. 그래프의 점선과 같은 값이다. */
+  const spanTargetOf = (field: 'orderTarget' | 'salesTarget') =>
+    spanTarget(span, () => Math.round((sum[field] || 0) / 12))
 
   return (
     <ModalOverlay onClose={onClose} style={{ background: 'rgba(0,0,0,0.5)' }}>
@@ -64,19 +84,32 @@ export default function EngineerChartModal({ engineer, quotes, targets, fy, onCl
               <span style={{ fontSize: 12, color: GRAY }}>{engineer.position}</span>
               {engineer.teams && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: R.modal, background: tc.bg, color: tc.text, fontWeight: 700 }}>{engineer.teams}</span>}
             </div>
-            {/* 머리에는 **연간** 목표만 적는다. 월 목표는 목표선 끝에 붙어 있다. */}
+            {/* 머리는 **고른 기간**을 말한다(2026-12-02) — 목표도 그 기간 몫이다.
+                전에는 「FY2026 월별 실적 · 연간 목표 …」 하나였는데, 기간을 고를 수 있게
+                되면서 그 줄만 늘 한 해를 말하면 위아래가 다른 말을 한다. */}
             <div className="num" style={{ fontSize: 12, color: GRAY, whiteSpace: 'nowrap' }}>
-              FY{fy} 월별 실적 · 연간 목표 수주 {sum.orderTarget > 0 ? `₩${numKR(sum.orderTarget)}` : '미설정'}
+              {spanTitle(span)} 실적
+              <span style={{ color: MUTED, fontWeight: 400 }}> {spanRangeLabel(span)}</span>
               <span style={{ color: MUTED }}> · </span>
-              매출 {sum.salesTarget > 0 ? `₩${numKR(sum.salesTarget)}` : '미설정'}
+              목표 수주 {spanTargetOf('orderTarget') > 0 ? `₩${numKR(spanTargetOf('orderTarget'))}` : '미설정'}
+              <span style={{ color: MUTED }}> · </span>
+              매출 {spanTargetOf('salesTarget') > 0 ? `₩${numKR(spanTargetOf('salesTarget'))}` : '미설정'}
             </div>
           </div>
         }
         // 범례 — 본문에 두면 그만큼 패널이 낮아진다. 여기는 늘 보이는 자리다.
-        titleExtra={<span style={{ display: 'inline-flex', alignItems: 'center', marginRight: 6, flexShrink: 0 }}><ChartLegend /></span>}
+        // 고르는 줄(세그먼트 넷 + ‹ 기간 ›)과 범례 — 실적 현황과 **같은 부품**이다.
+        titleExtra={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 14, marginRight: 6, flexShrink: 0 }}>
+          <SpanPicker span={span} onChange={setSpan} />
+          <ChartLegend />
+        </span>}
       >
-        <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel="월 목표" />
-        <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel="월 목표" />
+        {/* 창·막대·포캐스트·색 — 실적 현황과 **한 부품**이다(components/sales/SpanChart.tsx). */}
+        <SpanChart
+          quotes={quotes} targets={targets} engineerIds={[engineer.engineer_id]}
+          selected={span} onSelect={setSpan} fcMap={fcMap ?? EMPTY_FC}
+        />
+        {/* 아래 다섯 칸은 **연간 누적**이다 — 기간을 바꿔도 그대로다(실적 현황과 같다). */}
         <SummaryBoxes sum={sum} />
       </ModalCard>
     </ModalOverlay>

@@ -17,6 +17,15 @@ export type CardQuote = {
   total_supply: number | null
   total_profit: number | null
   engineer_id: number | null
+  /**
+   * ── 아래 셋은 **포캐스트 막대**가 보는 칸이다 (2026-12-02) ──────────────
+   * 홈의 「내 실적」 그래프에도 미래 칸이 서면서, 그 칸을 채우는 줄을 만들려면
+   * lib/forecast.ts 가 보는 칸이 필요하다(견적 줄의 번호·실패 사유·연결 포캐스트).
+   * 카드 넷은 이 셋을 보지 않는다 — 늘어난 것은 조회 한 줄뿐이다.
+   */
+  quote_id?: number | null
+  fail_reason?: string | null
+  opportunity_id?: number | null
 }
 
 export type MonthKpi = {
@@ -140,6 +149,8 @@ export type CardOpportunity = {
   closed_at: string | null
   created_at: string | null
   engineer_id: number | null
+  /** 예상 마감월 — **포캐스트 막대가 서는 달**이다(2026-12-02). 단계 카드는 보지 않는다. */
+  expected_close?: string | null
 }
 
 export type StageBar = { stage: string; count: number; amount: number }

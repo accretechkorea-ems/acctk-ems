@@ -60,6 +60,10 @@ const PAGE = read('app/sales/page.tsx')
 const W = load(path.join(ROOT, 'lib/salesWindow.ts'))
 const PAGE_CODE = code('app/sales/page.tsx')
 const CHART = read('components/sales/salesChart.tsx')
+// 2026-12-02 — 그래프 두 단과 고르는 줄은 **공용 부품**으로 옮겼다(홈 그래프가 같은 것을 쓴다).
+//   그 약속들은 이제 이 파일에서 본다 — 화면(PAGE)에는 부르는 줄만 남는다.
+const SPAN = read('components/sales/SpanChart.tsx')
+const SPAN_CODE = code('components/sales/SpanChart.tsx')
 
 console.log('── ① 필터 바 ──')
 ok('한 줄 46px', /minHeight: 46, display: 'flex', alignItems: 'center'/.test(PAGE))
@@ -70,11 +74,11 @@ ok('한 줄 46px', /minHeight: 46, display: 'flex', alignItems: 'center'/.test(P
  * H1·H2 는 「반기」 한 칸으로 묶이고 어느 반기인지는 ‹ › 와 막대가 정한다.
  */
 ok('FY 고르개가 없다', !/currentFY \+ 1, currentFY, currentFY - 1/.test(PAGE))
-ok('단위 세그먼트 넷', /options=\{WINDOW_UNITS\.map\(u => \(\{ label: UNIT_LABEL\[u\], value: u \}\)\)\}/.test(PAGE))
+ok('단위 세그먼트 넷', /options=\{WINDOW_UNITS\.map\(u => \(\{ label: UNIT_LABEL\[u\], value: u \}\)\)\}/.test(SPAN))
 eq('그 넷', [...W.WINDOW_UNITS], ['year', 'half', 'quarter', 'month'])
 eq('글자', W.WINDOW_UNITS.map(u => W.UNIT_LABEL[u]), ['연간', '반기', '분기', '월별'])
 ok('월별·분기는 ‹ › 스테퍼다(드롭다운이 아니다)',
-  /<Stepper/.test(PAGE) && !/\{\['q1', 'q2', 'q3', 'q4'\]\.map/.test(PAGE_CODE))
+  /<Stepper/.test(SPAN) && !/\{\['q1', 'q2', 'q3', 'q4'\]\.map/.test(PAGE_CODE))
 ok('「잔여」는 필터 바에 없다 — 제목에 있다',
   PAGE.indexOf('remainingLabel') > PAGE.indexOf('통합 카드'))
 ok('옛 기간 글자(getPeriodLabel)는 걷었다', !/function getPeriodLabel/.test(PAGE_CODE))
@@ -83,7 +87,7 @@ ok('팀 세그먼트는 오른쪽 끝', /options=\{\['전체', \.\.\.teams\]\}/.
 console.log('\n── ② 통합 카드 하나 ──')
 ok('요약·차트·누적이 한 상자다',
   /통합 카드 \*\*하나\*\*/.test(PAGE)
-  && PAGE.includes('<PerformanceChart') && PAGE.includes('<SummaryBoxes'))
+  && PAGE.includes('<SpanChart') && PAGE.includes('<SummaryBoxes'))
 ok('「실적 추이」 펼침 단추가 없다',
   !/showChart/.test(PAGE_CODE) && !/실적 추이/.test(PAGE_CODE))
 ok('요약은 여섯 칸 한 줄', /gridTemplateColumns: 'repeat\(6, minmax\(0, 1fr\)\)'/.test(PAGE))
@@ -137,8 +141,8 @@ eq('H1 은 여러 칸이라 고른 칸이 없다', S.selectedBarKey('h1', 2026, 
 ok('그래프 제 토글이 없다', !/월별'\], \['quarter', '분기별'\]/.test(PAGE_CODE))
 // 2026-12-02 — 단위를 **담지 않는다**. 세그먼트는 고른 칸을 바꾸고(setSpan), 단위는
 //   그 칸에서 읽는다(span.unit). 담는 자리가 하나면 어긋날 자리도 없다(아래 ⑨ ⓑ).
-ok('단위를 따로 담지 않는다', !/setUnit\(/.test(PAGE_CODE)
-  && /onChange=\{v => setSpan\(currentSpan\(v as WindowUnit, todayKST\(\)\)\)\}/.test(PAGE_CODE))
+ok('단위를 따로 담지 않는다', !/setUnit\(/.test(PAGE_CODE) && !/setUnit\(/.test(SPAN_CODE)
+  && /onChange=\{v => onChange\(currentSpan\(v as WindowUnit, todayKST\(\)\)\)\}/.test(SPAN_CODE))
 
 console.log('\n── ⑤ 고른 칸의 표시 ──')
 ok('막대를 진하게 칠한다', /isPicked\(b\) \? pickedColor : color/.test(CHART))
@@ -245,14 +249,14 @@ console.log('\n── ⑧ 고르기 · 반기 · 목표 · 제목 ──')
   eq('반기도 한 칸', W.shiftSpan(W.currentSpan('half', '2026-11-15'), -1).key, 'h:2026-1')
   eq('연간도 한 칸', W.shiftSpan(W.currentSpan('year', '2026-11-15'), -1).key, 'y:2025')
 }
-ok('막대를 누를 수 있다', /onPick=\{pick\}/.test(PAGE) && /onPick\(b\.key\)/.test(read("components/sales/salesChart.tsx")))
-ok('‹ 는 선택을 한 칸 옮긴다', /onPrev=\{\(\) => setSpan\(sp => shiftSpan\(sp, -1\)\)\}/.test(PAGE))
+ok('막대를 누를 수 있다', /onPick=\{pick\}/.test(SPAN) && /onPick\(b\.key\)/.test(CHART))
+ok('‹ 는 선택을 한 칸 옮긴다', /onPrev=\{\(\) => onChange\(shiftSpan\(span, -1\)\)\}/.test(SPAN))
 
 // ── ›는 **미래로도 간다** (2026-12-02 v2) ─────────────────────────────
 //   v1 에서는 현재에서 멈췄다(창의 오른쪽 끝이 현재였으니 넘어갈 자리가 없었다).
 //   창이 고른 칸을 가운데 두는 지금은 미래 칸도 자리가 있고, 그 자리는 포캐스트가 채운다.
-ok('›는 미래로도 간다', /onNext=\{\(\) => setSpan\(sp => shiftSpan\(sp, 1\)\)\}/.test(PAGE))
-ok('막는 단추가 없다(nextDisabled 를 걷었다)', !/nextDisabled/.test(PAGE_CODE))
+ok('›는 미래로도 간다', /onNext=\{\(\) => onChange\(shiftSpan\(span, 1\)\)\}/.test(SPAN))
+ok('막는 단추가 없다(nextDisabled 를 걷었다)', !/nextDisabled/.test(PAGE_CODE) && !/nextDisabled/.test(SPAN_CODE))
 // 고른 칸이 화면 전체를 정한다 — 위 여섯 칸·아래 다섯 칸이 그 값에서 나온다.
 ok('고른 칸이 정본이다', /const fy = span\.fy/.test(PAGE) && /const mode = span\.mode/.test(PAGE)
   && /const month = span\.month/.test(PAGE))
@@ -278,7 +282,7 @@ ok('고른 칸이 정본이다', /const fy = span\.fy/.test(PAGE) && /const mode
   const byFy = (fy) => (fy === 2026 ? 100 : 10)
   eq('해를 넘는 칸은 제 해 목표로', W.spanTarget(W.currentSpan('half', '2026-11-15'), byFy), 600)
   // 화면이 그 함수를 쓴다(연간÷4 로 나누지 않는다).
-  ok('화면이 월 목표를 더한다', /spanTarget\(sp, orderMonthly\)/.test(PAGE) && /spanTarget\(sp, salesMonthly\)/.test(PAGE))
+  ok('화면이 월 목표를 더한다', /spanTarget\(sp, orderMonthly\)/.test(SPAN) && /spanTarget\(sp, salesMonthly\)/.test(SPAN))
 }
 
 // 제목 뒤의 기간 범위 — 넷이 모양이 다르다.
@@ -328,8 +332,8 @@ console.log('\n── ⑨ 긴급 — 멈춤 · 오늘이 오른쪽 끝 (2026-12-
 //   맞추려고 효과를 걸면 그 효과가 서로를 깨우며 돈다. 효과는 자료를 읽는 것 하나뿐이다.
 ok('고른 칸 하나만 담는다(단위는 그 칸에서 읽는다)',
   /const \[span, setSpan\] = useState<PeriodSpan>/.test(PAGE)
-  && /const unit = span\.unit/.test(PAGE)
-  && !/useState<WindowUnit>/.test(PAGE))
+  && /value=\{span\.unit\}/.test(SPAN)
+  && !/useState<WindowUnit>/.test(PAGE) && !/useState<WindowUnit>/.test(SPAN))
 // 화면 본체(SalesPage)의 효과는 **자료를 읽는 것 하나**뿐이다.
 //   위쪽 모달들의 효과는 제 창의 일이라 센 데서 뺀다 — 본체부터 자른 뒤를 센다.
 const BODY = PAGE.slice(PAGE.indexOf('export default function SalesPage'))
@@ -346,12 +350,15 @@ ok('효과가 기간을 건드리지 않는다', !/useEffect\([^)]*setSpan/.test
 }
 
 // ⓒ 달 단위 셈은 **회계연도마다 한 번**이다(칸마다가 아니다).
-ok('회계연도로 묶어 센다', /const monthsByFy = useMemo\(/.test(PAGE)
-  && /if \(map\.has\(sp\.fy\)\) continue/.test(PAGE))
-ok('칸은 그 결과를 꺼내 쓴다', /const ms = monthsByFy\.get\(sp\.fy\) \?\? \[\]/.test(PAGE))
+ok('회계연도로 묶어 센다', /const monthsByFy = useMemo\(/.test(SPAN)
+  && /if \(map\.has\(sp\.fy\)\) continue/.test(SPAN))
+ok('칸은 그 결과를 꺼내 쓴다', /const ms = monthsByFy\.get\(sp\.fy\) \?\? \[\]/.test(SPAN))
 ok('열쇠는 글자다(창 정체가 바뀌어도 다시 세지 않는다)',
-  /const spanKeys = spans\.map\(sp => sp\.key\)\.join\('\|'\)/.test(PAGE)
-  && /\}, \[spanKeys, quotes, targets, idsKey, today\]\)/.test(PAGE))
+  /const spanKeys = spans\.map\(sp => sp\.key\)\.join\('\|'\)/.test(SPAN)
+  && /\}, \[spanKeys, quotes, targets, idsKey, today\]\)/.test(SPAN))
+// 창도 그래프가 만든다 — 부르는 화면은 **고른 칸 하나**만 넘긴다(두 화면이 같은 규칙을 쓴다).
+ok('창은 그래프가 만든다', /const spans = useMemo\(\(\) => spanWindow\(selected\), \[selected\]\)/.test(SPAN)
+  && /selected=\{span\} onSelect=\{setSpan\}/.test(PAGE))
 // 창에 뜨는 회계연도 수 = **달 셈이 몇 번 도나**. 칸 수와 무관하게 서넛을 넘지 않는다.
 //   (v1 에서는 칸마다 한 번이었다 — 월별이면 열두 번. 지금은 월별 열세 칸이 두 번이다.)
 {
@@ -469,8 +476,8 @@ const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
 
 // ── 화면이 그 막대를 어떻게 쓰나 ───────────────────────────────────────
 ok('포캐스트는 끝나지 않은 칸에만(지난 칸은 실적만)',
-  /fc: isSpanClosed\(sp, today\) \? undefined : spanLayer\(fcMap, monthKeysOf\(sp\)\)/.test(PAGE))
-ok('미래 칸을 가린다', /future: isSpanFuture\(sp, today\)/.test(PAGE))
+  /fc: isSpanClosed\(sp, today\) \? undefined : spanLayer\(fcMap, monthKeysOf\(sp\)\)/.test(SPAN))
+ok('미래 칸을 가린다', /future: isSpanFuture\(sp, today\)/.test(SPAN))
 // **매출 그래프에는 포캐스트가 없다**(v3) — 패널이 수주일 때만 층을 꺼낸다.
 ok('매출 패널은 층을 받지 않는다', /const fcOf = \(b: ChartBar\) => \(isOrder \? b\.fc : undefined\)/.test(CHART))
 ok('화면이 넘기는 지도도 하나다', /fcMap=\{fcMap\}/.test(PAGE) && !/fcMaps/.test(PAGE))

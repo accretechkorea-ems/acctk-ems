@@ -19,12 +19,14 @@ import {
   engineerStat,
   inOrderPeriod as inOrderPeriodOf, inRevenuePeriod as inRevenuePeriodOf,
   matchPeriod as matchPeriodOf,
-  scopeEngineersOf, unitBars, yearSummary, type ChartUnit,
+  scopeEngineersOf, yearSummary, type ChartUnit,
 } from '@/lib/salesStats'
+// 창·기간 글자는 공용 모듈이 만든다. 그래프 두 단과 고르는 줄로 간 것들
+// (UNIT_LABEL·WINDOW_UNITS·shiftSpan·spanTarget·isSpanClosed·spanWindow)은 여기서 들여오지 않는다.
 import {
-  UNIT_LABEL, WINDOW_UNITS, currentSpan, isSpanClosed, isSpanFuture, isSpanNow,
-  monthKeysOf, shiftSpan, spanRange, spanRangeLabel, spanTarget, spanTitle, spanWindow,
-  type PeriodSpan, type WindowUnit,
+  currentSpan, isSpanFuture, isSpanNow, monthKeysOf,
+  spanRange, spanRangeLabel, spanTitle,
+  type PeriodSpan,
 } from '@/lib/salesWindow'
 import { forecastByMonth, layerTotal, spanLayer, type ForecastLayer } from '@/lib/salesForecast'
 import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
@@ -35,8 +37,10 @@ import { adminDivisionOf, getViewScope, isSuperAdmin, type TeamPerm } from '@/li
 import { teamInDivision } from '@/lib/division'
 import { inSalesStats } from '@/lib/salesScope'
 import {
-  ChartLegend, ChartPanel, SummaryBoxes, axisMaxOf,
+  ChartLegend, SummaryBoxes,
 } from '@/components/sales/salesChart'
+// 그래프 두 단과 고르는 줄은 **공용 부품**이다 — 홈의 「내 실적」 그래프가 같은 것을 쓴다.
+import { SpanChart, SpanPicker } from '@/components/sales/SpanChart'
 import { withTeamPerm, withTeamPerms } from '@/lib/teamPerms'
 import {
   updateQuoteStatus, uploadPurchaseOrder, requestTaxInvoice, submitQuoteDelete, deleteQuoteSelf, saveQuoteMemo,
@@ -74,6 +78,7 @@ import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
 import { todayKST, daysBetween } from '@/lib/date'
+import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 
@@ -229,33 +234,6 @@ export const quarterStepLabel = (mode: PeriodMode): string =>
 // 필터 바 옆에 적던 글자인데, 지금은 통합 카드의 제목이 사람이 읽는 말로 말한다
 // (periodTitle: 「2026년 3분기」). 두 글자를 함께 두면 같은 말을 두 번 하게 된다.
 
-/**
- * **‹ 11월 ›** 스테퍼 — 한 칸씩 앞뒤로 (2026-11-27 야간3 1-1).
- * 드롭다운이던 자리다. 목록을 펴고 고르는 두 손길이 한 손길이 된다.
- */
-/**
- * ‹ 기간 › — 한 칸씩 앞뒤로. **양쪽 다 끝이 없다**(2026-12-02 v2).
- *
- * 하루 동안 nextDisabled 가 있었다 — 「아직 오지 않은 기간은 고를 것이 없다」는 뜻이었다.
- * 미래 칸에 포캐스트가 서게 되면서 고를 것이 생겼으므로 걷었다. 뒤로도 앞으로도 끝이 없다
- * (자료가 없는 칸은 빈 칸으로 선다 — 그것도 답이다).
- */
-function Stepper({ label, onPrev, onNext }: {
-  label: string; onPrev: () => void; onNext: () => void
-}) {
-  const btn: React.CSSProperties = {
-    width: 26, height: 26, padding: 0, borderRadius: R.icon, border: `1px solid ${BORDER}`,
-    background: CARD_BG, color: GRAY, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-    fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  }
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-      <button type="button" onClick={onPrev} title="이전" aria-label="이전" style={btn}>‹</button>
-      <span style={{ minWidth: 52, textAlign: 'center', fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}>{label}</span>
-      <button type="button" onClick={onNext} title="다음" aria-label="다음" style={btn}>›</button>
-    </div>
-  )
-}
 
 /**
  * 견적 한 줄 → **포캐스트 모듈이 보는 칸만** (2026-12-02 v2).
@@ -344,123 +322,8 @@ export function selectedBarKey(mode: PeriodMode, fy: number, month: number): str
   return null       // 연간·H1·H2·분기는 **범위**다 — 그 안의 한 칸을 고른 것이 아니다
 }
 
-/**
- * 실적 그래프 두 단 — **막대 = 창의 한 칸**이다 (2026-12-02).
- *
- * 창은 현재에서 왼쪽으로 뻗고(lib/salesWindow.ts), 막대를 누르면 그 칸이 선택된다.
- * 값은 **달마다** 내서 칸의 달들을 더한다 — 어느 단위로 보든 한 달의 수치는 같다.
- * 목표도 **그 칸의 달 목표를 더한다**(분기 3 · 반기 6 · 연간 12).
- */
-function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect, fcMap }: {
-  quotes: Quote[]
-  targets: SalesTarget[]
-  /** 집계 대상 담당자 — 화면이 이미 걸러 둔 목록이다(목표 합도 이 사람들로 낸다). */
-  engineerIds: number[]
-  /** 가로축의 칸들 — **고른 칸이 정중앙**이다(lib/salesWindow.ts 의 spanWindow). */
-  spans: readonly PeriodSpan[]
-  selected: PeriodSpan
-  onSelect: (span: PeriodSpan) => void
-  /**
-   * 월별 포캐스트 두 층 — **화면이 한 번 만들어** 넘긴다(lib/salesForecast.ts).
-   * 창·고른 칸이 바뀌어도 다시 만들지 않는다. 여기서는 칸의 달들을 꺼내 더하기만 한다.
-   * 수주 하나뿐이다(v3) — 매출 그래프는 실적만 그린다.
-   */
-  fcMap: Map<string, ForecastLayer>
-}) {
-  const today = todayKST()
-
-  /** 그 회계연도의 **월 목표** — 연간 목표 ÷ 12(화면에 보이는 그 값이다). */
-  const monthlyTarget = (field: 'order_target_amount' | 'target_amount') => (y: number) => {
-    const sum = targets
-      .filter(t => t.engineer_id != null && engineerIds.includes(t.engineer_id) && t.year === y && t.quarter === null)
-      .reduce((s2, t) => s2 + (t[field] || 0), 0)
-    return Math.round(sum / 12)
-  }
-  const orderMonthly = monthlyTarget('order_target_amount')
-  const salesMonthly = monthlyTarget('target_amount')
-
-  /**
-   * 달 단위 값 — **창에 뜬 회계연도마다 한 번만** 센다 (2026-12-02 긴급).
-   *
-   * ── 무엇이 잘못돼 있었나 ─────────────────────────────────────────────
-   *   칸마다 unitBars 를 불렀다. 월별 창은 열두 칸인데 그 열두 칸이 보는 회계연도는
-   *   **둘**뿐이라, 같은 셈을 열 번 더 했다. 한 번이 가벼운 셈이 아니다 —
-   *   견적 전체를 열두 달 × 둘(수주·매출)로 훑는다. 그것을 열두 번 하면 화면이
-   *   들어오는 순간 몇 초를 멈추고, 그동안 **단추도 사이드바도 눌리지 않는다**
-   *   (자바스크립트 한 줄기가 그림과 손길을 같이 쥐고 있다).
-   *
-   * 열쇠는 **글자**다(spanKeys·idsKey) — 창 배열의 정체가 매 그림마다 바뀌어도
-   * 내용이 같으면 다시 세지 않는다.
-   */
-  const spanKeys = spans.map(sp => sp.key).join('|')
-  const idsKey = engineerIds.join(',')
-  const monthsByFy = useMemo(() => {
-    const map = new Map<number, ReturnType<typeof unitBars>>()
-    for (const sp of spans) {
-      if (map.has(sp.fy)) continue
-      map.set(sp.fy, unitBars(quotes, targets, { engineerIds, fy: sp.fy, unit: 'month', today }))
-    }
-    return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spanKeys, quotes, targets, idsKey, today])
-
-  const bars = useMemo(() => spans.map(sp => {
-    // 그 칸의 달들을 모아 더한다 — 달 단위 값이 정본이다(어느 단위로 보든 같은 수다).
-    const ms = monthsByFy.get(sp.fy) ?? []
-    const mine = ms.filter(b => sp.months.some(x => b.key === `${x.y}-${x.m}`))
-    const orderedAmt = mine.reduce((s2, b) => s2 + b.orderedAmt, 0)
-    const revenueAmt = mine.reduce((s2, b) => s2 + b.revenueAmt, 0)
-    const orderTarget = spanTarget(sp, orderMonthly)
-    const salesTarget = spanTarget(sp, salesMonthly)
-    return {
-      key: sp.key,
-      label: sp.label,
-      sub: sp.sub,
-      orderedAmt, revenueAmt,
-      profitAmt: mine.reduce((s2, b) => s2 + b.profitAmt, 0),
-      orderTarget, salesTarget,
-      orderAchieve: orderTarget > 0 ? (orderedAmt / orderTarget) * 100 : null,
-      salesAchieve: salesTarget > 0 ? (revenueAmt / salesTarget) * 100 : null,
-      isNow: sp.key === currentSpan(sp.unit, today).key,
-      /**
-       * 포캐스트 층 — **끝나지 않은 칸에만** 얹는다 (2026-12-02 v2).
-       *   지난 칸(끝난 칸) 실적만 — 지나간 달에 예상을 얹지 않는다.
-       *   현재 칸       실적 막대 + 그 위에 두 층.
-       *   미래 칸       실적이 없으니 바닥에서 두 층.
-       */
-      fc: isSpanClosed(sp, today) ? undefined : spanLayer(fcMap, monthKeysOf(sp)),
-      future: isSpanFuture(sp, today),
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [spanKeys, monthsByFy, targets, idsKey, today, fcMap])
-
-  // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
-  const axisMax = axisMaxOf(bars)
-  /**
-   * 목표 글자는 **칸의 단위**를 따른다 — 고른 칸의 단위가 아니다 (2026-12-02 v2).
-   * 연간을 고르면 창의 칸은 그 해의 **열두 달**이라, 칸마다 그어지는 목표선도 월 목표다.
-   */
-  const barUnit = spans[0]?.unit ?? selected.unit
-  const unitLabel = `${UNIT_LABEL[barUnit]} 목표`
-  const pick = (key: string) => {
-    const found = spans.find(sp => sp.key === key)
-    if (found) onSelect(found)
-  }
-
-  /**
-   * 고른 칸의 열쇠 — **연간은 주지 않는다**(2026-12-02 v2).
-   * 연간 창의 칸은 달이고 고른 칸은 해라, 열쇠가 어느 막대와도 맞지 않는다. 주지 않으면
-   * 패널이 **오늘이 든 칸**을 진하게 칠한다(ChartPanel 의 isPicked) — 그것이 「현재 칸 강조」다.
-   */
-  const pickedKey = selected.unit === 'year' ? undefined : selected.key
-
-  return (
-    <>
-      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
-      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
-    </>
-  )
-}
+// 그래프 두 단과 ‹ 기간 › 은 **공용 부품**이다 — components/sales/SpanChart.tsx.
+//   홈의 「내 실적」 그래프가 **같은 것**을 쓴다(창 규칙·포캐스트 막대·색이 한 벌이다).
 
 // ── 개인 월별 차트 모달 ──────────────────────────────────────────────────────
 // ── 팀 실적 카드 (4칸: 견적 제출/수주/매출완료/순이익) ─────────────────────────
@@ -602,6 +465,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
   const [poFile, setPoFile] = useState<File | null>(null)
   const [poMemo, setPoMemo] = useState('')
   const [poDelivery, setPoDelivery] = useState<'직납' | '택배발송'>('직납')
+  /** 발주일 — 창을 열 때 오늘로 채운다(lib/quoteOrderDate.ts 의 규칙). */
+  const [poOrderDate, setPoOrderDate] = useState(todayKST())
   const [poAddress, setPoAddress] = useState('')
   const [poAddressMode, setPoAddressMode] = useState<'company' | 'direct'>('company')
   const [poCompanyAddress, setPoCompanyAddress] = useState<string | null>(null)
@@ -851,6 +716,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
 
   const handlePoUpload = async () => {
     if (!poQuote || !poFile) return
+    // 미래 날짜는 보내지 않는다 — 서버도 400 으로 막지만 창에서 먼저 말해 준다.
+    if (isFutureOrderDate(poOrderDate, todayKST())) { toast.error(ORDER_DATE_FUTURE); return }
     setPoUploading(true)
     // 배송정보(deliveryAddress) 구성은 UI 파생이라 여기 유지. DB/API 호출만 공용 함수로.
     let deliveryAddress: string | undefined
@@ -872,6 +739,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
       file: poFile,
       deliveryMethod: poDelivery,
       deliveryAddress,
+      orderDate: poOrderDate,
     })
     // 요청 메모는 **따로** 저장한다 — 업로드는 파일만 맡는다(메모를 안 보내면 서버가
     // 기존 메모를 건드리지 않는다. lib/quoteMutations.ts 의 saveQuoteMemo).
@@ -1205,7 +1073,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                           {/* 국내수리(repair_domestic)는 발주 없이 수리중→세금계산서 요청으로 바로 간다 → 발주서 등록 숨김.
                               수주 전환·계산서 요청은 승인 게이트가 허용할 때만 낸다(서버도 409 로 막는다). */}
                           {q.status === '견적중' && q.quote_type !== 'repair_domestic' && allowsFor(q) && (
-                            <button onClick={() => { setPoQuote(q); setPoFile(null); setPoMemo('') }}
+                            <button onClick={() => { setPoQuote(q); setPoFile(null); setPoMemo(''); setPoOrderDate(todayKST()) }}
                               style={{ padding: '3px 7px', background: '#f5f3ff', border: '1px solid #c4b5fd', borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#7c3aed' }}>
                               발주서 등록
                             </button>
@@ -1281,6 +1149,21 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
               </>}
             >
               <>
+              {/* 발주일 — **종이의 날짜**다(2026-12-02). 기본은 오늘이고 과거는 고를 수 있다.
+                  발주서는 며칠 지나 올라오는 일이 흔해서(주말·출장·메일 확인), 올린 순간을
+                  쓰면 11월 말 발주가 12월 실적으로 잡혔다. 미래는 막는다 — 아직 나지 않은
+                  수주를 실적에 넣을 수 없다(서버도 같은 함수로 한 번 더 본다). */}
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>발주일</div>
+                <input
+                  type="date" className="date-fit" value={poOrderDate} max={todayKST()}
+                  onChange={e => setPoOrderDate(e.target.value)} disabled={poUploading}
+                  style={{ width: '100%', padding: '8px 10px', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', background: '#fff', boxSizing: 'border-box', colorScheme: 'light' }}
+                />
+                {isFutureOrderDate(poOrderDate, todayKST()) && (
+                  <div style={{ fontSize: 11, color: '#b91c1c', fontWeight: 600, marginTop: 5 }}>{ORDER_DATE_FUTURE}</div>
+                )}
+              </div>
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>배송 방법</div>
                 <div style={{ display: 'flex', gap: 8 }}>
@@ -1636,24 +1519,11 @@ export default function SalesPage() {
    * 나온다(집계 규칙은 한 줄도 바뀌지 않았다. lib/salesWindow.ts 머리말).
    */
   const [span, setSpan] = useState<PeriodSpan>(() => currentSpan('month', todayKST()))
-  /**
-   * 단위는 **고른 칸이 들고 있다** — 따로 담지 않는다 (2026-12-02 긴급).
-   *
-   * 전에는 unit 과 span 둘을 담았다. 같은 것을 두 군데 담으면 어긋날 자리가 생기고
-   * (세그먼트는 「월별」인데 고른 칸은 분기), 둘을 맞추려고 효과를 하나 걸면 그 효과가
-   * 서로를 깨우며 돈다. 칸 하나가 단위·회계연도·달을 다 들고 있으니 그것만 담는다.
-   */
-  const unit = span.unit
-  /**
-   * 창 — **고른 칸이 정중앙**이고 좌우로 같은 수만큼 펼친다 (2026-12-02 v2).
-   *
-   * v1 에서는 오른쪽 끝이 늘 현재였고 ›가 현재에서 멈췄다. 그랬더니 **앞을 볼 수가**
-   * **없었다** — 「이번 분기 남은 두 달에 무엇이 들어오나」를 묻는 화면인데 그 자리가
-   * 아예 그려지지 않았다. 이제 미래 칸도 서고, 그 자리는 포캐스트가 채운다.
-   * 창은 고른 칸만 보고 만들어진다(오늘을 보지 않는다) — 그래서 어디를 고르든 그 칸이
-   * 가운데 선다. 연간은 칸이 그 해의 열두 달이라 창이 고정이다(‹ › 가 해를 옮긴다).
-   */
-  const spans = useMemo(() => spanWindow(span), [span])
+  // 단위는 **고른 칸이 들고 있다**(span.unit) — 따로 담지 않는다. 고르는 줄(SpanPicker)이
+  //   그 칸에서 바로 읽는다. 같은 것을 두 군데 담으면 어긋나고, 맞추려고 효과를 걸면
+  //   그 효과가 서로를 깨운다.
+  // 창(가로축의 칸들)은 **그래프가 만든다** — 고른 칸 하나만 넘긴다
+  //   (components/sales/SpanChart.tsx. 홈 그래프와 같은 규칙을 쓰려면 한곳이어야 한다).
   const fy = span.fy
   const mode = span.mode
   const month = span.month
@@ -1953,23 +1823,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
             아래에 선 하나를 둔다. 층은 표 머리줄(Z.thead)보다 위, 떠 있는 것들보다는 아래다. */}
         <div style={{ background: CARD_BG, borderRadius: R.control, padding: '0 14px', marginBottom: 12, border: `1px solid ${BORDER}`, minHeight: 46, display: 'flex', alignItems: 'center', position: 'sticky', top: 0, zIndex: Z.inPage, boxShadow: '0 1px 0 rgba(0,0,0,0.06)' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
-            {/* FY 드롭다운은 **걷었다**(2026-12-02) — 창이 현재에서 왼쪽으로 뻗으므로
-                회계연도를 손으로 고를 까닭이 없다. 지난 해를 보려면 ‹ 로 밀거나 막대를 누른다. */}
-            <SegmentedControl
-              options={WINDOW_UNITS.map(u => ({ label: UNIT_LABEL[u], value: u }))}
-              value={unit}
-              // 단위를 바꾸면 **그 단위의 지금**으로 간다 — 창의 오른쪽 끝이다.
-              // 담는 것은 칸 하나다(unit 은 그 칸에서 읽는다).
-              onChange={v => setSpan(currentSpan(v as WindowUnit, todayKST()))}
-            />
-            {/* 스테퍼 — **선택을 한 칸** 옮긴다(단위를 가리지 않는다).
-                ›는 **미래로도 간다**(2026-12-02 v2) — 미래 칸에는 포캐스트가 선다.
-                연간에서는 한 칸이 한 해다(창이 그 해의 열두 달로 통째로 옮겨 간다). */}
-            <Stepper
-              label={spanTitle(span)}
-              onPrev={() => setSpan(sp => shiftSpan(sp, -1))}
-              onNext={() => setSpan(sp => shiftSpan(sp, 1))}
-            />
+            {/* FY 드롭다운은 **걷었다**(2026-12-02) — 창이 고른 칸을 가운데 두므로
+                회계연도를 손으로 고를 까닭이 없다. 지난 해를 보려면 ‹ 로 밀거나 막대를 누른다.
+                세그먼트 넷 + ‹ 기간 › 은 **공용 줄**이다(홈 그래프가 같은 것을 쓴다). */}
+            <SpanPicker span={span} onChange={setSpan} />
             <div style={{ flex: 1 }} />
             {/* 「＋ 사후 실적」은 2026-11-26 에 **홈 「내 견적」 카드 머리로 옮겼다**(지시 F6). */}
             <span style={{ fontSize: 11, color: MUTED, fontWeight: 600, letterSpacing: '0.2px' }}>팀</span>
@@ -2037,9 +1894,9 @@ const visibleEngineers = sortedEngineers.filter(e => {
 
           {/* ── 차트 두 단 (1-4) — 단위는 **상단 필터**를 따른다(제 토글을 걷었다) ── */}
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
-          <PerformanceChart
+          <SpanChart
             quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
-            spans={spans} selected={span} onSelect={setSpan} fcMap={fcMap}
+            selected={span} onSelect={setSpan} fcMap={fcMap}
           />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}

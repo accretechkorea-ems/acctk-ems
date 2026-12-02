@@ -81,6 +81,11 @@ export type UploadPurchaseOrderParams = {
   file: File
   deliveryMethod: string
   deliveryAddress?: string // 이미 구성된 배송정보 문자열(UI 파생). 있으면만 전송.
+  /**
+   * **발주일** 'YYYY-MM-DD' (2026-12-02). 안 보내면 서버가 오늘로 떨어뜨린다.
+   * 그 날 09:00 KST 가 purchase_order_at 이 된다 — 규칙은 lib/quoteOrderDate.ts 하나다.
+   */
+  orderDate?: string
   /** 납품 예정 장비(장비 견적일 때만). 서버가 **같은 요청에서** 만든다. */
   devices?: DeliveryDraft[]
 }
@@ -93,6 +98,8 @@ export async function uploadPurchaseOrder(p: UploadPurchaseOrderParams): Promise
   fd.append('action', 'upload')
   fd.append('file', p.file)
   fd.append('deliveryMethod', p.deliveryMethod)
+  // 발주일 — 사람이 고른 날(기본 오늘). 안 보내면 서버가 오늘로 떨어뜨린다.
+  if (p.orderDate) fd.append('orderDate', p.orderDate)
   if (p.deliveryAddress) fd.append('deliveryAddress', p.deliveryAddress)
   // 납품 예정 장비(2026-11-26) — 장비를 파는 견적이면 창이 함께 보낸다. 서버가 같은 요청에서
   // 만들고, 만들지 못하면 **발주 상태를 되돌린다**(반쪽으로 끝나지 않게).

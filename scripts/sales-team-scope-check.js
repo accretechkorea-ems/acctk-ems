@@ -110,9 +110,15 @@ eq('분기에도 없다', PG.selectedBarKey('q3', 2026, 11), null)
  * 이제 칸마다 그 칸의 달들을 모아 센다(창이 회계연도를 넘어가므로 자르는 것으로는 안 된다).
  * 값이 달 단위에서 나온다는 것은 그대로다 — 어느 단위로 보든 한 달의 수치는 같다.
  */
+// 2026-12-02 — 그 셈은 **공용 부품**으로 옮겼다(components/sales/SpanChart.tsx).
+//   홈의 「내 실적」 그래프가 같은 것을 쓴다 — 두 화면이 각자 그리면 규칙이 갈라진다.
+const SPAN = read('components/sales/SpanChart.tsx')
 ok('칸마다 그 칸의 달을 모은다',
-  /const mine = ms\.filter\(b => sp\.months\.some\(x => b\.key === `\$\{x\.y\}-\$\{x\.m\}`\)\)/.test(PAGE))
-ok('값은 달 단위에서 나온다', /unitBars\(quotes, targets, \{ engineerIds, fy: sp\.fy, unit: 'month', today \}\)/.test(PAGE))
+  /const mine = ms\.filter\(b => sp\.months\.some\(x => b\.key === `\$\{x\.y\}-\$\{x\.m\}`\)\)/.test(SPAN))
+ok('값은 달 단위에서 나온다', /unitBars\(quotes, targets, \{ engineerIds, fy: sp\.fy, unit: 'month', today \}\)/.test(SPAN))
+// 담당자 범위는 **부르는 화면**이 정해 넘긴다 — 그래프는 받은 목록만 센다.
+ok('그래프는 담당자 목록을 받는다', /engineerIds: number\[\]/.test(SPAN)
+  && /engineerIds=\{filteredEngineerIds\}/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n실패 ${fails}건`)
 process.exit(fails === 0 ? 0 : 1)
