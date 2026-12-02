@@ -114,13 +114,19 @@ ok('직원 창 안에 선다', /<ResetPasswordButton/.test(ADMIN) && ADMIN.inclu
 ok('확인창 문구가 지시 그대로다',
   /의 비밀번호를 초기화합니다\. 임시 비밀번호는 한 번만 표시됩니다\./.test(BTN))
 ok('공용 확인창을 쓴다(alert 아님)', /useConfirm\(\)/.test(BTN) && !/\balert\(/.test(BTN))
-ok('공용 모달 부품을 쓴다', /<ModalCard/.test(BTN) && /<ModalOverlay/.test(BTN))
-ok('값을 큰 글씨로 보여 준다', /fontSize: 24/.test(BTN))
-ok('복사 단추가 있다', /navigator\.clipboard\.writeText/.test(BTN) && /복사/.test(BTN))
-ok('복사가 막히면 알려 준다(글자는 화면에 남는다)', /복사하지 못했습니다/.test(BTN))
-ok('닫으면 버린다(상태에만 있다)', /setShown\(null\)/.test(BTN) && !/localStorage/.test(BTN))
-ok('다시 못 본다고 적어 둔다', /지금 한 번만<\/b> 보입니다/.test(BTN))
-ok('칸이 없을 때를 화면이 말한다', /must_change_password_20261126\.sql/.test(BTN))
+// 2026-12-02 — 안내 창이 **단추에서 떨어져 나갔다**(모달이 닫혀도 남아야 해서다).
+//   그 내용은 이제 components/admin/TempPasswordModal.tsx 가 들고 있다. 아래 ⑥ 묶음이
+//   층과 상태를 보고, 여기서는 **창의 내용**이 그대로 옮겨 갔는지만 본다.
+const SHOW = read('components/admin/TempPasswordModal.tsx')
+ok('공용 모달 부품을 쓴다', /<ModalCard/.test(SHOW) && /<ModalOverlay/.test(SHOW))
+ok('값을 큰 글씨로 보여 준다', /fontSize: 24/.test(SHOW))
+ok('복사 단추가 있다', /navigator\.clipboard\.writeText/.test(SHOW) && /복사/.test(SHOW))
+ok('복사가 막히면 알려 준다(글자는 화면에 남는다)', /복사하지 못했습니다/.test(SHOW))
+// 닫으면 창은 닫히고 값은 **10분**만 남는다(그 뒤에는 우리도 꺼내 줄 수 없다).
+ok('닫는 길이 상태 한 곳을 지난다', /closeTempPassword\(\)/.test(SHOW))
+ok('10분 안에 한 번 더 볼 수 있다고 적어 둔다', /분 안에<\/b>/.test(SHOW) && /다시 보기/.test(SHOW))
+ok('그 뒤에는 못 본다고 적어 둔다', /다시 볼 수 없습니다/.test(SHOW) && /저장하지 않습니다/.test(SHOW))
+ok('칸이 없을 때를 화면이 말한다', /must_change_password_20261126\.sql/.test(SHOW))
 
 console.log('\n── ④ 강제 변경 ──')
 const MW = read('middleware.ts')
@@ -197,6 +203,77 @@ ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(SQL))
 // 함정을 적어 두었다 — 이 칸에 grant update 를 주는 길로 가지 않는다.
 ok('열 권한 함정을 적어 두었다', /42501/.test(SQL) && /grant update \(must_change_password\)/.test(SQL))
 ok('APPLIED.md 에 적어 두었다', /must_change_password_20261126\.sql/.test(read('db/APPLIED.md')))
+
+console.log('\n── ⑥ 안내 창은 모달 **밖**에, 모달 **위**에 (2026-12-02) ──')
+/**
+ * ── 무엇이 틀렸었나 ───────────────────────────────────────────────────
+ *   안내 창을 「비밀번호 초기화」 단추가 제 안에서 그렸다. 그 단추는 직원 ✎ **창 안**에
+ *   있어서 두 가지가 났다 —
+ *     ① ✎ 창은 Z.subModal(10010) 인데 안내 창은 기본값 Z.modal(10000) 이라 뒤에 깔렸다.
+ *     ② 「취소」·「저장」으로 ✎ 창을 닫으면 단추가 사라지면서 **값도 함께 사라졌다.**
+ *
+ * ── 지금 지키는 것 ───────────────────────────────────────────────────
+ *   값은 모달 밖(lib/tempPasswordNotice.ts), 창은 화면 뿌리(TempPasswordModal),
+ *   층은 Z.notice — 서브모달 **위**, 확인 창 **아래**. 10분 안에는 다시 볼 수 있다.
+ */
+const N = load(path.join(ROOT, 'lib/tempPasswordNotice.ts'))
+const Zt = load(path.join(ROOT, 'lib/zIndex.ts')).Z
+const NOTICE = read('components/admin/TempPasswordModal.tsx')
+const BTN2 = read('components/admin/ResetPasswordButton.tsx')
+
+// ─ 층 ─
+ok('안내 층이 서브모달 위, 확인 창 아래', Zt.subModal < Zt.notice && Zt.notice < Zt.confirm)
+ok('안내 창이 그 층을 쓴다', /zIndex: Z\.notice/.test(NOTICE))
+// 공용 부품으로 띄운다 — ModalOverlay 가 body 로 포털한다(조상의 transform 에 잘리지 않는다).
+ok('공용 카드·공용 바탕을 쓴다', /<ModalCard/.test(NOTICE) && /<ModalOverlay/.test(NOTICE))
+ok('바탕이 body 로 포털한다', /createPortal\(overlay, document\.body\)/.test(read('components/common/ModalOverlay.tsx')))
+
+// ─ 모달이 닫혀도 남는다 ─
+// 단추는 더 이상 창을 그리지 않는다 — 값을 모듈 상태에 넣을 뿐이다.
+ok('단추 안에 창이 없다', !/<ModalOverlay/.test(BTN2) && /showTempPassword\(/.test(BTN2))
+// 창은 **모든 모달 바깥**에서 한 번만 선다.
+ok('화면 뿌리에 한 번 선다', /<TempPasswordModal \/>/.test(ADMIN)
+  && ADMIN.split('<TempPasswordModal').length === 2)
+// 값은 어디에도 저장하지 않는다 — 브라우저 메모리에만 있다.
+ok('저장소에 쓰지 않는다',
+  !/localStorage|sessionStorage|document\.cookie/.test(read('lib/tempPasswordNotice.ts'))
+  && !/localStorage/.test(NOTICE) && !/localStorage/.test(BTN2))
+
+// ─ 상태 — 실제로 돌려 본다 ─
+{
+  N.resetTempPasswordStore()
+  const t0 = 1_000_000
+  N.showTempPassword({ engineerId: 7, name: '홍길동', password: 'Ab3dEf7hJk', forced: true }, t0)
+  ok('띄우면 떠 있다', N.readTempPassword()?.engineerId === 7)
+  // 「닫기」 — 창은 닫히지만 **값은 남는다**(다시 보기).
+  N.closeTempPassword()
+  ok('닫으면 창만 닫힌다', N.readTempPassword() === null)
+  ok('10분 안에는 남아 있다', N.lastTempPassword(7, t0 + 9 * 60_000) != null)
+  ok('10분이 지나면 못 본다', N.lastTempPassword(7, t0 + 11 * 60_000) === null)
+  ok('남의 것은 못 본다', N.lastTempPassword(8, t0) === null)
+  // 다시 보기 — 같은 값이 다시 뜬다.
+  ok('다시 보기가 된다', N.revealTempPassword(7, t0 + 60_000) === true && N.readTempPassword()?.password === 'Ab3dEf7hJk')
+  ok('10분 뒤에는 다시 보기도 안 된다',
+    N.revealTempPassword(7, t0 + 11 * 60_000) === false)
+  // 아예 버리면 둘 다 없다.
+  N.forgetTempPassword()
+  ok('버리면 아무것도 없다', N.readTempPassword() === null && N.lastTempPassword(7, t0) === null)
+  N.resetTempPasswordStore()
+}
+eq('다시 보기 글자', N.REVEAL_LABEL, '마지막 임시 비밀번호 다시 보기')
+eq('다시 보는 동안은 10분', N.TEMP_PASSWORD_REVEAL_MS, 10 * 60 * 1000)
+// 다시 보기는 super admin·admin 만 — 화면이 그 판정을 넘긴다.
+ok('다시 보기는 super admin·admin 만',
+  /canReveal=\{isSuper \|\| roleOf\(currentEngineer\) === 'admin'\}/.test(ADMIN)
+  && /canReveal = false/.test(BTN2))
+
+// ─ 같은 구조가 다른 데 남아 있지 않다 ─
+/**
+ * 모달 **안에서** 열리는 창이 층을 적지 않으면 같은 일이 난다. 2026-12-02 에 저장소를
+ * 훑어 그 모양을 하나 더 찾았다 — 내 견적 창(MyQuoteCard) 안의 실주 사유(LostModal).
+ * 그쪽도 층을 적어 두었다.
+ */
+ok('실주 사유 창도 층을 적는다', /zIndex: Z\.subModal/.test(read('components/forecast/LostModal.tsx')))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

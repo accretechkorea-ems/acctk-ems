@@ -41,6 +41,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { todayKST, nowKSTParts } from '@/lib/date'
 import { R } from '@/lib/radius'
 import ResetPasswordButton from '@/components/admin/ResetPasswordButton'
+import TempPasswordModal from '@/components/admin/TempPasswordModal'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
@@ -2172,9 +2173,11 @@ function AdminPageInner() {
               {/* 비밀번호 초기화 — 표의 열이던 것을 이 창으로 옮겼다(2026-12-01). */}
               <div>
                 <div style={{ fontSize: 12, color: GRAY, marginBottom: 5 }}>비밀번호</div>
+                {/* 「다시 보기」는 super admin·admin 만 — 값은 이 브라우저 메모리에만 있다. */}
                 <ResetPasswordButton
                   engineerId={editEngineer.engineer_id}
                   name={editEngineer.name}
+                  canReveal={isSuper || roleOf(currentEngineer) === 'admin'}
                   style={{ padding: '8px 14px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', color: TEXT }}
                 />
               </div>
@@ -2915,6 +2918,11 @@ function AdminPageInner() {
           </ModalCard>
         </ModalOverlay>
       )}
+
+      {/* 임시 비밀번호 안내 창 — **모든 모달 바깥**에 한 번만 세운다(2026-12-02).
+          직원 ✎ 창 안에서 그리면 그 창이 닫힐 때 값도 함께 사라졌고, 층도 ✎ 창(Z.subModal)
+          보다 아래라 뒤에 깔렸다. 상태는 lib/tempPasswordNotice.ts 가 들고 있다. */}
+      <TempPasswordModal />
     </div>
   )
 }

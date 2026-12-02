@@ -17,6 +17,7 @@
 
 import { useEffect, useState, type CSSProperties } from 'react'
 import ModalOverlay from '@/components/common/ModalOverlay'
+import { Z } from '@/lib/zIndex'
 import ModalCard from '@/components/common/ModalCard'
 import SearchSelect from '@/components/common/SearchSelect'
 import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, TEXT, btnDanger, btnGhost } from '@/components/common/ui'
@@ -77,7 +78,9 @@ export default function LostModal({ title, what = '실주', busy, onClose, onSav
   }
 
   return (
-    <ModalOverlay onClose={onClose} confirmClose dirty={dirty}>
+    /* 2026-12-02 — **모달 안에서도 열린다**(내 견적 창 → 실주 사유). 층을 적지 않으면
+       바깥 모달과 같은 층이라 DOM 차례라는 우연에 기댄다 — Z.subModal 로 올려 둔다. */
+    <ModalOverlay onClose={onClose} confirmClose dirty={dirty} style={{ zIndex: Z.subModal }}>
       <ModalCard
         title={`${what} 처리 — ${title}`}
         width={480}
