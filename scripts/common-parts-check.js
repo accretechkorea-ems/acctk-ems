@@ -106,7 +106,7 @@ ok('펼치기 단추에도', /<Tooltip label="사이드바 펼치기" shortcut="
  * 남아 있지 않은 것**만 본다.
  */
 ok('이동마다 접는 효과가 없다', !/firstPath/.test(HEAD))
-ok('이동은 임시 값만 정한다', /setTempCollapsed\(hasInnerRail\(pathname\) \? true : null\)/.test(HEAD))
+ok('레일 화면 진입으로도 접지 않는다', !/hasInnerRail/.test(HEAD) && !/tempCollapsed/.test(HEAD.split(/\r?\n/).filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n')))
 ok('손으로 바꾼 것은 늘 저장한다', !/if \(wide\) return/.test(HEAD)
   && /writeFlag\(keyOf\(engineerId\), next\)/.test(HEAD))
 

@@ -4,20 +4,21 @@
 // 사이드바 접힘 상태를 여기서 들고 있다 — 사이드바 폭과 본문 여백이 함께 움직여야 하고,
 // 저장·단축키도 한곳에 모아 두는 편이 낫기 때문이다.
 //
-// 접힘은 두 겹이다.
-//   collapsed     — **사용자가 고른 값.** 계정별로 localStorage 에 저장한다
-//                   (sidebar:collapsed:<engineer_id>). 손으로 바꾸면 **즉시** 저장되고,
-//                   다음 로그인·새로고침·다른 메뉴에서도 그대로 남는다.
-//   tempCollapsed — 화면별 임시 값(null 이면 저장값을 그대로 따른다). 화면 안에 자체 레일이 있어
-//                   넓게 써야 하는 곳에서만 켜지고(lib/railPaths.ts), 그 화면을 벗어나면 null 로
-//                   돌아가 저장값이 다시 드러난다.
-//                   임시 값은 절대 저장하지 않는다 — 다음 로그인·다른 화면에 영향을 주면 안 된다.
+// 접힘은 **한 겹**이다 (2026-12-02).
+//   collapsed — **사용자가 고른 값, 그것뿐이다.** 계정별로 localStorage 에 저장한다
+//               (sidebar:collapsed:<engineer_id>). 손으로 바꾸면 즉시 저장되고,
+//               다음 로그인·새로고침·다른 메뉴에서도 그대로 남는다.
 //
-// ── 「메뉴를 옮길 때마다 접는다」는 걷었다 (2026-12-02) ──────────────────────
-//   2026-11-27 에 **모든 이동에서** 접게 했다. 그러면 고른 접힘이 한 번도 남지 않는다 —
-//   Ctrl+B 로 펴 두고 다음 메뉴로 가면 다시 접혔고, 저장값은 화면에 드러날 틈이 없었다.
-//   접힘은 사람이 고르는 것이다. 이제 이동은 접힘을 건드리지 않는다.
-//   레일이 있는 화면에 **들어갈 때만** 임시로 접는다(그 화면은 본문이 넓어야 한다).
+// ── 코드가 접거나 펴는 길을 **전부 걷었다** (2026-12-02) ───────────────────
+//   세 가지가 있었다 —
+//     ① 메뉴를 옮길 때마다 접음(2026-11-27).
+//     ② 레일이 있는 화면(전자결재·의뢰서·포캐스트·고객사)에 들어가면 접음.
+//     ③ 그 둘을 담던 임시 값(tempCollapsed)이 저장값을 가림.
+//   어느 쪽이든 **사람이 고른 값이 화면에 드러날 틈이 없었다** — Ctrl+B 로 펴 두면
+//   다음 이동이나 다음 화면에서 되돌려졌다. 접힘은 사람이 고르는 것이다.
+//   이제 `collapsed` 를 바꾸는 길은 **사용자 조작 둘**뿐이다: 접기/펴기 단추와 Ctrl+B
+//   (그리고 계정이 확인될 때 **그 계정의 저장값**을 입히는 한 번 — 이것도 사람이 고른 값이다).
+//   폭이 바뀌거나 모달이 열려도 아무 일이 없다. 폰(≤768)은 드로어라 이 값과 무관하다.
 //
 // ── 저장은 localStorage 뿐이다 ───────────────────────────────────────────────
 //   engineers 에는 설정 칸이 없다(2026-12-02 읽기 확인 — 칸 20개에 설정용 칸 0). 생기면
@@ -30,14 +31,12 @@ import { usePathname } from 'next/navigation'
 import Sidebar, { COLLAPSE_EASE, COLLAPSE_MS, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from '@/components/layout/Sidebar'
 import NoticePopup from '@/components/common/NoticePopup'
 import { isPublicPath } from '@/lib/publicPaths'
-import { hasInnerRail } from '@/lib/railPaths'
 
 /** 폭 경계. 이 아래는 상단 바 + 드로어, 위는 고정 사이드바. */
 const MOBILE_MAX = 768
 
-// 들어가면 사이드바를 접어 두는 화면 — 화면 안에 자체 레일이 있는 곳이다.
-// 목록과 판정은 lib/railPaths.ts 한 곳에 있다(전자결재·의뢰서가 같은 것을 쓴다).
-// 저장된 설정은 건드리지 않는다 — 이 화면을 벗어나면 원래대로 돌아온다.
+// ⚠ 「들어가면 접어 두는 화면」 목록(lib/railPaths.ts)은 **이제 이 파일이 보지 않는다**.
+//   그 모듈은 화면 안 레일을 그리는 쪽에서 아직 쓴다 — 사이드바를 접는 데는 쓰지 않는다.
 
 /**
  * 접힘 상태 저장.
@@ -77,27 +76,11 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
   // 첫 렌더에서 바로 직전 값을 쓴다 — 펼침으로 그렸다가 접히는 깜빡임을 막는다.
   const [collapsed, setCollapsed] = useState(() => readFlag(LAST_KEY) ?? false)
   const [engineerId, setEngineerId] = useState<number | null>(null)
-  // 화면별 임시 접힘. null 이면 저장값(collapsed)을 그대로 쓴다.
-  // 첫 그림부터 맞춰 두어, 그런 화면을 바로 열었을 때 폈다가 접히는 움직임이 보이지 않게 한다.
-  const [tempCollapsed, setTempCollapsed] = useState<boolean | null>(() => (hasInnerRail(pathname) ? true : null))
-  /** 실제로 그리는 값 — 임시 값이 있으면 그것이 이긴다. */
-  const shown = tempCollapsed ?? collapsed
+  /** 실제로 그리는 값 — **저장값 하나**다(2026-12-02에 임시 값을 걷었다). */
+  const shown = collapsed
 
-  /**
-   * 화면을 옮기면 **임시 값만** 다시 정한다 (2026-12-02).
-   *
-   * 레일이 있는 화면이면 그 화면에서만 접고(본문이 넓어야 한다), 그 밖의 화면에서는
-   * null 로 돌려 **사람이 고른 저장값이 드러나게** 한다.
-   *
-   * ⚠ 2026-11-27 ~ 12-02 사이에는 **어느 이동에서든** 접었다. 그래서 Ctrl+B 로 펴 둔
-   *   것이 다음 메뉴에서 되돌려졌고, 저장값은 드러날 틈이 없었다. 그 효과를 걷었다 —
-   *   이동은 더 이상 사람이 고른 접힘을 건드리지 않는다.
-   *
-   * 폰 드로어는 이 값과 무관하다(.ems-drawer-wrap 은 따로 열고 닫는다).
-   */
-  useEffect(() => {
-    setTempCollapsed(hasInnerRail(pathname) ? true : null)
-  }, [pathname])
+  // ⚠ **화면을 옮길 때 접힘을 건드리는 효과는 없다**(2026-12-02에 걷었다). 여기에 다시
+  //   두지 마라 — 사람이 고른 값이 드러날 틈이 없어진다. scripts/sidebar-check.js 가 본다.
 
   // 계정이 확인되면 그 계정의 저장값으로 맞춘다(저장된 적이 없으면 지금 값을 그 계정 값으로 둔다).
   useEffect(() => {
@@ -109,15 +92,11 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
   }, [engineerId])
 
   /**
-   * 접기·펴기 — **손으로 바꾼 것은 늘 저장한다**(2026-12-02).
-   *
-   * 전에는 레일이 있는 화면에서 바꾼 것을 저장하지 않았다. 그런데 Ctrl+B 를 누른 사람은
-   * 「이 화면에서만」이 아니라 「이렇게 쓰겠다」를 고른 것이다 — 그 뜻을 버리지 않는다.
-   * 임시 값은 null 로 돌려 저장값이 바로 드러나게 한다(두 값이 어긋난 채 남지 않는다).
+   * 접기·펴기 — **접힘을 바꾸는 단 하나의 길**이다(단추와 Ctrl+B 가 이것을 부른다).
+   * 바꾼 값은 즉시 저장한다 — 「이렇게 쓰겠다」를 고른 것이라 다음에도 그대로여야 한다.
    */
   const toggle = () => {
     const next = !shown
-    setTempCollapsed(null)
     setCollapsed(next)
     writeFlag(LAST_KEY, next)
     if (engineerId != null) writeFlag(keyOf(engineerId), next)
