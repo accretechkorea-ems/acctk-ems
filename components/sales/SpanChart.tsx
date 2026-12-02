@@ -174,11 +174,18 @@ export function SpanChart({ quotes, targets, engineerIds, selected, onSelect, fc
   // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
   const axisMax = axisMaxOf(bars)
   /**
-   * 목표 글자는 **칸의 단위**를 따른다 — 고른 칸의 단위가 아니다 (2026-12-02 v2).
-   * 연간을 고르면 창의 칸은 그 해의 **열두 달**이라, 칸마다 그어지는 목표선도 월 목표다.
+   * 목표 줄은 **고른 칸**을 말한다 (2026-12-02 v4, 1절 1-3).
+   *   「12월 목표 7억 2,558만」 · 「3분기 목표 …」 · 「상반기 목표 …」 · 「FY2026 목표 …」
+   * 이름은 그 칸의 라벨이고(span.label), 금액은 그 칸의 목표다 — 팀 필터가 걸려 있으면
+   * 그 팀 사람들의 합이다(engineerIds 를 화면이 이미 걸러 넘긴다).
+   *
+   * 전에는 막대들의 목표가 모두 같을 때만 금액을 적고 다르면 「칸마다 다름」이었다.
+   * 창이 회계연도를 넘어 다니게 되면서 그 말이 거의 늘 떴다 — 묻지도 않은 말이고,
+   * 정작 알고 싶은 「지금 고른 기간의 목표」는 어디에도 없었다.
    */
-  const barUnit = spans[0]?.unit ?? selected.unit
-  const unitLabel = `${UNIT_LABEL[barUnit]} 목표`
+  const unitLabel = `${selected.label} 목표`
+  const headOrder = spanTarget(selected, orderMonthly)
+  const headSales = spanTarget(selected, salesMonthly)
   const pick = (key: string) => {
     const found = spans.find(sp => sp.key === key)
     if (found) onSelect(found)
@@ -193,8 +200,8 @@ export function SpanChart({ quotes, targets, engineerIds, selected, onSelect, fc
 
   return (
     <>
-      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
-      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
+      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} headTarget={headOrder} selectedKey={pickedKey} onPick={pick} />
+      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} headTarget={headSales} selectedKey={pickedKey} onPick={pick} />
     </>
   )
 }

@@ -64,6 +64,8 @@ const CHART = read('components/sales/salesChart.tsx')
 //   그 약속들은 이제 이 파일에서 본다 — 화면(PAGE)에는 부르는 줄만 남는다.
 const SPAN = read('components/sales/SpanChart.tsx')
 const SPAN_CODE = code('components/sales/SpanChart.tsx')
+const MODAL = read('components/sales/EngineerChartModal.tsx')
+const CHART_CODE = code('components/sales/salesChart.tsx')
 
 console.log('── ① 필터 바 ──')
 ok('한 줄 46px', /minHeight: 46, display: 'flex', alignItems: 'center'/.test(PAGE))
@@ -487,8 +489,11 @@ ok('두 막대가 나란히 선다(현재 칸)',
   /const paired = has && hasFc/.test(CHART)
   && /const actX = paired \? cx - PAIR_GAP \/ 2 - w : cx - w \/ 2/.test(CHART)
   && /const fcX = paired \? cx \+ PAIR_GAP \/ 2 : cx - w \/ 2/.test(CHART))
-eq('두 막대의 폭·사이는 시안대로(22 · 4)',
-  [/const pairW = Math\.min\(22, slot \* 0\.28\)/.test(CHART), /const PAIR_GAP = 4/.test(CHART)], [true, true])
+// 2026-12-02 v4 (1절 1-5) — 막대 폭은 **칸 폭의 30%**, 많아야 36px. 창이 열세 칸으로
+//   늘면서 52%·40px 은 서로 붙어 한 덩이로 보였다. 두 막대는 **같은 폭**이다.
+eq('막대 폭은 칸의 30%·상한 36',
+  [/const barW = Math\.min\(36, slot \* 0\.30\)/.test(CHART), /const PAIR_GAP = 4/.test(CHART)], [true, true])
+ok('나란히 설 때도 같은 폭', /const w = barW/.test(CHART) && !/const pairW/.test(CHART))
 ok('포캐스트 막대는 **바닥에서** 선다(실적 위가 아니다)',
   /y=\{BASE_Y - fcLow\}/.test(CHART) && /y=\{BASE_Y - fcH\}/.test(CHART)
   && !/y=\{top - h1\}/.test(CHART))
@@ -499,13 +504,20 @@ ok('포캐스트 색은 팔레트의 보라다',
   && /import \{ CHART_COLORS \} from '@\/lib\/categoryColors'/.test(CHART))
 ok('색 토큰을 더하지 않았다', !/--color-forecast|--color-violet/.test(read('app/globals.css')))
 ok('새 색값을 적지 않았다(보라 hex 0건)', !new RegExp(HEX('8b5cf6') + '|' + HEX('7c3aed'), 'i').test(code('components/sales/salesChart.tsx')))
-ok('진행 층은 같은 보라의 옅은 쪽 + 빗금',
-  /export const FC_OPEN_OPACITY = 0\.35/.test(CHART)
+// 2026-12-02 v4 (1절 1-2) — 0.35 는 너무 옅어 흰 바탕에서 거의 사라졌다. 0.8 로 올리고
+//   두 층을 가르는 일은 **빗금**에 맡긴다(수주 층은 옅기 1 · 빗금 없음).
+ok('진행 층은 같은 보라의 한 단 옅은 쪽 + 빗금',
+  /export const FC_OPEN_OPACITY = 0\.8/.test(CHART)
   && /<pattern id=\{hatchId\}/.test(CHART) && /patternTransform="rotate\(45\)"/.test(CHART)
   && /fill=\{`url\(#\$\{hatchId\}\)`\}/.test(CHART))
 ok('빗금·띠 id 는 패널마다 다르다', /const hatchId = `fcHatch-\$\{kind\}`/.test(CHART) && /const bandId = `nowBand-\$\{kind\}`/.test(CHART))
-ok('지난 칸의 실적은 한 단 옅다', /export const PAST_OPACITY = 0\.55/.test(CHART)
-  && /fade=\{isPicked\(b\) \? 1 : PAST_OPACITY\}/.test(CHART))
+// 2026-12-02 v4 (1절 1-1) — **옅기를 걷었다**. 실적 막대는 다 같은 실적이다 —
+//   지난 달 7.5억과 이번 달 7.5억이 다른 색으로 서면 「무슨 차이가 있나」를 먼저 묻게 된다.
+//   현재 칸은 **배경 띠와 라벨 밑줄**로만 가리킨다.
+ok('과거·현재가 같은 원색이다', !/PAST_OPACITY/.test(CHART_CODE)
+  && !/function BarAnimate\(\{ x, height, width, color, fade \}/.test(CHART) && !/fade=\{isPicked/.test(CHART))
+ok('현재 칸은 띠와 밑줄로만 가린다', /\{b\.isNow && \(/.test(CHART)
+  && /<rect x=\{cx - 18\} y=\{BASE_Y \+ 19\} width=\{36\} height=\{2\} fill=\{CHART_BLUE\} rx=\{1\} \/>/.test(CHART))
 ok('현재 칸은 옅은 띠(액센트 6%)를 뒤에 깐다',
   /<linearGradient id=\{bandId\}/.test(CHART) && /stopColor=\{CHART_BLUE\} stopOpacity=\{0\.06\}/.test(CHART)
   && /\{b\.isNow && \(/.test(CHART))
@@ -524,6 +536,28 @@ ok('예상도 층을 갈라 적는다', /const fcSub = \(l: ForecastLayer\) => `
 ok('미래 칸의 매출 칸은 「-」', /label="매출 완료액" value=\{expectSpan \? '-' : krwShort\(shownRevenueAmt\)\}/.test(PAGE)
   && /label="매출 달성률" value=\{expectSpan \? '-' :/.test(PAGE))
 ok('매출 예상 금액을 만들지 않는다', !/expRevenueAmt/.test(PAGE))
+
+console.log('\n── ⑫ 다듬기 (2026-12-02 v4, 1절) ──')
+// 1-3 — 「칸마다 다름」을 걷고 **고른 칸의 목표 금액**을 적는다.
+ok('목표 줄은 고른 칸의 이름이다', /const unitLabel = `\$\{selected\.label\} 목표`/.test(SPAN))
+ok('금액은 그 칸의 목표다', /const headOrder = spanTarget\(selected, orderMonthly\)/.test(SPAN)
+  && /const headSales = spanTarget\(selected, salesMonthly\)/.test(SPAN))
+ok('패널이 그 값을 적는다', /\{`\$\{unitLabel\} \$\{headTarget > 0 \? krwShort\(headTarget\) : '미설정'\}`\}/.test(CHART))
+ok('「칸마다 다름」이 없다', !/칸마다 다름/.test(CHART_CODE))
+// 칸 이름은 lib/salesWindow.ts 가 만든다 — 넷이 다 다르다.
+eq('칸 이름 넷', ['month', 'quarter', 'half', 'year'].map(u => W.currentSpan(u, '2026-12-02').label),
+  ['12월', '3분기', '하반기', 'FY2026'])
+
+// 1-4 — 실적 현황은 **넓게 쓴다**(2400). 공용 상수이고, 지금 쓰는 곳은 이 화면뿐이다.
+ok('본문 폭이 공용 상수다', /export const WIDE_MAX = 2400/.test(read('components/common/ui.ts'))
+  && /maxWidth: WIDE_MAX, margin: '0 auto'/.test(PAGE))
+ok('좌우 여백 24', /export const WIDE_PAD = 24/.test(read('components/common/ui.ts'))
+  && /padding: `24px \$\{WIDE_PAD\}px`/.test(PAGE))
+
+// 1-6 — 개인 그래프는 **보던 기간을 물려받는다**.
+ok('열 때 기간을 넘긴다', /initialSpan=\{span\} fcMap=\{fcMap\}/.test(PAGE))
+ok('받은 칸으로 연다', /useState<PeriodSpan>\(\(\) => initialSpan \?\? currentSpan\('month', today\)\)/.test(MODAL))
+ok('창 안에서 다시 고른다(같은 부품)', /<SpanPicker span=\{span\} onChange=\{setSpan\} \/>/.test(MODAL))
 
 console.log('\n── ⑪ 속도 — 창·선택을 바꿔도 다시 읽지 않는다 ──')
 // 영업기회는 **한 번** 읽는다(칸 목록은 포캐스트 쪽과 같은 글자다).

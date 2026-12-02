@@ -78,6 +78,7 @@ import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
 import { todayKST, daysBetween } from '@/lib/date'
+import { WIDE_MAX, WIDE_PAD } from '@/components/common/ui'
 import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
@@ -1801,9 +1802,11 @@ const visibleEngineers = sortedEngineers.filter(e => {
   )
 
   return (
-    <div style={{ background: PAGE_BG, minHeight: '100vh', padding: '24px 28px' }}>
+    // 넓은 화면을 **쓴다** — 표와 그래프가 가로로 길다(2026-12-02, 1절 1-4).
+    //   폭·여백은 공용 상수다(components/common/ui.ts 의 WIDE_MAX·WIDE_PAD).
+    <div style={{ background: PAGE_BG, minHeight: '100vh', padding: `24px ${WIDE_PAD}px` }}>
 
-      <div style={{ maxWidth: 1400, margin: '0 auto' }}>
+      <div style={{ maxWidth: WIDE_MAX, margin: '0 auto' }}>
 
         {/* 조회 실패는 "실적 0" 과 구분해서 알린다 — 숫자가 0 으로 보이면 장애를 알아챌 수 없다. */}
         {loadError && (
@@ -1968,8 +1971,12 @@ const visibleEngineers = sortedEngineers.filter(e => {
         />
       )}
 
+      {/* 개인 그래프 — **지금 고른 기간을 그대로** 물려준다(2026-12-02, 1절 1-6).
+          창에서 12월을 보다가 사람을 누르면 그 사람의 12월이 열린다. 창 안에서 다시
+          고를 수도 있다(같은 세그먼트·‹ ›·막대 클릭 — 공용 부품이다). */}
       {chartEngineer && (
-        <EngineerChartModal engineer={chartEngineer} quotes={quotes} targets={targets} fy={fy} onClose={() => setChartEngineer(null)} />
+        <EngineerChartModal engineer={chartEngineer} quotes={quotes} targets={targets} fy={fy}
+          initialSpan={span} fcMap={fcMap} onClose={() => setChartEngineer(null)} />
       )}
 
     </div>

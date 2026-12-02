@@ -63,18 +63,22 @@ export const CHART_GREEN_DARK = '#15803d'
 export const CHART_FORECAST = CHART_COLORS.violet
 
 /**
- * 진행 층(위)의 **옅기**. 수주 층(아래)은 같은 보라의 **진한 쪽**(옅기 1)이다.
- * 옅기만으로는 모니터에 따라 둘이 붙어 보여서, 진행 층에는 **빗금**을 함께 깐다
- * (아래 패널의 pattern) — 색을 못 가리는 사람에게도 두 층이 갈린다.
+ * 진행 층(위)의 **옅기** — 0.8 (2026-12-02 v4, 1절 1-2).
+ *
+ * 0.35 였다. 너무 옅어 흰 바탕에서 거의 사라졌다 — 「저기 뭔가 있나」 하고 들여다봐야
+ * 보이는 막대는 없는 것과 같다. 두 층을 가르는 일은 **빗금**이 하고(아래 패널의 pattern),
+ * 옅기는 「덜 확실하다」를 한 단만 말한다. 수주 층(아래)은 옅기 1 에 빗금 없음이다.
  */
-export const FC_OPEN_OPACITY = 0.35
+export const FC_OPEN_OPACITY = 0.8
 
 /**
- * **지난 칸의 실적 막대**는 한 단 옅다 (2026-12-02 v3 · 시안 A안).
- * 고른 칸(또는 오늘이 든 칸)만 진하게 서고 나머지는 물러난다 — 눈이 먼저 가는 자리를
- * 하나로 두려는 것이다. 값은 그대로다(옅기는 색이 아니다).
+ * ⚠ **PAST_OPACITY 는 걷었다** (2026-12-02 v4, 1절 1-1).
+ *
+ * 하루 동안 지난 칸의 실적 막대를 한 단 옅게 칠했다(0.55). 눈이 가는 자리를 하나로
+ * 두려던 것인데, 실적 막대는 **다 같은 실적**이다 — 지난 달 7.5억과 이번 달 7.5억이
+ * 다른 색으로 서면 「무슨 차이가 있나」를 먼저 묻게 된다. 과거·현재 같은 원색으로 두고,
+ * 현재 칸은 **배경 띠와 라벨 밑줄**로만 가리킨다(그 둘은 막대의 뜻을 바꾸지 않는다).
  */
-export const PAST_OPACITY = 0.55
 
 export const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 export const numM = (n: number) => {
@@ -178,10 +182,8 @@ export function barShapeOf(value: number, axisMax: number): BarShape {
  * 막대 하나 — 바닥에서 자라 오른다(종전 BarAnimate 와 같은 방식·같은 곡선이다).
  * div 가 아니라 SVG 사각형이라는 점만 다르다.
  */
-function BarAnimate({ x, height, width, color, fade }: {
+function BarAnimate({ x, height, width, color }: {
   x: number; height: number; width: number; color: string
-  /** 옅기 — 지난 칸의 실적 막대가 한 단 물러선다(PAST_OPACITY). */
-  fade?: number
 }) {
   const [h, setH] = useState(0)
   useEffect(() => { const t = setTimeout(() => setH(height), 100); return () => clearTimeout(t) }, [height])
@@ -189,7 +191,7 @@ function BarAnimate({ x, height, width, color, fade }: {
   // 기간이 바뀌고, 칸의 빈 자리를 누른 사람은 아무 일도 없었다. 그래서 받지 않는다.
   return (
     <rect
-      x={x} y={BASE_Y - h} width={width} height={h} rx={3} fill={color} fillOpacity={fade ?? 1}
+      x={x} y={BASE_Y - h} width={width} height={h} rx={3} fill={color}
       style={{
         transition: 'height 0.8s cubic-bezier(0.4,0,0.2,1), y 0.8s cubic-bezier(0.4,0,0.2,1)',
         pointerEvents: 'none',
@@ -242,12 +244,23 @@ export type ChartBar = UnitBar & {
   future?: boolean
 }
 
-export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick }: {
+export function ChartPanel({ kind, bars, axisMax, unitLabel, headTarget, selectedKey, onPick }: {
   kind: ChartKind
   bars: readonly ChartBar[]
   axisMax: number
-  /** 제목 아래 목표 줄의 머리말 — 「월 목표」·「분기 목표」·「연간 목표」. */
+  /**
+   * 제목 아래 목표 줄의 머리말 — **고른 칸의 이름**이다(「12월 목표」·「3분기 목표」·
+   * 「상반기 목표」·「FY2026 목표」, 2026-12-02 v4 · 1절 1-3).
+   */
   unitLabel: string
+  /**
+   * 그 줄에 적는 **금액** — 고른 칸의 목표다(팀 필터가 걸려 있으면 그 팀의 합).
+   *
+   * 전에는 막대들의 목표가 모두 같을 때만 금액을 적고, 다르면 **「칸마다 다름」**이라고
+   * 적었다. 창이 회계연도를 넘어 다니게 되면서 그 말이 거의 늘 떴다 — 묻지도 않은
+   * 말이고, 정작 알고 싶은 「지금 고른 기간의 목표」는 어디에도 없었다.
+   */
+  headTarget: number
   /**
    * 화면 위에서 **고른 칸**의 key (2026-11-27 야간3 1-4).
    *
@@ -281,17 +294,24 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
   const bandId = `nowBand-${kind}`
 
   const slot = PLOT_W / Math.max(1, bars.length)
-  const barW = Math.min(40, slot * 0.52)
-  /** 두 막대가 나란히 설 때의 폭과 사이 — 시안 A안의 22px · 4px 다. */
-  const pairW = Math.min(22, slot * 0.28)
+  /**
+   * 막대 폭 — **칸 폭의 30%**, 많아야 36px (2026-12-02 v4, 1절 1-5).
+   *
+   * 52%·40px 이었다. 창이 열세 칸으로 늘면서 막대가 서로 붙어 한 덩이로 보였다.
+   * 30% 면 막대 하나와 빈자리 둘이라 칸의 경계가 눈에 잡히고, 두 막대가 나란히
+   * 서는 현재 칸(실적 + 포캐스트)도 30+4+30 = 64% 로 칸 안에 넉넉히 든다.
+   * **두 막대는 같은 폭**이다 — 폭이 다르면 높이가 같아도 다르게 읽힌다.
+   */
+  const barW = Math.min(36, slot * 0.30)
+  /** 두 막대 사이 — 시안 A안의 4px. */
   const PAIR_GAP = 4
   const y = (v: number) => PAD_T + PLOT_H * (1 - v / axisMax)
   const step = niceStep(axisMax / 4)
   const ticks: number[] = []
   for (let v = 0; v <= axisMax + 1; v += step) ticks.push(v)
 
-  // 목표가 칸마다 같으면(달·분기) 가로선 한 줄로 긋고 금액을 제목 아래 적는다.
-  // 연도별은 해마다 목표가 달라 선을 칸별로 긋는다.
+  // 목표가 칸마다 같으면(달·분기) 가로선 **한 줄**로 긋고, 다르면 칸별로 긋는다.
+  //   금액은 그와 상관없이 **고른 칸의 목표**를 적는다(headTarget, 1-3).
   const targets = bars.map(targetOf)
   const sameTarget = targets.length > 0 && targets.every(t => t === targets[0])
   const commonTarget = sameTarget ? targets[0] : 0
@@ -327,10 +347,8 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
           차트 왼쪽 여백을 넘고, 사람이 자릿수를 세어야 읽힌다. 「7억 6,892만」이면 한눈에
           든다. 전체 자릿수는 **올려 두면** 보인다(칸반·실적 타일과 같은 규칙·같은 함수). */}
       <text x={2} y={PAD_T + PLOT_H / 2 + 13} className="num" fontSize={10} fontWeight={600} fill={MUTED}>
-        {sameTarget && commonTarget > 0 && <title>{`${unitLabel} ₩${numKR(commonTarget)}`}</title>}
-        {sameTarget
-          ? `${unitLabel} ${commonTarget > 0 ? krwShort(commonTarget) : '미설정'}`
-          : `${unitLabel} 칸마다 다름`}
+        {headTarget > 0 && <title>{`${unitLabel} ₩${numKR(headTarget)}`}</title>}
+        {`${unitLabel} ${headTarget > 0 ? krwShort(headTarget) : '미설정'}`}
       </text>
 
       {/* 눈금선 — 가장 연한 선으로 깔고 왼쪽에 값을 적는다. */}
@@ -370,7 +388,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
         const fcHigh = Math.max(0, fcH - fcLow)
         // 둘이 함께 서면 폭을 좁히고 사이를 띄운다. 혼자 서면 제자리(가운데)다.
         const paired = has && hasFc
-        const w = paired ? pairW : barW
+        const w = barW
         const actX = paired ? cx - PAIR_GAP / 2 - w : cx - w / 2
         const fcX = paired ? cx + PAIR_GAP / 2 : cx - w / 2
         return (
@@ -398,11 +416,11 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
               <rect x={cx - slot / 2 + 4} y={PAD_T} width={Math.max(0, slot - 8)} height={PLOT_H}
                 rx={6} fill={`url(#${bandId})`} style={{ pointerEvents: 'none' }} />
             )}
-            {/* 실적 막대 — 고른 칸은 진하게, 지난 칸은 한 단 옅게(PAST_OPACITY). */}
+            {/* 실적 막대 — 고른 칸(또는 오늘이 든 칸)만 **진한 쪽**이다. 과거·현재 모두 원색이고,
+                현재 칸은 뒤의 띠와 라벨 밑줄이 가리킨다(2026-12-02 v4, 1절 1-1). */}
             {has && (
               <>
-                <BarAnimate x={actX} height={barH} width={w} color={isPicked(b) ? pickedColor : color}
-                  fade={isPicked(b) ? 1 : PAST_OPACITY} />
+                <BarAnimate x={actX} height={barH} width={w} color={isPicked(b) ? pickedColor : color} />
                 {/* 넘친 칸 — 축 끝에서 끊겼음을 띠로, 금액 뒤의 ▲ 로 알린다. */}
                 {shape.over && <BreakBands x={actX} width={w} top={BASE_Y - barH} />}
                 <text x={actX + w / 2} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color} style={{ pointerEvents: 'none' }}>

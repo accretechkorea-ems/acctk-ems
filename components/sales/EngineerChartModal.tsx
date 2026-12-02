@@ -41,7 +41,7 @@ const EMPTY_FC: Map<string, ForecastLayer> = new Map()
 
 export type ChartEngineer = { engineer_id: number; name: string | null; position: string | null; teams: string | null }
 
-export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMap, onClose }: {
+export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMap, initialSpan, onClose }: {
   engineer: ChartEngineer
   quotes: StatQuote[]
   targets: StatTarget[]
@@ -52,11 +52,23 @@ export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMa
    * 영업기회를 읽지 않는 화면도 이 모달을 쓸 수 있어야 한다.
    */
   fcMap?: Map<string, ForecastLayer>
+  /**
+   * 열 때의 **기간** — 부르는 화면이 보고 있던 그 칸이다 (2026-12-02, 1절 1-6).
+   *
+   * 실적 현황에서 12월을 보다가 사람을 누르면 그 사람의 12월이 열린다. 전에는 늘
+   * 이번 달로 돌아가서, 「방금 보던 그 달」을 창 안에서 다시 찾아가야 했다.
+   * 주지 않으면 월별·이번 달이다(홈에서 여는 길).
+   */
+  initialSpan?: PeriodSpan
   onClose: () => void
 }) {
   const today = todayKST()
-  /** 고른 기간 — **기본은 월별**이다(홈에서 먼저 묻는 것은 이번 달이다). */
-  const [span, setSpan] = useState<PeriodSpan>(() => currentSpan('month', today))
+  /**
+   * 고른 기간 — 물려받은 칸이 있으면 그것, 없으면 **월별·이번 달**이다.
+   * 연 **뒤**에는 창 안에서 따로 고른다 — 그래서 처음 값으로만 받는다
+   * (부모가 기간을 바꿔도 열린 창은 따라가지 않는다).
+   */
+  const [span, setSpan] = useState<PeriodSpan>(() => initialSpan ?? currentSpan('month', today))
 
   const sum = yearSummary(quotes, targets, { engineerId: engineer.engineer_id, fy, today })
   const tc = getCategoryColor(TEAM_COLORS, engineer.teams)

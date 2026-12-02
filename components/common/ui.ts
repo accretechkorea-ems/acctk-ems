@@ -38,6 +38,21 @@ export const BLUE_TINT = '#eff4ff'
 export const BLUE_BORDER = '#c7d7f8'
 /** 안내 띠·푸터의 옅은 바탕. */
 export const BAND_BG = '#f8fafc'
+
+/**
+ * **넓게 쓰는 화면**의 본문 최대 폭 (2026-12-02, 1절 1-4).
+ *
+ * 표·그래프가 가로로 긴 화면은 1400 에서 잘려 큰 모니터의 양옆이 비었다. 2400 이면
+ * 27인치(2560)에서 좌우 여백 24씩을 빼고 거의 꽉 찬다. 그보다 넓은 화면에서는
+ * 가운데에 선다(`margin: 0 auto`).
+ *
+ * ⚠ **지금 쓰는 곳은 실적 현황 하나**다. 다른 화면은 저마다의 폭이 있고(1080~1600),
+ *   그 값들이 왜 그 값인지는 화면마다 다르다 — 한꺼번에 바꾸지 않는다. 넓혀야 할
+ *   화면이 생기면 그때 이 상수를 가져다 쓴다.
+ */
+export const WIDE_MAX = 2400
+/** 그 화면의 좌우 여백. */
+export const WIDE_PAD = 24
 /** 위험 안내의 옅은 바탕 — globals.css 의 --color-danger-tint 와 같은 값이다. */
 export const DANGER_TINT = '#fef2f2'
 

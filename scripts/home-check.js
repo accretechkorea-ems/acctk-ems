@@ -59,7 +59,8 @@ ok('그 일은 공용 부품이 한다',
   && /<ChartPanel kind="order"/.test(SPAN) && /<ChartPanel kind="sales"/.test(SPAN))
 
 console.log('\n── ③ 기본 단위는 월별 · 머리줄은 고른 기간 ──')
-ok('기본은 월별', /useState<PeriodSpan>\(\(\) => currentSpan\('month', today\)\)/.test(MODAL))
+// 2026-12-02 v4(1절 1-6) — 부르는 화면이 보던 칸을 물려받는다. 홈은 주지 않으므로 월별이다.
+ok('기본은 월별(물려받은 칸이 없으면)', /useState<PeriodSpan>\(\(\) => initialSpan \?\? currentSpan\('month', today\)\)/.test(MODAL))
 ok('머리줄이 고른 기간을 말한다', /\{spanTitle\(span\)\} 실적/.test(MODAL)
   && /\{spanRangeLabel\(span\)\}/.test(MODAL))
 ok('목표도 그 기간 몫이다', /spanTarget\(span, \(\) => Math\.round\(\(sum\[field\] \|\| 0\) \/ 12\)\)/.test(MODAL))
