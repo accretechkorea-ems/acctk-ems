@@ -27,6 +27,7 @@
 
 import { useEffect, useState } from 'react'
 import type { UnitBar, YearSummary } from '@/lib/salesStats'
+import { layerTotal, type BarForecast } from '@/lib/salesForecast'
 import { R } from '@/lib/radius'
 import { krwShort } from '@/lib/forecastBoard'
 
@@ -46,6 +47,17 @@ const MUTED = '#6b7280'
  */
 export const CHART_BLUE_DARK = '#1c3e87'
 export const CHART_GREEN_DARK = '#15803d'
+
+/**
+ * 포캐스트 두 층의 **옅기** (2026-12-02 v2).
+ *
+ * 새 색을 만들지 않는다 — 그 패널의 색(수주 파랑·매출 초록)을 그대로 쓰고 옅기만 낮춘다.
+ * 실적 1 · 수주 층 0.55 · 진행 층 0.25 — 세 단이 한 눈에 갈린다. 색을 하나 더 들이면
+ * 「저 색은 무슨 뜻이었나」를 범례에서 다시 찾아야 하는데, 같은 색의 옅기는 **같은 것의**
+ * **덜 확실한 쪽**이라는 뜻이 그림만으로 읽힌다.
+ */
+export const FC_ORDER_OPACITY = 0.55
+export const FC_OPEN_OPACITY = 0.25
 
 export const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 export const numM = (n: number) => {
@@ -200,9 +212,17 @@ export type ChartKind = 'order' | 'sales'
  * kind 가 그리는 값을 고른다 — 'order' 는 수주(파랑), 'sales' 는 매출(초록). 두 패널이
  * 같은 자료(UnitBar[])를 받아 제 칸만 꺼내 쓰므로, 한쪽만 다른 집계를 보는 일이 없다.
  */
+/** 막대 한 칸 — 실적(UnitBar)에 **포캐스트 두 층**과 「아직 오지 않았나」가 붙는다. */
+export type ChartBar = UnitBar & {
+  /** 두 패널의 포캐스트 층(lib/salesForecast.ts). 없으면 층을 그리지 않는다. */
+  fc?: BarForecast
+  /** 아직 오지 않은 칸인가 — 실적이 **없다**(0이 아니다). */
+  future?: boolean
+}
+
 export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick }: {
   kind: ChartKind
-  bars: readonly UnitBar[]
+  bars: readonly ChartBar[]
   axisMax: number
   /** 제목 아래 목표 줄의 머리말 — 「월 목표」·「분기 목표」·「연간 목표」. */
   unitLabel: string
@@ -226,9 +246,11 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
   const isOrder = kind === 'order'
   const title = isOrder ? '수주' : '매출'
   const color = isOrder ? CHART_BLUE : CHART_GREEN
-  const valueOf = (b: UnitBar) => (isOrder ? b.orderedAmt : b.revenueAmt)
-  const targetOf = (b: UnitBar) => (isOrder ? b.orderTarget : b.salesTarget)
-  const achieveOf = (b: UnitBar) => (isOrder ? b.orderAchieve : b.salesAchieve)
+  const valueOf = (b: ChartBar) => (isOrder ? b.orderedAmt : b.revenueAmt)
+  const targetOf = (b: ChartBar) => (isOrder ? b.orderTarget : b.salesTarget)
+  const achieveOf = (b: ChartBar) => (isOrder ? b.orderAchieve : b.salesAchieve)
+  /** 그 칸의 이 패널 포캐스트 층 — 수주 그래프와 매출 그래프가 서로 다른 규칙으로 센 값이다. */
+  const fcOf = (b: ChartBar) => (isOrder ? b.fc?.order : b.fc?.sales)
 
   const slot = PLOT_W / Math.max(1, bars.length)
   const barW = Math.min(40, slot * 0.52)
@@ -244,7 +266,9 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
   const commonTarget = sameTarget ? targets[0] : 0
 
   /** 그 칸이 **고른 칸**인가 — 주지 않았으면 오늘이 든 칸이다. */
-  const isPicked = (b: UnitBar) => (selectedKey === undefined ? b.isNow : b.key === selectedKey)
+  const isPicked = (b: ChartBar) => (selectedKey === undefined ? b.isNow : b.key === selectedKey)
+  /** 값 하나의 높이 — 축을 넘으면 축 끝에서 멈춘다. */
+  const hOf = (v: number) => (axisMax > 0 ? PLOT_H * Math.min(1, v / axisMax) : 0)
   /** 고른 칸의 막대 — 같은 색의 **진한 쪽**. 새 색을 만들지 않는다. */
   const pickedColor = isOrder ? CHART_BLUE_DARK : CHART_GREEN_DARK
 
@@ -316,6 +340,35 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
                 </text>
               </>
             )}
+            {/* ── 포캐스트 두 층 — **실적 위에** 쌓는다 (2026-12-02 v2) ──────────
+                미래 칸은 실적이 없어 바닥에서 시작하고, 현재 칸은 실적 막대 위에 선다.
+                지난 칸에는 층이 오지 않는다(화면이 fc 를 주지 않는다) — 지나간 달에
+                예상을 얹지 않는다. 축을 넘으면 축 끝에서 멈춘다(실적 막대와 같은 규칙). */}
+            {(() => {
+              const fc = fcOf(b)
+              if (!fc || layerTotal(fc) <= 0) return null
+              const room = Math.max(0, PLOT_H - barH)
+              const h1 = Math.min(hOf(fc.order), room)
+              const h2 = Math.min(hOf(fc.open), room - h1)
+              const top = BASE_Y - barH
+              return (
+                <g style={{ pointerEvents: 'none' }}>
+                  {h1 > 0 && (
+                    <rect x={cx - barW / 2} y={top - h1} width={barW} height={h1} rx={3}
+                      fill={color} fillOpacity={FC_ORDER_OPACITY} />
+                  )}
+                  {h2 > 0 && (
+                    <rect x={cx - barW / 2} y={top - h1 - h2} width={barW} height={h2} rx={3}
+                      fill={color} fillOpacity={FC_OPEN_OPACITY} />
+                  )}
+                  {/* 금액은 **합**을 한 줄로 적는다 — 층마다 적으면 미래 칸 여섯 개가 글자로 덮인다.
+                      색은 중립(MUTED)이다: 예상은 실적과 같은 무게로 읽혀서는 안 된다. */}
+                  <text x={cx} y={top - h1 - h2 - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={MUTED}>
+                    {numM(layerTotal(fc))}
+                  </text>
+                </g>
+              )
+            })()}
             {/* 칸마다 목표가 다를 때(연도별) — 그 칸 폭만큼만 선을 긋는다. */}
             {!sameTarget && t > 0 && t <= axisMax && (
               <line
@@ -348,23 +401,34 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
 }
 
 /** 범례 한 조각 — 막대는 네모, 목표는 선. */
-export function Legend({ color, label, line }: { color: string; label: string; line?: boolean }) {
+export function Legend({ color, label, line, fade }: {
+  color: string; label: string; line?: boolean
+  /** 옅기 — 포캐스트 층의 조각이 그 층과 같은 옅기로 선다(FC_*_OPACITY). */
+  fade?: number
+}) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
       {line
         ? <div style={{ width: 16, height: 2, background: color, borderRadius: 1 /* 2px 선의 끝 — 토큰 밖 예외 */ }} />
-        : <div style={{ width: 11, height: 11, borderRadius: R.tag, background: color }} />}
+        : <div style={{ width: 11, height: 11, borderRadius: R.tag, background: color, opacity: fade ?? 1 }} />}
       {label}
     </div>
   )
 }
 
-/** 범례 세 조각 — 두 그래프가 같은 글자를 쓴다. */
+/**
+ * 범례 다섯 조각 — 두 그래프가 같은 글자를 쓴다 (2026-12-02 v2).
+ *
+ * 포캐스트 조각은 **파랑으로** 세운다. 층의 뜻(진한 = 수주 단계, 연한 = 그 외 진행)은
+ * 두 그래프가 같고 색만 각자의 것이라(수주 파랑·매출 초록), 한 색으로 **모양**만 보인다.
+ */
 export function ChartLegend() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, color: GRAY }}>
       <Legend color={CHART_BLUE} label="수주액" />
       <Legend color={CHART_GREEN} label="매출액" />
+      <Legend color={CHART_BLUE} label="포캐스트(수주)" fade={FC_ORDER_OPACITY} />
+      <Legend color={CHART_BLUE} label="포캐스트(진행)" fade={FC_OPEN_OPACITY} />
       <Legend color={CHART_ORANGE} label="목표" line />
     </div>
   )

@@ -22,10 +22,16 @@ import {
   scopeEngineersOf, unitBars, yearSummary, type ChartUnit,
 } from '@/lib/salesStats'
 import {
-  UNIT_LABEL, WINDOW_LEN, WINDOW_UNITS, currentSpan, isSpanNow, periodWindow, shiftSpan,
-  spanRange, spanRangeLabel, spanTarget, spanTitle, withYearMarks,
+  UNIT_LABEL, WINDOW_UNITS, currentSpan, isSpanClosed, isSpanFuture, isSpanNow,
+  monthKeysOf, shiftSpan, spanRange, spanRangeLabel, spanTarget, spanTitle, spanWindow,
   type PeriodSpan, type WindowUnit,
 } from '@/lib/salesWindow'
+import {
+  forecastByMonth, layerTotal, spanForecast,
+  type ForecastLayer,
+} from '@/lib/salesForecast'
+import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
+import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
 import { getViewScope, isSuperAdmin, type TeamPerm } from '@/lib/permissions'
@@ -70,7 +76,6 @@ import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
 import { todayKST, daysBetween } from '@/lib/date'
-import { TEXT_DISABLED } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 
@@ -85,8 +90,6 @@ const BORDER = '#ebebeb'
 const TEXT = '#111113'
 const GRAY = '#4b5563'
 const MUTED = '#6b7280'
-// 쓸 수 없는 글자(비활성) — 값을 적지 않고 토큰을 쓴다(lib/textTokens.ts 의 TEXT_DISABLED).
-const FAINT = TEXT_DISABLED
 // 달성률 색 — 달성 여부만 구분(100%+ 초록 / 미만 검정). 기간 중 대부분 100% 미만이라 중간 경고색(앰버·빨강) 제거.
 const achieveColorOf = (v: number | null): string => v === null ? GRAY : v >= 100 ? '#16a34a' : '#111827'
 const ORANGE = '#d97706'
@@ -110,6 +113,12 @@ type Quote = {
   backfilled_at?: string | null
   // order_date · revenue_date 는 코드에서 쓰지 않는다(수주·매출 시점은 처리 시각 컬럼이 정본).
   fail_reason: string | null
+  /** 분류 코드(quote_categories.code). 포캐스트 줄에 실어 보낸다 — select 는 * 다. */
+  category?: string | null
+  /** 이 견적이 대표하는 영업기회. 있으면 그 영업기회는 포캐스트에서 빠진다(이중 집계 방지). */
+  opportunity_id?: number | null
+  /** 미수주에서 되돌린 시각. 칸이 없는 DB 에서는 undefined 다(그때는 작성일만 본다). */
+  revived_at?: string | null
   recipient: string | null
   engineer_id: number
   /** 실제로 쓴 사람. 대필이면 engineer_id 와 다르다(결재 상신은 이 사람만 한다). */
@@ -227,34 +236,54 @@ export const quarterStepLabel = (mode: PeriodMode): string =>
  * 드롭다운이던 자리다. 목록을 펴고 고르는 두 손길이 한 손길이 된다.
  */
 /**
- * ‹ 기간 › — 한 칸씩 앞뒤로.
+ * ‹ 기간 › — 한 칸씩 앞뒤로. **양쪽 다 끝이 없다**(2026-12-02 v2).
  *
- * **nextDisabled** 는 「앞은 없다」를 말한다(2026-12-02) — 아직 오지 않은 기간은 고를
- * 것이 없어서다. 눌리지 않는 단추는 흐린 글자(#9ca3af)로 둔다 — 디자인 표의
- * 「쓸 수 없는 항목」 색이다. 숨기지 않는 까닭은, 사라지면 옆 글자가 한 칸 밀려
- * 기간을 옮길 때마다 줄이 움찔거리기 때문이다.
+ * 하루 동안 nextDisabled 가 있었다 — 「아직 오지 않은 기간은 고를 것이 없다」는 뜻이었다.
+ * 미래 칸에 포캐스트가 서게 되면서 고를 것이 생겼으므로 걷었다. 뒤로도 앞으로도 끝이 없다
+ * (자료가 없는 칸은 빈 칸으로 선다 — 그것도 답이다).
  */
-function Stepper({ label, onPrev, onNext, nextDisabled = false }: {
-  label: string; onPrev: () => void; onNext: () => void; nextDisabled?: boolean
+function Stepper({ label, onPrev, onNext }: {
+  label: string; onPrev: () => void; onNext: () => void
 }) {
   const btn: React.CSSProperties = {
     width: 26, height: 26, padding: 0, borderRadius: R.icon, border: `1px solid ${BORDER}`,
     background: CARD_BG, color: GRAY, fontSize: 12, fontWeight: 700, cursor: 'pointer',
     fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   }
-  const off: React.CSSProperties = { ...btn, color: FAINT, cursor: 'default' }
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
       <button type="button" onClick={onPrev} title="이전" aria-label="이전" style={btn}>‹</button>
       <span style={{ minWidth: 52, textAlign: 'center', fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}>{label}</span>
-      <button
-        type="button" onClick={onNext} disabled={nextDisabled}
-        title={nextDisabled ? '현재 기간입니다' : '다음'} aria-label="다음"
-        style={nextDisabled ? off : btn}
-      >›</button>
+      <button type="button" onClick={onNext} title="다음" aria-label="다음" style={btn}>›</button>
     </div>
   )
 }
+
+/**
+ * 견적 한 줄 → **포캐스트 모듈이 보는 칸만** (2026-12-02 v2).
+ *
+ * 화면은 select('*') 로 읽어 칸이 훨씬 많다. 그대로 넘기면 타입이 맞지 않고(선택 칸이
+ * 섞여 있다) 무엇을 보는지도 흐려진다 — lib/forecast.ts 의 ForecastQuote 가 **보는 칸**을
+ * 여기 한 줄씩 적어 둔다. 없는 칸은 null 로 떨어진다(revived_at 은 DB 에 없을 수 있다).
+ */
+const forecastQuoteOf = (q: Quote): ForecastQuote => ({
+  quote_id: q.quote_id,
+  quote_number: q.quote_number,
+  status: q.status,
+  quote_date: q.quote_date,
+  purchase_order_at: q.purchase_order_at ?? null,
+  fail_reason: q.fail_reason,
+  total_supply: q.total_supply,
+  category: q.category ?? null,
+  form_kind: q.form_kind ?? null,
+  engineer_id: q.engineer_id,
+  customer_id: q.customer_id,
+  dealer_id: q.dealer_id,
+  opportunity_id: q.opportunity_id ?? null,
+  created_at: q.created_at ?? null,
+  pdf_url: q.pdf_url ?? null,
+  revived_at: q.revived_at ?? null,
+})
 
 // 요약 타일 한 칸은 **공용 부품**이다 — components/sales/StatTile.tsx
 // (2026-11-28, 야간4 2-1). 내 견적 모달의 여섯 칸도 같은 것을 쓴다. 겉모양·규칙은 그대로다.
@@ -324,15 +353,20 @@ export function selectedBarKey(mode: PeriodMode, fy: number, month: number): str
  * 값은 **달마다** 내서 칸의 달들을 더한다 — 어느 단위로 보든 한 달의 수치는 같다.
  * 목표도 **그 칸의 달 목표를 더한다**(분기 3 · 반기 6 · 연간 12).
  */
-function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect }: {
+function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect, fcMaps }: {
   quotes: Quote[]
   targets: SalesTarget[]
   /** 집계 대상 담당자 — 화면이 이미 걸러 둔 목록이다(목표 합도 이 사람들로 낸다). */
   engineerIds: number[]
-  /** 가로축의 칸들 — 오른쪽 끝이 지금이다. */
+  /** 가로축의 칸들 — **고른 칸이 정중앙**이다(lib/salesWindow.ts 의 spanWindow). */
   spans: readonly PeriodSpan[]
   selected: PeriodSpan
   onSelect: (span: PeriodSpan) => void
+  /**
+   * 월별 포캐스트 두 층 — **화면이 한 번 만들어** 넘긴다(lib/salesForecast.ts).
+   * 창·고른 칸이 바뀌어도 다시 만들지 않는다. 여기서는 칸의 달들을 꺼내 더하기만 한다.
+   */
+  fcMaps: { order: Map<string, ForecastLayer>; sales: Map<string, ForecastLayer> }
 }) {
   const today = todayKST()
 
@@ -389,23 +423,42 @@ function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSel
       orderAchieve: orderTarget > 0 ? (orderedAmt / orderTarget) * 100 : null,
       salesAchieve: salesTarget > 0 ? (revenueAmt / salesTarget) * 100 : null,
       isNow: sp.key === currentSpan(sp.unit, today).key,
+      /**
+       * 포캐스트 층 — **끝나지 않은 칸에만** 얹는다 (2026-12-02 v2).
+       *   지난 칸(끝난 칸) 실적만 — 지나간 달에 예상을 얹지 않는다.
+       *   현재 칸       실적 막대 + 그 위에 두 층.
+       *   미래 칸       실적이 없으니 바닥에서 두 층.
+       */
+      fc: isSpanClosed(sp, today) ? undefined : spanForecast(fcMaps, monthKeysOf(sp)),
+      future: isSpanFuture(sp, today),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [spanKeys, monthsByFy, targets, idsKey, today])
+  }), [spanKeys, monthsByFy, targets, idsKey, today, fcMaps])
 
   // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
   const axisMax = axisMaxOf(bars)
-  const unit = selected.unit
-  const unitLabel = `${UNIT_LABEL[unit]} 목표`
+  /**
+   * 목표 글자는 **칸의 단위**를 따른다 — 고른 칸의 단위가 아니다 (2026-12-02 v2).
+   * 연간을 고르면 창의 칸은 그 해의 **열두 달**이라, 칸마다 그어지는 목표선도 월 목표다.
+   */
+  const barUnit = spans[0]?.unit ?? selected.unit
+  const unitLabel = `${UNIT_LABEL[barUnit]} 목표`
   const pick = (key: string) => {
     const found = spans.find(sp => sp.key === key)
     if (found) onSelect(found)
   }
 
+  /**
+   * 고른 칸의 열쇠 — **연간은 주지 않는다**(2026-12-02 v2).
+   * 연간 창의 칸은 달이고 고른 칸은 해라, 열쇠가 어느 막대와도 맞지 않는다. 주지 않으면
+   * 패널이 **오늘이 든 칸**을 진하게 칠한다(ChartPanel 의 isPicked) — 그것이 「현재 칸 강조」다.
+   */
+  const pickedKey = selected.unit === 'year' ? undefined : selected.key
+
   return (
     <>
-      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected.key} onPick={pick} />
-      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={selected.key} onPick={pick} />
+      <ChartPanel kind="order" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
+      <ChartPanel kind="sales" bars={bars} axisMax={axisMax} unitLabel={unitLabel} selectedKey={pickedKey} onPick={pick} />
     </>
   )
 }
@@ -1563,6 +1616,11 @@ export default function SalesPage() {
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [engineers, setEngineers] = useState<Engineer[]>([])
   const [targets, setTargets] = useState<SalesTarget[]>([])
+  /**
+   * 영업기회 — **포캐스트의 절반**이다(나머지 절반은 견적중 견적이다).
+   * 한 번 읽어 두고 창·고른 칸이 바뀔 때는 다시 읽지 않는다 — 메모리에서 꺼낸다.
+   */
+  const [opps, setOpps] = useState<ForecastOpportunity[]>([])
   const [loading, setLoading] = useState(true)
   // 조회가 실패했는지. 빈 실적과 구분해서 알려주기 위한 것이다.
   const [loadError, setLoadError] = useState(false)
@@ -1588,19 +1646,15 @@ export default function SalesPage() {
    */
   const unit = span.unit
   /**
-   * 창 — **오른쪽 끝이 늘 현재**다. 고른 칸이 창보다 과거면 그 칸이 오른쪽 끝에 서게 밀어 준다.
+   * 창 — **고른 칸이 정중앙**이고 좌우로 같은 수만큼 펼친다 (2026-12-02 v2).
    *
-   * ⚠ **미래로는 가지 않는다**(2026-12-02 긴급). ›가 현재를 넘어 한 칸 더 갈 수 있었고,
-   *   그러면 창이 통째로 미래로 밀려 아직 오지 않은 달이 「현재」 자리에 섰다
-   *   (오늘이 2026-12-02 인데 「2027년 1월」). 막는 자리는 단추 하나다(nextDisabled) —
-   *   여기서는 과거 쪽만 받는다.
+   * v1 에서는 오른쪽 끝이 늘 현재였고 ›가 현재에서 멈췄다. 그랬더니 **앞을 볼 수가**
+   * **없었다** — 「이번 분기 남은 두 달에 무엇이 들어오나」를 묻는 화면인데 그 자리가
+   * 아예 그려지지 않았다. 이제 미래 칸도 서고, 그 자리는 포캐스트가 채운다.
+   * 창은 고른 칸만 보고 만들어진다(오늘을 보지 않는다) — 그래서 어디를 고르든 그 칸이
+   * 가운데 선다. 연간은 칸이 그 해의 열두 달이라 창이 고정이다(‹ › 가 해를 옮긴다).
    */
-  const spans = useMemo(() => {
-    const base = periodWindow(span.unit, todayKST())
-    if (base.some(x => x.key === span.key)) return base
-    const len = WINDOW_LEN[span.unit]
-    return withYearMarks(Array.from({ length: len }, (_, i) => shiftSpan(span, i - (len - 1))))
-  }, [span])
+  const spans = useMemo(() => spanWindow(span), [span])
   const fy = span.fy
   const mode = span.mode
   const month = span.month
@@ -1627,7 +1681,7 @@ export default function SalesPage() {
     const { me: pre } = await loadMe()
     if (isSuperAdmin(pre)) await fetch('/api/auto-fail', { method: 'POST' }).catch(() => {})
     // 본인·직원 목록은 공통 층에서(조회 0회) — 예전에는 engineers 를 두 번 읽었다.
-    const [{ me: meData }, eData, { data: qData, error: qErr }, { data: tData }, { data: custData }] = await Promise.all([
+    const [{ me: meData }, eData, { data: qData, error: qErr }, { data: tData }, { data: custData }, oRes] = await Promise.all([
       loadMe(),
       loadEngineers(),
       supabase.from('quotes')
@@ -1638,6 +1692,8 @@ export default function SalesPage() {
         .order('quote_date', { ascending: false }).order('quote_number', { ascending: false }),
       supabase.from('sales_targets').select('*'),
       supabase.from('customers').select('customer_id, company_name'),
+      // 영업기회 — 칸 목록은 포캐스트 쪽과 **같은 글자**를 쓴다(lib/forecastData.ts).
+      supabase.from('sales_opportunities').select(FORECAST_OPP_COLUMNS),
     ])
     // 조회가 실패해도 빈 배열이 되던 자리다. 실적이 0 인 것과 못 읽은 것은 다르므로 구분해 알린다.
     if (qErr) console.error('[sales] 견적 조회 실패', qErr)
@@ -1653,6 +1709,12 @@ export default function SalesPage() {
     // 집계 대상 판정(inSalesStats)이 팀 값을 보므로 목록에 붙여둔다.
     setEngineers(await withTeamPerms(eData as Engineer[] | null))
     setTargets(tData || [])
+    // 영업기회를 못 읽어도 실적은 그린다 — 미래 칸의 층만 비어 보인다(그 자리에 수가 없다).
+    if (oRes.error) console.error('[sales] 영업기회 조회 실패', oRes.error)
+    // ⚠ select() 에 **변수**를 넘기면 supabase-js 가 반환 타입을 GenericStringError[] 로
+    //   추론한다(칸 목록을 글자 그대로 적었을 때만 제 타입이 나온다). 공용 목록을 쓰는 값이라
+    //   unknown 을 한 번 거쳐 못 박는다 — 다른 화면들도 같은 방식이다.
+    setOpps((oRes.data ?? []) as unknown as ForecastOpportunity[])
     setCurrentEngineer(await withTeamPerm(meData as Engineer | null))
     setLoading(false)
   }
@@ -1666,9 +1728,9 @@ export default function SalesPage() {
   // 2026-11-26 — 전에는 사후 실적 담기(saveBackfill)도 fetchAll 을 불러서 검사기가 이 경고를
   // 내지 않았다. 그 단추가 홈으로 옮겨가며(F6) 부르는 곳이 이 효과 하나로 줄자 비로소 떴다.
   // **코드는 그대로다** — 그래서 끄고 이유를 적어 둔다(활동 현황·결재 상세와 같은 방식).
-  // ⚠ 2026-12-02 — 이 끈 줄을 다시 세운다. 지난 묶음에서 「쓰이지 않는 지시」라고 해서
-  //   걷었는데, 검사기가 다시 이 자리를 짚는다(경고 기준선 하나 차이가 그 때문이다).
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+  // ⚠ 2026-12-02 — 이 자리의 끈 줄(set-state-in-effect)은 **넣었다 걷었다** 한다.
+  //   검사기가 fetchAll 안의 setState 를 짚는 날과 안 짚는 날이 있다(주변 코드가 바뀌면
+  //   달라진다). 지금은 짚지 않으므로 두지 않는다 — 두면 「쓰이지 않는 지시」로 또 경고다.
   useEffect(() => { fetchAll() }, [])
 
   // 팀 필터 목록 — 실적 집계 대상만(teams.in_sales_stats · engineers.in_sales_stats).
@@ -1703,6 +1765,32 @@ const visibleEngineers = sortedEngineers.filter(e => {
   // 팀을 고르면 **보이는 사람 중 그 팀**. 「전체」면 보이는 사람 전부(= 권한 범위).
   const filteredEngineers = teamFilter ? visibleEngineers.filter(e => e.teams === teamFilter) : visibleEngineers
   const filteredEngineerIds = filteredEngineers.map(e => e.engineer_id)
+  /** 보고 있는 사람들의 **열쇠(글자)** — 아래 메모들이 이것으로 「다시 셀 때」를 가린다. */
+  const idsKey = filteredEngineerIds.join(',')
+
+  /**
+   * 포캐스트 줄 — **자료가 바뀔 때만** 만든다(창·고른 칸은 보지 않는다).
+   *
+   * 집계 규칙은 lib/forecast.ts 가 정본이다(파이프라인·본사 보고와 **같은 함수**) —
+   * 이 화면이 제 규칙을 따로 만들지 않는다. 목표는 넘기지 않는다(targets: []) —
+   * 그래프의 목표선은 sales_targets 에서 따로 낸다(spanTarget).
+   */
+  const fcRows = useMemo(() => buildForecast({
+    quotes: quotes.map(forecastQuoteOf),
+    opportunities: opps,
+    targets: [],
+    today: todayKST(),
+  }).rows, [quotes, opps])
+
+  /**
+   * 월별 두 층 — **보는 사람이 바뀔 때만** 다시 센다(창·고른 칸은 보지 않는다).
+   * 칸마다의 합은 달별 합을 더하기만 하면 된다(lib/salesForecast.ts 의 spanLayer).
+   */
+  const fcMaps = useMemo(() => ({
+    order: forecastByMonth(fcRows, { kind: 'order', engineerIds: filteredEngineerIds, today: todayKST() }),
+    sales: forecastByMonth(fcRows, { kind: 'sales', engineerIds: filteredEngineerIds, today: todayKST() }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [fcRows, idsKey])
 
   // 기간 판정은 lib/salesStats.ts 가 한다 — 여기서는 지금 고른 mode·month 만 얹는다.
   const matchPeriod = (dateStr: string, fiscalYear: number) => matchPeriodOf(dateStr, fiscalYear, mode, month)
@@ -1759,20 +1847,49 @@ const visibleEngineers = sortedEngineers.filter(e => {
   const toPeriodTotal = (annual: number) => mode === 'year' ? annual : mode === 'month' ? Math.round(annual / 12) : (mode === 'h1' || mode === 'h2') ? Math.round(annual / 2) : Math.round(annual / 4)
   const totalTargetAmt = toPeriodTotal(sumAllTarget('target_amount'))              // 매출 목표
   const totalOrderTargetAmt = toPeriodTotal(sumAllTarget('order_target_amount'))   // 수주 목표
-  const totalAchieve = totalTargetAmt > 0 ? (totalRevenueAmt / totalTargetAmt * 100) : null
-  const totalOrderAchieve = totalOrderTargetAmt > 0 ? (totalOrderAmt / totalOrderTargetAmt * 100) : null
-  const totalAchieveColor = achieveColorOf(totalAchieve)
-  const totalOrderAchieveColor = achieveColorOf(totalOrderAchieve)
+  // 달성률과 그 색은 아래 shown* 하나로 낸다(2026-12-02 v2) — 미래 칸이면 **예상** 달성률이다.
+  //   셈은 전과 같다(보여 주는 금액 ÷ 목표). 실적 칸에서는 보여 주는 금액이 실적이라 값이 같다.
   const remainingLabel = getRemainingLabel(span, todayKST())
 
-  // 담당자 한 명분 집계는 lib/salesStats.ts 가 한다(개인 대시보드의 「내 실적」과 같은 규칙).
-  // 팀 필터가 걸려 있으면 그 팀 사람만 남은 filteredEngineers 를 그대로 돈다.
-  const engineerStats = filteredEngineers.map(eng => ({
+  /**
+   * **미래 칸을 고르면 요약 여섯 칸이 「예상」으로 바뀐다** (2026-12-02 v2).
+   *
+   * 아직 오지 않은 달에 실적은 0이 아니라 **없다**. 0으로 보여 주면 「실적이 없다」는
+   * 거짓말이 되고, 빈 칸으로 두면 화면이 고장난 것처럼 보인다. 그래서 수가 있는 칸은
+   * 포캐스트 합으로 바꿔 「예상」을 적고, 실적만 뜻이 있는 칸(견적 제출·순이익)은 「-」다.
+   */
+  const expectSpan = isSpanFuture(span, todayKST())
+  const fcSpan = spanForecast(fcMaps, monthKeysOf(span))
+  const expOrderAmt = layerTotal(fcSpan.order)
+  const expRevenueAmt = layerTotal(fcSpan.sales)
+  /** 칸에 적는 수 — 미래 칸이면 예상, 그 밖에는 **실적 그대로**(수치 불변). */
+  const shownOrderAmt = expectSpan ? expOrderAmt : totalOrderAmt
+  const shownRevenueAmt = expectSpan ? expRevenueAmt : totalRevenueAmt
+  const shownOrderAchieve = totalOrderTargetAmt > 0 ? (shownOrderAmt / totalOrderTargetAmt) * 100 : null
+  const shownAchieve = totalTargetAmt > 0 ? (shownRevenueAmt / totalTargetAmt) * 100 : null
+  const shownOrderAchieveColor = achieveColorOf(shownOrderAchieve)
+  const shownAchieveColor = achieveColorOf(shownAchieve)
+  const expMark = expectSpan ? ' (예상)' : ''
+  /** 층을 갈라 적는다 — 「확정 2천만 + 희망 2억」을 한 수로 뭉치지 않는다. */
+  const fcSub = (l: ForecastLayer) => `수주 ${krwShort(l.order)} · 진행 ${krwShort(l.open)}`
+
+  /**
+   * 담당자 한 명분 집계 — lib/salesStats.ts 가 한다(개인 대시보드의 「내 실적」과 같은 규칙).
+   * 팀 필터가 걸려 있으면 그 팀 사람만 남은 filteredEngineers 를 그대로 돈다.
+   *
+   * ⚠ **고른 칸이 바뀔 때만** 센다(2026-12-02 v2). 이것이 이 화면에서 가장 무거운 셈이다 —
+   *   사람마다 견적 전수를 열두 달 × 둘로 훑으므로 사람이 마흔이면 한 번에 수백 번 훑는다.
+   *   메모 없이 두면 **그림마다** 그 셈이 돌았고(막대에 손을 얹기만 해도), 그래서 막대를
+   *   눌렀을 때 카드가 늦게 따라왔다. 열쇠는 자료·보는 사람·고른 칸이다 —
+   *   filteredEngineers 자체는 그 열쇠들에서 다시 만들어지는 값이라 열쇠에 넣지 않는다.
+   */
+  const engineerStats = useMemo(() => filteredEngineers.map(eng => ({
     ...eng,
     ...engineerStat(quotes, targets, {
       engineerId: eng.engineer_id, fy, mode, month,
     }),
-  }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [engineers, quotes, targets, idsKey, fy, mode, month])
 
   // 매출 순위(①②③)는 걷었다(2026-11-26 지시) — 세는 코드도 함께 지운다.
   // 카드 차례는 그대로다(filteredEngineers 의 순서).
@@ -1828,12 +1945,12 @@ const visibleEngineers = sortedEngineers.filter(e => {
               onChange={v => setSpan(currentSpan(v as WindowUnit, todayKST()))}
             />
             {/* 스테퍼 — **선택을 한 칸** 옮긴다(단위를 가리지 않는다).
-                ›는 **현재에서 멈춘다** — 아직 오지 않은 기간은 고를 것이 없다(2026-12-02). */}
+                ›는 **미래로도 간다**(2026-12-02 v2) — 미래 칸에는 포캐스트가 선다.
+                연간에서는 한 칸이 한 해다(창이 그 해의 열두 달로 통째로 옮겨 간다). */}
             <Stepper
               label={spanTitle(span)}
               onPrev={() => setSpan(sp => shiftSpan(sp, -1))}
-              onNext={() => setSpan(sp => (isSpanNow(sp, todayKST()) ? sp : shiftSpan(sp, 1)))}
-              nextDisabled={isSpanNow(span, todayKST())}
+              onNext={() => setSpan(sp => shiftSpan(sp, 1))}
             />
             <div style={{ flex: 1 }} />
             {/* 「＋ 사후 실적」은 2026-11-26 에 **홈 「내 견적」 카드 머리로 옮겼다**(지시 F6). */}
@@ -1880,28 +1997,31 @@ const visibleEngineers = sortedEngineers.filter(e => {
 
           {/* ── 요약 여섯 칸 한 줄 (1-3) — 타일 높이가 같다 ───────────────────── */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
-            <StatTile label="견적 제출" value={krwShort(totalQuoteAmt)} full={krwFull(totalQuoteAmt)} sub={`${totalQuoteCnt}건`} />
-            <StatTile label="수주액" value={krwShort(totalOrderAmt)} full={krwFull(totalOrderAmt)}
-              sub={`${totalOrderCnt}건 · 전환 ${convRate.toFixed(1)}%`} />
-            <StatTile label="매출 완료액" value={krwShort(totalRevenueAmt)} full={krwFull(totalRevenueAmt)}
-              sub={totalCostAmt > 0 ? `원가 ${krwShort(totalCostAmt)}` : '원가 —'} subFull={totalCostAmt > 0 ? krwFull(totalCostAmt) : undefined} />
-            <StatTile label="순이익" value={totalProfitAmt > 0 ? krwShort(totalProfitAmt) : '—'} full={totalProfitAmt > 0 ? krwFull(totalProfitAmt) : undefined}
-              sub={totalProfitRate !== null && totalProfitAmt > 0 ? `이익률 ${totalProfitRate.toFixed(1)}%` : null} color="#15803d" />
-            <StatTile label="수주 달성률" value={totalOrderAchieve !== null ? `${totalOrderAchieve.toFixed(1)}%` : '미설정'}
-              color={totalOrderAchieveColor} gauge={totalOrderTargetAmt > 0 ? (totalOrderAchieve ?? 0) : null} gaugeColor={totalOrderAchieveColor}
-              sub={totalOrderTargetAmt > 0 ? `${krwShort(totalOrderAmt)} / ${krwShort(totalOrderTargetAmt)}` : null}
-              subFull={totalOrderTargetAmt > 0 ? `${krwFull(totalOrderAmt)} / ${krwFull(totalOrderTargetAmt)}` : undefined} />
-            <StatTile label="매출 달성률" value={totalAchieve !== null ? `${totalAchieve.toFixed(1)}%` : '미설정'}
-              color={totalAchieveColor} gauge={totalTargetAmt > 0 ? (totalAchieve ?? 0) : null} gaugeColor={totalAchieveColor}
-              sub={totalTargetAmt > 0 ? `${krwShort(totalRevenueAmt)} / ${krwShort(totalTargetAmt)}` : null}
-              subFull={totalTargetAmt > 0 ? `${krwFull(totalRevenueAmt)} / ${krwFull(totalTargetAmt)}` : undefined} />
+            {/* 견적 제출·순이익은 **실적만 뜻이 있다** — 미래 칸에서는 「-」다. */}
+            <StatTile label="견적 제출" value={expectSpan ? '-' : krwShort(totalQuoteAmt)} full={expectSpan ? undefined : krwFull(totalQuoteAmt)}
+              sub={expectSpan ? '아직 오지 않은 기간' : `${totalQuoteCnt}건`} />
+            <StatTile label={`수주액${expMark}`} value={krwShort(shownOrderAmt)} full={krwFull(shownOrderAmt)}
+              sub={expectSpan ? fcSub(fcSpan.order) : `${totalOrderCnt}건 · 전환 ${convRate.toFixed(1)}%`} />
+            <StatTile label={expectSpan ? '매출액 (예상)' : '매출 완료액'} value={krwShort(shownRevenueAmt)} full={krwFull(shownRevenueAmt)}
+              sub={expectSpan ? fcSub(fcSpan.sales) : (totalCostAmt > 0 ? `원가 ${krwShort(totalCostAmt)}` : '원가 —')}
+              subFull={!expectSpan && totalCostAmt > 0 ? krwFull(totalCostAmt) : undefined} />
+            <StatTile label="순이익" value={expectSpan ? '-' : (totalProfitAmt > 0 ? krwShort(totalProfitAmt) : '—')} full={!expectSpan && totalProfitAmt > 0 ? krwFull(totalProfitAmt) : undefined}
+              sub={expectSpan ? '아직 오지 않은 기간' : (totalProfitRate !== null && totalProfitAmt > 0 ? `이익률 ${totalProfitRate.toFixed(1)}%` : null)} color="#15803d" />
+            <StatTile label={`수주 달성률${expMark}`} value={shownOrderAchieve !== null ? `${shownOrderAchieve.toFixed(1)}%` : '미설정'}
+              color={shownOrderAchieveColor} gauge={totalOrderTargetAmt > 0 ? (shownOrderAchieve ?? 0) : null} gaugeColor={shownOrderAchieveColor}
+              sub={totalOrderTargetAmt > 0 ? `${krwShort(shownOrderAmt)} / ${krwShort(totalOrderTargetAmt)}` : null}
+              subFull={totalOrderTargetAmt > 0 ? `${krwFull(shownOrderAmt)} / ${krwFull(totalOrderTargetAmt)}` : undefined} />
+            <StatTile label={`매출 달성률${expMark}`} value={shownAchieve !== null ? `${shownAchieve.toFixed(1)}%` : '미설정'}
+              color={shownAchieveColor} gauge={totalTargetAmt > 0 ? (shownAchieve ?? 0) : null} gaugeColor={shownAchieveColor}
+              sub={totalTargetAmt > 0 ? `${krwShort(shownRevenueAmt)} / ${krwShort(totalTargetAmt)}` : null}
+              subFull={totalTargetAmt > 0 ? `${krwFull(shownRevenueAmt)} / ${krwFull(totalTargetAmt)}` : undefined} />
           </div>
 
           {/* ── 차트 두 단 (1-4) — 단위는 **상단 필터**를 따른다(제 토글을 걷었다) ── */}
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
           <PerformanceChart
             quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
-            spans={spans} selected={span} onSelect={setSpan}
+            spans={spans} selected={span} onSelect={setSpan} fcMaps={fcMaps}
           />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}

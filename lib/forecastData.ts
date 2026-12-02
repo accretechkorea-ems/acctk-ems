@@ -19,9 +19,16 @@ const QUOTE_COLUMNS =
 /** 되돌린 날까지 — 칸이 없는 DB(42703)에서는 위 목록으로 한 번 더 읽는다. */
 const QUOTE_COLUMNS_REVIVE = `${QUOTE_COLUMNS}, revived_at`
 
-const OPP_COLUMNS =
+/**
+ * 영업기회에서 읽는 칸. **실적 현황도 이 목록을 쓴다**(2026-12-02) —
+ * 그 화면은 견적·목표를 이미 들고 있어 loadForecast 를 다시 부르지 않고
+ * 이 표 하나만 더 읽는다. 목록이 둘이면 한쪽만 칸이 늘어 조용히 어긋난다.
+ */
+export const FORECAST_OPP_COLUMNS =
   'opportunity_id, stage, expected_close, expected_amount, engineer_id, customer_id, '
   + 'closed_at, created_at, updated_at'
+
+const OPP_COLUMNS = FORECAST_OPP_COLUMNS
 
 export type LoadForecastArgs = {
   /** 'YYYY-MM'. 집계에 남길 가장 이른 달. */

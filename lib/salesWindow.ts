@@ -6,9 +6,17 @@
  *   아직 오지 않은 넉 달이 빈 채로 서 있었고, 「지난 1년이 어땠나」를 보려면 FY 드롭다운을
  *   한 해 뒤로 돌려 **두 화면을 머릿속에서 이어 붙여야** 했다.
  *
- *   이제 창은 **현재 기간에서 왼쪽으로** 뻗는다 — 오른쪽 끝이 늘 지금이다.
- *     월별 12 · 분기 6 · 반기 6 · 연간 6
+ *   이제 창은 **고른 칸을 가운데 두고 좌우로 펼친다**(2026-12-02 v2) — 왼쪽은 지난 것,
+ *   오른쪽은 아직 오지 않은 것이다.
+ *     월별 13(과거 6 · 고른 칸 · 미래 6) · 분기 7(3·1·3) · 반기 5(2·1·2)
+ *     연간 = **그 회계연도의 열두 달**(4월~3월) 고정 — ‹ › 는 해를 옮긴다
  *   그래서 회계연도 경계를 넘어가고, FY 드롭다운이 필요 없다(걷었다).
+ *
+ *   ── 왜 미래를 그리나 (v2) ───────────────────────────────────────────
+ *   오른쪽 끝을 현재로 묶어 두었더니 **앞을 볼 수가 없었다.** 실적 현황은 지난 것을
+ *   되짚는 화면이기도 하지만, 「이번 분기 남은 두 달에 무엇이 들어오나」를 묻는
+ *   화면이기도 하다. 미래 칸은 실적이 없으니 **포캐스트를 쌓아** 그 자리를 채운다
+ *   (lib/salesForecast.ts). 지난 칸은 실적만이다 — 지나간 달에 예상을 얹지 않는다.
  *
  * ── 고르는 일 ────────────────────────────────────────────────────────────
  *   막대를 누르면 **그 기간이 선택**된다(진한 막대 + 밑줄). ‹ › 는 선택을 한 칸 옮긴다.
@@ -32,13 +40,24 @@ export const UNIT_LABEL: Readonly<Record<WindowUnit, string>> = {
 }
 
 /**
- * 창에 세우는 칸 수 — **월별 12 · 분기 6 · 반기 6 · 연간 6**.
+ * 창에 세우는 칸 수 — **월별 13 · 분기 7 · 반기 5 · 연간 12** (2026-12-02 v2).
  *
- * 월별만 12인 까닭: 열두 달이 한 해라, 계절이 한 바퀴 도는 것을 한 눈에 봐야 한다.
- * 나머지는 여섯이면 3년(반기)·1년 반(분기)·6년(연간)이라 비교에 넉넉하다.
+ * 셋은 **홀수**다. 고른 칸을 정중앙에 두고 좌우를 같은 수로 펼치려면 홀수여야 한다
+ * (13 = 6+1+6 · 7 = 3+1+3 · 5 = 2+1+2). 눈이 가운데를 「지금」으로 읽고, 왼쪽은
+ * 지난 것 오른쪽은 올 것이라는 뜻이 자리로 드러난다.
+ *
+ * 월별 13 — 양쪽 여섯 달이면 지난 반년과 올 반년이 한 눈에 든다.
+ * 분기 7 — 1년 9개월. 반기 5 — 2년 반.
+ * 연간 12 — 칸이 **해**가 아니라 **그 회계연도의 달**이다(아래 fyMonthSpans).
+ *   한 해를 고르면 그 해 열두 달을 보는 것이 「연간」이고, 해를 옮기는 일은 ‹ › 가 한다.
  */
 export const WINDOW_LEN: Readonly<Record<WindowUnit, number>> = {
-  month: 12, quarter: 6, half: 6, year: 6,
+  month: 13, quarter: 7, half: 5, year: 12,
+}
+
+/** 고른 칸 **왼쪽**에 놓는 칸 수(연간은 창이 고정이라 쓰지 않는다). */
+export const WINDOW_BACK: Readonly<Record<WindowUnit, number>> = {
+  month: 6, quarter: 3, half: 2, year: 0,
 }
 
 /** 회계연도는 **4월 시작**이다 — 1~3월은 전년도 FY 에 든다. */
@@ -184,15 +203,35 @@ export function shiftSpan(span: PeriodSpan, delta: number): PeriodSpan {
   return yearSpan(span.fy + delta)
 }
 
+/** 그 회계연도의 **열두 달** — 연간 창의 칸들이다(4월 → 다음해 3월). */
+export function fyMonthSpans(fy: number): PeriodSpan[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = FY_START_MONTH + i
+    const mm = m <= 12 ? m : m - 12
+    return monthSpan(mm >= FY_START_MONTH ? fy : fy + 1, mm)
+  })
+}
+
 /**
- * 창 — **오른쪽 끝이 늘 지금**이고 왼쪽으로 과거다.
- * 길이는 WINDOW_LEN 이 정한다(월별 12 · 나머지 6).
+ * 창 — **고른 칸이 정중앙**이고 좌우로 같은 수만큼 펼친다 (2026-12-02 v2).
+ *
+ * 연간은 다르다 — 칸이 해가 아니라 **그 회계연도의 열두 달**이고, 창은 그 해에
+ * 고정이다(‹ › 가 해를 옮기면 창이 통째로 그 해로 간다).
+ *
+ * 창이 **고른 칸만 보고** 만들어지는 것이 v1 과 다른 점이다(v1 은 오늘을 봤다).
+ * 그래서 미래 칸을 고르면 창이 그 칸을 가운데 두고 따라 움직인다 — 「지금」이
+ * 창의 끝이라는 울타리가 없다.
  */
+export function spanWindow(span: PeriodSpan): PeriodSpan[] {
+  if (span.unit === 'year') return withYearMarks(fyMonthSpans(span.fy))
+  const len = WINDOW_LEN[span.unit]
+  const back = WINDOW_BACK[span.unit]
+  return withYearMarks(Array.from({ length: len }, (_, i) => shiftSpan(span, i - back)))
+}
+
+/** 오늘이 든 칸을 가운데 둔 창 — 화면이 처음 열릴 때의 모습이다. */
 export function periodWindow(unit: WindowUnit, today: string): PeriodSpan[] {
-  const now = currentSpan(unit, today)
-  const len = WINDOW_LEN[unit]
-  const out = Array.from({ length: len }, (_, i) => shiftSpan(now, i - (len - 1)))
-  return withYearMarks(out)
+  return spanWindow(currentSpan(unit, today))
 }
 
 /**
@@ -295,6 +334,22 @@ export function isSpanClosed(span: PeriodSpan, today: string): boolean {
 /** 오늘이 그 칸인가 — 막대가 「진행 중」인지 가린다. */
 export function isSpanNow(span: PeriodSpan, today: string): boolean {
   return currentSpan(span.unit, today).key === span.key
+}
+
+/**
+ * 그 칸이 **아직 오지 않았나** — 첫 달이 이번 달보다 뒤다 (2026-12-02 v2).
+ *
+ * 미래 칸에는 실적이 없다(0이 아니라 **없다**). 그래서 막대 자리를 포캐스트가 채우고,
+ * 요약 여섯 칸은 「예상」으로 바뀐다. 이번 달을 품은 칸은 미래가 아니다 —
+ * 그 칸은 실적과 포캐스트가 **함께** 선다(현재 칸 쌓기).
+ */
+export function isSpanFuture(span: PeriodSpan, today: string): boolean {
+  return monthKeysOf(span)[0] > String(today).slice(0, 7)
+}
+
+/** 그 칸의 달들 — 'YYYY-MM'. 포캐스트 월별 합을 꺼내는 열쇠다(lib/salesForecast.ts). */
+export function monthKeysOf(span: PeriodSpan): string[] {
+  return span.months.map(x => `${x.y}-${pad(x.m)}`)
 }
 
 /** 그 기간이 속한 회계연도 — 아래 누적 카드가 쓴다(lib/salesStats.ts 의 fiscalYearOf 와 같은 규칙). */

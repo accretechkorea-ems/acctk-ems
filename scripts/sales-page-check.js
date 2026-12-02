@@ -170,34 +170,67 @@ console.log('\n── ⑦ 섹션 제목에 기간 ──')
 ok('팀별 실적', /\{spanTitle\(span\)\} · 팀별 실적/.test(PAGE))
 ok('개인 실적', /· 개인 실적/.test(PAGE))
 
-console.log('\n── ⑦ 창 — 현재가 오른쪽 끝 (2026-12-02) ──')
+console.log('\n── ⑦ 창 — 고른 칸이 정중앙 (2026-12-02 v2) ──')
 /**
- * ── 무엇이 틀렸었나 ───────────────────────────────────────────────────
- *   그래프가 **회계연도 한 해**를 그렸다(4월→3월 열두 칸). 11월에 열면 오른쪽에 아직
- *   오지 않은 넉 달이 빈 채로 서 있었고, 「지난 1년」을 보려면 FY 를 한 해 뒤로 돌려
- *   두 화면을 머릿속에서 이어 붙여야 했다.
+ * ── 두 번 고쳤다 ─────────────────────────────────────────────────────
+ *   v0  그래프가 **회계연도 한 해**를 그렸다(4월→3월 열두 칸). 11월에 열면 오른쪽에
+ *       아직 오지 않은 넉 달이 빈 채로 섰고, 「지난 1년」을 보려면 FY 를 한 해 뒤로
+ *       돌려 두 화면을 머릿속에서 이어 붙여야 했다.
+ *   v1  창을 **현재에서 왼쪽으로** 뻗게 했다(오른쪽 끝이 늘 지금). 지난 것은 잘 보였는데
+ *       **앞을 볼 수가 없었다** — 「이번 분기 남은 두 달에 무엇이 들어오나」가 그려지지
+ *       않았다. ›도 현재에서 멈췄다.
  *
- * ── 지금 지키는 것 ───────────────────────────────────────────────────
- *   창은 **현재에서 왼쪽으로** 뻗는다 — 오른쪽 끝이 늘 지금이다.
- *   길이는 월별 12 · 분기 6 · 반기 6 · 연간 6. 회계연도 경계를 넘어간다.
+ * ── 지금 지키는 것 (v2) ──────────────────────────────────────────────
+ *   창은 **고른 칸을 정중앙에 두고 좌우로 같은 수**만큼 펼친다.
+ *     월별 13(6·1·6) · 분기 7(3·1·3) · 반기 5(2·1·2)
+ *     연간 = 그 회계연도의 **열두 달** 고정(‹ › 가 해를 옮긴다)
+ *   미래 칸에는 실적이 없다 — 그 자리는 포캐스트가 채운다(아래 ⑩).
  */
-eq('창 길이 넷', W.WINDOW_UNITS.map(u => W.WINDOW_LEN[u]), [6, 6, 6, 12])
+eq('창 길이 넷', W.WINDOW_UNITS.map(u => W.WINDOW_LEN[u]), [12, 5, 7, 13])
+eq('홀수여야 가운데가 있다(연간은 고정 창이라 뺀다)',
+  ['half', 'quarter', 'month'].map(u => W.WINDOW_LEN[u] % 2), [1, 1, 1])
+eq('좌우가 같은 수다', ['half', 'quarter', 'month'].map(u => W.WINDOW_LEN[u] - 1 - 2 * W.WINDOW_BACK[u]), [0, 0, 0])
 {
   const T = '2026-11-15'
   for (const u of W.WINDOW_UNITS) {
     const win = W.periodWindow(u, T)
     ok(`${u} — 칸 수가 맞는다`, win.length === W.WINDOW_LEN[u])
-    ok(`${u} — 현재가 오른쪽 끝`, win[win.length - 1].key === W.currentSpan(u, T).key)
   }
-  // 월별 열두 칸은 **지난 11개월 + 이번 달**이다(회계연도를 넘어간다).
-  eq('월별 창의 양 끝', [W.periodWindow('month', T)[0].key, W.periodWindow('month', T)[11].key],
-    ['m:2025-12', 'm:2026-11'])
-  // 분기 여섯 칸 — FY2025 2분기부터 FY2026 3분기(지금)까지.
+  // 셋은 **현재가 정중앙**이다.
+  for (const u of ['half', 'quarter', 'month']) {
+    const win = W.periodWindow(u, T)
+    const mid = (win.length - 1) / 2
+    ok(`${u} — 현재가 정중앙(${mid}번째)`, win[mid].key === W.currentSpan(u, T).key)
+    ok(`${u} — 왼쪽은 과거·오른쪽은 미래`,
+      win[0].key === W.shiftSpan(W.currentSpan(u, T), -mid).key
+      && win[win.length - 1].key === W.shiftSpan(W.currentSpan(u, T), mid).key)
+  }
+  // 월별 열세 칸 — 지난 여섯 달 · 이번 달 · 올 여섯 달.
+  eq('월별 창의 양 끝과 가운데',
+    [W.periodWindow('month', T)[0].key, W.periodWindow('month', T)[6].key, W.periodWindow('month', T)[12].key],
+    ['m:2026-05', 'm:2026-11', 'm:2027-05'])
+  // 분기 일곱 칸 — FY2025 4분기부터 FY2027 2분기까지(가운데가 FY2026 3분기).
   eq('분기 창', W.periodWindow('quarter', T).map(s2 => `${s2.fy}/${s2.label}`),
-    ['2025/2분기', '2025/3분기', '2025/4분기', '2026/1분기', '2026/2분기', '2026/3분기'])
+    ['2025/4분기', '2026/1분기', '2026/2분기', '2026/3분기', '2026/4분기', '2027/1분기', '2027/2분기'])
+  // **연간은 그 회계연도의 열두 달**이다 — 칸이 해가 아니다.
+  {
+    const y = W.periodWindow('year', T)
+    eq('연간 창은 그 FY 의 열두 달', [y.length, y[0].key, y[11].key], [12, 'm:2026-04', 'm:2027-03'])
+    eq('칸의 단위도 달이다', [...new Set(y.map(s2 => s2.unit))], ['month'])
+    // ‹ › 는 **해**를 옮긴다 — 창이 통째로 그 해로 간다.
+    const prev = W.spanWindow(W.shiftSpan(W.currentSpan('year', T), -1))
+    eq('한 해 뒤로 가면 그 해 열두 달', [prev[0].key, prev[11].key], ['m:2025-04', 'm:2026-03'])
+  }
+  // 창은 **고른 칸만** 보고 만들어진다(오늘을 보지 않는다) — 미래 칸을 고르면 그 칸이 가운데다.
+  {
+    const future = W.shiftSpan(W.currentSpan('month', T), 4)   // 2027-03
+    const win = W.spanWindow(future)
+    eq('미래 칸을 고르면 그 칸이 가운데', [win[6].key, win[0].key, win[12].key],
+      ['m:2027-03', 'm:2026-09', 'm:2027-09'])
+  }
   // 연도가 바뀌는 칸에만 둘째 줄.
   eq('연도 표시는 바뀌는 칸만', W.periodWindow('month', T).filter(s2 => s2.sub).map(s2 => s2.label),
-    ['12월', '1월'])
+    ['5월', '1월'])
 }
 
 console.log('\n── ⑧ 고르기 · 반기 · 목표 · 제목 ──')
@@ -215,13 +248,11 @@ console.log('\n── ⑧ 고르기 · 반기 · 목표 · 제목 ──')
 ok('막대를 누를 수 있다', /onPick=\{pick\}/.test(PAGE) && /onPick\(b\.key\)/.test(read("components/sales/salesChart.tsx")))
 ok('‹ 는 선택을 한 칸 옮긴다', /onPrev=\{\(\) => setSpan\(sp => shiftSpan\(sp, -1\)\)\}/.test(PAGE))
 
-// ── 창은 **미래로 가지 않는다** (2026-12-02 긴급) ──────────────────────
-//   ›가 현재를 넘어 한 칸 더 갈 수 있었다. 그러면 창이 통째로 미래로 밀려 아직 오지
-//   않은 달이 「현재」 자리에 섰다 — 오늘이 2026-12-02 인데 오른쪽 끝이 「2027년 1월」.
-ok('›는 현재에서 멈춘다',
-  /onNext=\{\(\) => setSpan\(sp => \(isSpanNow\(sp, todayKST\(\)\) \? sp : shiftSpan\(sp, 1\)\)\)\}/.test(PAGE)
-  && /nextDisabled=\{isSpanNow\(span, todayKST\(\)\)\}/.test(PAGE))
-ok('눌리지 않는 ›는 흐리게(값이 아니라 토큰 이름을 쓴다)', /const off: React\.CSSProperties = \{ \.\.\.btn, color: FAINT, cursor: 'default' \}/.test(PAGE))
+// ── ›는 **미래로도 간다** (2026-12-02 v2) ─────────────────────────────
+//   v1 에서는 현재에서 멈췄다(창의 오른쪽 끝이 현재였으니 넘어갈 자리가 없었다).
+//   창이 고른 칸을 가운데 두는 지금은 미래 칸도 자리가 있고, 그 자리는 포캐스트가 채운다.
+ok('›는 미래로도 간다', /onNext=\{\(\) => setSpan\(sp => shiftSpan\(sp, 1\)\)\}/.test(PAGE))
+ok('막는 단추가 없다(nextDisabled 를 걷었다)', !/nextDisabled/.test(PAGE_CODE))
 // 고른 칸이 화면 전체를 정한다 — 위 여섯 칸·아래 다섯 칸이 그 값에서 나온다.
 ok('고른 칸이 정본이다', /const fy = span\.fy/.test(PAGE) && /const mode = span\.mode/.test(PAGE)
   && /const month = span\.month/.test(PAGE))
@@ -272,13 +303,23 @@ console.log('\n── ⑨ 긴급 — 멈춤 · 오늘이 오른쪽 끝 (2026-12-
 {
   const T = '2026-12-02'
   eq('현재 칸 = 2026년 12월', W.spanTitle(W.currentSpan('month', T)), '2026년 12월')
-  eq('창의 오른쪽 끝도 그 칸', W.periodWindow('month', T).slice(-1)[0].key, 'm:2026-12')
-  eq('창의 왼쪽 끝은 열한 달 전', W.periodWindow('month', T)[0].key, 'm:2026-01')
-  eq('분기·반기·연간도 현재가 끝',
-    ['quarter', 'half', 'year'].map(u => W.periodWindow(u, T).slice(-1)[0].key),
-    ['q:2026-3', 'h:2026-2', 'y:2026'])
-  ok('현재 칸 뒤는 없다(isSpanNow)', W.isSpanNow(W.currentSpan('month', T), T)
+  // v2 — 그 칸은 창의 **가운데**다(오른쪽 끝이 아니다).
+  eq('창의 가운데가 그 칸', W.periodWindow('month', T)[6].key, 'm:2026-12')
+  eq('창의 양 끝은 여섯 달 전·여섯 달 뒤',
+    [W.periodWindow('month', T)[0].key, W.periodWindow('month', T)[12].key], ['m:2026-06', 'm:2027-06'])
+  eq('분기·반기도 현재가 가운데',
+    ['quarter', 'half'].map(u => { const w2 = W.periodWindow(u, T); return w2[(w2.length - 1) / 2].key }),
+    ['q:2026-3', 'h:2026-2'])
+  eq('연간은 이번 FY 열두 달', [W.periodWindow('year', T)[0].key, W.periodWindow('year', T)[11].key],
+    ['m:2026-04', 'm:2027-03'])
+  ok('오늘이 든 칸을 안다(isSpanNow)', W.isSpanNow(W.currentSpan('month', T), T)
     && !W.isSpanNow(W.shiftSpan(W.currentSpan('month', T), -1), T))
+  // 미래·과거·현재 — 셋이 갈린다. 이번 달을 품은 칸은 **미래가 아니다**(실적과 함께 선다).
+  ok('미래 칸을 가린다', W.isSpanFuture(W.shiftSpan(W.currentSpan('month', T), 1), T)
+    && !W.isSpanFuture(W.currentSpan('month', T), T)
+    && !W.isSpanFuture(W.currentSpan('quarter', T), T))
+  ok('지난 칸을 가린다(끝난 칸)', W.isSpanClosed(W.shiftSpan(W.currentSpan('month', T), -1), T)
+    && !W.isSpanClosed(W.currentSpan('month', T), T))
   ok('달 셈에 UTC 날짜를 쓰지 않는다', !/toISOString/.test(read('lib/salesWindow.ts')) && !/toISOString/.test(PAGE))
 }
 
@@ -311,14 +352,16 @@ ok('칸은 그 결과를 꺼내 쓴다', /const ms = monthsByFy\.get\(sp\.fy\) \
 ok('열쇠는 글자다(창 정체가 바뀌어도 다시 세지 않는다)',
   /const spanKeys = spans\.map\(sp => sp\.key\)\.join\('\|'\)/.test(PAGE)
   && /\}, \[spanKeys, quotes, targets, idsKey, today\]\)/.test(PAGE))
-// 창에 뜨는 회계연도 수 — 셈이 몇 번인가. 월별 열두 칸이 두 번을 넘지 않는다.
+// 창에 뜨는 회계연도 수 = **달 셈이 몇 번 도나**. 칸 수와 무관하게 서넛을 넘지 않는다.
+//   (v1 에서는 칸마다 한 번이었다 — 월별이면 열두 번. 지금은 월별 열세 칸이 두 번이다.)
 {
   const T = '2026-12-02'
   const fyCount = u => new Set(W.periodWindow(u, T).map(sp => sp.fy)).size
-  eq('월별 — 두 해', fyCount('month'), 2)
-  eq('분기 — 두 해', fyCount('quarter'), 2)
-  eq('반기 — 세 해', fyCount('half'), 3)
-  eq('연간 — 여섯 해(칸마다 한 해라 더 줄일 수 없다)', fyCount('year'), 6)
+  eq('월별 열세 칸 — 두 해', fyCount('month'), 2)
+  eq('분기 일곱 칸 — 세 해', fyCount('quarter'), 3)
+  eq('반기 다섯 칸 — 세 해', fyCount('half'), 3)
+  eq('연간 열두 칸 — 한 해(그 FY 의 달들이다)', fyCount('year'), 1)
+  ok('칸 수보다 적다', W.WINDOW_UNITS.every(u => fyCount(u) <= 3))
 }
 
 // ⓓ 과녁은 **그래프 안**에서만 받는다 — 화면에 깔리는 판이 아니다.
@@ -332,6 +375,111 @@ ok('열쇠는 글자다(창 정체가 바뀌어도 다시 세지 않는다)',
   ok('막대·라벨은 손길을 받지 않는다(칸 어디를 눌러도 같은 칸)',
     (code.match(/pointerEvents: 'none'/g) || []).length >= 4)
 }
+
+console.log('\n── ⑩ 미래 칸 — 포캐스트 두 층 (2026-12-02 v2) ──')
+/**
+ * ── 지키는 약속 ───────────────────────────────────────────────────────
+ *   미래 칸에 실적은 **없다**(0이 아니다). 그 자리는 포캐스트가 **두 층**으로 채운다 —
+ *   아래는 거의 확정된 것(수주 단계), 위는 아직 겨루는 것(그 외 진행 단계).
+ *   지난 칸(끝난 칸)에는 층이 오지 않고, 현재 칸은 실적 막대 **위에** 층이 쌓인다.
+ *
+ *   ⚠ **같은 건을 두 번 세지 않는다**는 것이 이 묶음의 핵심이다. 집계 규칙은
+ *     lib/forecast.ts(파이프라인·본사 보고와 같은 함수)가 정하고, 층을 가르는 규칙만
+ *     lib/salesForecast.ts 가 정한다 — 둘 다 순수 모듈이라 **돌려 본다**.
+ */
+const FC = load(path.join(ROOT, 'lib/forecast.ts'))
+const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
+{
+  const T = '2026-12-02'
+  const q = (o) => ({
+    quote_id: 1, quote_number: null, status: null, quote_date: null, purchase_order_at: null,
+    fail_reason: null, total_supply: 0, category: null, form_kind: null, engineer_id: 1,
+    customer_id: null, dealer_id: null, opportunity_id: null, created_at: null, pdf_url: null, ...o,
+  })
+  const opp = (o) => ({
+    opportunity_id: 1, stage: null, expected_close: null, expected_amount: 0, engineer_id: 1,
+    customer_id: null, closed_at: null, created_at: null, updated_at: null, ...o,
+  })
+  const { rows } = FC.buildForecast({
+    quotes: [
+      // 매출까지 끝난 건 — **실적**이다. 어느 층에도 들지 않는다.
+      q({ quote_id: 11, status: '매출완료', quote_date: '2026-11-02', purchase_order_at: '2026-11-10T01:00:00Z', total_supply: 700 }),
+      // 수주했지만 매출이 아직인 건 — 매출 그래프의 **수주 층**이다(달을 이번 달로 민다).
+      q({ quote_id: 12, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 300 }),
+      // 남의 담당 — 보는 사람이 아니면 빠진다.
+      q({ quote_id: 13, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 999, engineer_id: 2 }),
+    ],
+    opportunities: [
+      // 「수주」 단계 영업기회 — 아래 층(두 그래프 모두).
+      opp({ opportunity_id: 21, stage: '수주', expected_close: '2027-02-28', expected_amount: 100 }),
+      // 진행 단계 — 위 층.
+      opp({ opportunity_id: 22, stage: '협상', expected_close: '2027-02-28', expected_amount: 50 }),
+      // 실주 — 어느 층에도 들지 않는다.
+      opp({ opportunity_id: 23, stage: '실주', expected_close: '2027-02-28', expected_amount: 9999 }),
+    ],
+    targets: [], today: T,
+  })
+  const mapsOf = (ids) => ({
+    order: SF.forecastByMonth(rows, { kind: 'order', engineerIds: ids, today: T }),
+    sales: SF.forecastByMonth(rows, { kind: 'sales', engineerIds: ids, today: T }),
+  })
+  const maps = mapsOf([1])
+
+  // 미래 달(2027-02) — 아래 100 · 위 50. 실주 9999 는 어디에도 없다.
+  eq('수주 그래프 — 미래 달의 두 층', SF.spanLayer(maps.order, ['2027-02']), { order: 100, open: 50 })
+  eq('매출 그래프 — 같은 두 층', SF.spanLayer(maps.sales, ['2027-02']), { order: 100, open: 50 })
+  eq('층 합', SF.layerTotal(SF.spanLayer(maps.order, ['2027-02'])), 150)
+
+  // **두 번 세지 않는다** — 발주 등록된 견적은 수주 그래프의 실적이라 층에 들지 않는다.
+  eq('견적 수주확정은 수주 그래프의 층이 아니다', SF.spanLayer(maps.order, ['2026-10', '2026-11', '2026-12']), { order: 0, open: 0 })
+
+  // 매출 그래프 — 수주했지만 매출 미완료(300)는 **이번 달**(2026-12)로 민다.
+  //   발주월(2026-10)에 두면 지난 칸이라 아무 데도 서지 않는다(지난 칸은 실적만).
+  eq('매출 미완료는 이번 달로', SF.spanLayer(maps.sales, ['2026-12']), { order: 300, open: 0 })
+  eq('발주월에는 남지 않는다', SF.spanLayer(maps.sales, ['2026-10']), { order: 0, open: 0 })
+  eq('매출완료(700)는 어느 층에도 없다',
+    SF.layerTotal(SF.spanLayer(maps.sales, ['2026-11'])) + SF.layerTotal(SF.spanLayer(maps.order, ['2026-11'])), 0)
+
+  // 보는 사람이 바뀌면 층도 바뀐다(남의 담당 999 가 들어온다).
+  eq('남의 담당은 빠진다', SF.layerTotal(SF.spanLayer(mapsOf([1, 2]).sales, ['2026-12'])), 300 + 999)
+
+  // 칸의 합은 **달별 합을 더한 것**이다 — 칸이 길어도 셈이 늘지 않는다.
+  eq('여러 달을 품은 칸', SF.spanLayer(maps.order, ['2027-01', '2027-02', '2027-03']), { order: 100, open: 50 })
+}
+
+// ── 화면이 그 층을 어떻게 쓰나 ─────────────────────────────────────────
+ok('층은 끝나지 않은 칸에만 얹는다(지난 칸은 실적만)',
+  /fc: isSpanClosed\(sp, today\) \? undefined : spanForecast\(fcMaps, monthKeysOf\(sp\)\)/.test(PAGE))
+ok('미래 칸을 가린다', /future: isSpanFuture\(sp, today\)/.test(PAGE))
+ok('두 층을 실적 **위에** 쌓는다(막대 끝에서 시작한다)',
+  /const top = BASE_Y - barH/.test(CHART)
+  && /y=\{top - h1\}/.test(CHART) && /y=\{top - h1 - h2\}/.test(CHART))
+ok('층은 그 패널 색의 **옅은 쪽**이다(새 색을 만들지 않는다)',
+  /fillOpacity=\{FC_ORDER_OPACITY\}/.test(CHART) && /fillOpacity=\{FC_OPEN_OPACITY\}/.test(CHART)
+  && /export const FC_ORDER_OPACITY = 0\.55/.test(CHART) && /export const FC_OPEN_OPACITY = 0\.25/.test(CHART))
+ok('층도 축에서 멈춘다(넘치면 축 끝)', /Math\.min\(hOf\(fc\.order\), room\)/.test(CHART))
+ok('범례 다섯 — 포캐스트 두 줄이 있다',
+  /label="포캐스트\(수주\)" fade=\{FC_ORDER_OPACITY\}/.test(CHART)
+  && /label="포캐스트\(진행\)" fade=\{FC_OPEN_OPACITY\}/.test(CHART))
+// 미래 칸을 고르면 요약 여섯 칸이 「예상」으로 바뀐다 — 실적만 뜻이 있는 칸은 「-」다.
+ok('미래 칸이면 요약이 예상이다', /const expectSpan = isSpanFuture\(span, todayKST\(\)\)/.test(PAGE)
+  && /label=\{`수주액\$\{expMark\}`\}/.test(PAGE) && /const expMark = expectSpan \? ' \(예상\)' : ''/.test(PAGE))
+ok('실적만 뜻이 있는 칸은 「-」', /value=\{expectSpan \? '-' : krwShort\(totalQuoteAmt\)\}/.test(PAGE))
+ok('예상도 층을 갈라 적는다', /const fcSub = \(l: ForecastLayer\) => `수주 \$\{krwShort\(l\.order\)\} · 진행 \$\{krwShort\(l\.open\)\}`/.test(PAGE))
+
+console.log('\n── ⑪ 속도 — 창·선택을 바꿔도 다시 읽지 않는다 ──')
+// 영업기회는 **한 번** 읽는다(칸 목록은 포캐스트 쪽과 같은 글자다).
+ok('영업기회를 한 번 읽는다', /from\('sales_opportunities'\)\.select\(FORECAST_OPP_COLUMNS\)/.test(PAGE)
+  && (PAGE.match(/from\('sales_opportunities'\)/g) || []).length === 1)
+// 본체의 효과는 **빈 의존성** 하나다 — 고른 칸이 바뀌어도 조회가 다시 돌지 않는다.
+ok('효과는 첫 조회 하나, 의존성은 빈 칸', /useEffect\(\(\) => \{ fetchAll\(\) \}, \[\]\)/.test(PAGE_CODE))
+ok('고른 칸을 바꾸는 손길은 조회를 부르지 않는다', !/setSpan\([\s\S]{0,240}?fetchAll/.test(PAGE_CODE))
+// 포캐스트 월별 합은 **자료·보는 사람**이 바뀔 때만 만든다(창·고른 칸은 열쇠가 아니다).
+ok('포캐스트 줄은 자료가 바뀔 때만', /\}\)\.rows, \[quotes, opps\]\)/.test(PAGE))
+ok('월별 두 층은 보는 사람이 바뀔 때만', /\}\), \[fcRows, idsKey\]\)/.test(PAGE))
+// 가장 무거운 셈(담당자 × 견적 전수)은 **고른 칸이 바뀔 때만** 돈다.
+ok('담당자 집계는 메모 안이다', /const engineerStats = useMemo\(\(\) => filteredEngineers\.map/.test(PAGE))
+ok('그 열쇠에 고른 칸이 있다', /\}\)\), \[engineers, quotes, targets, idsKey, fy, mode, month\]\)/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
