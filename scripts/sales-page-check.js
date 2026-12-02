@@ -104,6 +104,11 @@ eq('분기', S.periodTitle('q3', 2026, 11), '2026년 3분기')
 eq('Q4 는 다음 해다', S.periodTitle('q4', 2026, 11), '2027년 4분기')
 eq('H1', S.periodTitle('h1', 2026, 11), '2026년 H1')
 eq('연간', S.periodTitle('year', 2026, 11), '2026년 연간')
+// ⚠ 2026-12-02 — periodTitle 은 **순수 함수로만** 남았다(위 여섯 줄이 그것을 본다).
+//   화면의 기간 이름은 전부 spanTitle 하나다 — 전에는 「개인 실적」 제목만 periodTitle 이라,
+//   Q4·1~3월을 고르면 한 화면이 두 말을 했다(「FY2026 4분기」 / 「2027년 4분기」).
+ok('화면은 periodTitle 을 쓰지 않는다', !/\{periodTitle\(/.test(PAGE))
+ok('개인 실적 제목도 고른 칸이 말한다', /\{spanTitle\(span\)\} · 개인 실적/.test(PAGE))
 eq('분기 스테퍼 글자', S.quarterStepLabel('q3'), '3분기')
 ok('제목은 「{사업부|팀} {기간} 실적」이다',
   /\{teamFilter \? teamFilter : '계측사업부'\} \{spanTitle\(span\)\} 실적/.test(PAGE))
@@ -130,7 +135,10 @@ eq('고른 칸 — 월(1월은 다음 해)', S.selectedBarKey('month', 2026, 1),
 eq('H1 은 여러 칸이라 고른 칸이 없다', S.selectedBarKey('h1', 2026, 11), null)
 // 그래프는 제 토글을 갖지 않는다 — 단위는 **상단 세그먼트** 하나가 정한다.
 ok('그래프 제 토글이 없다', !/월별'\], \['quarter', '분기별'\]/.test(PAGE_CODE))
-ok('단위는 상단 하나다', (PAGE_CODE.match(/setUnit\(/g) ?? []).length === 1)
+// 2026-12-02 — 단위를 **담지 않는다**. 세그먼트는 고른 칸을 바꾸고(setSpan), 단위는
+//   그 칸에서 읽는다(span.unit). 담는 자리가 하나면 어긋날 자리도 없다(아래 ⑨ ⓑ).
+ok('단위를 따로 담지 않는다', !/setUnit\(/.test(PAGE_CODE)
+  && /onChange=\{v => setSpan\(currentSpan\(v as WindowUnit, todayKST\(\)\)\)\}/.test(PAGE_CODE))
 
 console.log('\n── ⑤ 고른 칸의 표시 ──')
 ok('막대를 진하게 칠한다', /isPicked\(b\) \? pickedColor : color/.test(CHART))
@@ -205,8 +213,15 @@ console.log('\n── ⑧ 고르기 · 반기 · 목표 · 제목 ──')
   eq('연간도 한 칸', W.shiftSpan(W.currentSpan('year', '2026-11-15'), -1).key, 'y:2025')
 }
 ok('막대를 누를 수 있다', /onPick=\{pick\}/.test(PAGE) && /onPick\(b\.key\)/.test(read("components/sales/salesChart.tsx")))
-ok('‹ › 는 선택을 한 칸 옮긴다', /onPrev=\{\(\) => setSpan\(sp => shiftSpan\(sp, -1\)\)\}/.test(PAGE)
-  && /onNext=\{\(\) => setSpan\(sp => shiftSpan\(sp, 1\)\)\}/.test(PAGE))
+ok('‹ 는 선택을 한 칸 옮긴다', /onPrev=\{\(\) => setSpan\(sp => shiftSpan\(sp, -1\)\)\}/.test(PAGE))
+
+// ── 창은 **미래로 가지 않는다** (2026-12-02 긴급) ──────────────────────
+//   ›가 현재를 넘어 한 칸 더 갈 수 있었다. 그러면 창이 통째로 미래로 밀려 아직 오지
+//   않은 달이 「현재」 자리에 섰다 — 오늘이 2026-12-02 인데 오른쪽 끝이 「2027년 1월」.
+ok('›는 현재에서 멈춘다',
+  /onNext=\{\(\) => setSpan\(sp => \(isSpanNow\(sp, todayKST\(\)\) \? sp : shiftSpan\(sp, 1\)\)\)\}/.test(PAGE)
+  && /nextDisabled=\{isSpanNow\(span, todayKST\(\)\)\}/.test(PAGE))
+ok('눌리지 않는 ›는 흐리게(값이 아니라 토큰 이름을 쓴다)', /const off: React\.CSSProperties = \{ \.\.\.btn, color: FAINT, cursor: 'default' \}/.test(PAGE))
 // 고른 칸이 화면 전체를 정한다 — 위 여섯 칸·아래 다섯 칸이 그 값에서 나온다.
 ok('고른 칸이 정본이다', /const fy = span\.fy/.test(PAGE) && /const mode = span\.mode/.test(PAGE)
   && /const month = span\.month/.test(PAGE))
@@ -242,6 +257,81 @@ eq('반기 범위', W.spanRangeLabel(W.currentSpan('half', '2026-08-15')), '(26.
 eq('연간 범위', W.spanRangeLabel(W.currentSpan('year', '2026-11-15')), '(26.4–27.3)')
 eq('제목', [W.spanTitle(W.currentSpan('month', '2026-11-15')), W.spanTitle(W.currentSpan('quarter', '2026-08-15'))],
   ['2026년 11월', 'FY2026 2분기'])
+
+console.log('\n── ⑨ 긴급 — 멈춤 · 오늘이 오른쪽 끝 (2026-12-02) ──')
+/**
+ * ── 무엇이 잘못돼 있었나 ───────────────────────────────────────────────
+ *   ① **멈춤** — 그래프가 칸마다 달 단위 셈을 다시 했다. 월별 창은 열두 칸인데 그
+ *      열두 칸이 보는 회계연도는 둘뿐이라 같은 셈을 열 번 더 했고, 한 번이
+ *      「견적 전체 × 열두 달 × 둘」이다. 들어오는 순간 몇 초를 멈추고 그동안
+ *      단추도 사이드바도 눌리지 않았다.
+ *   ② **오늘이 오른쪽 끝이 아니었다** — ›가 현재를 넘어갈 수 있었다(위 ⑧).
+ */
+// ⓐ 오늘이 2026-12-02 면 현재 칸은 「2026년 12월」이고 창의 **오른쪽 끝**이다.
+//   로컬 날짜(todayKST, Asia/Seoul)로만 읽는다 — UTC 날짜(toISOString)를 쓰면 한국 새벽에 하루 밀린다.
+{
+  const T = '2026-12-02'
+  eq('현재 칸 = 2026년 12월', W.spanTitle(W.currentSpan('month', T)), '2026년 12월')
+  eq('창의 오른쪽 끝도 그 칸', W.periodWindow('month', T).slice(-1)[0].key, 'm:2026-12')
+  eq('창의 왼쪽 끝은 열한 달 전', W.periodWindow('month', T)[0].key, 'm:2026-01')
+  eq('분기·반기·연간도 현재가 끝',
+    ['quarter', 'half', 'year'].map(u => W.periodWindow(u, T).slice(-1)[0].key),
+    ['q:2026-3', 'h:2026-2', 'y:2026'])
+  ok('현재 칸 뒤는 없다(isSpanNow)', W.isSpanNow(W.currentSpan('month', T), T)
+    && !W.isSpanNow(W.shiftSpan(W.currentSpan('month', T), -1), T))
+  ok('달 셈에 UTC 날짜를 쓰지 않는다', !/toISOString/.test(read('lib/salesWindow.ts')) && !/toISOString/.test(PAGE))
+}
+
+// ⓑ 돌고 도는 길이 없다 — **담는 것은 고른 칸 하나**다.
+//   단위를 따로 담고 있었다(unit state). 같은 것이 두 군데 있으면 어긋나고,
+//   맞추려고 효과를 걸면 그 효과가 서로를 깨우며 돈다. 효과는 자료를 읽는 것 하나뿐이다.
+ok('고른 칸 하나만 담는다(단위는 그 칸에서 읽는다)',
+  /const \[span, setSpan\] = useState<PeriodSpan>/.test(PAGE)
+  && /const unit = span\.unit/.test(PAGE)
+  && !/useState<WindowUnit>/.test(PAGE))
+// 화면 본체(SalesPage)의 효과는 **자료를 읽는 것 하나**뿐이다.
+//   위쪽 모달들의 효과는 제 창의 일이라 센 데서 뺀다 — 본체부터 자른 뒤를 센다.
+const BODY = PAGE.slice(PAGE.indexOf('export default function SalesPage'))
+eq('본체의 효과는 하나(첫 조회)뿐이다', (BODY.match(/^  useEffect\(/gm) || []).length, 1)
+ok('효과가 기간을 건드리지 않는다', !/useEffect\([^)]*setSpan/.test(PAGE))
+// 창을 다시 세워도 **같은 창**이다(제자리) — 고른 칸이 창 안에 있으면 그대로 돌려준다.
+{
+  const T = '2026-12-02'
+  for (const u of W.WINDOW_UNITS) {
+    const win = W.periodWindow(u, T)
+    const again = W.periodWindow(u, T)
+    ok(`${u} — 다시 세워도 같은 창`, win.map(x => x.key).join() === again.map(x => x.key).join())
+  }
+}
+
+// ⓒ 달 단위 셈은 **회계연도마다 한 번**이다(칸마다가 아니다).
+ok('회계연도로 묶어 센다', /const monthsByFy = useMemo\(/.test(PAGE)
+  && /if \(map\.has\(sp\.fy\)\) continue/.test(PAGE))
+ok('칸은 그 결과를 꺼내 쓴다', /const ms = monthsByFy\.get\(sp\.fy\) \?\? \[\]/.test(PAGE))
+ok('열쇠는 글자다(창 정체가 바뀌어도 다시 세지 않는다)',
+  /const spanKeys = spans\.map\(sp => sp\.key\)\.join\('\|'\)/.test(PAGE)
+  && /\}, \[spanKeys, quotes, targets, idsKey, today\]\)/.test(PAGE))
+// 창에 뜨는 회계연도 수 — 셈이 몇 번인가. 월별 열두 칸이 두 번을 넘지 않는다.
+{
+  const T = '2026-12-02'
+  const fyCount = u => new Set(W.periodWindow(u, T).map(sp => sp.fy)).size
+  eq('월별 — 두 해', fyCount('month'), 2)
+  eq('분기 — 두 해', fyCount('quarter'), 2)
+  eq('반기 — 세 해', fyCount('half'), 3)
+  eq('연간 — 여섯 해(칸마다 한 해라 더 줄일 수 없다)', fyCount('year'), 6)
+}
+
+// ⓓ 과녁은 **그래프 안**에서만 받는다 — 화면에 깔리는 판이 아니다.
+{
+  const CH = read('components/sales/salesChart.tsx')
+  ok('과녁 자리는 뷰박스 좌표다', /x=\{cx - slot \/ 2\} y=\{PAD_T\} width=\{slot\} height=\{PLOT_H \+ LABEL_ROW\}/.test(CH))
+  ok('라벨 한 줄까지만 내려간다', /const LABEL_ROW = 24/.test(CH) && 20 + 166 + 24 <= 220)
+  // 주석 줄을 뺀 **코드**에 깔리는 판이 없다.
+  const code = CH.split(/\r?\n/).filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
+  ok('position fixed·absolute 를 쓰지 않는다', !/position: '(fixed|absolute)'/.test(code))
+  ok('막대·라벨은 손길을 받지 않는다(칸 어디를 눌러도 같은 칸)',
+    (code.match(/pointerEvents: 'none'/g) || []).length >= 4)
+}
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

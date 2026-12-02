@@ -74,6 +74,11 @@ const PAD_B = 34           // 칸 이름(+ 둘째 줄) + 달성률 자리
 const PLOT_W = W - PAD_L - PAD_R
 const PLOT_H = H - PAD_T - PAD_B
 const BASE_Y = PAD_T + PLOT_H     // 막대가 서는 바닥
+/**
+ * 바닥 아래 **라벨 한 줄**의 높이 — 과녁이 거기까지 내려간다(2026-12-02).
+ * PAD_B(34) 보다 작게 둔다: 둘째 줄(연도)까지 덮으면 과녁이 뷰박스 끝에 닿는다.
+ */
+const LABEL_ROW = 24
 
 /** 눈금 간격을 사람이 읽기 좋은 수로 — 1·2·2.5·5·10 × 10ⁿ. */
 function niceStep(raw: number): number {
@@ -149,10 +154,15 @@ function BarAnimate({ x, height, width, color }: {
 }) {
   const [h, setH] = useState(0)
   useEffect(() => { const t = setTimeout(() => setH(height), 100); return () => clearTimeout(t) }, [height])
+  // 손길은 **과녁**이 받는다(ChartPanel) — 막대가 받으면 막대를 정확히 누른 사람만
+  // 기간이 바뀌고, 칸의 빈 자리를 누른 사람은 아무 일도 없었다. 그래서 받지 않는다.
   return (
     <rect
       x={x} y={BASE_Y - h} width={width} height={h} rx={3} fill={color}
-      style={{ transition: 'height 0.8s cubic-bezier(0.4,0,0.2,1), y 0.8s cubic-bezier(0.4,0,0.2,1)' }}
+      style={{
+        transition: 'height 0.8s cubic-bezier(0.4,0,0.2,1), y 0.8s cubic-bezier(0.4,0,0.2,1)',
+        pointerEvents: 'none',
+      }}
     />
   )
 }
@@ -170,7 +180,7 @@ function BreakBands({ x, width, top }: { x: number; width: number; top: number }
   const [shown, setShown] = useState(false)
   useEffect(() => { const t = setTimeout(() => setShown(true), 700); return () => clearTimeout(t) }, [])
   return (
-    <g style={{ opacity: shown ? 1 : 0, transition: 'opacity 0.3s ease' }}>
+    <g style={{ opacity: shown ? 1 : 0, transition: 'opacity 0.3s ease', pointerEvents: 'none' }}>
       {/* 두 줄 — 한 줄은 그림의 흠으로 보이고, 셋이면 막대 색이 끊겨 짧아 보인다. */}
       {[0, 7].map(dy => (
         <line
@@ -277,10 +287,17 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
         const t = targetOf(b)
         return (
           <g key={b.key}>
-            {/* 과녁 — 칸 전체. 투명한 사각형을 **맨 아래** 깔아 작은 막대도 누르게 한다. */}
+            {/* 과녁 — 칸 전체. 투명한 사각형을 **맨 아래** 깔아 작은 막대도 누르게 한다.
+
+                ⚠ **그래프 안에서만** 받는다(2026-12-02). 자리는 뷰박스 좌표고
+                (x·y·width·height), 아래 끝은 PAD_T + PLOT_H + LABEL_ROW = 라벨 한 줄까지다
+                — H(220) 안이다. 화면에 깔리는 판(position fixed·absolute)은 **쓰지 않는다**:
+                그런 판은 한 번 어긋나면 그래프 밖의 단추·사이드바까지 덮어 버린다.
+                위에 그려지는 것들(막대·금액·라벨·끊김 띠)은 손길을 받지 않는다
+                (pointerEvents: none) — 그래서 칸 어디를 눌러도 같은 칸이 고른다. */}
             {onPick && (
               <rect
-                x={cx - slot / 2} y={PAD_T} width={slot} height={PLOT_H + 30}
+                x={cx - slot / 2} y={PAD_T} width={slot} height={PLOT_H + LABEL_ROW}
                 fill="transparent" style={{ cursor: 'pointer' }}
                 onClick={() => onPick(b.key)}
               >
@@ -294,7 +311,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
                 <BarAnimate x={cx - barW / 2} height={barH} width={barW} color={isPicked(b) ? pickedColor : color} />
                 {/* 넘친 칸 — 축 끝에서 끊겼음을 띠로, 금액 뒤의 ▲ 로 알린다. */}
                 {shape.over && <BreakBands x={cx - barW / 2} width={barW} top={BASE_Y - barH} />}
-                <text x={cx} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>
+                <text x={cx} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color} style={{ pointerEvents: 'none' }}>
                   {numM(v)}{shape.over ? ' ▲' : ''}
                 </text>
               </>
@@ -306,7 +323,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
                 stroke={CHART_ORANGE} strokeWidth={2} strokeDasharray="6 4"
               />
             )}
-            <text x={cx} y={BASE_Y + 15} textAnchor="middle" fontSize={12} fontWeight={700} fill={isPicked(b) ? CHART_BLUE : TEXT}>
+            <text x={cx} y={BASE_Y + 15} textAnchor="middle" fontSize={12} fontWeight={700} fill={isPicked(b) ? CHART_BLUE : TEXT} style={{ pointerEvents: 'none' }}>
               {b.label}{has && ach !== null ? ` ${ach.toFixed(0)}%` : ''}
             </text>
             {/* 고른 칸 — 라벨 아래 2px 파란 밑줄 하나. 배경 띠도 테두리도 없다. */}

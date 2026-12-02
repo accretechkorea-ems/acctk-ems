@@ -22,8 +22,8 @@ import {
   scopeEngineersOf, unitBars, yearSummary, type ChartUnit,
 } from '@/lib/salesStats'
 import {
-  UNIT_LABEL, WINDOW_LEN, WINDOW_UNITS, currentSpan, periodWindow, shiftSpan,
-  spanRangeLabel, spanTarget, spanTitle, withYearMarks,
+  UNIT_LABEL, WINDOW_LEN, WINDOW_UNITS, currentSpan, isSpanNow, periodWindow, shiftSpan,
+  spanRange, spanRangeLabel, spanTarget, spanTitle, withYearMarks,
   type PeriodSpan, type WindowUnit,
 } from '@/lib/salesWindow'
 import { usePageGuard } from '@/hooks/usePageGuard'
@@ -69,7 +69,8 @@ import { openRepairDoc } from '@/lib/repairDocFlow'
 import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
-import { todayKST, nowKSTParts, daysBetween, kstYmd, ymdParts } from '@/lib/date'
+import { todayKST, daysBetween } from '@/lib/date'
+import { TEXT_DISABLED } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 
@@ -84,6 +85,8 @@ const BORDER = '#ebebeb'
 const TEXT = '#111113'
 const GRAY = '#4b5563'
 const MUTED = '#6b7280'
+// 쓸 수 없는 글자(비활성) — 값을 적지 않고 토큰을 쓴다(lib/textTokens.ts 의 TEXT_DISABLED).
+const FAINT = TEXT_DISABLED
 // 달성률 색 — 달성 여부만 구분(100%+ 초록 / 미만 검정). 기간 중 대부분 100% 미만이라 중간 경고색(앰버·빨강) 제거.
 const achieveColorOf = (v: number | null): string => v === null ? GRAY : v >= 100 ? '#16a34a' : '#111827'
 const ORANGE = '#d97706'
@@ -163,60 +166,32 @@ const POSITION_ORDER: Record<string, number> = {
 const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 const PAGE_SIZE = 20
 
-// 회계연도·분기는 한국 날짜로 읽는다. 계산서 완료 시각(timestamptz)이 한국 새벽에 찍히면
-// 브라우저·서버 시간대에 따라 전날(=다른 분기·다른 회계연도)로 읽힐 수 있어서다.
-// 회계연도 시작월(4월) 등 업무 규칙은 그대로다.
-const calParts = (dateStr: string) => ymdParts(kstYmd(dateStr))
-
 // 회계연도 판정은 lib/salesStats.ts 가 정본이다(이 화면과 개인 대시보드가 같이 쓴다).
+// 「지금이 어느 기간인가」는 lib/salesWindow.ts 의 currentSpan·isSpanNow 하나를 지난다.
+//
+// ⚠ 2026-12-02 — 이 자리에 getFiscalQuarter·getCurrentFY·calParts 가 있었다. 걷었다.
+//   아래 「잔여」 글자가 (mode, fy, month) 셋을 받아 **그 쌍이 지금인가**를 제 손으로
+//   다시 셈하면서 회계연도→달력해 변환(month < 4 ? fy + 1 : fy)을 한 벌 더 들고 있었다.
+//   같은 변환이 화면에 셋이면(여기 · periodTitle · 창) 어느 하나가 한 해 빗나가도
+//   다른 둘이 맞아 보여서 티가 나지 않는다. 고른 칸이 그 답을 이미 들고 있다.
 
-function getFiscalQuarter(dateStr: string): number {
-  const { m } = calParts(dateStr)
-  if (m >= 4 && m <= 6) return 1
-  if (m >= 7 && m <= 9) return 2
-  if (m >= 10 && m <= 12) return 3
-  return 4
-}
-
-function getCurrentFY(): number {
-  const { y, m } = nowKSTParts()
-  return m >= 4 ? y : y - 1
-}
-
-function getRemainingLabel(mode: string, fy: number, month: number): string | null {
-  const today = todayKST()
-  const { y: nowYear, m: nowMonth } = nowKSTParts()
-  const nowFY = getCurrentFY()
-  // 남은 기간을 통일 표기: 1개월(30일) 미만이면 '잔여 N일', 아니면 '잔여 X개월 Y일'(월≈30일 근사).
-  const fmt = (end: string): string => {
-    const days = daysBetween(today, end)
-    if (days <= 0) return '기간 종료'
-    if (days < 30) return `잔여 ${days}일`
-    const months = Math.floor(days / 30)
-    const rem = days - months * 30
-    return rem > 0 ? `잔여 ${months}개월 ${rem}일` : `잔여 ${months}개월`
-  }
-  // monthNo(1~12) 말일을 'YYYY-MM-DD' 로. Date.UTC(y, monthNo, 0) 이 그 달 마지막 날이다.
-  const lastDayOf = (year: number, monthNo: number) => new Date(Date.UTC(year, monthNo, 0)).toISOString().slice(0, 10)
-
-  if (mode === 'month') {
-    const targetYear = month < 4 ? fy + 1 : fy
-    if (targetYear === nowYear && month === nowMonth) return fmt(lastDayOf(nowYear, nowMonth))
-    return null
-  }
-  if (fy !== nowFY) return null
-  const nowFQ = getFiscalQuarter(today)
-  if (mode === 'year') return fmt(lastDayOf(fy + 1, 3))                       // 회계연도 말 = 다음해 3/31
-  if (mode === 'h1') return nowFQ <= 2 ? fmt(lastDayOf(fy, 9)) : null         // 상반기 말 = 9/30
-  if (mode === 'h2') return nowFQ >= 3 ? fmt(lastDayOf(fy + 1, 3)) : null     // 하반기 말 = 다음해 3/31
-  if (isQuarterMode(mode)) {
-    const modeQ = parseInt(mode.replace('q', ''))
-    if (nowFQ !== modeQ) return null
-    const qEndMonth = modeQ === 1 ? 6 : modeQ === 2 ? 9 : modeQ === 3 ? 12 : 3
-    const qEndYear = modeQ === 4 ? fy + 1 : fy
-    return fmt(lastDayOf(qEndYear, qEndMonth))
-  }
-  return null
+/**
+ * 제목 뒤의 「잔여 N일」 — **고른 칸이 진행 중일 때만** 적는다.
+ *
+ * 글자 규칙은 그대로다(30일 미만이면 「잔여 N일」, 아니면 「잔여 X개월 Y일」·월≈30일 근사).
+ * 바뀐 것은 **묻는 방식**이다(2026-12-02) — 전에는 (mode, fy, month) 셋을 받아 다섯 갈래로
+ * 「지금이 그 기간인가」와 「그 기간의 마지막 날」을 제 손으로 셈했다. 고른 칸이 그 둘을
+ * 이미 들고 있다(isSpanNow · spanRange). 답은 전과 **한 글자도 다르지 않다** —
+ * 다섯 갈래가 모두 「그 칸이 오늘을 품는가」였고, 끝날도 모두 그 칸의 마지막 달 말일이었다.
+ */
+function getRemainingLabel(span: PeriodSpan, today: string): string | null {
+  if (!isSpanNow(span, today)) return null
+  const days = daysBetween(today, spanRange(span).to)
+  if (days <= 0) return '기간 종료'
+  if (days < 30) return `잔여 ${days}일`
+  const months = Math.floor(days / 30)
+  const rem = days - months * 30
+  return rem > 0 ? `잔여 ${months}개월 ${rem}일` : `잔여 ${months}개월`
 }
 
 /**
@@ -251,17 +226,32 @@ export const quarterStepLabel = (mode: PeriodMode): string =>
  * **‹ 11월 ›** 스테퍼 — 한 칸씩 앞뒤로 (2026-11-27 야간3 1-1).
  * 드롭다운이던 자리다. 목록을 펴고 고르는 두 손길이 한 손길이 된다.
  */
-function Stepper({ label, onPrev, onNext }: { label: string; onPrev: () => void; onNext: () => void }) {
+/**
+ * ‹ 기간 › — 한 칸씩 앞뒤로.
+ *
+ * **nextDisabled** 는 「앞은 없다」를 말한다(2026-12-02) — 아직 오지 않은 기간은 고를
+ * 것이 없어서다. 눌리지 않는 단추는 흐린 글자(#9ca3af)로 둔다 — 디자인 표의
+ * 「쓸 수 없는 항목」 색이다. 숨기지 않는 까닭은, 사라지면 옆 글자가 한 칸 밀려
+ * 기간을 옮길 때마다 줄이 움찔거리기 때문이다.
+ */
+function Stepper({ label, onPrev, onNext, nextDisabled = false }: {
+  label: string; onPrev: () => void; onNext: () => void; nextDisabled?: boolean
+}) {
   const btn: React.CSSProperties = {
     width: 26, height: 26, padding: 0, borderRadius: R.icon, border: `1px solid ${BORDER}`,
     background: CARD_BG, color: GRAY, fontSize: 12, fontWeight: 700, cursor: 'pointer',
     fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
   }
+  const off: React.CSSProperties = { ...btn, color: FAINT, cursor: 'default' }
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
       <button type="button" onClick={onPrev} title="이전" aria-label="이전" style={btn}>‹</button>
       <span style={{ minWidth: 52, textAlign: 'center', fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}>{label}</span>
-      <button type="button" onClick={onNext} title="다음" aria-label="다음" style={btn}>›</button>
+      <button
+        type="button" onClick={onNext} disabled={nextDisabled}
+        title={nextDisabled ? '현재 기간입니다' : '다음'} aria-label="다음"
+        style={nextDisabled ? off : btn}
+      >›</button>
     </div>
   )
 }
@@ -356,9 +346,34 @@ function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSel
   const orderMonthly = monthlyTarget('order_target_amount')
   const salesMonthly = monthlyTarget('target_amount')
 
+  /**
+   * 달 단위 값 — **창에 뜬 회계연도마다 한 번만** 센다 (2026-12-02 긴급).
+   *
+   * ── 무엇이 잘못돼 있었나 ─────────────────────────────────────────────
+   *   칸마다 unitBars 를 불렀다. 월별 창은 열두 칸인데 그 열두 칸이 보는 회계연도는
+   *   **둘**뿐이라, 같은 셈을 열 번 더 했다. 한 번이 가벼운 셈이 아니다 —
+   *   견적 전체를 열두 달 × 둘(수주·매출)로 훑는다. 그것을 열두 번 하면 화면이
+   *   들어오는 순간 몇 초를 멈추고, 그동안 **단추도 사이드바도 눌리지 않는다**
+   *   (자바스크립트 한 줄기가 그림과 손길을 같이 쥐고 있다).
+   *
+   * 열쇠는 **글자**다(spanKeys·idsKey) — 창 배열의 정체가 매 그림마다 바뀌어도
+   * 내용이 같으면 다시 세지 않는다.
+   */
+  const spanKeys = spans.map(sp => sp.key).join('|')
+  const idsKey = engineerIds.join(',')
+  const monthsByFy = useMemo(() => {
+    const map = new Map<number, ReturnType<typeof unitBars>>()
+    for (const sp of spans) {
+      if (map.has(sp.fy)) continue
+      map.set(sp.fy, unitBars(quotes, targets, { engineerIds, fy: sp.fy, unit: 'month', today }))
+    }
+    return map
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spanKeys, quotes, targets, idsKey, today])
+
   const bars = useMemo(() => spans.map(sp => {
-    // 그 칸의 달들을 모아 한 번에 센다 — 달 단위 값이 정본이다.
-    const ms = unitBars(quotes, targets, { engineerIds, fy: sp.fy, unit: 'month', today })
+    // 그 칸의 달들을 모아 더한다 — 달 단위 값이 정본이다(어느 단위로 보든 같은 수다).
+    const ms = monthsByFy.get(sp.fy) ?? []
     const mine = ms.filter(b => sp.months.some(x => b.key === `${x.y}-${x.m}`))
     const orderedAmt = mine.reduce((s2, b) => s2 + b.orderedAmt, 0)
     const revenueAmt = mine.reduce((s2, b) => s2 + b.revenueAmt, 0)
@@ -376,7 +391,7 @@ function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSel
       isNow: sp.key === currentSpan(sp.unit, today).key,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [spans, quotes, targets, engineerIds.join(','), today])
+  }), [spanKeys, monthsByFy, targets, idsKey, today])
 
   // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
   const axisMax = axisMaxOf(bars)
@@ -1563,16 +1578,29 @@ export default function SalesPage() {
    * 이제 **고른 칸(span)** 하나가 전부를 정한다 — 아래 fy·mode·month 는 그 칸에서
    * 나온다(집계 규칙은 한 줄도 바뀌지 않았다. lib/salesWindow.ts 머리말).
    */
-  const [unit, setUnit] = useState<WindowUnit>('month')
   const [span, setSpan] = useState<PeriodSpan>(() => currentSpan('month', todayKST()))
-  /** 창 — 오른쪽 끝이 늘 지금이다. 고른 칸이 창 밖이면 그 칸을 오른쪽 끝에 붙여 보여 준다. */
-  const window0 = useMemo(() => {
-    const base = periodWindow(unit, todayKST())
+  /**
+   * 단위는 **고른 칸이 들고 있다** — 따로 담지 않는다 (2026-12-02 긴급).
+   *
+   * 전에는 unit 과 span 둘을 담았다. 같은 것을 두 군데 담으면 어긋날 자리가 생기고
+   * (세그먼트는 「월별」인데 고른 칸은 분기), 둘을 맞추려고 효과를 하나 걸면 그 효과가
+   * 서로를 깨우며 돈다. 칸 하나가 단위·회계연도·달을 다 들고 있으니 그것만 담는다.
+   */
+  const unit = span.unit
+  /**
+   * 창 — **오른쪽 끝이 늘 현재**다. 고른 칸이 창보다 과거면 그 칸이 오른쪽 끝에 서게 밀어 준다.
+   *
+   * ⚠ **미래로는 가지 않는다**(2026-12-02 긴급). ›가 현재를 넘어 한 칸 더 갈 수 있었고,
+   *   그러면 창이 통째로 미래로 밀려 아직 오지 않은 달이 「현재」 자리에 섰다
+   *   (오늘이 2026-12-02 인데 「2027년 1월」). 막는 자리는 단추 하나다(nextDisabled) —
+   *   여기서는 과거 쪽만 받는다.
+   */
+  const spans = useMemo(() => {
+    const base = periodWindow(span.unit, todayKST())
     if (base.some(x => x.key === span.key)) return base
-    const len = WINDOW_LEN[unit]
+    const len = WINDOW_LEN[span.unit]
     return withYearMarks(Array.from({ length: len }, (_, i) => shiftSpan(span, i - (len - 1))))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unit, span.key])
+  }, [span])
   const fy = span.fy
   const mode = span.mode
   const month = span.month
@@ -1638,6 +1666,9 @@ export default function SalesPage() {
   // 2026-11-26 — 전에는 사후 실적 담기(saveBackfill)도 fetchAll 을 불러서 검사기가 이 경고를
   // 내지 않았다. 그 단추가 홈으로 옮겨가며(F6) 부르는 곳이 이 효과 하나로 줄자 비로소 떴다.
   // **코드는 그대로다** — 그래서 끄고 이유를 적어 둔다(활동 현황·결재 상세와 같은 방식).
+  // ⚠ 2026-12-02 — 이 끈 줄을 다시 세운다. 지난 묶음에서 「쓰이지 않는 지시」라고 해서
+  //   걷었는데, 검사기가 다시 이 자리를 짚는다(경고 기준선 하나 차이가 그 때문이다).
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchAll() }, [])
 
   // 팀 필터 목록 — 실적 집계 대상만(teams.in_sales_stats · engineers.in_sales_stats).
@@ -1732,7 +1763,7 @@ const visibleEngineers = sortedEngineers.filter(e => {
   const totalOrderAchieve = totalOrderTargetAmt > 0 ? (totalOrderAmt / totalOrderTargetAmt * 100) : null
   const totalAchieveColor = achieveColorOf(totalAchieve)
   const totalOrderAchieveColor = achieveColorOf(totalOrderAchieve)
-  const remainingLabel = getRemainingLabel(mode, fy, month)
+  const remainingLabel = getRemainingLabel(span, todayKST())
 
   // 담당자 한 명분 집계는 lib/salesStats.ts 가 한다(개인 대시보드의 「내 실적」과 같은 규칙).
   // 팀 필터가 걸려 있으면 그 팀 사람만 남은 filteredEngineers 를 그대로 돈다.
@@ -1792,18 +1823,17 @@ const visibleEngineers = sortedEngineers.filter(e => {
             <SegmentedControl
               options={WINDOW_UNITS.map(u => ({ label: UNIT_LABEL[u], value: u }))}
               value={unit}
-              onChange={v => {
-                const next = v as WindowUnit
-                setUnit(next)
-                // 단위를 바꾸면 **그 단위의 지금**으로 간다 — 창의 오른쪽 끝이다.
-                setSpan(currentSpan(next, todayKST()))
-              }}
+              // 단위를 바꾸면 **그 단위의 지금**으로 간다 — 창의 오른쪽 끝이다.
+              // 담는 것은 칸 하나다(unit 은 그 칸에서 읽는다).
+              onChange={v => setSpan(currentSpan(v as WindowUnit, todayKST()))}
             />
-            {/* 스테퍼 — **선택을 한 칸** 옮긴다(단위를 가리지 않는다). */}
+            {/* 스테퍼 — **선택을 한 칸** 옮긴다(단위를 가리지 않는다).
+                ›는 **현재에서 멈춘다** — 아직 오지 않은 기간은 고를 것이 없다(2026-12-02). */}
             <Stepper
               label={spanTitle(span)}
               onPrev={() => setSpan(sp => shiftSpan(sp, -1))}
-              onNext={() => setSpan(sp => shiftSpan(sp, 1))}
+              onNext={() => setSpan(sp => (isSpanNow(sp, todayKST()) ? sp : shiftSpan(sp, 1)))}
+              nextDisabled={isSpanNow(span, todayKST())}
             />
             <div style={{ flex: 1 }} />
             {/* 「＋ 사후 실적」은 2026-11-26 에 **홈 「내 견적」 카드 머리로 옮겼다**(지시 F6). */}
@@ -1871,7 +1901,7 @@ const visibleEngineers = sortedEngineers.filter(e => {
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
           <PerformanceChart
             quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
-            spans={window0} selected={span} onSelect={setSpan}
+            spans={spans} selected={span} onSelect={setSpan}
           />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}
@@ -1898,7 +1928,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
             <span style={{ fontSize: 15, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>
-              {periodTitle(mode, fy, month)} · 개인 실적
+              {/* 2026-12-02 — 여기만 periodTitle 이었다. 위 카드·팀별 실적은 spanTitle 이라,
+                  Q4 나 1~3월을 고르면 한 화면이 두 말을 했다(「FY2026 4분기」 / 「2027년 4분기」).
+                  기간 이름은 고른 칸이 말한다 — 함수 하나다. */}
+              {spanTitle(span)} · 개인 실적
             </span>
             <span style={{ fontSize: 12, color: MUTED, fontWeight: 400 }}>({filteredEngineers.length}명) · 카드 클릭 시 견적 목록</span>
           </div>
