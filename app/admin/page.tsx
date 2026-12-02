@@ -4,7 +4,7 @@ import { useMemo, Suspense, useCallback, useEffect, useState, type Dispatch, typ
 import Icon from '@/components/common/Icon'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { canViewMenu, isSuperAdmin } from '@/lib/permissions'
+import { canViewMenu } from '@/lib/permissions'
 import { INITIALS_TAKEN_MESSAGE, isInitialsTaken } from '@/lib/initials'
 import { josa } from '@/lib/josa'
 import { downsizeImage } from '@/lib/leadCardImage'
@@ -24,9 +24,9 @@ import ActivityTypeManager from '@/components/admin/ActivityTypeManager'
 import PriceListImportModal from '@/components/admin/priceList/PriceListImportModal'
 import { selectableOffices, invalidateOffices, type Office } from '@/lib/offices'
 import { geocodeAddress } from '@/lib/geocode'
-import { ALL_DIVISION, ALL_TAB, DIVISIONS, DIVISION_TAB, isAllDivision, toDivision, type Division } from '@/lib/division'
+import { ALL_DIVISION, ALL_TAB, DIVISIONS, DIVISION_TAB, isAllDivision, tabCounts, toDivision, type Division, type DivisionTabKey } from '@/lib/division'
 import {
-  ADMIN_NOT_FOR_ALL, MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, roleChangeBlocked, roleLabel, roleOf,
+  ADMIN_NOT_FOR_ALL, MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, divisionTabsFor, isSuperRole, roleChangeBlocked, roleLabel, roleOf,
   type Role,
 } from '@/lib/roles'
 import { useToast } from '@/components/common/Toast'
@@ -251,9 +251,10 @@ function AdminPageInner() {
   // 팀 관리
   /** 사업부 탭 — 팀도 직원도 **사업부로 갈라 본다**(2026-12-01). */
   /** 전사(ALL)는 한쪽이 아니다 — 두 사업부를 다 보는 팀이다(2026-12-02). */
-  const [teamTab, setTeamTab] = useState<Division | 'ALL'>('계측')
+  /** 팀 표의 사업부 탭 — null 이면 전체(전사+계측+반도체). */
+  const [teamTab, setTeamTab] = useState<DivisionTabKey>(null)
   /** 직원 표의 사업부 탭 — null 이면 전체. */
-  const [engTab, setEngTab] = useState<Division | 'ALL' | null>(null)
+  const [engTab, setEngTab] = useState<DivisionTabKey>(null)
   /** 직원 검색 — 이름·이메일·팀. */
   const [engQuery, setEngQuery] = useState('')
   /** 고치는 창에서 고른 역할. 저장할 때 한 번에 보낸다. */
@@ -384,6 +385,9 @@ function AdminPageInner() {
           email: eng.email,
           initials: eng.initials,
           permission_level: eng.permission_level ?? '',
+          // **역할을 반드시 싣는다**(2026-12-02 긴급) — 이 한 칸을 빠뜨리면 roleOf 가
+          //   옛 깃발로 떨어져 super admin 이 admin 으로 보이고 전사 탭이 사라진다.
+          role: eng.role ?? null,
           resigned_date: eng.resigned_date,
           office: eng.office,
           in_sales_stats: eng.in_sales_stats,
@@ -836,7 +840,8 @@ function AdminPageInner() {
     setNewTeamName('')
     setNewTeamPerm([])
     setNewTeamStats(false)
-    setNewTeamDivision(teamTab)
+    // 전체 탭에서는 고른 사업부가 없다 — 새 팀 폼은 계측으로 둔다(teams.division 기본값).
+    setNewTeamDivision(teamTab ?? '계측')
     setAddTeamOpen(false)
     await dropTeamPermCache()
     fetchTeams()
@@ -1073,18 +1078,6 @@ function AdminPageInner() {
     return m
   }, [engineers])
 
-  /** 사업부 탭으로 거른 팀. 전사(ALL)는 따로 선다 — 그 팀은 한쪽이 아니다. */
-  const teamsByDivision = useMemo(() => {
-    const m = new Map<Division | 'ALL', Team[]>()
-    for (const d of DIVISIONS) m.set(d, [])
-    m.set(ALL_DIVISION, [])
-    for (const t of teamsList) {
-      const key = isAllDivision(t.division) || t.can_switch_division === true ? ALL_DIVISION : toDivision(t.division)
-      m.get(key)?.push(t)
-    }
-    return m
-  }, [teamsList])
-  const shownTeams = teamsByDivision.get(teamTab) ?? []
 
   /**
    * **전사 팀인가** — 사업부 칸이 ALL 이면 그렇다. 옛 깃발(can_switch_division)은
@@ -1115,6 +1108,29 @@ function AdminPageInner() {
     return k === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[k]
   }, [divisionKeyOfTeam])
 
+  /**
+   * **super admin 인가** — 이 화면의 모든 「고칠 수 있나」가 이 하나를 본다(2026-12-02).
+   *
+   * 전에는 자리마다 옛 깃발 permission_level 만 보는 판정을 따로 불렀다. 역할 칸이
+   * 생긴 뒤로는 깃발이 비어도 super admin 일 수 있으므로, 판정은 roleOf 한 곳을 지난다
+   * (role 이 먼저고, 없을 때만 옛 깃발 — lib/permissions.ts 의 rawRole).
+   */
+  const isSuper = isSuperRole(currentEngineer)
+
+  /** admin 이 건사하는 사업부. super admin·member 는 null. */
+  const myAdminDivision = useMemo<Division | null>(
+    () => (roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null),
+    [currentEngineer, divisionOfTeam],
+  )
+  /**
+   * 사업부 탭 — **전체 · 전사 · 계측(MEA) · 반도체(SEM)** 넷, 이 순서(2026-12-02).
+   * 「전체」는 나머지 셋의 합이다. admin 에게는 전체(제 사업부만)와 제 사업부 탭만 선다.
+   */
+  const divisionTabs = useMemo<DivisionTabKey[]>(
+    () => divisionTabsFor(currentEngineer, myAdminDivision),
+    [currentEngineer, myAdminDivision],
+  )
+
   /** 지금 super_admin 이 몇인가 — 둘뿐이면 그 둘의 역할 칸을 잠근다. */
   const superCount = useMemo(() => engineers.filter(e => roleOf(e) === 'super_admin').length, [engineers])
 
@@ -1124,7 +1140,7 @@ function AdminPageInner() {
    */
   const engBase = useMemo(() => {
     const q = engQuery.trim().toLowerCase()
-    const mine = roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null
+    const mine = myAdminDivision
     return engineers.filter(e => {
       const d = divisionKeyOfTeam(e.teams)
       // admin 은 제 사업부만 — 전사(ALL) 팀 사람은 어느 쪽도 아니므로 보이지 않는다.
@@ -1132,33 +1148,48 @@ function AdminPageInner() {
       if (!q) return true
       return [e.name, e.email, e.teams, e.position].some(v => String(v ?? '').toLowerCase().includes(q))
     })
-  }, [engineers, engQuery, divisionKeyOfTeam, divisionOfTeam, currentEngineer])
+  }, [engineers, engQuery, divisionKeyOfTeam, myAdminDivision])
 
-  /** 탭으로 한 번 더 거른 목록. 탭 건수는 engBase 로 센다 — 안 그러면 고른 탭만 숫자가 남는다. */
+  /** 탭으로 한 번 더 거른 목록. 세는 바탕은 engBase 다 — 거른 목록을 다시 세면 합이 틀어진다. */
   const shownEngineers = useMemo(
     () => engBase.filter(e => !engTab || divisionKeyOfTeam(e.teams) === engTab),
     [engBase, engTab, divisionKeyOfTeam],
   )
+  const engCounts = useMemo(
+    () => tabCounts(engBase, e => divisionKeyOfTeam(e.teams)),
+    [engBase, divisionKeyOfTeam],
+  )
+
+  // 서 있던 탭이 사라지면(역할이 내려간 경우) 전체로 되돌린다.
+  useEffect(() => {
+    if (!divisionTabs.includes(engTab)) setEngTab(null)
+    if (!divisionTabs.includes(teamTab)) setTeamTab(null)
+  }, [divisionTabs, engTab, teamTab])
 
   /**
-   * 직원 탭 — **팀 관리와 같은 순서**(전체 · 계측(MEA) · 반도체(SEM) · 전사).
-   * 전사는 super admin 에게만 선다 — admin 은 제 사업부만 건사한다.
+   * 내가 볼 수 있는 팀 — admin 은 **제 사업부 팀만** 본다(전사 팀은 어느 쪽도 아니다).
+   * 「전체」 탭의 건수가 나머지 셋의 합이 되도록, 세는 바탕을 이 하나로 둔다.
    */
-  const seesAll = roleOf(currentEngineer) === 'super_admin'
-  const engTabs = useMemo<(Division | 'ALL' | null)[]>(() => (
-    seesAll ? [null, ...DIVISIONS, ALL_DIVISION] : [null, ...DIVISIONS]
-  ), [seesAll])
+  const visibleTeams = useMemo(
+    () => teamsList.filter(t => !myAdminDivision || divisionKeyOfTeam(t.name) === myAdminDivision),
+    [teamsList, myAdminDivision, divisionKeyOfTeam],
+  )
 
-  /** 팀 관리 탭 — 직원 탭과 같은 규칙이다(전체 칸만 없다). */
-  const teamTabs = useMemo<(Division | 'ALL')[]>(() => (
-    seesAll ? [...DIVISIONS, ALL_DIVISION] : [...DIVISIONS]
-  ), [seesAll])
+  /** 사업부별 팀. 전사(ALL)는 따로 선다 — 그 팀은 한쪽이 아니다. */
+  const teamsByDivision = useMemo(() => {
+    const m = new Map<Division | 'ALL', Team[]>()
+    for (const d of DIVISIONS) m.set(d, [])
+    m.set(ALL_DIVISION, [])
+    for (const t of visibleTeams) m.get(divisionKeyOfTeam(t.name))?.push(t)
+    return m
+  }, [visibleTeams, divisionKeyOfTeam])
 
-  // 전사 탭이 사라졌는데 그 탭에 서 있으면(역할이 내려간 경우) 제자리로 되돌린다.
-  useEffect(() => {
-    if (engTab && !engTabs.includes(engTab)) setEngTab(null)
-    if (!teamTabs.includes(teamTab)) setTeamTab('계측')
-  }, [engTabs, engTab, teamTabs, teamTab])
+  /** 탭에 세울 팀 — 전체(null)면 셋을 합친 그대로다. */
+  const shownTeams = teamTab == null ? visibleTeams : (teamsByDivision.get(teamTab) ?? [])
+  const teamTabCounts = useMemo(
+    () => tabCounts(visibleTeams, t => divisionKeyOfTeam(t.name)),
+    [visibleTeams, divisionKeyOfTeam],
+  )
 
   const teamWrite = async (
     method: 'POST' | 'PATCH' | 'DELETE',
@@ -1321,12 +1352,10 @@ function AdminPageInner() {
    * (이름만으로는 그 팀이 어느 사업부인지 알 수 없다, 2026-12-02).
    * admin 에게는 **제 사업부 팀만** 선다 — 전사 팀은 super admin 만 둔다.
    */
-  const teamsOptions = useMemo(() => {
-    const mine = roleOf(currentEngineer) === 'admin' ? divisionOfTeam(currentEngineer?.teams) : null
-    return teamsList
-      .filter(t => !mine || divisionKeyOfTeam(t.name) === mine)
-      .map(t => ({ name: t.name, label: `${divisionTabOfTeam(t.name)} · ${t.name}` }))
-  }, [teamsList, currentEngineer, divisionOfTeam, divisionKeyOfTeam, divisionTabOfTeam])
+  const teamsOptions = useMemo(
+    () => visibleTeams.map(t => ({ name: t.name, label: `${divisionTabOfTeam(t.name)} · ${t.name}` })),
+    [visibleTeams, divisionTabOfTeam],
+  )
 
   const inp: React.CSSProperties = {
     padding: '8px 12px', border: `1px solid ${BORDER}`, borderRadius: R.control,
@@ -1420,8 +1449,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => { setShowEngineerModal(true); fetchEngineers(); fetchTeams(); fetchOffices() }}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1434,8 +1463,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => { setShowOfficeModal(true); fetchOffices() }}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1448,8 +1477,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => { setShowTeamModal(true); fetchTeams() }}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1462,8 +1491,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => { setShowNoticeModal(true); setNoticeTab('active'); setNoticeEditing(null); fetchNotices() }}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1480,8 +1509,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => { setShowPresetModal(true); setEditingPreset(null); setNewPreset({ itemName: '', unitPrice: '' }); fetchPresets() }}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1500,8 +1529,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => setShowCategoryModal(true)}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1520,8 +1549,8 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => setShowActivityTypeModal(true)}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1534,15 +1563,15 @@ function AdminPageInner() {
             <div style={{ flex: 1 }} />
             <button
               onClick={() => setShowPriceListModal(true)}
-              disabled={!isSuperAdmin(currentEngineer)}
-              style={{ width: '100%', padding: '10px', background: isSuperAdmin(currentEngineer) ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed' }}>
+              disabled={!isSuper}
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               등록하기
             </button>
           </div>
 
           {/* 삭제된 회사 — **임시 카드**(2026-11-27, 묶음6 4-4). 슈퍼관리자만.
               리뉴얼 때 휴지통으로 흡수한다. */}
-          {isSuperAdmin(currentEngineer) && (
+          {isSuper && (
             <div style={{ background: CARD_BG, borderRadius: R.modal, padding: 24, border: `1px solid ${BORDER}`, display: 'flex', flexDirection: 'column' }}>
               <div style={{ marginBottom: 12, color: TEXT }}><Icon name="folders" size="lg" /></div>
               <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 8 }}>
@@ -1869,9 +1898,9 @@ function AdminPageInner() {
             </div>
             {/* 사업부 탭과 검색 — 사람이 백 명을 넘기면 눈으로 찾을 수 없다(2026-12-01). */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-              {engTabs.map(d => {
+              {divisionTabs.map(d => {
                 const on = engTab === d
-                const n = d == null ? engBase.length : engBase.filter(e => divisionKeyOfTeam(e.teams) === d).length
+                const n = engCounts.get(d) ?? 0
                 return (
                   <button key={d ?? 'all'} type="button" onClick={() => setEngTab(d)}
                     style={{
@@ -2170,7 +2199,7 @@ function AdminPageInner() {
       {showCategoryModal && (
         <QuoteCategoryManager
           onClose={() => setShowCategoryModal(false)}
-          canEdit={isSuperAdmin(currentEngineer)}
+          canEdit={isSuper}
         />
       )}
 
@@ -2178,7 +2207,7 @@ function AdminPageInner() {
       {showActivityTypeModal && (
         <ActivityTypeManager
           onClose={() => setShowActivityTypeModal(false)}
-          canEdit={isSuperAdmin(currentEngineer)}
+          canEdit={isSuper}
         />
       )}
 
@@ -2186,7 +2215,7 @@ function AdminPageInner() {
       {showPriceListModal && (
         <PriceListImportModal
           onClose={() => setShowPriceListModal(false)}
-          canEdit={isSuperAdmin(currentEngineer)}
+          canEdit={isSuper}
         />
       )}
 
@@ -2460,7 +2489,7 @@ function AdminPageInner() {
 
             {/* 추가·수정 폼 — 어쩌다 한 번 쓰므로 접어 둔다. */}
             {!officeAddOpen ? (
-              <button onClick={openOfficeAdd} disabled={!isSuperAdmin(currentEngineer)}
+              <button onClick={openOfficeAdd} disabled={!isSuper}
                 style={{ padding: '9px 16px', background: '#f3f4f6', color: TEXT, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer', marginBottom: 16, alignSelf: 'flex-start' }}>
                 + 새 사무실 추가
               </button>
@@ -2583,18 +2612,18 @@ function AdminPageInner() {
             {/* 사업부 탭 — 팀은 **사업부에 속한다**(2026-12-01). 섞어 보면 어느 쪽 팀인지
                 한눈에 갈리지 않고, 권한 창의 메뉴 목록도 사업부마다 다르다. */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-              {teamTabs.map(d => {
-                const n = (teamsByDivision.get(d) ?? []).length
+              {divisionTabs.map(d => {
+                const n = teamTabCounts.get(d) ?? 0
                 const on = teamTab === d
                 return (
-                  <button key={d} type="button"
-                    onClick={() => { setTeamTab(d); setNewTeamDivision(d) }}
+                  <button key={d ?? 'all'} type="button"
+                    onClick={() => { setTeamTab(d); if (d) setNewTeamDivision(d) }}
                     style={{
                       padding: '7px 14px', borderRadius: R.control, border: `1px solid ${on ? BLUE : BORDER}`,
                       background: on ? BLUE : CARD_BG, color: on ? '#fff' : GRAY,
                       fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
                     }}>
-                    {`${d === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[d]} ${n}`}
+                    {d == null ? `전체 ${n}` : `${d === ALL_DIVISION ? ALL_TAB : DIVISION_TAB[d]} ${n}`}
                   </button>
                 )
               })}
@@ -2602,12 +2631,12 @@ function AdminPageInner() {
 
             {/* 팀 추가 — 어쩌다 한 번 쓰므로 접어 둔다. 펼친 내용은 종전과 같다. */}
             {!addTeamOpen ? (
-              <button onClick={() => setAddTeamOpen(true)} disabled={!isSuperAdmin(currentEngineer)}
+              <button onClick={() => setAddTeamOpen(true)} disabled={!isSuper}
                 style={{
                   alignSelf: 'flex-start', marginBottom: 14, padding: '7px 14px',
                   background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon,
-                  cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed',
-                  fontSize: 12, fontWeight: 700, opacity: isSuperAdmin(currentEngineer) ? 1 : 0.6,
+                  cursor: isSuper ? 'pointer' : 'not-allowed',
+                  fontSize: 12, fontWeight: 700, opacity: isSuper ? 1 : 0.6,
                 }}>
                 + 새 팀 추가
               </button>
@@ -2630,8 +2659,8 @@ function AdminPageInner() {
                     style={{ width: 14, height: 14, accentColor: BLUE, cursor: 'pointer' }} />
                   실적 집계 대상
                 </label>
-                <button onClick={handleAddTeam} disabled={addTeamLoading || !newTeamName.trim() || !isSuperAdmin(currentEngineer)}
-                  style={{ padding: '8px 18px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (addTeamLoading || !newTeamName.trim() || !isSuperAdmin(currentEngineer)) ? 0.6 : 1 }}>
+                <button onClick={handleAddTeam} disabled={addTeamLoading || !newTeamName.trim() || !isSuper}
+                  style={{ padding: '8px 18px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', opacity: (addTeamLoading || !newTeamName.trim() || !isSuper) ? 0.6 : 1 }}>
                   {addTeamLoading ? '...' : '추가'}
                 </button>
               </div>
@@ -2720,11 +2749,11 @@ function AdminPageInner() {
                             )}
                         </span>
                         <span style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-                          <button onClick={() => openPermEdit(team)} disabled={!isSuperAdmin(currentEngineer) || savingTeamId === team.id}
+                          <button onClick={() => openPermEdit(team)} disabled={!isSuper || savingTeamId === team.id}
                             style={{
                               padding: '4px 12px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon,
-                              cursor: isSuperAdmin(currentEngineer) ? 'pointer' : 'not-allowed', fontSize: 12, fontWeight: 700,
-                              opacity: isSuperAdmin(currentEngineer) ? 1 : 0.6, whiteSpace: 'nowrap',
+                              cursor: isSuper ? 'pointer' : 'not-allowed', fontSize: 12, fontWeight: 700,
+                              opacity: isSuper ? 1 : 0.6, whiteSpace: 'nowrap',
                             }}>
                             편집
                           </button>
@@ -2835,11 +2864,11 @@ function AdminPageInner() {
                 style={{ padding: '8px 18px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.control, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
                 취소
               </button>
-              <button onClick={handleSaveTeamPerm} disabled={savingTeamId === permEditTeam.id || !isSuperAdmin(currentEngineer)}
+              <button onClick={handleSaveTeamPerm} disabled={savingTeamId === permEditTeam.id || !isSuper}
                 style={{
                   padding: '8px 18px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.control,
                   cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                  opacity: (savingTeamId === permEditTeam.id || !isSuperAdmin(currentEngineer)) ? 0.6 : 1,
+                  opacity: (savingTeamId === permEditTeam.id || !isSuper) ? 0.6 : 1,
                 }}>
                 {savingTeamId === permEditTeam.id ? '저장 중...' : '저장'}
               </button>

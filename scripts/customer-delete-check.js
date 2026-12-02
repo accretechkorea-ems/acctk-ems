@@ -152,7 +152,10 @@ console.log('\n── ⑥ 되돌릴 자리 ──')
 // 리뉴얼 때 휴지통(사업장·담당자·장비까지 한자리)으로 흡수한다.
 const ADMIN = fs.readFileSync(path.join(ROOT, 'app/admin/page.tsx'), 'utf8')
 ok('관리 메뉴에 「삭제된 회사」 카드가 있다', /삭제된 회사/.test(ADMIN))
-ok('슈퍼관리자에게만 보인다', /isSuperAdmin\(currentEngineer\) && \(/.test(ADMIN))
+// 2026-12-02 — 판정 이름이 바뀌었다. 관리 화면의 「고칠 수 있나」는 이제 한 곳을 지난다
+//   (isSuperRole — role 이 먼저고, 없을 때만 옛 permission_level).
+ok('super admin 에게만 보인다', /\{isSuper && \(/.test(ADMIN)
+  && /const isSuper = isSuperRole\(currentEngineer\)/.test(ADMIN))
 ok('목록과 복구는 같은 라우트를 부른다',
   /action: 'list-deleted', target: 'company'/.test(ADMIN)
   && /action: 'restore', target: 'company'/.test(ADMIN)

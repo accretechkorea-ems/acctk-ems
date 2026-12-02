@@ -23,7 +23,8 @@
  */
 
 import type { Division } from './division'
-import { isAllDivision, toDivision } from './division'
+import { ALL_DIVISION, DIVISIONS, isAllDivision, toDivision } from './division'
+import type { DivisionTabKey } from './division'
 import { rawRole } from './permissions'
 
 export type Role = 'member' | 'admin' | 'super_admin'
@@ -138,6 +139,22 @@ export const ROLE_CHIP: Readonly<Record<Role, { bg: string; fg: string }>> = {
  * 「제 사업부」가 없어 범위가 통째로 열린다 — 그것은 super admin 이다.
  */
 export const ADMIN_NOT_FOR_ALL = '전사 팀에는 관리자를 둘 수 없습니다'
+
+/**
+ * 사업부 탭 — **전체 · 전사 · 계측(MEA) · 반도체(SEM)** 넷, 이 순서(2026-12-02).
+ *
+ * super admin 에게는 넷 다, admin 에게는 **전체(제 사업부만)와 제 사업부** 둘만 선다.
+ * 깃발이 아니라 role 로 가른다 — 역할 칸이 생긴 뒤로는 깃발이 비어도 super admin 일
+ * 수 있다(roleOf → rawRole).
+ */
+export function divisionTabsFor(
+  u: RoleUser | null | undefined,
+  division?: Division | null,
+): DivisionTabKey[] {
+  if (roleOf(u) === 'super_admin') return [null, ALL_DIVISION, ...DIVISIONS]
+  if (roleOf(u) === 'admin' && division) return [null, division]
+  return [null, ...DIVISIONS]
+}
 
 /** 그 팀(사업부 원본 값)에 admin 을 둘 수 있나. super_admin 은 팀을 가리지 않는다. */
 export function adminAllowedFor(divisionRaw: unknown): boolean {

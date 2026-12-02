@@ -186,15 +186,43 @@ ok('스크롤 없이 — 가로 3~4열', /repeat\(auto-fit, minmax\(240px, 1fr\)
 ok('묶음 머리의 「전체」는 그대로', ADMIN.includes('전체'))
 ok('「항상」 한 줄', ADMIN.includes('홈 · 명함첩 · 내 설정은 체크와 상관없이 늘 보입니다'))
 ok('전환 가능 설명이 바뀌었다', ADMIN.includes('두 사업부 메뉴 모두 보임(임원용)'))
-ok('탭에 전사가 선다', /\[\.\.\.DIVISIONS, ALL_DIVISION\]/.test(ADMIN) && ADMIN.includes('ALL_TAB'))
-// 2026-12-02 — 직원 탭도 같은 순서(전체 · 계측 · 반도체 · 전사)다. 전사는 super admin 에게만
-//   서고, 직원 창의 팀 드롭다운은 「전사 · 임원」처럼 사업부 접두를 달고 admin 범위로 걸러진다.
-ok('직원 탭에 전사 · 전사는 super admin 만 · 팀 드롭다운에 사업부 접두',
-  /seesAll \? \[null, \.\.\.DIVISIONS, ALL_DIVISION\] : \[null, \.\.\.DIVISIONS\]/.test(ADMIN)
-  && ADMIN.includes('{engTabs.map(d => {')
-  && /label: `\$\{divisionTabOfTeam\(t\.name\)\} · \$\{t\.name\}`/.test(ADMIN)
+/**
+ * **탭 넷** — 전체 · 전사 · 계측(MEA) · 반도체(SEM), 이 순서(2026-12-02 긴급).
+ *
+ * 전사 탭이 super admin 에게 보이지 않았다. 판정이 아니라 **자료**가 문제였다 — 화면이
+ * 본인을 제 모양으로 옮길 때 role 칸을 빠뜨려 roleOf 가 옛 깃발로 떨어졌다. 그래서
+ * 여기서는 **깃발이 member 인 가짜 사람**으로 넷이 서는지 본다(깃발로는 절대 못 선다).
+ */
+const SUPER_FLAGLESS = { engineer_id: 9, role: 'super_admin', permission_level: 'member' }
+const ADMIN_MEA = { engineer_id: 10, role: 'admin', permission_level: 'member' }
+eq('깃발이 member 여도 탭 넷 · 이 순서',
+  RL.divisionTabsFor(SUPER_FLAGLESS),
+  [null, 'ALL', '계측', '반도체'])
+eq('admin 은 전체와 제 사업부 둘만', RL.divisionTabsFor(ADMIN_MEA, '계측'), [null, '계측'])
+eq('member 는 전사를 못 본다', RL.divisionTabsFor({ role: 'member' }), [null, '계측', '반도체'])
+// 전체는 **나머지 셋의 합**이다 — 세는 바탕이 하나라야 맞는다.
+{
+  const rows = [{ k: 'ALL' }, { k: 'ALL' }, { k: '계측' }, { k: '반도체' }, { k: '반도체' }, { k: '반도체' }]
+  const c = D.tabCounts(rows, r => r.k)
+  eq('전체 = 전사+계측+반도체',
+    [c.get(null), c.get('ALL'), c.get('계측'), c.get('반도체')],
+    [6, 2, 1, 3])
+  eq('전체는 셋의 합과 같다', c.get(null), c.get('ALL') + c.get('계측') + c.get('반도체'))
+  eq('빈 목록도 0 넷', [...D.tabCounts([], () => '계측').values()], [0, 0, 0, 0])
+}
+// 화면이 그 둘을 쓴다 — 탭 목록도, 탭 건수도.
+ok('화면이 공용 부품을 쓴다',
+  /divisionTabsFor\(currentEngineer, myAdminDivision\)/.test(ADMIN)
+  && ADMIN.includes('{divisionTabs.map(d => {')
+  && /tabCounts\(engBase, e => divisionKeyOfTeam\(e\.teams\)\)/.test(ADMIN)
+  && /tabCounts\(visibleTeams, t => divisionKeyOfTeam\(t\.name\)\)/.test(ADMIN))
+// 판정은 **한 곳**이다 — 옛 깃발을 직접 보는 자리가 이 화면에 남아 있지 않다.
+ok('화면에 isSuperAdmin 호출이 없다', !/isSuperAdmin\(/.test(ADMIN) && /const isSuper = isSuperRole\(currentEngineer\)/.test(ADMIN))
+// 팀 드롭다운은 「전사 · 임원」처럼 사업부 접두를 달고 admin 범위로 걸러진다.
+ok('팀 드롭다운에 사업부 접두',
+  /label: `\$\{divisionTabOfTeam\(t\.name\)\} · \$\{t\.name\}`/.test(ADMIN)
   && ADMIN.includes('<option key={t.name} value={t.name}>{t.label}</option>')
-  && /divisionKeyOfTeam\(t\.name\) === mine/.test(ADMIN))
+  && /visibleTeams\.map\(t => \(\{ name: t\.name/.test(ADMIN))
 ok('팀 표에 사업부·인원·메뉴 칩', ADMIN.includes('>사업부</span>') && ADMIN.includes('>인원</span>')
   && ADMIN.includes('>보이는 메뉴</span>') && /const TEAM_CHIP_MAX = 5/.test(ADMIN))
 ok('삭제는 인원 0일 때만', /disabled=\{deletingTeam === team\.id \|\| headcount > 0\}/.test(ADMIN))

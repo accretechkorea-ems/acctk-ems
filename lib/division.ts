@@ -176,6 +176,31 @@ export const DIVISION_TAB: Readonly<Record<Division, string>> = {
 /** 전사 탭의 글자. */
 export const ALL_TAB = '전사'
 
+/** 사업부 탭의 열쇠 — null 이면 전체(나머지 셋의 합). */
+export type DivisionTabKey = Division | typeof ALL_DIVISION | null
+
+/**
+ * 탭 건수 — **전체는 나머지 셋의 합이다**(2026-12-02).
+ *
+ * 합이 맞으려면 바탕이 하나여야 한다. 탭으로 이미 거른 목록을 다시 세면 고른 탭만
+ * 숫자가 남고, 전사 팀을 toDivision 으로 접으면 계측에 섞여 합이 틀어진다 — 열쇠를
+ * 세는 쪽에서 받아 **그 열쇠로만** 센다.
+ */
+export function tabCounts<T>(
+  items: readonly T[],
+  keyOf: (item: T) => Division | typeof ALL_DIVISION,
+): Map<DivisionTabKey, number> {
+  const m = new Map<DivisionTabKey, number>()
+  m.set(null, items.length)
+  m.set(ALL_DIVISION, 0)
+  for (const d of DIVISIONS) m.set(d, 0)
+  for (const item of items) {
+    const k = keyOf(item)
+    m.set(k, (m.get(k) ?? 0) + 1)
+  }
+  return m
+}
+
 // ── superadmin 의 선택값 저장 ─────────────────────────────────────────
 // 계정별로 저장한다 — 같은 컴퓨터를 여러 사람이 쓰는 현장이 있다.
 // 읽기·쓰기 모두 try/catch(비공개 모드·저장소 차단). 실패하면 저장값이 없는 것으로 보고
