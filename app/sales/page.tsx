@@ -80,6 +80,7 @@ import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from 
 import { todayKST, daysBetween } from '@/lib/date'
 import { WIDE_MAX, WIDE_PAD } from '@/components/common/ui'
 import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
+import { liveQuotes } from '@/lib/quoteSoftDelete'
 import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 
@@ -123,6 +124,8 @@ type Quote = {
   opportunity_id?: number | null
   /** 미수주에서 되돌린 시각. 칸이 없는 DB 에서는 undefined 다(그때는 작성일만 본다). */
   revived_at?: string | null
+  /** 숨긴 시각(2026-12-03). 있으면 목록·집계에 서지 않는다. 칸이 없는 DB 에서는 undefined. */
+  deleted_at?: string | null
   recipient: string | null
   engineer_id: number
   /** 실제로 쓴 사람. 대필이면 engineer_id 와 다르다(결재 상신은 이 사람만 한다). */
@@ -581,6 +584,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
       status: editQuote.status,
       gate: gateFor(editQuote.quote_id, gates),
       docs: docHistoryFor(editQuote.quote_id, gates),
+      // 유효기간 만료 건은 **사유가 먼저**다(2026-12-03, 2절 2-2) — 서버와 같은 판정이다.
+      failReason: editQuote.fail_reason,
     })
     : null
   /**
@@ -1575,7 +1580,9 @@ export default function SalesPage() {
       customers: q.customer_id ? { company_name: custMap[q.customer_id] ?? null } : null,
       dealer: q.dealer_id ? { company_name: custMap[q.dealer_id] ?? null } : null,
     }))
-    setQuotes(merged as Quote[])
+    // 숨긴 견적은 **목록·집계 어디에도** 서지 않는다(2026-12-03, 2절 2-1).
+    //   select 는 '*' 라 deleted_at 이 함께 온다 — 칸이 없는 DB 에서는 undefined 라 전부 산 줄이다.
+    setQuotes(liveQuotes(merged as Quote[]))
     // 집계 대상 판정(inSalesStats)이 팀 값을 보므로 목록에 붙여둔다.
     setEngineers(await withTeamPerms(eData as Engineer[] | null))
     setTargets(tData || [])

@@ -13,6 +13,7 @@ import { useQuoteSelection } from '@/hooks/useQuoteSelection'
 import AccessGate from '@/components/common/AccessGate'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import { todayKST } from '@/lib/date'
+import { withLiveFilter } from '@/lib/quoteSoftDelete'
 import { isFutureOrderDate, orderDateOf, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import Popover from '@/components/common/Popover'
@@ -258,9 +259,17 @@ export default function PurchasePage() {
     }
 
     const { from, to } = pageRange(opts.page, PAGE_SIZE)
-    const { data, error, count } = await q
-      .order('purchase_order_at', { ascending: false })
-      .range(from, to)
+    /**
+     * 숨긴 견적은 서지 않는다(2026-12-03, 2절 2-1).
+     *   칸이 아직 없는 DB 에서는 42703 이 나므로 **거르지 않고 한 번 더** 읽는다
+     *   (그 DB 에는 숨긴 줄이 없어 결과가 같다 — 적용 전에도 목록이 그대로 뜬다).
+     */
+    const { data, error, count } = await withLiveFilter(live => {
+      const run = q
+        .order('purchase_order_at', { ascending: false })
+        .range(from, to)
+      return live ? run.is('deleted_at', null) : run
+    })
     if (error) console.error('[purchase] 발주 목록 조회 실패', error)
     if (!mine()) return                   // 그 사이에 조건이 또 바뀌었다 — 이 대답은 버린다
     setLoadError(!!error)

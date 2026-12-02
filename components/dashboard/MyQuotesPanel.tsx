@@ -52,6 +52,7 @@ import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from 
 import BackdatedMark from '@/components/quote/BackdatedMark'
 import { nowKSTParts, todayKST } from '@/lib/date'
 import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
+import { withLiveFilter } from '@/lib/quoteSoftDelete'
 import { R } from '@/lib/radius'
 import { errMessage } from '@/lib/errMessage'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
@@ -385,19 +386,28 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
      * 함께 읽어 보고 42703 이면 빼고 한 번 더 읽는다 — 패널이 통째로 비지 않게.
      */
     const BASE = 'quote_id, quote_number, quote_date, created_at, total_supply, total_profit, profit_rate, status, quote_type, form_kind, customer_id, opportunity_id, dealer_id, pdf_url, shipping_date, order_memo, order_request_memo, order_completed_by, tax_completed_by, tax_invoice_date, fail_reason, purchase_order_at, tax_invoice_completed_at, engineer_id, created_by, quote_items(product_name, row_kind, price_list(model_jp))'
-    const read = (cols: string) => supabase
-      .from('quotes')
-      // created_at — 결재 도입 경계를 가르는 값이다(견적일이 아니다. lib/quoteStatus.ts 설명).
-      .select(cols)
-      // 내 실적으로 잡히는 견적(engineer_id) + 내가 남 대신 쓴 견적(created_by).
-      // 목록에는 둘 다 실리지만, 아래 실적 요약은 engineer_id 가 나인 것만 센다.
-      .or(`engineer_id.eq.${engineerId},created_by.eq.${engineerId}`)
-      .order('created_at', { ascending: false })
+    /**
+     * 숨긴 견적은 **목록에 서지 않는다**(2026-12-03, 2절 2-1).
+     *   live 가 거짓인 판은 **칸이 아직 없는 DB** 를 위한 것이다(42703). 그 DB 에는
+     *   숨긴 줄이 없으므로 결과가 같다 — 적용 전에도 목록이 그대로 뜬다.
+     */
+    const read = (cols: string, live: boolean) => {
+      const q = supabase
+        .from('quotes')
+        // created_at — 결재 도입 경계를 가르는 값이다(견적일이 아니다. lib/quoteStatus.ts 설명).
+        .select(cols)
+        // 내 실적으로 잡히는 견적(engineer_id) + 내가 남 대신 쓴 견적(created_by).
+        // 목록에는 둘 다 실리지만, 아래 실적 요약은 engineer_id 가 나인 것만 센다.
+        .or(`engineer_id.eq.${engineerId},created_by.eq.${engineerId}`)
+        .order('created_at', { ascending: false })
+      return live ? q.is('deleted_at', null) : q
+    }
 
     // dealer_stock 도 **함께 넣어 본다** — 없으면 아래 한 번 더 읽기가 받아 준다.
-    let { data: qs, error } = await read(`${BASE}, revived_at, backfilled_at, dealer_stock`)
+    //   숨김 칸도 마찬가지다(withLiveFilter) — 둘 다 없는 DB 에서는 종전 모양으로 떨어진다.
+    let { data: qs, error } = await withLiveFilter(live => read(`${BASE}, revived_at, backfilled_at, dealer_stock`, live))
     if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-      const again = await read(BASE)
+      const again = await withLiveFilter(live => read(BASE, live))
       qs = again.data
       error = again.error
     }
@@ -645,6 +655,8 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
       status: editQuote.status,
       gate: gateFor(editQuote.quote_id, gates),
       docs: docHistoryFor(editQuote.quote_id, gates),
+      // 유효기간 만료 건은 **사유가 먼저**다(2026-12-03, 2절 2-2) — 서버와 같은 판정이다.
+      failReason: editQuote.fail_reason,
     })
     : null
   /**

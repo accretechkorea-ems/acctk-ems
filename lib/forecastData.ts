@@ -11,6 +11,7 @@ import {
   type ForecastResult, type ForecastTarget,
 } from './forecast'
 import { inSalesStats } from './salesScope'
+import { withLiveFilter } from './quoteSoftDelete'
 
 /** 읽는 칸을 글자로 못박는다 — select('*') 는 새 칸이 생길 때마다 화면으로 끌려 들어온다. */
 const QUOTE_COLUMNS =
@@ -54,7 +55,12 @@ export async function loadForecast(
   sb: SupabaseClient, args: LoadForecastArgs,
 ): Promise<ForecastResult & { errors: string[] }> {
   const [qRes0, oRes, tRes, eRes, teamRes] = await Promise.all([
-    sb.from('quotes').select(QUOTE_COLUMNS_REVIVE),
+    // 숨긴 견적은 포캐스트에 들지 않는다(2026-12-03, 2절 2-1).
+    //   칸이 아직 없는 DB 에서는 거르지 않고 한 번 더 읽는다(그 DB 에는 숨긴 줄이 없다).
+    withLiveFilter(live => {
+      const q = sb.from('quotes').select(QUOTE_COLUMNS_REVIVE)
+      return live ? q.is('deleted_at', null) : q
+    }),
     sb.from('sales_opportunities').select(OPP_COLUMNS),
     sb.from('sales_targets').select('engineer_id, year, quarter, order_target_amount'),
     // 집계 대상 판정에 개인 값(in_sales_stats)과 팀 이름이 필요하다 — 팀 값은 아래 teams 에서.
@@ -67,7 +73,10 @@ export async function loadForecast(
    * 포캐스트가 통째로 비지 않게. 그때는 달 계산이 종전처럼 작성일만 본다.
    */
   const qRes = (qRes0.error && (qRes0.error.code === '42703' || qRes0.error.code === 'PGRST204'))
-    ? await sb.from('quotes').select(QUOTE_COLUMNS)
+    ? await withLiveFilter(live => {
+      const q = sb.from('quotes').select(QUOTE_COLUMNS)
+      return live ? q.is('deleted_at', null) : q
+    })
     : qRes0
 
   const errors: string[] = []

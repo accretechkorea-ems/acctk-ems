@@ -177,7 +177,9 @@ for (const f of ['app/api/cards/ocr/route.ts', 'app/api/cards/ocr-bulk/route.ts'
   for (const f of ALL) {
     if (!/app[\\/]api[\\/]/.test(f)) continue
     const src = fs.readFileSync(f, 'utf8')
-    if (/error:\s*[A-Za-z_$][\w$]*\.message\b/.test(src)) leaks.push(rel(f))
+    // **DB 오류 객체**의 message 만 본다 — 규칙 설명(verdict.message 류)은 사람에게 쓴 글자다
+    //   (「먼저 회수하세요」처럼 다음 걸음을 알려 준다. 그것까지 덮으면 쓸모가 사라진다).
+    if (/error:\s*\w*([Ee]rr|[Ee]rror)\w*\.message\b/.test(src)) leaks.push(rel(f))
   }
   ok('라우트가 DB 메시지를 그대로 돌려주지 않는다', leaks, [])
   const AE = read('lib/apiError.ts')

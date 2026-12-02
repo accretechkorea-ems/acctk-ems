@@ -11,7 +11,7 @@
 // 담겨 온다), 라우트는 그 값을 믿지 않고 자기가 다시 읽어 같은 함수에 넣는다.
 
 import type { QuoteGate } from '@/lib/approval/quoteApprovalKeys'
-import { REJECTED_STATUS } from '@/lib/quoteStatus'
+import { isAutoFailed, REJECTED_STATUS } from '@/lib/quoteStatus'
 
 /**
  * 결재 없이 본인이 바로 지울 수 있는 상태 — **결재 문서가 없는 견적**의 기준이다.
@@ -141,6 +141,11 @@ export type SelfDeleteInput = {
   gate: QuoteGate | null | undefined
   /** 이 견적의 결재 문서 이력. 화면은 게이트 응답으로 받고, 서버는 스스로 읽는다. */
   docs: DocHistory | null | undefined
+  /**
+   * quotes.fail_reason — **유효기간 만료 건을 가리는 데** 쓴다(2026-12-03, 2절 2-2).
+   * 주지 않으면 그 검사를 하지 않는다(옛 호출부와 그대로 맞는다).
+   */
+  failReason?: string | null
 }
 
 /** 왜 막혔는지 — 화면 문구와 서버 응답이 같은 말을 쓰도록 사유를 값으로 돌려준다. */
@@ -159,11 +164,28 @@ export type SelfDeleteBlock =
    * 어느 쪽이든 **직접 삭제는 열지 않는다** — 화면은 삭제 요청 경로로 흘린다.
    */
   | 'unknown'
+  /**
+   * **유효기간 만료로 자동 실주된 건** — 사유를 적기 전에는 지우지 못한다 (2026-12-03, 2절 2-2).
+   * 자동 실주는 사람이 판단한 적이 없는 상태다(Cron 이 날짜만 보고 돌린다). 그대로 지우면
+   * 「왜 졌나」가 영영 비는데, 그 한 줄이 다음 견적의 유일한 단서다.
+   */
+  | 'lost_reason'
 
 export type SelfDeleteVerdict =
   | { ok: true; /** 함께 지울 결재 문서가 있는가(회수·폐기 문서). */ withDocuments: boolean }
   | { ok: false; block: SelfDeleteBlock; message: string }
 
+/**
+ * **유효기간 만료로 자동 실주된 건**은 사유를 적기 전에는 지우지 못한다 (2026-12-03, 2절 2-2).
+ *
+ * 자동 실주는 **사람이 판단한 적이 없는** 상태다 — Cron 이 날짜만 보고 돌린다.
+ * 그 상태로 지워 버리면 「왜 졌나」가 영영 비는데, 그 한 줄이 다음 견적을 쓸 때의
+ * 유일한 단서다(값이 비쌌나·납기였나·경쟁사였나). 그래서 **지우기 전에 사유를 묻는다**.
+ *
+ * 사유를 적으면(fail_reason 이 「유효기간 만료」가 아닌 글자가 되면) 종전 규칙으로
+ * 돌아간다 — 실패 상태는 본인이 바로 지울 수 있다.
+ */
+export const LOST_REASON_FIRST = '실주 사유를 먼저 적어 주세요 — 까닭 없이 지우면 왜 졌는지가 남지 않습니다'
 /** 막힌 이유별 안내 — 화면과 서버가 같은 문구를 쓴다. */
 export const SELF_DELETE_MESSAGES: Record<SelfDeleteBlock, string> = {
   pending: '결재가 진행 중입니다. 전자결재에서 회수한 뒤 삭제할 수 있습니다',
@@ -171,6 +193,7 @@ export const SELF_DELETE_MESSAGES: Record<SelfDeleteBlock, string> = {
   rejected: REJECTED_DELETE_MESSAGE,
   status: '지금 상태에서는 직접 삭제할 수 없습니다. 삭제 요청으로 지워 주세요',
   unknown: '결재 상태를 확인할 수 없습니다.',
+  lost_reason: LOST_REASON_FIRST,
 }
 
 /**
@@ -196,9 +219,14 @@ export const SELF_DELETE_MESSAGES: Record<SelfDeleteBlock, string> = {
  * exempt 는 「문서가 없을 때(none·이력 미확인)만」 옛 규칙으로 바로 판정하고, 문서가 있으면
  * 아래 ①~③ 을 그대로 지난다(상수 변경 전과 같은 판정).
  */
+
 export function selfDeleteVerdict(input: SelfDeleteInput): SelfDeleteVerdict {
   const block = (b: SelfDeleteBlock): SelfDeleteVerdict =>
     ({ ok: false, block: b, message: SELF_DELETE_MESSAGES[b] })
+
+  // ⓪ **유효기간 만료 건은 사유가 먼저다**(2-2). 결재 갈래를 보기 전에 묻는다 —
+  //    어느 길로 지우든 「왜 졌나」가 비는 것은 같기 때문이다.
+  if (isAutoFailed(input.status, input.failReason)) return block('lost_reason')
 
   // 결재 문서 이력이 있으면 exempt 라도 먼저 본다 — 옛 자동 기안으로 만들어진 문서가 남아 있다.
   if (input.gate === 'exempt' && (input.docs == null || input.docs === 'none')) {

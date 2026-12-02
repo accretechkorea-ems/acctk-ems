@@ -21,6 +21,7 @@
 // '취소요청' 에 갇히면 안 되기 때문이다. 그래서 조건부 UPDATE 로 짜서 여러 번 불려도 안전하다.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { hidePatch, isMissingDeletedAt } from '@/lib/quoteSoftDelete'
 import { DEVICE_PENDING } from '@/lib/deviceStatus'
 import { writeCustomerEvents } from '@/lib/customerEvents'
 import type { OnCompleteContext } from './docTypes'
@@ -215,6 +216,8 @@ export async function executeQuoteDelete(opts: {
   allowedStatuses: readonly string[]
   /** 로그 앞에 붙일 이름. 어느 갈래가 지웠는지 구분하려고 받는다. */
   via: string
+  /** 숨긴 사람 — quotes.deleted_by 에 적는다(2026-12-03). 없으면 비워 둔다. */
+  actorId?: number | null
 }): Promise<DeleteResult> {
   const { sb, quoteId, allowedStatuses, via } = opts
   const sbQuote = opts.sbQuote ?? sb
@@ -243,27 +246,60 @@ export async function executeQuoteDelete(opts: {
   // 이미 설치가 끝나 '사용중' 이 된 줄은 건드리지 않는다 — 물건은 와 있다.
   await hidePendingDevices(sb, quoteId, via)
 
-  // 자식(quote_items · quote_expenses)을 수동으로 지우지 않는다 — 둘 다 ON DELETE CASCADE 라
-  // quotes 행을 지우면 DB 가 함께 지운다(실측 확인, 2026-10-02).
-  // 조건부 DELETE — 그사이 상태가 바뀌었으면 0행이 되어 지우지 않는다.
-  const { data: gone, error: delErr } = await sbQuote
+  /**
+   * ── **지우지 않고 숨긴다** (2026-12-03, 2절 2-1) ──────────────────────
+   *
+   * 견적만 행을 지우고 있었다(자식 품목·경비가 CASCADE 로 함께 사라진다). 사라지는
+   * 것이 금액·품목·고객·담당자라 「왜 11월 수주가 줄었나」에 답할 자료 자체가 없어진다.
+   * 고객사·사업장·담당자·장비는 모두 숨기기다 — 견적만 달랐다.
+   *
+   * 조건부 UPDATE 다 — 그사이 상태가 바뀌었으면 0행이 되어 아무 일도 하지 않는다.
+   * **칸이 아직 없으면**(42703) 종전처럼 행을 지운다 — 그래야 적용 전에도 돈다.
+   * PDF 는 **지우지 않는다**(되돌릴 수 있어야 하니까). 그 파일은 복구 때 그대로 쓰인다.
+   */
+  const hidden = await sbQuote
     .from('quotes')
-    .delete()
+    .update(hidePatch({ at: new Date().toISOString(), by: opts.actorId ?? null }))
     .eq('quote_id', quoteId)
     .in('status', allowedStatuses as string[])
+    .is('deleted_at', null)
     .select('quote_id')
-  if (delErr) {
-    console.error(`[${TAG}:${via}] delete quote failed`, { quoteId, error: delErr })
+
+  if (hidden.error && isMissingDeletedAt(hidden.error)) {
+    console.warn(`[${TAG}:${via}] 숨김 칸이 아직 없다 — 종전처럼 행을 지운다`,
+      { quoteId, sql: 'db/quotes_soft_delete_20261203.sql' })
+    // 자식(quote_items · quote_expenses)은 ON DELETE CASCADE 라 DB 가 함께 지운다.
+    const { data: gone, error: delErr } = await sbQuote
+      .from('quotes')
+      .delete()
+      .eq('quote_id', quoteId)
+      .in('status', allowedStatuses as string[])
+      .select('quote_id')
+    if (delErr) {
+      console.error(`[${TAG}:${via}] delete quote failed`, { quoteId, error: delErr })
+      return { ok: false, error: '견적을 지우지 못했습니다.', status: 500 }
+    }
+    if (!gone || gone.length === 0) {
+      console.error(`[${TAG}:${via}] 견적이 지워지지 않았다(상태가 바뀌었거나 권한이 없다)`, { quoteId })
+      return { ok: false, error: '이미 처리되었거나 지울 권한이 없습니다.', status: 409 }
+    }
+    // 행이 사라지는 길에서는 PDF 도 함께 거둔다(되돌릴 것이 없다).
+    await removeQuotePdf(sb, quote.pdf_url, quote.quote_number)
+    console.log(`[${TAG}:${via}] 삭제 완료(행 지움)`, { quoteId, quoteNumber: quote.quote_number })
+    return { ok: true, quote }
+  }
+
+  if (hidden.error) {
+    console.error(`[${TAG}:${via}] hide quote failed`, { quoteId, error: hidden.error })
     return { ok: false, error: '견적을 지우지 못했습니다.', status: 500 }
   }
-  if (!gone || gone.length === 0) {
+  if (!hidden.data || hidden.data.length === 0) {
     // RLS 로 막혀도 0행이 된다(에러가 아니다) — 본인 삭제의 권한 판정이 틀렸을 때 여기로 온다.
-    console.error(`[${TAG}:${via}] 견적이 지워지지 않았다(상태가 바뀌었거나 권한이 없다)`, { quoteId })
+    console.error(`[${TAG}:${via}] 견적이 숨겨지지 않았다(상태가 바뀌었거나 권한이 없다)`, { quoteId })
     return { ok: false, error: '이미 처리되었거나 지울 권한이 없습니다.', status: 409 }
   }
 
-  await removeQuotePdf(sb, quote.pdf_url, quote.quote_number)
-  console.log(`[${TAG}:${via}] 삭제 완료`, { quoteId, quoteNumber: quote.quote_number })
+  console.log(`[${TAG}:${via}] 숨김 완료`, { quoteId, quoteNumber: quote.quote_number })
   return { ok: true, quote }
 }
 
@@ -295,7 +331,7 @@ export async function onCompleteQuoteDelete({ sb, ...ctx }: OnCompleteContext): 
     return
   }
   const done = await executeQuoteDelete({
-    sb, quoteId, allowedStatuses: [DELETE_REQUEST_STATUS], via: '결재',
+    sb, quoteId, allowedStatuses: [DELETE_REQUEST_STATUS], via: '결재', actorId: ctx.actorId,
   })
   if (!done.ok) return
 

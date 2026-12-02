@@ -64,9 +64,11 @@ ok('던지지 않는다(본 일을 막지 않는다)', /본 일은 그대로다/
 console.log('\n── ③ 적는 자리 여섯 ──')
 // 2026-11-30 — 여덟 가지. 영업 활동 한 줄 지우기가 늘었다(app/api/activity-delete/route.ts).
 //   그 줄의 핵심은 **남의 글을 지웠는가**라 detail 에 by_author 를 함께 적는다.
-eq('적는 일 여덟 가지', [...A.ADMIN_ACTIONS], [
+eq('적는 일 아홉 가지', [...A.ADMIN_ACTIONS], [
   'password_reset', 'engineer_updated', 'division_switched',
   'customer_restored', 'team_created', 'team_deleted', 'quote_revived', 'activity_deleted',
+  // 2026-12-03(2절) — 견적을 지우지 않고 숨기게 되면서 **되살리는 일**이 생겼다.
+  'quote_restored',
 ])
 for (const [what, file, action] of [
   ['비밀번호 초기화', 'app/api/admin/reset-password/route.ts', 'password_reset'],

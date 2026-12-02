@@ -1,4 +1,7 @@
 import { createClient as createServerClient } from '@/lib/supabase/server'
+import { roleOf } from '@/lib/roles'
+import { writeAdminEvent } from '@/lib/adminEvents'
+import { isMissingDeletedAt, restorePatch } from '@/lib/quoteSoftDelete'
 import { dbMessage } from '@/lib/apiError'
 import { isOwner, loadCaller } from '@/lib/apiCaller'
 import { NextRequest, NextResponse } from 'next/server'
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
   const quoteId = Number(body?.quoteId)
   const action: string = body?.action ?? 'request'
   if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 })
-  if (action !== 'request' && action !== 'self') {
+  if (action !== 'request' && action !== 'self' && action !== 'restore') {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   }
 
@@ -79,7 +82,8 @@ export async function POST(req: NextRequest) {
 
     const { data: quote, error: quoteErr } = await supabaseAdmin
       .from('quotes')
-      .select('quote_id, quote_number, status, created_at, engineer_id, created_by')
+      // fail_reason — 유효기간 만료 건을 가리는 데 쓴다(2026-12-03, 2절 2-2).
+      .select('quote_id, quote_number, status, fail_reason, created_at, engineer_id, created_by')
       .eq('quote_id', quoteId)
       .single()
     if (quoteErr || !quote) return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
@@ -101,8 +105,16 @@ export async function POST(req: NextRequest) {
       status: quote.status,
       hasCompletedDoc: history === 'completed',
     })
-    const verdict = selfDeleteVerdict({ status: quote.status, gate, docs: history })
-    if (!verdict.ok) return NextResponse.json({ error: dbMessage(verdict, 'quote-delete') }, { status: 409 })
+    const verdict = selfDeleteVerdict({
+      status: quote.status,
+      gate,
+      docs: history,
+      // 유효기간 만료로 자동 실주된 건은 **사유를 적기 전에는** 지우지 못한다(2절 2-2).
+      failReason: quote.fail_reason,
+    })
+    // ⚠ verdict.message 는 **사람에게 쓴 규칙 설명**이다(DB 가 한 말이 아니다) —
+    //   「먼저 회수하세요」처럼 다음 걸음을 알려 주는 글자라 그대로 내보낸다.
+    if (!verdict.ok) return NextResponse.json({ error: verdict.message }, { status: 409 })
 
     // 권한 판정을 quotes 의 RLS(quotes_delete)와 똑같이 맞춘다 —
     // 「superadmin 이거나 quotes.engineer_id = 나」. 여기서만 넓게 열어 두면 아래 DELETE 가
@@ -153,6 +165,7 @@ export async function POST(req: NextRequest) {
       sb: supabaseAdmin, sbQuote: supabase, quoteId,
       allowedStatuses: verdict.withDocuments ? CLOSED_DELETABLE_STATUSES : SELF_DELETABLE_STATUSES,
       via: verdict.withDocuments ? '본인(문서 포함)' : '본인',
+      actorId: caller.engineer_id,
     })
     if (!done.ok) {
       // 문서를 이미 지운 뒤 견적이 남은 경우 — 왜 결재 문서가 없어졌는지 기록을 남긴다.
@@ -230,7 +243,8 @@ export async function POST(req: NextRequest) {
       docs: docHistoryOf(quoteDocs.docs.map(d => d.status)),
     })
     if (!requestOk.ok) {
-      return NextResponse.json({ error: dbMessage(requestOk, 'quote-delete') }, { status: 409 })
+      // 위와 같다 — 삭제 요청을 막는 **규칙 설명**이다.
+      return NextResponse.json({ error: requestOk.message }, { status: 409 })
     }
 
     // 중복 방지 — 같은 견적으로 아직 도는 문서가 있으면 새로 올리지 않는다.
@@ -273,6 +287,48 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, documentId: made.documentId })
   }
 
-  // action 은 위에서 'self' 와 'request' 로 좁혔고 둘 다 위에서 끝난다 — 여기까지 오지 않는다.
+  // ── 되살리기 (2026-12-03, 2절 2-1) ──────────────────────────────────────
+  //
+  // 견적은 이제 지우지 않고 **숨긴다**. 숨긴 것을 되살리는 일은 **admin 이상**만 한다 —
+  // 지운 사람이 제 손으로 되살릴 수 있으면 「지웠다」는 기록이 뜻을 잃는다.
+  // 휴지통 화면은 아직 없다(관리 리뉴얼 때) — 지금은 이 라우트로만 되살린다.
+  if (action === 'restore') {
+    if (roleOf(caller) === 'member') {
+      console.warn('[quote-delete] 되살리기 권한 없음', { quoteId, by: caller.email })
+      return NextResponse.json({ error: '관리자만 되살릴 수 있습니다' }, { status: 403 })
+    }
+    const { data: quote, error: readErr } = await supabaseAdmin
+      .from('quotes')
+      .select('quote_id, quote_number, deleted_at')
+      .eq('quote_id', quoteId)
+      .maybeSingle()
+    if (readErr && isMissingDeletedAt(readErr)) {
+      return NextResponse.json({ error: 'DB 적용이 필요합니다 — 관리자에게 알려 주세요' }, { status: 409 })
+    }
+    if (readErr) return NextResponse.json({ error: dbMessage(readErr, 'quote-delete') }, { status: 500 })
+    if (!quote) return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+    if (!quote.deleted_at) {
+      return NextResponse.json({ error: '숨겨진 견적이 아닙니다' }, { status: 409 })
+    }
+
+    const { error: upErr } = await supabaseAdmin
+      .from('quotes')
+      .update(restorePatch())
+      .eq('quote_id', quoteId)
+    if (upErr) return NextResponse.json({ error: dbMessage(upErr, 'quote-delete') }, { status: 500 })
+
+    // 되살린 자국 — **기록이 먼저다**(admin_events 는 쓰기 정책이 없어 지워지지 않는다).
+    await writeAdminEvent(supabaseAdmin, {
+      actorId: caller.engineer_id,
+      action: 'quote_restored',
+      targetType: QUOTE_DELETE_TARGET_TABLE,
+      targetId: quoteId,
+      detail: { quote_number: quote.quote_number, hidden_at: quote.deleted_at },
+    })
+    console.log('[quote-delete] 되살림', { quoteId, by: caller.email })
+    return NextResponse.json({ success: true })
+  }
+
+  // action 은 위에서 셋으로 좁혔고 모두 위에서 끝난다 — 여기까지 오지 않는다.
   return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
 }
