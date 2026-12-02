@@ -539,7 +539,10 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
   const filtered = dateFiltered.filter(q => {
     // 회사 쪽은 공용 함수가 본다(lib/companySearch.ts). 이 자리가 더 보는 것:
     // **견적번호와 품목**이다(2026-11-28, 야간4 2-3) — 「S-NEX」로 찾는 손이 있었다.
-    const matchSearch = matchesCompany({ company_name: q.company_name }, search, [q.quote_number, itemsTextOf(q)])
+    // 2026-12-02 — **대리점 이름**도 본다. 대리점 재고 건은 수요처가 비어 있어
+    //   대리점 이름으로 찾으면 한 건도 안 나왔다.
+    const matchSearch = matchesCompany({ company_name: q.company_name }, search,
+      [q.quote_number, itemsTextOf(q), q.dealer_name])
     const matchStatus = statusFilter === '전체' ? true
       // 「견적중(유효)」 — 견적중이면서 **만료되지 않은** 건. isOverdue 가 그 판정이다.
       : statusFilter === PENDING_LIVE ? (q.status === PENDING_STATUS && !isOverdue(q))

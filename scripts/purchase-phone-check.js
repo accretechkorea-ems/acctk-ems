@@ -39,7 +39,8 @@ ok('그 자리에 카드 목록이 선다', /\.po-cards \{ display: flex; flex-d
 ok('PC 에서는 카드 목록을 숨긴다', /\.po-cards \{ display: none; \}/.test(PAGE))
 ok('현황 카드는 폰에서 2열', /\.po-counts \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(PAGE))
 for (const [what, re] of [
-  ['회사', /\{company\}/],
+  // 2026-12-02 — E.U 가 없는 건(대리점 재고)은 회사 자리에 그 사실을 적는다.
+  ['회사', /\{noEu \? DEALER_STOCK_LABEL : company\}/],
   ['번호', /\{q\.quote_number\}/],
   ['상태', /salesStatusLabel\(q\.status\)/],
   ['금액', /₩\{numKR\(q\.total_supply \?\? 0\)\}/],

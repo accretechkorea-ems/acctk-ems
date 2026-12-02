@@ -24,7 +24,7 @@ import ActivityTypeManager from '@/components/admin/ActivityTypeManager'
 import PriceListImportModal from '@/components/admin/priceList/PriceListImportModal'
 import { selectableOffices, invalidateOffices, type Office } from '@/lib/offices'
 import { geocodeAddress } from '@/lib/geocode'
-import { ALL_DIVISION, ALL_TAB, DIVISIONS, DIVISION_TAB, isAllDivision, tabCounts, toDivision, type Division, type DivisionTabKey } from '@/lib/division'
+import { ALL_DIVISION, ALL_TAB, DIVISIONS, DIVISION_CODE, DIVISION_TAB, isAllDivision, tabCounts, toDivision, type Division, type DivisionTabKey } from '@/lib/division'
 import {
   ADMIN_NOT_FOR_ALL, MIN_SUPER_ADMINS, ROLE_CHIP, canEditRole, divisionTabsFor, isSuperRole, roleChangeBlocked, roleLabel, roleOf,
   type Role,
@@ -320,6 +320,14 @@ function AdminPageInner() {
   const [permEditStats, setPermEditStats] = useState(false)
   /** 편집 모달의 「사업부 전환 가능」. 집계 대상과 같은 자리(teams)라 한 번의 저장으로 묶는다. */
   const [permEditSwitch, setPermEditSwitch] = useState(false)
+  /**
+   * 권한 창에서 고르는 **팀 사업부** (2026-12-02).
+   *
+   * 팀을 옮기면 **그 팀 사람들의 사업부가 함께 바뀐다** — 사업부는 사람에게 붙지 않고
+   * 팀에 붙기 때문이다(lib/division.ts). 그래서 super admin 만 고칠 수 있고,
+   * 저장 전에 **몇 명이 함께 바뀌는지** 묻는다.
+   */
+  const [permEditDivision, setPermEditDivision] = useState<string>('')
   // 새 팀에 켤 메뉴 키. 저장은 라우트가 하고, 화면은 키 목록만 들고 있는다.
   const [newTeamPerm, setNewTeamPerm] = useState<string[]>([])
   const [addTeamLoading, setAddTeamLoading] = useState(false)
@@ -1290,6 +1298,7 @@ function AdminPageInner() {
     setPermEditKeys([...(teamMenus.get(team.name) ?? new Set<string>())])
     setPermEditStats(team.in_sales_stats)
     setPermEditSwitch(team.can_switch_division === true)
+    setPermEditDivision(String(team.division ?? ''))
   }
 
   const handleSaveTeamPerm = async () => {
@@ -1300,10 +1309,27 @@ function AdminPageInner() {
     // 사용자에게는 한 동작으로 보인다.
     const statsChanged = permEditStats !== permEditTeam.in_sales_stats
     const switchChanged = permEditSwitch !== (permEditTeam.can_switch_division === true)
-    if (statsChanged || switchChanged) {
+    /**
+     * 사업부가 바뀌었나 — **super admin 만** 고칠 수 있다(2026-12-02). 그 팀 사람들의
+     * 사업부가 함께 바뀌므로, 몇 명인지 적어 한 번 묻는다.
+     */
+    const divisionChanged = isSuper && permEditDivision !== '' && permEditDivision !== String(permEditTeam.division ?? '')
+    if (divisionChanged) {
+      const n = teamCounts.get(permEditTeam.name) ?? 0
+      const ok = await confirmDialog({
+        title: '팀 사업부 변경',
+        message: `소속 직원 ${n}명의 사업부가 함께 바뀝니다`,
+        confirmText: '바꾸기',
+        cancelText: '취소',
+        variant: 'danger',
+      })
+      if (!ok) { setSavingTeamId(null); return }
+    }
+    if (statsChanged || switchChanged || divisionChanged) {
       const patch: Record<string, unknown> = { teamId: permEditTeam.id }
       if (statsChanged) patch.in_sales_stats = permEditStats
       if (switchChanged) patch.can_switch_division = permEditSwitch
+      if (divisionChanged) patch.division = permEditDivision
       const saved = await teamWrite('PATCH', patch)
       if (!saved.ok) {
         setSavingTeamId(null)
@@ -2898,6 +2924,23 @@ function AdminPageInner() {
               </span>
               {' '}메뉴만 보입니다.
             </div>
+            {/* 팀 사업부 — **super admin 만** 고친다(2026-12-02). 사업부는 사람에게 붙지
+                않고 팀에 붙으므로, 이 값을 바꾸면 **그 팀 사람들의 사업부가 함께 바뀐다**
+                (lib/division.ts). 저장 전에 몇 명인지 묻는다. */}
+            {isSuper && (
+              <label style={{
+                display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
+                background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 12px',
+              }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: TEXT }}>사업부</span>
+                <select value={permEditDivision} onChange={e => setPermEditDivision(e.target.value)}
+                  style={{ ...inp, width: 180, flex: 'none' }}>
+                  {DIVISIONS.map(d => <option key={d} value={DIVISION_CODE[d]}>{DIVISION_TAB[d]}</option>)}
+                  <option value={ALL_DIVISION}>{ALL_TAB}</option>
+                </select>
+                <span style={{ fontSize: 11, color: GRAY }}>바꾸면 소속 직원의 사업부가 함께 바뀝니다</span>
+              </label>
+            )}
             {/* **항상 보이는 것** — 체크와 상관없이 누구에게나 열린 자리다. 체크칸 사이에
                 두면 「왜 못 끄지」가 되므로 회색 한 줄로 따로 적는다. */}
             <div style={{

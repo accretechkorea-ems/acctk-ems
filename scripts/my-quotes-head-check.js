@@ -123,7 +123,8 @@ ok('그 갈래는 만료된 건을 뺀다',
 ok('주소로 들어온 그 값도 받는다', /initialStatus === PENDING_LIVE/.test(BODY))
 
 console.log('── ⑤ 검색 — 번호·고객사·품목 ──')
-ok('품목까지 본다', /\[q\.quote_number, itemsTextOf\(q\)\]/.test(BODY))
+// 2026-12-02 — **대리점 이름**도 본다(대리점 재고 건은 수요처가 비어 있다).
+ok('품목까지 본다', /\[q\.quote_number, itemsTextOf\(q\), q\.dealer_name\]/.test(BODY))
 ok('보이는 품목과 찾히는 품목이 같은 함수다', /const itemNames = itemsTextOf\(q\) \|\| '-'/.test(BODY))
 ok('안내 글자가 셋을 말한다', /placeholder="번호 · 고객사 · 품목"/.test(BODY))
 // 품목 글자 규칙 — 할인 줄은 뺀다.

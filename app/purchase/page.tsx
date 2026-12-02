@@ -20,6 +20,7 @@ import { useToast } from '@/components/common/Toast'
 import AssigneePicker from '@/components/quote/AssigneePicker'
 import Pager from '@/components/common/Pager'
 import { PAGE_SIZE, pageRange } from '@/lib/pager'
+import { DEALER_STOCK_LABEL } from '@/lib/quoteEuName'
 import { canEditOrderMemo, canEditRequestMemo } from '@/lib/memoPerm'
 import { companyPickOr } from '@/lib/companySearch'
 import { withNameEnFallback } from '@/lib/nameEn'
@@ -96,6 +97,14 @@ const fmtShort = (s: string | null) => {
  * 바닥 간격 0: 본문 마지막 줄의 marginBottom 20 이 버튼까지의 거리를 든다.
  */
 const MODAL_PADS = keepPads({ x: 28, top: 28, bottom: 28 }, 0, 0)
+
+/**
+ * **E.U 가 없는 건**(대리점 재고)의 안내 — 2026-12-02.
+ * 발주는 납품할 자리가 있어야 끝난다. 그 건은 수요처 칸이 비어 있으니, 무엇을 해야
+ * 하는지 그 자리에서 적는다.
+ */
+// 글자는 lib 한 곳에서 온다.
+export const STOCK_NO_EU_NOTE = 'E.U 가 없는 건입니다 — 납품 사업장을 고르세요'
 
 export default function PurchasePage() {
   const supabase = createClient()
@@ -232,7 +241,12 @@ export default function PurchasePage() {
         .select('customer_id').or(companyPickOr(safe, useEn)).limit(SEARCH_ID_MAX))
       const ids = (hits || []).map(h => Number(h.customer_id)).filter(n => Number.isInteger(n))
       const parts = [`quote_number.ilike.%${safe}%`]
-      if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`)
+      /**
+       * 이름이 맞는 회사 id 는 **수요처(customer_id)와 대리점(dealer_id) 둘 다**로 본다
+       * (2026-12-02). 대리점 재고 건은 수요처가 비어 있어, 대리점 이름으로 찾아도
+       * 한 건도 안 나왔다 — 그 건을 찾는 손은 대리점 이름을 친다.
+       */
+      if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`, `dealer_id.in.(${ids.join(',')})`)
       q = q.or(parts.join(','))
     }
 
@@ -270,7 +284,8 @@ export default function PurchasePage() {
           .select('customer_id').or(companyPickOr(safe, useEn)).limit(SEARCH_ID_MAX))
         const ids = (hits || []).map(h => Number(h.customer_id)).filter(n => Number.isInteger(n))
         const parts = [`quote_number.ilike.%${safe}%`]
-        if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`)
+        // 위 fetchPage 와 **같은 조건**이다 — 한쪽만 고치면 「전체 고르기」가 다른 줄을 집는다.
+        if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`, `dealer_id.in.(${ids.join(',')})`)
         q = q.or(parts.join(','))
       }
       const { data, error } = await q
@@ -554,6 +569,12 @@ export default function PurchasePage() {
               <tbody>
                 {filtered.map(q => {
                   const company = custMap[q.customer_id ?? 0] ?? '-'
+                  /**
+                   * **E.U 가 없는 건**(대리점 재고) — 수요처 칸이 비어 있다(2026-12-02).
+                   * 「-」만 적혀 있으면 자료가 빠진 줄로 읽혀 매번 되묻게 된다. 무엇을
+                   * 해야 하는지 그 자리에서 적는다.
+                   */
+                  const noEu = q.customer_id == null
                   // 임베드는 한 줄로도 배열로도 올 수 있다 — 읽는 칸은 이름·직급 둘이다.
                   const eng = q.engineers as { name?: string | null; position?: string | null } | null
                   const engName = eng ? [eng.name, eng.position].filter(Boolean).join(' ') : '-'
@@ -580,7 +601,11 @@ export default function PurchasePage() {
                           {q.pdf_url && <span style={{ marginLeft: 4, fontSize: 9, color: MUTED }}>PDF</span>}
                         </span>
                       </td>
-                      <td style={{ padding: '9px 10px', fontWeight: 600, whiteSpace: 'nowrap', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'center' }}>{company}</td>
+                      <td style={{ padding: '9px 10px', fontWeight: 600, whiteSpace: 'nowrap', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'center' }}>
+                        {noEu
+                          ? <span title={STOCK_NO_EU_NOTE} style={{ color: MUTED, fontWeight: 500 }}>{DEALER_STOCK_LABEL}</span>
+                          : company}
+                      </td>
                       <td style={{ padding: '9px 10px', color: GRAY, whiteSpace: 'nowrap', textAlign: 'center' }}>{engName}</td>
                       <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', textAlign: 'center' }}>
                         {/* 표 컨테이너(overflow: hidden)가 팝오버를 자르므로, 열린 행에만 앵커를 걸어 포털로 띄운다 */}
@@ -736,6 +761,8 @@ export default function PurchasePage() {
             <div className="po-cards">
               {filtered.map(q => {
                 const company = custMap[q.customer_id ?? 0] ?? '-'
+                // 표와 같은 규칙 — E.U 가 없는 건은 「대리점 재고」로 적는다.
+                const noEu = q.customer_id == null
                 const sc = getCategoryColor(SALES_STATUS_COLORS, q.status)
                 return (
                   <div key={q.quote_id} style={{ padding: '12px 14px', borderBottom: `1px solid ${BORDER}`, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -744,7 +771,7 @@ export default function PurchasePage() {
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
                         <b style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {company}
+                          {noEu ? DEALER_STOCK_LABEL : company}
                         </b>
                         <span style={{ flexShrink: 0, padding: '2px 7px', borderRadius: R.icon, fontSize: 10, fontWeight: 700, background: sc.bg, color: sc.text, whiteSpace: 'nowrap' }}>
                           {q.status === '세금계산서 요청' ? '계산서 요청' : salesStatusLabel(q.status)}

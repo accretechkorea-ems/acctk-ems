@@ -588,6 +588,12 @@ export function useQuoteSubmit({
          */
         const { data: savedQuote } = await supabase
           .from('quotes').select('customer_id').eq('quote_id', savedQuoteId).maybeSingle()
+        /**
+         * ⚠ **수요처를 모르면 덮어쓰지 않는다**(2026-12-02 확인).
+         *   대리점 재고 건은 견적의 customer_id 가 비어 있다. 그때 그 값을 그대로 쓰면
+         *   repairs.customer_id 가 null 로 **지워진다** — 손으로 적어 둔 연결이 사라진다.
+         *   비어 있으면 그냥 지나간다(다음에 수요처가 정해지면 그때 채운다).
+         */
         if (savedQuote?.customer_id) {
           const { error: linkErr } = await supabase
             .from('repairs').update({ customer_id: savedQuote.customer_id }).eq('repair_id', repairId!)

@@ -22,7 +22,7 @@ import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { writeAdminEvent } from '@/lib/adminEvents'
 import { invalidateTeamPerms } from '@/lib/teamPermsServer'
-import { DIVISION_CODE, isDivision, isMissingSwitchColumn, toDivision } from '@/lib/division'
+import { ALL_DIVISION, DIVISION_CODE, divisionOfCode, isAllDivision, isDivision, isMissingSwitchColumn, toDivision } from '@/lib/division'
 
 const supabaseAdmin = adminClient()
 
@@ -56,9 +56,19 @@ function flagsOf(body: Body | null, asCode = true): Record<string, boolean | str
   const patch: Record<string, boolean | string> = {}
   if (typeof body?.in_sales_stats === 'boolean') patch.in_sales_stats = body.in_sales_stats
   if (typeof body?.can_switch_division === 'boolean') patch.can_switch_division = body.can_switch_division
-  if (isDivision(body?.division)) {
-    const d = toDivision(body?.division)
-    patch.division = asCode ? DIVISION_CODE[d] : d
+  /**
+   * 사업부 — **이름과 코드를 둘 다 받는다**(2026-12-02). 권한 창의 드롭다운은 코드로
+   * 보내고(MEA·SEM·ALL), 옛 화면은 이름으로 보낸다. 전사(ALL)는 한쪽이 아니라
+   * 그대로 적는다 — 이름으로 접으면 계측이 된다.
+   */
+  const raw = String(body?.division ?? '').trim()
+  if (raw) {
+    if (isAllDivision(raw)) {
+      patch.division = ALL_DIVISION
+    } else if (isDivision(raw) || divisionOfCode(raw.toUpperCase())) {
+      const d = toDivision(raw)
+      patch.division = asCode ? DIVISION_CODE[d] : d
+    }
   }
   return patch
 }
