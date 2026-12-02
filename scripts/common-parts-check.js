@@ -97,11 +97,18 @@ ok('빨간 바탕이 주 버튼인 자리를 위한 길은 남겨 둔다', /moda
 console.log('\n── ④ 사이드바 ──')
 ok('접기 단추에 툴팁 + 단축키', /<Tooltip label="사이드바 접기" shortcut="Ctrl\+B"/.test(SIDE))
 ok('펼치기 단추에도', /<Tooltip label="사이드바 펼치기" shortcut="Ctrl\+B"/.test(SIDE))
-// 사이드바는 옮길 때만 쓴다 — 옮기고 나면 보고 있는 것이 넓어야 한다.
-ok('화면을 옮길 때마다 접는다(전역)', /useEffect\(\(\) => \{\s*\r?\n\s*if \(firstPath\.current\) \{ firstPath\.current = false; return \}\s*\r?\n\s*setTempCollapsed\(true\)\s*\r?\n\s*\}, \[pathname\]\)/.test(HEAD))
-ok('첫 그림은 건드리지 않는다(저장된 설정이 드러난다)', /const firstPath = useRef\(true\)/.test(HEAD))
-ok('손으로 펴면 다음 이동까지 그대로다', /setTempCollapsed\(!shown\)/.test(HEAD))
-ok('레일 화면에서는 저장값을 건드리지 않는다', /if \(wide\) return/.test(HEAD))
+/**
+ * 2026-12-02 — 「화면을 옮길 때마다 접는다」를 **걷었다**.
+ *
+ * 그러면 고른 접힘이 한 번도 남지 않는다 — Ctrl+B 로 펴 두고 다음 메뉴로 가면 다시
+ * 접혔고, 저장값(sidebar:collapsed:<engineer_id>)은 드러날 틈이 없었다. 접힘은 사람이
+ * 고르는 것이다. 자세한 것은 scripts/sidebar-check.js 가 본다 — 여기서는 **그 효과가
+ * 남아 있지 않은 것**만 본다.
+ */
+ok('이동마다 접는 효과가 없다', !/firstPath/.test(HEAD))
+ok('이동은 임시 값만 정한다', /setTempCollapsed\(hasInnerRail\(pathname\) \? true : null\)/.test(HEAD))
+ok('손으로 바꾼 것은 늘 저장한다', !/if \(wide\) return/.test(HEAD)
+  && /writeFlag\(keyOf\(engineerId\), next\)/.test(HEAD))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n실패 ${fails}건`)
 process.exit(fails === 0 ? 0 : 1)

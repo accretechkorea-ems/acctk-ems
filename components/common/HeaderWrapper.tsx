@@ -5,14 +5,27 @@
 // 저장·단축키도 한곳에 모아 두는 편이 낫기 때문이다.
 //
 // 접힘은 두 겹이다.
-//   collapsed     — 사용자가 고른 값. 계정별로 localStorage 에 저장한다.
+//   collapsed     — **사용자가 고른 값.** 계정별로 localStorage 에 저장한다
+//                   (sidebar:collapsed:<engineer_id>). 손으로 바꾸면 **즉시** 저장되고,
+//                   다음 로그인·새로고침·다른 메뉴에서도 그대로 남는다.
 //   tempCollapsed — 화면별 임시 값(null 이면 저장값을 그대로 따른다). 화면 안에 자체 레일이 있어
 //                   넓게 써야 하는 곳에서만 켜지고(lib/railPaths.ts), 그 화면을 벗어나면 null 로
 //                   돌아가 저장값이 다시 드러난다.
 //                   임시 값은 절대 저장하지 않는다 — 다음 로그인·다른 화면에 영향을 주면 안 된다.
+//
+// ── 「메뉴를 옮길 때마다 접는다」는 걷었다 (2026-12-02) ──────────────────────
+//   2026-11-27 에 **모든 이동에서** 접게 했다. 그러면 고른 접힘이 한 번도 남지 않는다 —
+//   Ctrl+B 로 펴 두고 다음 메뉴로 가면 다시 접혔고, 저장값은 화면에 드러날 틈이 없었다.
+//   접힘은 사람이 고르는 것이다. 이제 이동은 접힘을 건드리지 않는다.
+//   레일이 있는 화면에 **들어갈 때만** 임시로 접는다(그 화면은 본문이 넓어야 한다).
+//
+// ── 저장은 localStorage 뿐이다 ───────────────────────────────────────────────
+//   engineers 에는 설정 칸이 없다(2026-12-02 읽기 확인 — 칸 20개에 설정용 칸 0). 생기면
+//   그 칸과 맞추면 되는데, 지금은 **이 브라우저의 계정별 값**이 정본이다. 저장이 막힌
+//   브라우저(비공개 모드)에서는 기억하지 못할 뿐 접기 자체는 그대로 된다.
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Sidebar, { COLLAPSE_EASE, COLLAPSE_MS, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from '@/components/layout/Sidebar'
 import NoticePopup from '@/components/common/NoticePopup'
@@ -67,30 +80,23 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
   // 화면별 임시 접힘. null 이면 저장값(collapsed)을 그대로 쓴다.
   // 첫 그림부터 맞춰 두어, 그런 화면을 바로 열었을 때 폈다가 접히는 움직임이 보이지 않게 한다.
   const [tempCollapsed, setTempCollapsed] = useState<boolean | null>(() => (hasInnerRail(pathname) ? true : null))
-  const wide = hasInnerRail(pathname)
   /** 실제로 그리는 값 — 임시 값이 있으면 그것이 이긴다. */
   const shown = tempCollapsed ?? collapsed
 
   /**
-   * **화면을 옮길 때마다 접는다**(2026-11-27, 묶음5 1-4).
+   * 화면을 옮기면 **임시 값만** 다시 정한다 (2026-12-02).
    *
-   * 전에는 레일이 있는 화면 넷(결재·의뢰서·포캐스트·고객사)에서만 접었다. 그런데
-   * **어느 화면이든** 본문이 232px 넓어지는 쪽이 낫다 — 사이드바는 옮길 때만 쓰고,
-   * 옮기고 나면 보고 있는 것이 넓어야 한다. 메뉴를 고른 뒤 그 메뉴가 그대로 펼쳐져
-   * 본문을 덮고 있는 것이 지금까지의 모습이었다.
+   * 레일이 있는 화면이면 그 화면에서만 접고(본문이 넓어야 한다), 그 밖의 화면에서는
+   * null 로 돌려 **사람이 고른 저장값이 드러나게** 한다.
    *
-   * 「펼친 뒤 **다음 이동 전까지** 유지」 — 직접 펴면 경로가 그대로이므로 이 효과가
-   * 돌지 않는다. 다음 이동에서 다시 접힌다.
-   *
-   * **첫 그림은 건드리지 않는다** — 저장된 설정(sidebar:collapsed:<id>)이 그대로
-   * 드러나야 한다. 그래서 처음 한 번은 건너뛴다.
+   * ⚠ 2026-11-27 ~ 12-02 사이에는 **어느 이동에서든** 접었다. 그래서 Ctrl+B 로 펴 둔
+   *   것이 다음 메뉴에서 되돌려졌고, 저장값은 드러날 틈이 없었다. 그 효과를 걷었다 —
+   *   이동은 더 이상 사람이 고른 접힘을 건드리지 않는다.
    *
    * 폰 드로어는 이 값과 무관하다(.ems-drawer-wrap 은 따로 열고 닫는다).
    */
-  const firstPath = useRef(true)
   useEffect(() => {
-    if (firstPath.current) { firstPath.current = false; return }
-    setTempCollapsed(true)
+    setTempCollapsed(hasInnerRail(pathname) ? true : null)
   }, [pathname])
 
   // 계정이 확인되면 그 계정의 저장값으로 맞춘다(저장된 적이 없으면 지금 값을 그 계정 값으로 둔다).
@@ -102,18 +108,19 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineerId])
 
+  /**
+   * 접기·펴기 — **손으로 바꾼 것은 늘 저장한다**(2026-12-02).
+   *
+   * 전에는 레일이 있는 화면에서 바꾼 것을 저장하지 않았다. 그런데 Ctrl+B 를 누른 사람은
+   * 「이 화면에서만」이 아니라 「이렇게 쓰겠다」를 고른 것이다 — 그 뜻을 버리지 않는다.
+   * 임시 값은 null 로 돌려 저장값이 바로 드러나게 한다(두 값이 어긋난 채 남지 않는다).
+   */
   const toggle = () => {
-    // 손으로 움직이면 **임시 값**이 먼저 움직인다 — 그 값이 다음 이동까지 보인다.
-    setTempCollapsed(!shown)
-    // 레일이 있는 화면에서는 저장된 설정을 읽지도 쓰지도 않는다 —
-    // 「이 화면에서만 잠깐 펼쳐 둔다」가 다음 로그인까지 따라가면 안 되기 때문이다.
-    if (wide) return
-    setCollapsed(prev => {
-      const next = !prev
-      writeFlag(LAST_KEY, next)
-      if (engineerId != null) writeFlag(keyOf(engineerId), next)
-      return next
-    })
+    const next = !shown
+    setTempCollapsed(null)
+    setCollapsed(next)
+    writeFlag(LAST_KEY, next)
+    if (engineerId != null) writeFlag(keyOf(engineerId), next)
   }
 
   // Ctrl + \ — 입력칸에 있을 때는 무시한다.
@@ -132,10 +139,10 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-    // toggle 이 보는 값(wide·shown)이 바뀌면 처리기를 다시 단다 — 옛 값을 쥔 처리기가 남으면
-    // 결재 화면에서 Ctrl+\ 를 눌렀을 때 저장값을 건드리게 된다.
+    // toggle 이 보는 값(shown)이 바뀌면 처리기를 다시 단다 — 옛 값을 쥔 처리기가
+    // 남으면 접힘이 한 번 뒤집힌 채로 토글된다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engineerId, wide, shown])
+  }, [engineerId, shown])
 
   if (isPublicPath(pathname)) return <>{children}</>
 
