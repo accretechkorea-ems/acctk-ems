@@ -376,12 +376,13 @@ ok('열쇠는 글자다(창 정체가 바뀌어도 다시 세지 않는다)',
     (code.match(/pointerEvents: 'none'/g) || []).length >= 4)
 }
 
-console.log('\n── ⑩ 미래 칸 — 포캐스트 두 층 (2026-12-02 v2) ──')
+console.log('\n── ⑩ 미래 칸 — 포캐스트 막대 (2026-12-02 v3) ──')
 /**
  * ── 지키는 약속 ───────────────────────────────────────────────────────
- *   미래 칸에 실적은 **없다**(0이 아니다). 그 자리는 포캐스트가 **두 층**으로 채운다 —
- *   아래는 거의 확정된 것(수주 단계), 위는 아직 겨루는 것(그 외 진행 단계).
- *   지난 칸(끝난 칸)에는 층이 오지 않고, 현재 칸은 실적 막대 **위에** 층이 쌓인다.
+ *   미래 칸에 실적은 **없다**(0이 아니다). 그 자리는 포캐스트 막대가 채운다 —
+ *   한 막대 안에서 아래가 거의 확정된 것(수주 단계), 위가 아직 겨루는 것(그 외 진행).
+ *   **수주 그래프만**이다(v3) — 매출의 예상 시점을 적는 칸이 어디에도 없다.
+ *   지난 칸(끝난 칸)에는 오지 않고, 현재 칸은 실적 막대 **옆에** 나란히 선다.
  *
  *   ⚠ **같은 건을 두 번 세지 않는다**는 것이 이 묶음의 핵심이다. 집계 규칙은
  *     lib/forecast.ts(파이프라인·본사 보고와 같은 함수)가 정하고, 층을 가르는 규칙만
@@ -404,13 +405,13 @@ const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
     quotes: [
       // 매출까지 끝난 건 — **실적**이다. 어느 층에도 들지 않는다.
       q({ quote_id: 11, status: '매출완료', quote_date: '2026-11-02', purchase_order_at: '2026-11-10T01:00:00Z', total_supply: 700 }),
-      // 수주했지만 매출이 아직인 건 — 매출 그래프의 **수주 층**이다(달을 이번 달로 민다).
+      // 수주했지만 매출이 아직인 건 — v2 에서는 매출 그래프의 수주 층이었다(v3 에서 걷었다).
       q({ quote_id: 12, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 300 }),
       // 남의 담당 — 보는 사람이 아니면 빠진다.
       q({ quote_id: 13, status: '주문완료', quote_date: '2026-10-02', purchase_order_at: '2026-10-05T01:00:00Z', total_supply: 999, engineer_id: 2 }),
     ],
     opportunities: [
-      // 「수주」 단계 영업기회 — 아래 층(두 그래프 모두).
+      // 「수주」 단계 영업기회 — 아래 층.
       opp({ opportunity_id: 21, stage: '수주', expected_close: '2027-02-28', expected_amount: 100 }),
       // 진행 단계 — 위 층.
       opp({ opportunity_id: 22, stage: '협상', expected_close: '2027-02-28', expected_amount: 50 }),
@@ -419,53 +420,77 @@ const SF = load(path.join(ROOT, 'lib/salesForecast.ts'))
     ],
     targets: [], today: T,
   })
-  const mapsOf = (ids) => ({
-    order: SF.forecastByMonth(rows, { kind: 'order', engineerIds: ids, today: T }),
-    sales: SF.forecastByMonth(rows, { kind: 'sales', engineerIds: ids, today: T }),
-  })
-  const maps = mapsOf([1])
+  const mapOf = (ids) => SF.forecastByMonth(rows, { engineerIds: ids })
+  const map = mapOf([1])
 
   // 미래 달(2027-02) — 아래 100 · 위 50. 실주 9999 는 어디에도 없다.
-  eq('수주 그래프 — 미래 달의 두 층', SF.spanLayer(maps.order, ['2027-02']), { order: 100, open: 50 })
-  eq('매출 그래프 — 같은 두 층', SF.spanLayer(maps.sales, ['2027-02']), { order: 100, open: 50 })
-  eq('층 합', SF.layerTotal(SF.spanLayer(maps.order, ['2027-02'])), 150)
+  eq('미래 달의 두 층', SF.spanLayer(map, ['2027-02']), { order: 100, open: 50 })
+  eq('층 합', SF.layerTotal(SF.spanLayer(map, ['2027-02'])), 150)
 
-  // **두 번 세지 않는다** — 발주 등록된 견적은 수주 그래프의 실적이라 층에 들지 않는다.
-  eq('견적 수주확정은 수주 그래프의 층이 아니다', SF.spanLayer(maps.order, ['2026-10', '2026-11', '2026-12']), { order: 0, open: 0 })
+  // **두 번 세지 않는다** — 발주 등록된 견적은 그 달의 **실적 막대**다. 옆 막대에 또 세우지 않는다.
+  eq('견적 수주확정은 포캐스트가 아니다', SF.spanLayer(map, ['2026-10', '2026-11', '2026-12']), { order: 0, open: 0 })
 
-  // 매출 그래프 — 수주했지만 매출 미완료(300)는 **이번 달**(2026-12)로 민다.
-  //   발주월(2026-10)에 두면 지난 칸이라 아무 데도 서지 않는다(지난 칸은 실적만).
-  eq('매출 미완료는 이번 달로', SF.spanLayer(maps.sales, ['2026-12']), { order: 300, open: 0 })
-  eq('발주월에는 남지 않는다', SF.spanLayer(maps.sales, ['2026-10']), { order: 0, open: 0 })
-  eq('매출완료(700)는 어느 층에도 없다',
-    SF.layerTotal(SF.spanLayer(maps.sales, ['2026-11'])) + SF.layerTotal(SF.spanLayer(maps.order, ['2026-11'])), 0)
+  // **매출 쪽 층은 아예 없다**(v3) — 세는 함수가 하나뿐이고 그것이 수주 그래프의 것이다.
+  eq('매출 전용 셈이 없다', typeof SF.forecastByMonth(rows, { engineerIds: [1], kind: 'sales' }).get('2026-12'), 'undefined')
+  ok('kind 를 받지 않는다(인자가 하나다)', !/kind/.test(read('lib/salesForecast.ts').split('export function forecastByMonth')[1].slice(0, 400)))
 
-  // 보는 사람이 바뀌면 층도 바뀐다(남의 담당 999 가 들어온다).
-  eq('남의 담당은 빠진다', SF.layerTotal(SF.spanLayer(mapsOf([1, 2]).sales, ['2026-12'])), 300 + 999)
+  // 보는 사람이 바뀌면 층도 바뀐다 — 남의 담당(999)은 견적 수주확정이라 어느 쪽에도 없다.
+  eq('남의 담당 견적도 포캐스트가 아니다', SF.layerTotal(SF.spanLayer(mapOf([1, 2]), ['2026-12'])), 0)
 
   // 칸의 합은 **달별 합을 더한 것**이다 — 칸이 길어도 셈이 늘지 않는다.
-  eq('여러 달을 품은 칸', SF.spanLayer(maps.order, ['2027-01', '2027-02', '2027-03']), { order: 100, open: 50 })
+  eq('여러 달을 품은 칸', SF.spanLayer(map, ['2027-01', '2027-02', '2027-03']), { order: 100, open: 50 })
 }
 
-// ── 화면이 그 층을 어떻게 쓰나 ─────────────────────────────────────────
-ok('층은 끝나지 않은 칸에만 얹는다(지난 칸은 실적만)',
-  /fc: isSpanClosed\(sp, today\) \? undefined : spanForecast\(fcMaps, monthKeysOf\(sp\)\)/.test(PAGE))
+// ── 화면이 그 막대를 어떻게 쓰나 ───────────────────────────────────────
+ok('포캐스트는 끝나지 않은 칸에만(지난 칸은 실적만)',
+  /fc: isSpanClosed\(sp, today\) \? undefined : spanLayer\(fcMap, monthKeysOf\(sp\)\)/.test(PAGE))
 ok('미래 칸을 가린다', /future: isSpanFuture\(sp, today\)/.test(PAGE))
-ok('두 층을 실적 **위에** 쌓는다(막대 끝에서 시작한다)',
-  /const top = BASE_Y - barH/.test(CHART)
-  && /y=\{top - h1\}/.test(CHART) && /y=\{top - h1 - h2\}/.test(CHART))
-ok('층은 그 패널 색의 **옅은 쪽**이다(새 색을 만들지 않는다)',
-  /fillOpacity=\{FC_ORDER_OPACITY\}/.test(CHART) && /fillOpacity=\{FC_OPEN_OPACITY\}/.test(CHART)
-  && /export const FC_ORDER_OPACITY = 0\.55/.test(CHART) && /export const FC_OPEN_OPACITY = 0\.25/.test(CHART))
-ok('층도 축에서 멈춘다(넘치면 축 끝)', /Math\.min\(hOf\(fc\.order\), room\)/.test(CHART))
-ok('범례 다섯 — 포캐스트 두 줄이 있다',
-  /label="포캐스트\(수주\)" fade=\{FC_ORDER_OPACITY\}/.test(CHART)
-  && /label="포캐스트\(진행\)" fade=\{FC_OPEN_OPACITY\}/.test(CHART))
+// **매출 그래프에는 포캐스트가 없다**(v3) — 패널이 수주일 때만 층을 꺼낸다.
+ok('매출 패널은 층을 받지 않는다', /const fcOf = \(b: ChartBar\) => \(isOrder \? b\.fc : undefined\)/.test(CHART))
+ok('화면이 넘기는 지도도 하나다', /fcMap=\{fcMap\}/.test(PAGE) && !/fcMaps/.test(PAGE))
+
+// **실적 옆에 따로** 선다 — 위에 쌓지 않는다.
+ok('두 막대가 나란히 선다(현재 칸)',
+  /const paired = has && hasFc/.test(CHART)
+  && /const actX = paired \? cx - PAIR_GAP \/ 2 - w : cx - w \/ 2/.test(CHART)
+  && /const fcX = paired \? cx \+ PAIR_GAP \/ 2 : cx - w \/ 2/.test(CHART))
+eq('두 막대의 폭·사이는 시안대로(22 · 4)',
+  [/const pairW = Math\.min\(22, slot \* 0\.28\)/.test(CHART), /const PAIR_GAP = 4/.test(CHART)], [true, true])
+ok('포캐스트 막대는 **바닥에서** 선다(실적 위가 아니다)',
+  /y=\{BASE_Y - fcLow\}/.test(CHART) && /y=\{BASE_Y - fcH\}/.test(CHART)
+  && !/y=\{top - h1\}/.test(CHART))
+
+// 색 — **새로 만들지 않았다**. 차트 팔레트의 보라를 가져다 쓴다.
+ok('포캐스트 색은 팔레트의 보라다',
+  /export const CHART_FORECAST = CHART_COLORS\.violet/.test(CHART)
+  && /import \{ CHART_COLORS \} from '@\/lib\/categoryColors'/.test(CHART))
+ok('색 토큰을 더하지 않았다', !/--color-forecast|--color-violet/.test(read('app/globals.css')))
+ok('새 색값을 적지 않았다(보라 hex 0건)', !new RegExp(HEX('8b5cf6') + '|' + HEX('7c3aed'), 'i').test(code('components/sales/salesChart.tsx')))
+ok('진행 층은 같은 보라의 옅은 쪽 + 빗금',
+  /export const FC_OPEN_OPACITY = 0\.35/.test(CHART)
+  && /<pattern id=\{hatchId\}/.test(CHART) && /patternTransform="rotate\(45\)"/.test(CHART)
+  && /fill=\{`url\(#\$\{hatchId\}\)`\}/.test(CHART))
+ok('빗금·띠 id 는 패널마다 다르다', /const hatchId = `fcHatch-\$\{kind\}`/.test(CHART) && /const bandId = `nowBand-\$\{kind\}`/.test(CHART))
+ok('지난 칸의 실적은 한 단 옅다', /export const PAST_OPACITY = 0\.55/.test(CHART)
+  && /fade=\{isPicked\(b\) \? 1 : PAST_OPACITY\}/.test(CHART))
+ok('현재 칸은 옅은 띠(액센트 6%)를 뒤에 깐다',
+  /<linearGradient id=\{bandId\}/.test(CHART) && /stopColor=\{CHART_BLUE\} stopOpacity=\{0\.06\}/.test(CHART)
+  && /\{b\.isNow && \(/.test(CHART))
+ok('포캐스트도 축에서 멈춘다(넘치면 축 끝)', /const fcShape = barShapeOf\(fcTotal, axisMax\)/.test(CHART)
+  && /\{fcShape\.over && <BreakBands/.test(CHART))
+ok('범례 다섯 — 포캐스트 두 줄은 보라다',
+  /label="포캐스트 · 수주 단계" \/>/.test(CHART)
+  && /label="포캐스트 · 진행" fade=\{FC_OPEN_OPACITY\}/.test(CHART)
+  && /<Legend color=\{CHART_FORECAST\}/.test(CHART))
 // 미래 칸을 고르면 요약 여섯 칸이 「예상」으로 바뀐다 — 실적만 뜻이 있는 칸은 「-」다.
 ok('미래 칸이면 요약이 예상이다', /const expectSpan = isSpanFuture\(span, todayKST\(\)\)/.test(PAGE)
   && /label=\{`수주액\$\{expMark\}`\}/.test(PAGE) && /const expMark = expectSpan \? ' \(예상\)' : ''/.test(PAGE))
 ok('실적만 뜻이 있는 칸은 「-」', /value=\{expectSpan \? '-' : krwShort\(totalQuoteAmt\)\}/.test(PAGE))
 ok('예상도 층을 갈라 적는다', /const fcSub = \(l: ForecastLayer\) => `수주 \$\{krwShort\(l\.order\)\} · 진행 \$\{krwShort\(l\.open\)\}`/.test(PAGE))
+// 매출 쪽 예상은 **없다**(v3) — 미래 칸에서 매출 두 칸은 0 이 아니라 「-」다.
+ok('미래 칸의 매출 칸은 「-」', /label="매출 완료액" value=\{expectSpan \? '-' : krwShort\(shownRevenueAmt\)\}/.test(PAGE)
+  && /label="매출 달성률" value=\{expectSpan \? '-' :/.test(PAGE))
+ok('매출 예상 금액을 만들지 않는다', !/expRevenueAmt/.test(PAGE))
 
 console.log('\n── ⑪ 속도 — 창·선택을 바꿔도 다시 읽지 않는다 ──')
 // 영업기회는 **한 번** 읽는다(칸 목록은 포캐스트 쪽과 같은 글자다).
@@ -476,7 +501,7 @@ ok('효과는 첫 조회 하나, 의존성은 빈 칸', /useEffect\(\(\) => \{ f
 ok('고른 칸을 바꾸는 손길은 조회를 부르지 않는다', !/setSpan\([\s\S]{0,240}?fetchAll/.test(PAGE_CODE))
 // 포캐스트 월별 합은 **자료·보는 사람**이 바뀔 때만 만든다(창·고른 칸은 열쇠가 아니다).
 ok('포캐스트 줄은 자료가 바뀔 때만', /\}\)\.rows, \[quotes, opps\]\)/.test(PAGE))
-ok('월별 두 층은 보는 사람이 바뀔 때만', /\}\), \[fcRows, idsKey\]\)/.test(PAGE))
+ok('월별 두 층은 보는 사람이 바뀔 때만', /\[fcRows, idsKey\],/.test(PAGE))
 // 가장 무거운 셈(담당자 × 견적 전수)은 **고른 칸이 바뀔 때만** 돈다.
 ok('담당자 집계는 메모 안이다', /const engineerStats = useMemo\(\(\) => filteredEngineers\.map/.test(PAGE))
 ok('그 열쇠에 고른 칸이 있다', /\}\)\), \[engineers, quotes, targets, idsKey, fy, mode, month\]\)/.test(PAGE))

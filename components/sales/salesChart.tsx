@@ -27,7 +27,8 @@
 
 import { useEffect, useState } from 'react'
 import type { UnitBar, YearSummary } from '@/lib/salesStats'
-import { layerTotal, type BarForecast } from '@/lib/salesForecast'
+import { layerTotal, type ForecastLayer } from '@/lib/salesForecast'
+import { CHART_COLORS } from '@/lib/categoryColors'
 import { R } from '@/lib/radius'
 import { krwShort } from '@/lib/forecastBoard'
 
@@ -49,15 +50,31 @@ export const CHART_BLUE_DARK = '#1c3e87'
 export const CHART_GREEN_DARK = '#15803d'
 
 /**
- * 포캐스트 두 층의 **옅기** (2026-12-02 v2).
+ * 포캐스트의 색 — **보라**다 (2026-12-02 v3).
  *
- * 새 색을 만들지 않는다 — 그 패널의 색(수주 파랑·매출 초록)을 그대로 쓰고 옅기만 낮춘다.
- * 실적 1 · 수주 층 0.55 · 진행 층 0.25 — 세 단이 한 눈에 갈린다. 색을 하나 더 들이면
- * 「저 색은 무슨 뜻이었나」를 범례에서 다시 찾아야 하는데, 같은 색의 옅기는 **같은 것의**
- * **덜 확실한 쪽**이라는 뜻이 그림만으로 읽힌다.
+ * v2 에서는 실적과 같은 색의 옅은 쪽을 실적 **위에** 쌓았다. 겹쳐 놓으니 「이 막대가
+ * 어디까지 실적인가」를 눈이 매번 다시 재야 했다. v3 은 **옆에 따로** 세운다 —
+ * 그러려면 실적과 **다른 색**이어야 한다(옆에 선 같은 색 두 막대는 한 덩이로 읽힌다).
+ *
+ * 새 값을 만들지 않았다 — 차트 팔레트에 이미 있는 보라다
+ * (lib/categoryColors.ts 의 CHART_COLORS.violet, 활동 현황 dot·포캐스트 단계 칩과 같은 값).
+ * 파랑(수주)·초록(매출)·주황(목표) 어느 것과도 겹치지 않는다.
  */
-export const FC_ORDER_OPACITY = 0.55
-export const FC_OPEN_OPACITY = 0.25
+export const CHART_FORECAST = CHART_COLORS.violet
+
+/**
+ * 진행 층(위)의 **옅기**. 수주 층(아래)은 같은 보라의 **진한 쪽**(옅기 1)이다.
+ * 옅기만으로는 모니터에 따라 둘이 붙어 보여서, 진행 층에는 **빗금**을 함께 깐다
+ * (아래 패널의 pattern) — 색을 못 가리는 사람에게도 두 층이 갈린다.
+ */
+export const FC_OPEN_OPACITY = 0.35
+
+/**
+ * **지난 칸의 실적 막대**는 한 단 옅다 (2026-12-02 v3 · 시안 A안).
+ * 고른 칸(또는 오늘이 든 칸)만 진하게 서고 나머지는 물러난다 — 눈이 먼저 가는 자리를
+ * 하나로 두려는 것이다. 값은 그대로다(옅기는 색이 아니다).
+ */
+export const PAST_OPACITY = 0.55
 
 export const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 export const numM = (n: number) => {
@@ -161,8 +178,10 @@ export function barShapeOf(value: number, axisMax: number): BarShape {
  * 막대 하나 — 바닥에서 자라 오른다(종전 BarAnimate 와 같은 방식·같은 곡선이다).
  * div 가 아니라 SVG 사각형이라는 점만 다르다.
  */
-function BarAnimate({ x, height, width, color }: {
+function BarAnimate({ x, height, width, color, fade }: {
   x: number; height: number; width: number; color: string
+  /** 옅기 — 지난 칸의 실적 막대가 한 단 물러선다(PAST_OPACITY). */
+  fade?: number
 }) {
   const [h, setH] = useState(0)
   useEffect(() => { const t = setTimeout(() => setH(height), 100); return () => clearTimeout(t) }, [height])
@@ -170,7 +189,7 @@ function BarAnimate({ x, height, width, color }: {
   // 기간이 바뀌고, 칸의 빈 자리를 누른 사람은 아무 일도 없었다. 그래서 받지 않는다.
   return (
     <rect
-      x={x} y={BASE_Y - h} width={width} height={h} rx={3} fill={color}
+      x={x} y={BASE_Y - h} width={width} height={h} rx={3} fill={color} fillOpacity={fade ?? 1}
       style={{
         transition: 'height 0.8s cubic-bezier(0.4,0,0.2,1), y 0.8s cubic-bezier(0.4,0,0.2,1)',
         pointerEvents: 'none',
@@ -214,8 +233,11 @@ export type ChartKind = 'order' | 'sales'
  */
 /** 막대 한 칸 — 실적(UnitBar)에 **포캐스트 두 층**과 「아직 오지 않았나」가 붙는다. */
 export type ChartBar = UnitBar & {
-  /** 두 패널의 포캐스트 층(lib/salesForecast.ts). 없으면 층을 그리지 않는다. */
-  fc?: BarForecast
+  /**
+   * 그 칸의 포캐스트 두 층(lib/salesForecast.ts) — **수주 그래프만** 쓴다.
+   * 없으면(지난 칸·매출 패널) 포캐스트 막대를 세우지 않는다.
+   */
+  fc?: ForecastLayer
   /** 아직 오지 않은 칸인가 — 실적이 **없다**(0이 아니다). */
   future?: boolean
 }
@@ -249,11 +271,20 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
   const valueOf = (b: ChartBar) => (isOrder ? b.orderedAmt : b.revenueAmt)
   const targetOf = (b: ChartBar) => (isOrder ? b.orderTarget : b.salesTarget)
   const achieveOf = (b: ChartBar) => (isOrder ? b.orderAchieve : b.salesAchieve)
-  /** 그 칸의 이 패널 포캐스트 층 — 수주 그래프와 매출 그래프가 서로 다른 규칙으로 센 값이다. */
-  const fcOf = (b: ChartBar) => (isOrder ? b.fc?.order : b.fc?.sales)
+  /**
+   * 그 칸의 포캐스트 층 — **수주 그래프만** 받는다 (2026-12-02 v3).
+   * 매출 그래프는 실적만 그린다(예상 매출 시점을 적는 칸이 없다).
+   */
+  const fcOf = (b: ChartBar) => (isOrder ? b.fc : undefined)
+  /** 빗금·현재 칸 띠는 패널마다 제 것을 갖는다 — svg 두 장이 같은 id 를 쓰면 하나가 묻힌다. */
+  const hatchId = `fcHatch-${kind}`
+  const bandId = `nowBand-${kind}`
 
   const slot = PLOT_W / Math.max(1, bars.length)
   const barW = Math.min(40, slot * 0.52)
+  /** 두 막대가 나란히 설 때의 폭과 사이 — 시안 A안의 22px · 4px 다. */
+  const pairW = Math.min(22, slot * 0.28)
+  const PAIR_GAP = 4
   const y = (v: number) => PAD_T + PLOT_H * (1 - v / axisMax)
   const step = niceStep(axisMax / 4)
   const ticks: number[] = []
@@ -277,6 +308,19 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
       width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }}
       role="img" aria-label={`${title} 막대그래프`}
     >
+      <defs>
+        {/* 진행 층의 **빗금** — 45° 로 눕힌 보라 선. 옅기만으로 갈라 두면 모니터·인쇄에서
+            두 층이 붙어 보이고, 색을 못 가리는 사람에게는 아예 한 덩이다. */}
+        <pattern id={hatchId} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width={8} height={8} fill={CHART_FORECAST} fillOpacity={FC_OPEN_OPACITY * 0.5} />
+          <line x1={0} y1={0} x2={0} y2={8} stroke={CHART_FORECAST} strokeOpacity={FC_OPEN_OPACITY + 0.25} strokeWidth={4} />
+        </pattern>
+        {/* 현재 칸의 **옅은 띠** — 액센트 6% 에서 거의 투명으로 내려간다(새 색이 아니다). */}
+        <linearGradient id={bandId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={CHART_BLUE} stopOpacity={0.06} />
+          <stop offset="100%" stopColor={CHART_BLUE} stopOpacity={0.01} />
+        </linearGradient>
+      </defs>
       {/* 패널 이름 — Y축 바깥 여백, 그래프 세로 중앙. 제목 줄 하나를 아끼려고 이 자리다. */}
       <text x={2} y={PAD_T + PLOT_H / 2 - 2} fontSize={14} fontWeight={800} fill={TEXT} letterSpacing="-0.3">{title}</text>
       {/* 목표 금액은 **축약**한다(2026-11-27, 묶음5 5-2) — 「₩768,916,667」 은 열한 글자라
@@ -309,6 +353,26 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
         const barH = has ? Math.max(3, PLOT_H * shape.ratio) : 0
         const ach = achieveOf(b)
         const t = targetOf(b)
+        /**
+         * 포캐스트 막대 — **실적 옆에 따로** 선다 (2026-12-02 v3).
+         *   지난 칸   실적만(화면이 fc 를 주지 않는다)
+         *   현재 칸   실적(파랑) · 포캐스트(보라) 두 막대 나란히
+         *   미래 칸   포캐스트만 — 가운데 선다
+         */
+        const fc = fcOf(b)
+        const fcTotal = fc ? layerTotal(fc) : 0
+        const hasFc = fcTotal > 0
+        const fcShape = barShapeOf(fcTotal, axisMax)
+        const fcH = hasFc ? Math.max(3, PLOT_H * fcShape.ratio) : 0
+        // 아래 수주 층은 제 비율만큼, 위 진행 층은 **남은 높이**다 — 축에서 잘려도
+        // 두 층의 합이 막대 높이와 어긋나지 않는다.
+        const fcLow = fc ? Math.min(hOf(fc.order), fcH) : 0
+        const fcHigh = Math.max(0, fcH - fcLow)
+        // 둘이 함께 서면 폭을 좁히고 사이를 띄운다. 혼자 서면 제자리(가운데)다.
+        const paired = has && hasFc
+        const w = paired ? pairW : barW
+        const actX = paired ? cx - PAIR_GAP / 2 - w : cx - w / 2
+        const fcX = paired ? cx + PAIR_GAP / 2 : cx - w / 2
         return (
           <g key={b.key}>
             {/* 과녁 — 칸 전체. 투명한 사각형을 **맨 아래** 깔아 작은 막대도 누르게 한다.
@@ -328,47 +392,45 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, selectedKey, onPick
                 <title>{b.label}</title>
               </rect>
             )}
-            {/* 고른 칸 — **배경 띠·테두리를 두지 않는다**(1-4). 막대를 진하게 칠하고
-                라벨 아래 2px 파란 밑줄만 긋는다(아래 label 뒤). */}
+            {/* 현재 칸 — **옅은 띠**를 뒤에 깐다(2026-12-02 v3 · 시안 A안). 막대보다 먼저
+                그려야 뒤에 선다. 고른 칸의 강조는 종전대로 막대 색과 라벨 밑줄이다. */}
+            {b.isNow && (
+              <rect x={cx - slot / 2 + 4} y={PAD_T} width={Math.max(0, slot - 8)} height={PLOT_H}
+                rx={6} fill={`url(#${bandId})`} style={{ pointerEvents: 'none' }} />
+            )}
+            {/* 실적 막대 — 고른 칸은 진하게, 지난 칸은 한 단 옅게(PAST_OPACITY). */}
             {has && (
               <>
-                <BarAnimate x={cx - barW / 2} height={barH} width={barW} color={isPicked(b) ? pickedColor : color} />
+                <BarAnimate x={actX} height={barH} width={w} color={isPicked(b) ? pickedColor : color}
+                  fade={isPicked(b) ? 1 : PAST_OPACITY} />
                 {/* 넘친 칸 — 축 끝에서 끊겼음을 띠로, 금액 뒤의 ▲ 로 알린다. */}
-                {shape.over && <BreakBands x={cx - barW / 2} width={barW} top={BASE_Y - barH} />}
-                <text x={cx} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color} style={{ pointerEvents: 'none' }}>
+                {shape.over && <BreakBands x={actX} width={w} top={BASE_Y - barH} />}
+                <text x={actX + w / 2} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color} style={{ pointerEvents: 'none' }}>
                   {numM(v)}{shape.over ? ' ▲' : ''}
                 </text>
               </>
             )}
-            {/* ── 포캐스트 두 층 — **실적 위에** 쌓는다 (2026-12-02 v2) ──────────
-                미래 칸은 실적이 없어 바닥에서 시작하고, 현재 칸은 실적 막대 위에 선다.
-                지난 칸에는 층이 오지 않는다(화면이 fc 를 주지 않는다) — 지나간 달에
-                예상을 얹지 않는다. 축을 넘으면 축 끝에서 멈춘다(실적 막대와 같은 규칙). */}
-            {(() => {
-              const fc = fcOf(b)
-              if (!fc || layerTotal(fc) <= 0) return null
-              const room = Math.max(0, PLOT_H - barH)
-              const h1 = Math.min(hOf(fc.order), room)
-              const h2 = Math.min(hOf(fc.open), room - h1)
-              const top = BASE_Y - barH
-              return (
-                <g style={{ pointerEvents: 'none' }}>
-                  {h1 > 0 && (
-                    <rect x={cx - barW / 2} y={top - h1} width={barW} height={h1} rx={3}
-                      fill={color} fillOpacity={FC_ORDER_OPACITY} />
-                  )}
-                  {h2 > 0 && (
-                    <rect x={cx - barW / 2} y={top - h1 - h2} width={barW} height={h2} rx={3}
-                      fill={color} fillOpacity={FC_OPEN_OPACITY} />
-                  )}
-                  {/* 금액은 **합**을 한 줄로 적는다 — 층마다 적으면 미래 칸 여섯 개가 글자로 덮인다.
-                      색은 중립(MUTED)이다: 예상은 실적과 같은 무게로 읽혀서는 안 된다. */}
-                  <text x={cx} y={top - h1 - h2 - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={MUTED}>
-                    {numM(layerTotal(fc))}
-                  </text>
-                </g>
-              )
-            })()}
+            {/* ── 포캐스트 막대 — **실적 옆에 따로** (2026-12-02 v3) ──────────────
+                한 막대 안에서 아래가 「수주 단계」(진한 보라), 위가 「그 외 진행」(빗금).
+                v2 에서는 실적 **위에** 쌓았는데, 겹쳐 놓으니 「어디까지가 실적인가」를
+                눈이 매번 다시 재야 했다. 옆에 세우면 두 수가 서로를 가리지 않는다.
+                금액은 **합**을 한 줄로 적는다 — 층마다 적으면 미래 칸이 글자로 덮인다. */}
+            {hasFc && (
+              <g style={{ pointerEvents: 'none' }}>
+                {fcLow > 0 && (
+                  <rect x={fcX} y={BASE_Y - fcLow} width={w} height={fcLow}
+                    rx={fcHigh > 0 ? 0 : 3} fill={CHART_FORECAST} />
+                )}
+                {fcHigh > 0 && (
+                  <rect x={fcX} y={BASE_Y - fcH} width={w} height={fcHigh}
+                    rx={3} fill={`url(#${hatchId})`} />
+                )}
+                {fcShape.over && <BreakBands x={fcX} width={w} top={BASE_Y - fcH} />}
+                <text x={fcX + w / 2} y={BASE_Y - fcH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={CHART_FORECAST}>
+                  {numM(fcTotal)}{fcShape.over ? ' ▲' : ''}
+                </text>
+              </g>
+            )}
             {/* 칸마다 목표가 다를 때(연도별) — 그 칸 폭만큼만 선을 긋는다. */}
             {!sameTarget && t > 0 && t <= axisMax && (
               <line
@@ -419,16 +481,16 @@ export function Legend({ color, label, line, fade }: {
 /**
  * 범례 다섯 조각 — 두 그래프가 같은 글자를 쓴다 (2026-12-02 v2).
  *
- * 포캐스트 조각은 **파랑으로** 세운다. 층의 뜻(진한 = 수주 단계, 연한 = 그 외 진행)은
- * 두 그래프가 같고 색만 각자의 것이라(수주 파랑·매출 초록), 한 색으로 **모양**만 보인다.
+ * 포캐스트는 **수주 그래프에만** 선다(v3) — 매출의 예상 시점을 적는 칸이 어디에도
+ * 없어서다. 그래서 범례의 보라 둘도 수주 쪽 이야기다.
  */
 export function ChartLegend() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, color: GRAY }}>
       <Legend color={CHART_BLUE} label="수주액" />
       <Legend color={CHART_GREEN} label="매출액" />
-      <Legend color={CHART_BLUE} label="포캐스트(수주)" fade={FC_ORDER_OPACITY} />
-      <Legend color={CHART_BLUE} label="포캐스트(진행)" fade={FC_OPEN_OPACITY} />
+      <Legend color={CHART_FORECAST} label="포캐스트 · 수주 단계" />
+      <Legend color={CHART_FORECAST} label="포캐스트 · 진행" fade={FC_OPEN_OPACITY} />
       <Legend color={CHART_ORANGE} label="목표" line />
     </div>
   )

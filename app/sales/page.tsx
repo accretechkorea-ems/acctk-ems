@@ -26,10 +26,7 @@ import {
   monthKeysOf, shiftSpan, spanRange, spanRangeLabel, spanTarget, spanTitle, spanWindow,
   type PeriodSpan, type WindowUnit,
 } from '@/lib/salesWindow'
-import {
-  forecastByMonth, layerTotal, spanForecast,
-  type ForecastLayer,
-} from '@/lib/salesForecast'
+import { forecastByMonth, layerTotal, spanLayer, type ForecastLayer } from '@/lib/salesForecast'
 import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
 import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
@@ -353,7 +350,7 @@ export function selectedBarKey(mode: PeriodMode, fy: number, month: number): str
  * 값은 **달마다** 내서 칸의 달들을 더한다 — 어느 단위로 보든 한 달의 수치는 같다.
  * 목표도 **그 칸의 달 목표를 더한다**(분기 3 · 반기 6 · 연간 12).
  */
-function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect, fcMaps }: {
+function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSelect, fcMap }: {
   quotes: Quote[]
   targets: SalesTarget[]
   /** 집계 대상 담당자 — 화면이 이미 걸러 둔 목록이다(목표 합도 이 사람들로 낸다). */
@@ -365,8 +362,9 @@ function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSel
   /**
    * 월별 포캐스트 두 층 — **화면이 한 번 만들어** 넘긴다(lib/salesForecast.ts).
    * 창·고른 칸이 바뀌어도 다시 만들지 않는다. 여기서는 칸의 달들을 꺼내 더하기만 한다.
+   * 수주 하나뿐이다(v3) — 매출 그래프는 실적만 그린다.
    */
-  fcMaps: { order: Map<string, ForecastLayer>; sales: Map<string, ForecastLayer> }
+  fcMap: Map<string, ForecastLayer>
 }) {
   const today = todayKST()
 
@@ -429,11 +427,11 @@ function PerformanceChart({ quotes, targets, engineerIds, spans, selected, onSel
        *   현재 칸       실적 막대 + 그 위에 두 층.
        *   미래 칸       실적이 없으니 바닥에서 두 층.
        */
-      fc: isSpanClosed(sp, today) ? undefined : spanForecast(fcMaps, monthKeysOf(sp)),
+      fc: isSpanClosed(sp, today) ? undefined : spanLayer(fcMap, monthKeysOf(sp)),
       future: isSpanFuture(sp, today),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [spanKeys, monthsByFy, targets, idsKey, today, fcMaps])
+  }), [spanKeys, monthsByFy, targets, idsKey, today, fcMap])
 
   // Y축은 두 패널 공통(axisMaxOf) — 눈금이 다르면 위아래 막대를 눈으로 비교할 수 없다.
   const axisMax = axisMaxOf(bars)
@@ -1783,14 +1781,18 @@ const visibleEngineers = sortedEngineers.filter(e => {
   }).rows, [quotes, opps])
 
   /**
-   * 월별 두 층 — **보는 사람이 바뀔 때만** 다시 센다(창·고른 칸은 보지 않는다).
+   * 월별 포캐스트 두 층 — **보는 사람이 바뀔 때만** 다시 센다(창·고른 칸은 보지 않는다).
    * 칸마다의 합은 달별 합을 더하기만 하면 된다(lib/salesForecast.ts 의 spanLayer).
+   *
+   * **수주 하나뿐**이다(2026-12-02 v3) — 매출 쪽 포캐스트는 걷었다. 예상 매출 시점을
+   * 적는 칸이 어디에도 없어 수주 예상월을 빌려 쓰고 있었고, 그렇게 만든 수는
+   * 「언제 매출이 나나」를 묻는 사람에게 근거 없는 답이었다.
    */
-  const fcMaps = useMemo(() => ({
-    order: forecastByMonth(fcRows, { kind: 'order', engineerIds: filteredEngineerIds, today: todayKST() }),
-    sales: forecastByMonth(fcRows, { kind: 'sales', engineerIds: filteredEngineerIds, today: todayKST() }),
+  const fcMap = useMemo(
+    () => forecastByMonth(fcRows, { engineerIds: filteredEngineerIds }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [fcRows, idsKey])
+    [fcRows, idsKey],
+  )
 
   // 기간 판정은 lib/salesStats.ts 가 한다 — 여기서는 지금 고른 mode·month 만 얹는다.
   const matchPeriod = (dateStr: string, fiscalYear: number) => matchPeriodOf(dateStr, fiscalYear, mode, month)
@@ -1859,14 +1861,13 @@ const visibleEngineers = sortedEngineers.filter(e => {
    * 포캐스트 합으로 바꿔 「예상」을 적고, 실적만 뜻이 있는 칸(견적 제출·순이익)은 「-」다.
    */
   const expectSpan = isSpanFuture(span, todayKST())
-  const fcSpan = spanForecast(fcMaps, monthKeysOf(span))
-  const expOrderAmt = layerTotal(fcSpan.order)
-  const expRevenueAmt = layerTotal(fcSpan.sales)
+  const fcSpan = spanLayer(fcMap, monthKeysOf(span))
   /** 칸에 적는 수 — 미래 칸이면 예상, 그 밖에는 **실적 그대로**(수치 불변). */
-  const shownOrderAmt = expectSpan ? expOrderAmt : totalOrderAmt
-  const shownRevenueAmt = expectSpan ? expRevenueAmt : totalRevenueAmt
+  const shownOrderAmt = expectSpan ? layerTotal(fcSpan) : totalOrderAmt
+  /** 매출에는 예상이 없다(v3) — 미래 칸에서는 0 이 아니라 **「-」** 로 적는다. */
+  const shownRevenueAmt = totalRevenueAmt
   const shownOrderAchieve = totalOrderTargetAmt > 0 ? (shownOrderAmt / totalOrderTargetAmt) * 100 : null
-  const shownAchieve = totalTargetAmt > 0 ? (shownRevenueAmt / totalTargetAmt) * 100 : null
+  const shownAchieve = !expectSpan && totalTargetAmt > 0 ? (shownRevenueAmt / totalTargetAmt) * 100 : null
   const shownOrderAchieveColor = achieveColorOf(shownOrderAchieve)
   const shownAchieveColor = achieveColorOf(shownAchieve)
   const expMark = expectSpan ? ' (예상)' : ''
@@ -2001,9 +2002,9 @@ const visibleEngineers = sortedEngineers.filter(e => {
             <StatTile label="견적 제출" value={expectSpan ? '-' : krwShort(totalQuoteAmt)} full={expectSpan ? undefined : krwFull(totalQuoteAmt)}
               sub={expectSpan ? '아직 오지 않은 기간' : `${totalQuoteCnt}건`} />
             <StatTile label={`수주액${expMark}`} value={krwShort(shownOrderAmt)} full={krwFull(shownOrderAmt)}
-              sub={expectSpan ? fcSub(fcSpan.order) : `${totalOrderCnt}건 · 전환 ${convRate.toFixed(1)}%`} />
-            <StatTile label={expectSpan ? '매출액 (예상)' : '매출 완료액'} value={krwShort(shownRevenueAmt)} full={krwFull(shownRevenueAmt)}
-              sub={expectSpan ? fcSub(fcSpan.sales) : (totalCostAmt > 0 ? `원가 ${krwShort(totalCostAmt)}` : '원가 —')}
+              sub={expectSpan ? fcSub(fcSpan) : `${totalOrderCnt}건 · 전환 ${convRate.toFixed(1)}%`} />
+            <StatTile label="매출 완료액" value={expectSpan ? '-' : krwShort(shownRevenueAmt)} full={expectSpan ? undefined : krwFull(shownRevenueAmt)}
+              sub={expectSpan ? '아직 오지 않은 기간' : (totalCostAmt > 0 ? `원가 ${krwShort(totalCostAmt)}` : '원가 —')}
               subFull={!expectSpan && totalCostAmt > 0 ? krwFull(totalCostAmt) : undefined} />
             <StatTile label="순이익" value={expectSpan ? '-' : (totalProfitAmt > 0 ? krwShort(totalProfitAmt) : '—')} full={!expectSpan && totalProfitAmt > 0 ? krwFull(totalProfitAmt) : undefined}
               sub={expectSpan ? '아직 오지 않은 기간' : (totalProfitRate !== null && totalProfitAmt > 0 ? `이익률 ${totalProfitRate.toFixed(1)}%` : null)} color="#15803d" />
@@ -2011,17 +2012,17 @@ const visibleEngineers = sortedEngineers.filter(e => {
               color={shownOrderAchieveColor} gauge={totalOrderTargetAmt > 0 ? (shownOrderAchieve ?? 0) : null} gaugeColor={shownOrderAchieveColor}
               sub={totalOrderTargetAmt > 0 ? `${krwShort(shownOrderAmt)} / ${krwShort(totalOrderTargetAmt)}` : null}
               subFull={totalOrderTargetAmt > 0 ? `${krwFull(shownOrderAmt)} / ${krwFull(totalOrderTargetAmt)}` : undefined} />
-            <StatTile label={`매출 달성률${expMark}`} value={shownAchieve !== null ? `${shownAchieve.toFixed(1)}%` : '미설정'}
-              color={shownAchieveColor} gauge={totalTargetAmt > 0 ? (shownAchieve ?? 0) : null} gaugeColor={shownAchieveColor}
-              sub={totalTargetAmt > 0 ? `${krwShort(shownRevenueAmt)} / ${krwShort(totalTargetAmt)}` : null}
-              subFull={totalTargetAmt > 0 ? `${krwFull(shownRevenueAmt)} / ${krwFull(totalTargetAmt)}` : undefined} />
+            <StatTile label="매출 달성률" value={expectSpan ? '-' : (shownAchieve !== null ? `${shownAchieve.toFixed(1)}%` : '미설정')}
+              color={shownAchieveColor} gauge={!expectSpan && totalTargetAmt > 0 ? (shownAchieve ?? 0) : null} gaugeColor={shownAchieveColor}
+              sub={expectSpan ? '아직 오지 않은 기간' : (totalTargetAmt > 0 ? `${krwShort(shownRevenueAmt)} / ${krwShort(totalTargetAmt)}` : null)}
+              subFull={!expectSpan && totalTargetAmt > 0 ? `${krwFull(shownRevenueAmt)} / ${krwFull(totalTargetAmt)}` : undefined} />
           </div>
 
           {/* ── 차트 두 단 (1-4) — 단위는 **상단 필터**를 따른다(제 토글을 걷었다) ── */}
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
           <PerformanceChart
             quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
-            spans={spans} selected={span} onSelect={setSpan} fcMaps={fcMaps}
+            spans={spans} selected={span} onSelect={setSpan} fcMap={fcMap}
           />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}
