@@ -15,7 +15,7 @@
 //
 // 값은 한글 그대로 둔다 — 결재 문서의 사업부 칸(approval_documents.division default '계측')과 같다.
 
-import { canViewMenu, isSuperAdmin, type EngineerLike } from './permissions'
+import { canViewMenu, isSuperAdmin, rawRole, type EngineerLike } from './permissions'
 
 export type Division = '계측' | '반도체'
 
@@ -45,17 +45,57 @@ export type DivisionUser = EngineerLike
  * ※ 바뀌는 것은 **보는 범위**다. 볼 수 있는 자료는 종전처럼 메뉴 권한과 RLS 가 정한다.
  */
 export function canSwitchDivision(u?: DivisionUser | null): boolean {
-  if (isSuperAdmin(u)) return true
+  // 등급은 **역할이 먼저**다(2026-12-02) — 옛 깃발은 그 칸이 비었을 때만 본다(rawRole).
+  if (rawRole(u) === 'super_admin' || isSuperAdmin(u)) return true
   // **전사 팀**이면 바꿀 수 있다(2026-12-02) — 사업부 칸 하나가 말한다.
   if (isAllDivision(u?.perm?.divisionRaw)) return true
   // 옛 깃발은 **다리**다 — ALL 을 다 채우기 전까지만 본다(칸은 지우지 않았다).
   return u?.perm?.canSwitchDivision === true
 }
 
-/** 본인 팀의 사업부. 팀이 없거나 비었으면 계측. */
-export function teamDivisionOf(u?: DivisionUser | null): Division {
-  return u?.perm?.division ?? '계측'
+/**
+ * 소속 팀의 사업부 — **모르면 null** 이다 (2026-12-02).
+ *
+ * ── 왜 null 이 필요한가 ───────────────────────────────────────────────
+ *   전에는 모르는 값을 계측으로 접었다(`?? '계측'`). 그래서 팀 권한을 아직 못 읽은
+ *   사람과 **전사(ALL) 팀** 사람이 전부 계측으로 보였고, 반도체 팀 직원이 첫 로그인에
+ *   「계측사업부」를 보는 일이 났다. 모르는 것은 **모르는 채로** 돌려주고, 글자와 메뉴는
+ *   그때 아무것도 세우지 않는다 — 계측이 섞이는 쪽보다 비어 있는 쪽이 낫다.
+ *
+ *   값은 teams.division 원본(divisionRaw)으로 읽는다. perm.division 은 toDivision 으로
+ *   이미 접힌 값이라 ALL 과 계측을 가릴 수 없다.
+ */
+export function teamDivisionOrNull(u?: DivisionUser | null): Division | null {
+  const perm = u?.perm
+  if (!perm) return null
+  const raw = perm.divisionRaw
+  if (raw != null && String(raw).trim() !== '') {
+    // 전사는 **한쪽이 아니다** — 고른 값으로 정한다(divisionViewOf).
+    if (isAllDivision(raw)) return null
+    const code = divisionOfCode(String(raw).trim().toUpperCase())
+    if (code) return code
+    return isDivision(String(raw).trim()) ? (String(raw).trim() as Division) : null
+  }
+  // 원본 칸이 없는 DB(옛 열 목록) — 팀 로더가 접어 둔 값이라도 쓴다.
+  return perm.division ?? null
 }
+
+/**
+ * 본인 팀의 사업부. 모르면 계측으로 접는다.
+ *
+ * ⚠ **판정에는 쓰지 마라** — 모르는 사람이 계측으로 보인다. 사이드바 글자·메뉴는
+ *   divisionViewOf 를, 「반도체 팀인가」는 teamDivisionOrNull 을 쓴다. 이 함수는
+ *   값이 하나 꼭 있어야 하는 자리(기본값 채우기)에만 남겨 둔다.
+ */
+export function teamDivisionOf(u?: DivisionUser | null): Division {
+  return teamDivisionOrNull(u) ?? '계측'
+}
+
+/**
+ * 접촉 보고서가 **어느 사업부의 것인가** — 글자를 여기 한 곳에만 적는다(2026-12-02).
+ * 전에는 판정하는 자리마다 `=== '반도체'` 를 적었다.
+ */
+export const SEMI_DIVISION: Division = '반도체'
 
 /** 접촉 보고서의 메뉴 권한 키(lib/menuPerms.ts). */
 export const SEMI_CONTACT_KEY = 'contact_semi'
@@ -71,7 +111,8 @@ export const SEMI_CONTACT_KEY = 'contact_semi'
 export function canAccessSemiContact(u?: DivisionUser | null): boolean {
   if (!u) return false
   if (canSwitchDivision(u)) return true
-  return teamDivisionOf(u) === '반도체' && canViewMenu(u, SEMI_CONTACT_KEY)
+  // 글자를 여기 적지 않는다 — 접촉 보고서가 어느 사업부의 것인지는 SEMI_DIVISION 한 곳이다.
+  return teamDivisionOrNull(u) === SEMI_DIVISION && canViewMenu(u, SEMI_CONTACT_KEY)
 }
 
 /** 고르는 순서. */
@@ -175,6 +216,63 @@ export const DIVISION_TAB: Readonly<Record<Division, string>> = {
 
 /** 전사 탭의 글자. */
 export const ALL_TAB = '전사'
+
+/**
+ * **사업부 글자를 만드는 한 곳** (2026-12-02).
+ *
+ * 사이드바 머리 · 상단 사용자 메뉴 · 홈 제목이 전부 이것을 부른다. 전에는 자리마다
+ * `teamPerm?.division ?? '계측'` 과 `=== '반도체'` 를 적었고, 그래서 자리마다 답이 달랐다.
+ *
+ *   MEA 팀   → 「계측사업부」, 전환 없음. **저장값이 달라도 소속을 따른다.**
+ *   SEM 팀   → 「반도체사업부」, 전환 없음. 첫 로그인부터 그렇다.
+ *   ALL 팀   → 전환 스위치 + **마지막 고른 사업부**(고른 적이 없으면 계측).
+ *   super_admin → 팀과 무관하게 전환 스위치(2026-11-23 의 결정을 그대로 둔다).
+ *   아직 모름 → division null · 글자 빈 칸. **계측으로 접지 않는다** — 모르는 동안
+ *                계측 메뉴가 섞여 보이는 것보다 아무것도 안 보이는 쪽이 낫다.
+ */
+export type DivisionView = {
+  /** 지금 보고 있는 사업부. null 이면 아직 모른다(공통 메뉴만 세운다). */
+  division: Division | null
+  /** 머리에 적는 글자. 모르면 빈 글자다. */
+  label: string
+  /** 전환 스위치를 세우나. */
+  canSwitch: boolean
+}
+
+export function divisionViewOf(
+  u?: DivisionUser | null,
+  /** 그 사람이 마지막으로 고른 사업부(계정별 저장값). 전환 권한이 없으면 읽지 않는다. */
+  saved?: Division | null,
+): DivisionView {
+  const base = teamDivisionOrNull(u)
+  if (!canSwitchDivision(u)) {
+    // **소속이 정본이다** — 저장값이 소속과 달라도 소속을 따른다.
+    return base
+      ? { division: base, label: DIVISION_LABEL[base], canSwitch: false }
+      : { division: null, label: '', canSwitch: false }
+  }
+  const d = saved ?? base ?? '계측'
+  return { division: d, label: DIVISION_LABEL[d], canSwitch: true }
+}
+
+/**
+ * 그 팀이 이 사업부에 드나 — **전사 팀은 양쪽에 든다**.
+ * 팀 목록을 사업부로 거를 때 쓴다(`p.division === '반도체'` 를 적지 않는다).
+ */
+export function teamInDivision(
+  team: { division?: Division | null; divisionRaw?: string | null } | null | undefined,
+  d: Division,
+): boolean {
+  if (!team) return false
+  if (isAllDivision(team.divisionRaw)) return true
+  const raw = team.divisionRaw
+  if (raw != null && String(raw).trim() !== '') {
+    const code = divisionOfCode(String(raw).trim().toUpperCase())
+    if (code) return code === d
+    return String(raw).trim() === d
+  }
+  return team.division === d
+}
 
 /** 사업부 탭의 열쇠 — null 이면 전체(나머지 셋의 합). */
 export type DivisionTabKey = Division | typeof ALL_DIVISION | null

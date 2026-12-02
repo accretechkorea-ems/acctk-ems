@@ -111,10 +111,15 @@ export function roleChangeBlocked(input: {
   return null
 }
 
-/** 역할 칩에 적는 글자 — admin 은 **어느 사업부의** 관리자인지까지 적는다. */
+/**
+ * 역할 칩에 적는 글자 — admin 은 **어느 사업부의** 관리자인지까지 적는다.
+ *
+ * 2026-12-02 — 사업부를 모르면 **계측이라고 적지 않는다**(전에는 `?? '계측'` 였다).
+ * 모르는 것을 한쪽으로 접으면 화면이 거짓을 말한다 — 그냥 「관리자」로 둔다.
+ */
 export function roleLabel(role: Role, division?: Division | null): string {
   if (role === 'super_admin') return 'super admin'
-  if (role === 'admin') return `${division ?? '계측'} 관리자`
+  if (role === 'admin') return division ? `${division} 관리자` : '관리자'
   return 'member'
 }
 

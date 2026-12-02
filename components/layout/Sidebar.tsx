@@ -20,7 +20,7 @@ import {
 } from '@/lib/menuPerms'
 import { useMe } from '@/lib/appData/MeProvider'
 import {
-  DIVISIONS, DIVISION_HOME, DIVISION_LABEL, canSwitchDivision, readSavedDivision, writeSavedDivision, type Division,
+  DIVISIONS, DIVISION_HOME, DIVISION_LABEL, canSwitchDivision, divisionViewOf, readSavedDivision, writeSavedDivision, type Division,
 } from '@/lib/division'
 import Popover from '@/components/common/Popover'
 import { useNotificationStore } from '@/lib/appData/notifications'
@@ -326,8 +326,17 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
   //   그 밖의 모든 사람(전환 가능 팀이 아닌 superadmin 포함) — 본인 팀의 사업부(팀이 없거나 비었으면 계측). 고를 수 없다.
   //   팀 권한을 다 읽기 전에는 null — 그동안은 공통 메뉴(건의사항)만 보인다.
   //   superadmin 은 권한 없이도 모든 메뉴를 통과하므로, 이 대기가 없으면 두 사업부 메뉴가 잠깐 섞여 보인다.
-  const teamDivision: Division = teamPerm?.division ?? '계측'
-  const currentDivision: Division | null = !permsReady ? null : canSwitch ? (savedDivision ?? teamDivision) : teamDivision
+  /**
+   * 글자와 사업부를 **한 함수에서** 받는다(lib/division.ts 의 divisionViewOf, 2026-12-02).
+   *
+   * 전에는 여기서 팀 값이 없으면 계측으로 접었다 — 팀 권한을 못 읽은 사람과
+   * 전사(ALL) 팀 사람이 전부 계측으로 보였고, 반도체 팀 직원이 첫 로그인에 「계측사업부」를
+   * 봤다. 이제 모르면 null 이고, 그동안은 공통 메뉴만 세운다.
+   *
+   * 소속이 한쪽(MEA·SEM)인 사람은 **저장값이 달라도 소속을 따른다** — 그 판정도 그 함수가 한다.
+   */
+  const view = divisionViewOf(me, savedDivision)
+  const currentDivision: Division | null = permsReady ? view.division : null
 
 /**
    * 한 묶음의 보이는 메뉴. 사업부가 정해지기 전에는 공통 메뉴만.
@@ -371,12 +380,15 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
     setPickedDivision(d)
   }, [pathname, canSwitch, currentDivision, engineerId])
 
-  // 반도체 직원은 계측 홈(/·/dashboard)을 쓰지 않는다 — 들어오면 반도체 시작 화면으로 보낸다.
+  // 제 사업부의 시작 화면이 계측 홈이 아닌 사람은 계측 홈(/·/dashboard)을 쓰지 않는다 —
+  //   들어오면 제 시작 화면으로 보낸다. 2026-12-02 — 글자 비교를 걷고 DIVISION_HOME 으로 가린다.
   // 로그인 직후의 이동은 app/login/page.tsx 가 먼저 그쪽으로 보내고, 이것은 주소로 직접 들어온 경우를 받는다.
   // 그 밖의 경로(건의사항 등)는 막지 않는다. 전환 가능 팀은 위의 자동 전환을 따른다(보내지 않는다). 전환 가능 팀이 아닌 superadmin 은 팀 사업부로 고정이라 직원과 같다.
   useEffect(() => {
-    if (canSwitch || currentDivision !== '반도체') return
-    if (pathname === '/' || pathname === '/dashboard') router.replace(DIVISION_HOME['반도체'])
+    if (canSwitch || !currentDivision) return
+    const home = DIVISION_HOME[currentDivision]
+    if (home === '/dashboard') return
+    if (pathname === '/' || pathname === '/dashboard') router.replace(home)
   }, [pathname, canSwitch, currentDivision, router])
 
   /**
@@ -386,7 +398,8 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
    */
   const renderDivision = (where: 'pc' | 'mobile') => {
     const big = where === 'mobile'
-    const label = currentDivision ? DIVISION_LABEL[currentDivision] : ' '
+    // 글자는 divisionViewOf 가 만든다 — 자리만 남기는 빈 칸(U+00A0)도 그 함수의 빈 글자에서 온다.
+    const label = permsReady && view.label ? view.label : ' '
     const textStyle: CSSProperties = { fontSize: big ? 12 : 11, color: MUTED, whiteSpace: 'nowrap' }
     if (!canSwitch || !currentDivision) return <span style={textStyle}>{label}</span>
     const anchor = big ? divisionAnchorMobile : divisionAnchorPc

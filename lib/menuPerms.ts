@@ -130,14 +130,17 @@ export function writeCollapsedMenuGroups(engineerId: number, keys: string[]): vo
 
 export const MENU_PERMS: MenuPerm[] = [
   // ── 주 메뉴 — 홈·알림·결재는 전원 공개 ──
-  { key: 'home', label: '홈', group: '주 메뉴', path: '/dashboard', icon: 'home', order: 10, data: [], public: true },
-  { key: 'notifications', label: '알림', group: '주 메뉴', path: '/notifications', icon: 'bell', order: 20, data: [], public: true },
+  // 2026-12-02 — 셋을 **공통**으로 적었다. 적지 않으면 menuDivision 이 계측으로 떨어뜨려,
+  //   반도체 팀 사람의 사이드바에서 홈·알림·전자결재가 **사라졌다**(계측 메뉴로 읽혀서).
+  //   회사 하나를 쓰는 자리라 사업부를 타지 않는다 — 명함·건의사항과 같다.
+  { key: 'home', label: '홈', group: '주 메뉴', path: '/dashboard', icon: 'home', order: 10, data: [], public: true, division: '공통' },
+  { key: 'notifications', label: '알림', group: '주 메뉴', path: '/notifications', icon: 'bell', order: 20, data: [], public: true, division: '공통' },
   // 결재는 전원 공개다(4단계). 쇼룸 사용 신청을 전 직원이 올리고 자기 차례를 처리해야 하므로,
   // 화면 진입을 팀 권한으로 잠글 수 없다. approvals 권한은 남지만 쓰임이 하나로 좁아졌다 —
   // 결재함의 「전체」 탭(남의 문서까지 보는 권한)뿐이다. 내 결재·내 상신·참조는 권한과 무관하다.
   // 보이는 이름만 「전자결재」다. key·path 는 그대로 둔다 — 저장된 권한 행(team_permissions.perm_key)과
   // 주소가 그 값이라, 이름 때문에 바꾸면 기존 권한이 전부 끊긴다.
-  { key: 'approvals', label: '전자결재', group: '주 메뉴', path: '/approval', icon: 'approval', order: 30, data: ['customers', 'quote'], menuPublic: true },
+  { key: 'approvals', label: '전자결재', group: '주 메뉴', path: '/approval', icon: 'approval', order: 30, data: ['customers', 'quote'], menuPublic: true, division: '공통' },
   // 옛 통합 요청함(/requests)은 **8단계에서 화면·라우트까지 지웠다** — 쇼룸 신청(4단계)과
   // 견적 삭제 요청(5단계)이 모두 결재로 옮겨져 새로 들어올 건이 없다. 옛 주소는 next.config 의
   // redirects 가 /approval 로 보낸다(옛 알림·즐겨찾기가 404 가 되지 않게).
@@ -185,7 +188,10 @@ export const MENU_PERMS: MenuPerm[] = [
   // ── 전사 — 사업부 공통 ──
   // 명함은 계측·반도체가 같이 본다. 사업부로 거르는 것은 **명함의 사업부 칸**이지
   // 메뉴가 아니다(lib/businessCard.ts 의 visibleDivisions).
-  { key: 'business_cards', label: '명함', group: '전사', path: '/cards', icon: 'userPlus', order: 10, data: [], division: '공통' },
+  // 2026-12-02 — **전원 공개**로 두었다(public). 명함첩은 이제 제 명함만 보이므로
+  //   (lib/businessCardBulk.ts 의 canSeeCard) 메뉴를 팀 체크로 잠글 까닭이 없다 —
+  //   체크된 것이 하나도 없는 팀 사람도 제 인맥은 담고 본다.
+  { key: 'business_cards', label: '명함', group: '전사', path: '/cards', icon: 'userPlus', order: 10, data: [], division: '공통', public: true },
 
   { key: 'suggestions', label: '건의사항', group: '하단', path: '/suggestions', icon: 'message', order: 10, data: [], public: true, division: '공통' },
 

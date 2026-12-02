@@ -31,6 +31,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import { isSuperAdmin } from '@/lib/permissions'
+import { SEMI_DIVISION, teamInDivision } from '@/lib/division'
 import AccessGate from '@/components/common/AccessGate'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
@@ -338,7 +339,9 @@ function SemiReportWriteInner() {
     loadTeamPerms()
       .then(map => {
         if (cancelled) return
-        setTeamNames([...map].filter(([, p]) => p.division === '반도체').map(([name]) => name).sort((a, b) => a.localeCompare(b, 'ko')))
+        // 2026-12-02 — 글자 비교를 걷었다. 전사(ALL) 팀도 반도체에 든다(양쪽을 보는 팀이다).
+        setTeamNames([...map].filter(([, p]) => teamInDivision(p, SEMI_DIVISION))
+          .map(([name]) => name).sort((a, b) => a.localeCompare(b, 'ko')))
       })
       .catch(e => console.error('[contact/semi/write] 팀 목록 조회 실패', errorInfo(e)))
     return () => { cancelled = true }

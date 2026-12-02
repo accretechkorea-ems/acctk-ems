@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { isMobileViewport } from '@/lib/viewport'
 import { invalidateMe, loadMe } from '@/lib/appData/me'
 import { canViewCustomers } from '@/lib/permissions'
-import { DIVISION_HOME, canSwitchDivision, readSavedDivision, teamDivisionOf } from '@/lib/division'
+import { DIVISION_HOME, canSwitchDivision, divisionViewOf, readSavedDivision } from '@/lib/division'
 import { IDLE_REASON } from '@/components/common/SessionManager'
 import { RESIGNED_MESSAGE, RESIGNED_REASON } from '@/lib/accountRules'
 import { R } from '@/lib/radius'
@@ -74,11 +74,16 @@ function LoginPageInner() {
         setError(RESIGNED_MESSAGE)
         return
       }
-      const teamDivision = teamDivisionOf(me)
-      const division = me && canSwitchDivision(me)
-        ? (readSavedDivision(me.engineer_id) ?? teamDivision)
-        : teamDivision
-      if (division === '반도체') target = DIVISION_HOME['반도체']
+      /**
+       * 첫 화면은 **제 사업부의 시작 화면**이다(2026-12-02).
+       * 사업부도 글자도 divisionViewOf 한 곳에서 받는다 — 사이드바와 같은 답이 나온다.
+       * 소속이 한쪽이면 저장값이 달라도 소속을 따르므로, 반도체 팀 사람은 첫 로그인부터
+       * 반도체 시작 화면으로 간다.
+       */
+      const saved = me && canSwitchDivision(me) ? readSavedDivision(me.engineer_id) : null
+      const division = divisionViewOf(me, saved).division
+      const home = division ? DIVISION_HOME[division] : null
+      if (home && home !== '/dashboard') target = home
       else if (isMobileViewport() && canViewCustomers(me)) target = '/'
     }
 

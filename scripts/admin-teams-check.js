@@ -231,7 +231,8 @@ ok('직원 표에 역할 칩·상태', ADMIN.includes('roleLabel(role, divisionO
 ok('역할 칩 색 셋', Object.keys(RL.ROLE_CHIP).length === 3)
 ok('「비활성」은 창 왼쪽', /비활성<\/button>/.test(ADMIN))
 // 메뉴 열여섯·묶음·「실적 집계 대상」은 **그대로**다.
-eq('고를 수 있는 메뉴 수', M.checkableGroups().reduce((n, g) => n + g.items.length, 0), 16)
+// 2026-12-02 — 명함이 전원 공개가 되어 체크 대상에서 하나 빠졌다(16 → 15).
+eq('고를 수 있는 메뉴 수', M.checkableGroups().reduce((n, g) => n + g.items.length, 0), 15)
 ok('실적 집계 대상은 그대로', ADMIN.includes('실적 집계 대상'))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)

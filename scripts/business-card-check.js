@@ -105,7 +105,11 @@ eq('그 밖에는 자기 사업부만', [
 ], [['계측'], ['반도체']])
 ok('명함 메뉴는 사업부를 타지 않는다', M.menuDivision(M.MENU_BY_KEY.business_cards) === '공통')
 ok('「전사」 묶음에 있다', M.MENU_BY_KEY.business_cards.group === '전사')
-ok('팀 권한 체크 목록에 뜬다', M.checkableGroups().some(g => g.items.some(i => i.key === 'business_cards')))
+// 2026-12-02 — **전원 공개**로 두었다. 명함첩은 이제 제 명함만 보이므로
+//   (lib/businessCardBulk.ts 의 canSeeCard) 메뉴를 팀 체크로 잠글 까닭이 없다 —
+//   체크된 것이 하나도 없는 팀 사람도 제 인맥은 담고 본다. 체크 목록에서는 빠진다.
+ok('전원 공개다', M.MENU_BY_KEY.business_cards.public === true)
+ok('팀 권한 체크 목록에는 뜨지 않는다', !M.checkableGroups().some(g => g.items.some(i => i.key === 'business_cards')))
 
 console.log('\n── ④ 중복 ──')
 const rows = [

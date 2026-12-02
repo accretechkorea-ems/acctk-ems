@@ -227,22 +227,37 @@ eq('숨긴 메뉴는 사이드바에 서지 않는다 — 슈퍼관리자에게�
     .filter(m => M.visibleMenus(m.group, SUPER).some(v => v.key === m.key)).map(m => m.key), [])
 eq('permKey 가 가리키는 키는 등록표에 있다',
   M.MENU_PERMS.filter(m => m.permKey && !M.MENU_BY_KEY[m.permKey]).map(m => m.key), [])
+// 2026-12-02 — 명함이 **전원 공개**가 되어 체크 대상에서 빠졌다. 명함첩은 제 명함만
+//   보이므로(lib/businessCardBulk.ts 의 canSeeCard) 메뉴를 팀 체크로 잠글 까닭이 없다.
 eq('체크 대상 — 공개·permKey 를 뺀 것(숨긴 메뉴는 남는다)', M.CHECKABLE_MENUS.map(m => m.key),
   ['approvals', 'repair_dashboard', 'dashboard_80', 'activity', 'customers', 'repair', 'showroom',
-    'inquiries', 'leads', 'pipeline', 'quote', 'contact_semi', 'purchase', 'business_cards', 'sales', 'admin'])
+    'inquiries', 'leads', 'pipeline', 'quote', 'contact_semi', 'purchase', 'sales', 'admin'])
 eq('menuPublic(전자결재)은 체크 대상에 남는다 — 「전체 결재 조회」를 잠근다',
   M.CHECKABLE_MENUS.some(m => m.key === 'approvals'), true)
-eq('공개 메뉴(홈·알림·건의사항)는 체크 대상이 아니다',
-  M.CHECKABLE_MENUS.filter(m => ['home', 'notifications', 'suggestions'].includes(m.key)), [])
+eq('공개 메뉴(홈·알림·건의사항·명함)는 체크 대상이 아니다',
+  M.CHECKABLE_MENUS.filter(m => ['home', 'notifications', 'suggestions', 'business_cards'].includes(m.key)), [])
+// 「전사」 묶음은 명함 하나뿐이었다 — 그것이 공개가 되면서 **빈 묶음으로 빠진다**.
 eq('묶음별 체크 목록은 묶음 순서대로, 빈 묶음은 빠진다', M.checkableGroups().map(g => g.group),
-  ['주 메뉴', '대시보드', '고객', '영업', '주문', '전사', '관리'])
+  ['주 메뉴', '대시보드', '고객', '영업', '주문', '관리'])
 eq('묶음 안은 order 순', M.checkableGroups().map(g => g.items.map(i => i.order).every((v, i, a) => i === 0 || a[i - 1] <= v)),
-  [true, true, true, true, true, true, true])
+  [true, true, true, true, true, true])
 eq('data 영역 이름은 세 가지뿐(RLS 가 묻는 것)',
   [...new Set(M.MENU_PERMS.flatMap(m => m.data))].sort(), ['customers', 'quote', 'sales_mgmt'])
-eq('menuDivision — 적지 않으면 계측', [
-  M.menuDivision(M.MENU_BY_KEY.home), M.menuDivision(M.MENU_BY_KEY.contact_semi), M.menuDivision(M.MENU_BY_KEY.suggestions),
-], ['계측', '반도체', '공통'])
+/**
+ * 2026-12-02 — **홈·알림·전자결재를 공통으로 적었다.**
+ *
+ * 적지 않으면 계측으로 떨어지는데(아래 sales 가 그 보기다), 그래서 반도체 팀 사람의
+ * 사이드바에서 홈·알림·전자결재가 **계측 메뉴로 읽혀 사라졌다**. 회사 하나를 쓰는
+ * 자리라 사업부를 타지 않는다.
+ */
+eq('공통으로 적은 것은 공통', [
+  M.menuDivision(M.MENU_BY_KEY.home), M.menuDivision(M.MENU_BY_KEY.notifications),
+  M.menuDivision(M.MENU_BY_KEY.approvals), M.menuDivision(M.MENU_BY_KEY.business_cards),
+  M.menuDivision(M.MENU_BY_KEY.suggestions),
+], ['공통', '공통', '공통', '공통', '공통'])
+eq('적지 않으면 계측 · 적은 것은 그 값', [
+  M.menuDivision(M.MENU_BY_KEY.sales), M.menuDivision(M.MENU_BY_KEY.contact_semi),
+], ['계측', '반도체'])
 
 // ════════════════════════════════════════════════════════════════
 console.log('\n── 사업부(division) ──')

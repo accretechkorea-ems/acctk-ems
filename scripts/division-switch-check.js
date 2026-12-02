@@ -191,5 +191,94 @@ ok('스키마를 다시 읽힌다', /notify pgrst, 'reload schema'/.test(SQL))
 ok('표 권한 회수는 주석이고 「라우트 배포 후 실행」이라 적혀 있다',
   SQL.includes('라우트 배포 후 실행') && /^--\s+revoke insert, delete on table public\.teams/m.test(SQL))
 
+console.log('\n── ⑧ 사업부는 **소속 팀**에서 — 글자도 메뉴도 (2026-12-02) ──')
+/**
+ * ── 무엇이 틀렸었나 ───────────────────────────────────────────────────
+ *   사이드바가 `teamPerm?.division ?? '계측'` 로 접었고, 메뉴도 사업부를 적지 않은 것을
+ *   모두 계측으로 보았다(menuDivision 의 기본값). 그래서 반도체 팀 직원이 첫 로그인에
+ *   「계측사업부」를 보고, 홈·알림·전자결재가 **계측 메뉴로 읽혀 사라졌다**.
+ *
+ * ── 지금 지키는 것 ───────────────────────────────────────────────────
+ *   SEM 팀 → 「반도체사업부」, 계측 메뉴 0개. MEA 팀 → 그 반대. ALL 팀 → 전환 스위치.
+ *   모르면 **계측으로 접지 않는다**(null). 저장값이 소속과 다르면 **소속을 우선**한다.
+ */
+const SEM = { permission_level: 'member', perm: team({ division: '반도체', divisionRaw: 'SEM' }) }
+const MEA = { permission_level: 'member', perm: team({ division: '계측', divisionRaw: 'MEA' }) }
+const ALL = { permission_level: 'member', perm: team({ division: '계측', divisionRaw: 'ALL' }) }
+
+// ─ 소속에서 사업부를 읽는다 ─
+eq('SEM 팀 → 반도체', D.teamDivisionOrNull(SEM), '반도체')
+eq('MEA 팀 → 계측', D.teamDivisionOrNull(MEA), '계측')
+eq('ALL 팀은 한쪽이 아니다', D.teamDivisionOrNull(ALL), null)
+eq('팀을 아직 못 읽었으면 모른다', D.teamDivisionOrNull({ perm: null }), null)
+eq('이름으로 적힌 옛 값도 읽는다', D.teamDivisionOrNull({ perm: team({ divisionRaw: '반도체' }) }), '반도체')
+
+// ─ 글자는 한 함수에서 ─
+eq('SEM 팀 사람의 머리 글자', D.divisionViewOf(SEM).label, '반도체사업부')
+eq('MEA 팀 사람의 머리 글자', D.divisionViewOf(MEA).label, '계측사업부')
+ok('소속이 한쪽이면 스위치가 없다', D.divisionViewOf(SEM).canSwitch === false && D.divisionViewOf(MEA).canSwitch === false)
+// **저장값이 소속과 달라도 소속을 우선한다** — 이것이 「계측사업부」로 보이던 길이었다.
+eq('저장값이 계측이어도 반도체', D.divisionViewOf(SEM, '계측').label, '반도체사업부')
+eq('저장값이 반도체여도 계측', D.divisionViewOf(MEA, '반도체').label, '계측사업부')
+// ALL 팀 → 스위치 + 마지막 고른 사업부.
+ok('ALL 팀은 스위치가 선다', D.divisionViewOf(ALL).canSwitch)
+eq('ALL 팀은 마지막 고른 사업부', D.divisionViewOf(ALL, '반도체').label, '반도체사업부')
+eq('ALL 팀이 고른 적이 없으면 계측', D.divisionViewOf(ALL).label, '계측사업부')
+// 모르는 동안에는 글자를 세우지 않는다 — 계측이라고 적지 않는다.
+eq('모르면 빈 글자', D.divisionViewOf({ perm: null }), { division: null, label: '', canSwitch: false })
+
+// ─ 메뉴 후보 — 계측은 섞이지 않는다 ─
+/** 그 사업부에서 보이는 메뉴 키 전부(묶음을 다 돈다). */
+const menuKeys = (u, d) => M.MENU_GROUPS
+  .map(g => g.group)
+  .flatMap(g => M.visibleMenus(g, u, d))
+  .map(m => m.key)
+/** 그 가운데 **계측 전용**인 것. 반도체 사람에게 하나도 없어야 한다. */
+const meaOnly = keys => keys.filter(k => M.menuDivision(M.MENU_BY_KEY[k]) === '계측')
+const semiOnly = keys => keys.filter(k => M.menuDivision(M.MENU_BY_KEY[k]) === '반도체')
+{
+  // 팀 권한에 체크된 것이 하나도 없는 사람 — 공통만 보인다.
+  const bare = { permission_level: 'member', perm: team({ division: '반도체', divisionRaw: 'SEM' }) }
+  const keys = menuKeys(bare, '반도체')
+  eq('SEM 팀 사람에게 계측 메뉴 0개', meaOnly(keys), [])
+  // 공통 넷 — 홈·알림·전자결재·명함. 체크가 없어도 이것은 보인다.
+  eq('공통 넷은 보인다', ['home', 'notifications', 'approvals', 'business_cards'].filter(k => keys.includes(k)),
+    ['home', 'notifications', 'approvals', 'business_cards'])
+}
+{
+  const bare = { permission_level: 'member', perm: team({ division: '계측', divisionRaw: 'MEA' }) }
+  const keys = menuKeys(bare, '계측')
+  eq('MEA 팀 사람에게 반도체 메뉴 0개', semiOnly(keys), [])
+  eq('공통 넷은 여기서도 보인다', ['home', 'notifications', 'approvals', 'business_cards'].filter(k => keys.includes(k)),
+    ['home', 'notifications', 'approvals', 'business_cards'])
+}
+// 사업부가 정해지기 전(null)에는 **공통만** 세운다 — 사이드바가 그렇게 거른다.
+ok('사업부를 모르는 동안에는 공통만', /menuDivision\(m\) === '공통'/.test(read('components/layout/Sidebar.tsx')))
+// 홈·알림·전자결재가 공통으로 적혀 있다 — 적지 않으면 계측으로 떨어진다.
+eq('홈·알림·전자결재는 공통',
+  ['home', 'notifications', 'approvals'].map(k => M.menuDivision(M.MENU_BY_KEY[k])),
+  ['공통', '공통', '공통'])
+
+// ─ 글자 비교를 걷었다 ─
+/**
+ * 사업부를 **글자로 판정**하던 자리들. 전부 함수 한 곳으로 옮겼다.
+ * (명함의 사업부 칸·인쇄 문서의 고정 글자는 사람의 사업부가 아니라 그대로 둔다.)
+ */
+ok('사이드바가 글자로 접지 않는다',
+  !/teamPerm\?\.division \?\? '계측'/.test(read('components/layout/Sidebar.tsx'))
+  && !/currentDivision !== '반도체'/.test(read('components/layout/Sidebar.tsx'))
+  && /divisionViewOf\(me, savedDivision\)/.test(read('components/layout/Sidebar.tsx')))
+ok('로그인도 같은 함수를 쓴다',
+  /divisionViewOf\(me, saved\)/.test(read('app/login/page.tsx'))
+  && !/division === '반도체'/.test(read('app/login/page.tsx')))
+ok('접촉 보고서 판정도 한 곳에서', /teamDivisionOrNull\(u\) === SEMI_DIVISION/.test(DIV_SRC)
+  && /teamInDivision\(p, SEMI_DIVISION\)/.test(read('app/contact/semi/[projectId]/write/page.tsx')))
+ok('역할 칩도 모르면 계측이라 적지 않는다',
+  /division \? `\$\{division\} 관리자` : '관리자'/.test(read('lib/roles.ts')))
+// 전사 팀은 **양쪽에 든다** — 팀 목록을 거를 때 빠지지 않는다.
+ok('전사 팀은 양쪽에 든다',
+  D.teamInDivision({ divisionRaw: 'ALL' }, '반도체') && D.teamInDivision({ divisionRaw: 'ALL' }, '계측')
+  && D.teamInDivision({ divisionRaw: 'SEM' }, '반도체') && !D.teamInDivision({ divisionRaw: 'SEM' }, '계측'))
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
