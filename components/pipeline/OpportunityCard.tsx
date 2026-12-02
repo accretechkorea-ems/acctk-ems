@@ -66,6 +66,13 @@ export default function OpportunityCard({
   const owner = (opp.engineers?.name ?? '').trim()
   /** 「박상욱 책임」 — 직급이 없으면 이름만. 카드 제목 줄 오른쪽에 선다. */
   const ownerLabel = [owner, (opp.engineers?.position ?? '').trim()].filter(Boolean).join(' ')
+  /**
+   * 사업 칩 — 20(계측) · 80(반도체). 칸이 아직 없거나 비었으면 **칩이 서지 않는다**
+   * (db/opportunity_business_20261202.sql, 2026-12-02).
+   */
+  const business = ((v) => (v === '20' || v === '80' ? v : ''))(
+    String((opp as { business?: string | null }).business ?? '').trim(),
+  )
   /** 14일 넘게 멎었나 — **카드를 흐리게 하지 않고** 4행 글자만 빨갛게 한다(0-1). */
   const stalled = isIdle(idleDays)
   const late = isTaskLate(nextTask, today)
@@ -128,15 +135,27 @@ export default function OpportunityCard({
           </span>
         </div>
 
-        {/* 2행 — 품명·제목 */}
-        <div
-          title={opp.title}
-          style={{
-            fontSize: 12, color: TEXT_NOTE, lineHeight: '16px', marginTop: 1,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}
-        >
-          {opp.title}
+        {/* 2행 — 품명·제목 ····· **사업 칩**(2026-12-02).
+            20(계측)·80(반도체)이 한 판에 섞여 서므로 카드에서 가려져야 한다. 칸이 비었거나
+            아직 없는 DB 에서는 칩이 서지 않는다 — 모르는 것을 한쪽으로 적지 않는다.
+            중립 배경 칩 하나다(상태색 틴트를 쓰지 않는다 — 디자인 표). */}
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0, marginTop: 1 }}>
+          <div
+            title={opp.title}
+            style={{
+              flex: 1, minWidth: 0,
+              fontSize: 12, color: TEXT_NOTE, lineHeight: '16px',
+              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}
+          >
+            {opp.title}
+          </div>
+          {business && (
+            <span title={`사업 ${business}`} style={{
+              flexShrink: 0, padding: '1px 7px', borderRadius: R.pill, background: NEUTRAL_BG,
+              fontSize: 11, fontWeight: 700, color: TEXT_LABEL, lineHeight: 1.5,
+            }}>{business}</span>
+          )}
         </div>
 
         {/* 3행 — 금액. 「1억 2,600만」까지만 적고 **전체 자릿수는 호버**로 본다(K2).

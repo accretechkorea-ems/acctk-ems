@@ -76,6 +76,11 @@ export type OpportunityCreateInput = {
   /** 'YYYY-MM-DD'(그 달 1일). 비면 null. */
   expectedClose: string | null
   kind: string
+  /**
+   * 사업 — '20' · '80' 둘 중 하나, 모르면 null(2026-12-02).
+   * 칸이 아직 없으면(42703) **그 칸만 빼고** 담는다 — 포캐스트는 그대로 만들어진다.
+   */
+  business?: '20' | '80' | null
   requestNote: string
   memo: string
 
@@ -129,6 +134,13 @@ const extraRow = (f: OpportunityCreateInput) => ({
   partner_id: f.sourceKind === 'partner' ? f.partnerId : null,
   partner_contact_id: f.sourceKind === 'partner' ? f.partnerContactId : null,
 })
+/**
+ * 사업 칸 — **따로 둔다**(2026-12-02, db/opportunity_business_20261202.sql).
+ * 위 넷과 적용 시점이 달라 한 묶음으로 두면 그 넷까지 함께 빠진다.
+ */
+const businessRow = (f: OpportunityCreateInput) => (
+  f.business ? { business: f.business } : {}
+)
 
 /**
  * 만든다. **RPC 가 있으면 그것으로, 없으면 차례로.**
@@ -219,13 +231,17 @@ export async function createOpportunity(
     made.push(siteId)
   }
 
-  // 칸이 아직 없으면 그 넷만 빼고 다시 쓴다 — 포캐스트 자체는 만들어진다.
-  let { data: opp, error: oppErr } = await sb.from('sales_opportunities')
-    .insert({ ...baseRow(f, siteId), ...extraRow(f) }).select('opportunity_id').single()
+  // 칸이 아직 없으면 **없는 칸만** 빼고 다시 쓴다 — 포캐스트 자체는 만들어진다.
+  const put = (row: Record<string, unknown>) => sb.from('sales_opportunities')
+    .insert(row).select('opportunity_id').single()
+  let { data: opp, error: oppErr } = await put({ ...baseRow(f, siteId), ...extraRow(f), ...businessRow(f) })
+  if (oppErr && columnMissing(oppErr)) {
+    console.warn('[opportunityCreate] 사업 칸이 아직 없다 — 그 칸을 빼고 담는다')
+    ;({ data: opp, error: oppErr } = await put({ ...baseRow(f, siteId), ...extraRow(f) }))
+  }
   if (oppErr && columnMissing(oppErr)) {
     console.warn('[opportunityCreate] 출처·요청 내용 칸이 아직 없다 — 그 넷을 빼고 담는다')
-    ;({ data: opp, error: oppErr } = await sb.from('sales_opportunities')
-      .insert(baseRow(f, siteId)).select('opportunity_id').single())
+    ;({ data: opp, error: oppErr } = await put(baseRow(f, siteId)))
   }
   if (oppErr || !opp) return fail(oppErr?.message || '포캐스트를 만들지 못했습니다')
 

@@ -152,8 +152,8 @@ export type CompanyPaneProps = {
    * 일괄 작업처럼 **무엇이 어떻게 바뀌는지 확실한** 자리에서만 쓴다.
    */
   onPatchLocal?: (ids: number[], patch: Record<string, unknown>) => void
-  /** 사업장 화면에서 ← 로 돌아왔을 때 타임라인에 켜 둘 사업장. */
-  focusSiteId?: number | null
+  // ⚠ 2026-12-02 — `focusSiteId`(사업장 화면에서 ← 로 돌아오면 그 사업장 칩을 켜 둠)를
+  //   걷었다. 들어온 길이 필터를 넣지 않는다 — 필터는 사람이 필터 창에서 건 것만이다.
   /** 활동 현황에서 넘어온 줄 — 그 줄로 내려가 잠깐 밝힌다(lib/activity.ts). */
   focusKey?: string | null
   onFocused?: () => void
@@ -174,7 +174,7 @@ export type CompanyPaneProps = {
 }
 
 export default function CompanyPane({
-  group, engineerName, onSaved, onError, onToast, onOpenSite, onAddSite, canEditCompany, me, onOpenQuote, focusSiteId, focusKey, onFocused, onBackToList, onConverted, onPatchLocal,
+  group, engineerName, onSaved, onError, onToast, onOpenSite, onAddSite, canEditCompany, me, onOpenQuote, focusKey, onFocused, onBackToList, onConverted, onPatchLocal,
   onDeleteCompany,
 }: CompanyPaneProps) {
   const supabase = createClient()
@@ -196,7 +196,6 @@ export default function CompanyPane({
   /** 견적 이력 창 — 「진행 견적」 타일을 누르면 열린다(끝난 건까지 전부). */
   const [quoteHistoryOpen, setQuoteHistoryOpen] = useState(false)
   /** 「전체 보기」를 누른 횟수 — 활동 이력을 포캐스트만으로 걸러 달라는 신호다. */
-  const [forecastOnly, setForecastOnly] = useState(0)
   /** 사업장 병합 창. */
   const [siteMergeOpen, setSiteMergeOpen] = useState(false)
   /** 영업 기록 창 — 회사 화면에서는 어느 사업장인지 함께 고른다. */
@@ -621,12 +620,9 @@ export default function CompanyPane({
                 <span style={{ fontSize: 12, color: SUB }}>합계 <b style={{ fontWeight: 700, color: TEXT }}>₩{numKR(forecast.total)}</b></span>
               )}
               <span style={{ flex: 1 }} />
-              {forecast.count > 0 && (
-                <button type="button" onClick={() => setForecastOnly(c => c + 1)}
-                  style={{ border: 'none', background: 'none', padding: 0, color: BLUE, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  전체 보기 ›
-                </button>
-              )}
+              {/* 2026-12-02 — 「전체 보기 ›」를 걷었다. 그 단추가 하던 일은 **아래 활동
+                  이력의 종류 필터를 포캐스트만으로 맞추는 것**뿐이었는데, 사람이 걸지
+                  않은 조건이 서 있으면 목록이 거짓말을 한다(필터 창에서 고르면 된다). */}
             </div>
             {forecast.count === 0 ? (
               <div style={{ fontSize: 12, color: MUTED }}>진행 중인 포캐스트가 없습니다</div>
@@ -777,8 +773,6 @@ export default function CompanyPane({
           opportunities={timeline.opportunities}
           stageHistories={timeline.stageHistories}
           inquiries={timeline.inquiries}
-          forecastOnlyAt={forecastOnly}
-          initialSiteIds={focusSiteId != null ? [focusSiteId] : undefined}
           focusKey={focusKey}
           onFocused={onFocused}
           onOpenQuotePdf={q => { if (onOpenQuote) onOpenQuote(q); else void openQuotePdf(q) }}

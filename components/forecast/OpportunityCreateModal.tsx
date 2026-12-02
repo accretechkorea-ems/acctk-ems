@@ -33,6 +33,9 @@
  */
 
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { BUSINESSES } from '@/lib/timelineBusiness'
+import { guessBusiness } from '@/lib/forecastBusiness'
+import { EMPTY_MASTER, loadEquipmentMaster, type EquipmentMaster } from '@/lib/equipmentMaster'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
@@ -261,6 +264,21 @@ export default function OpportunityCreateModal({
   const [closeMonth, setCloseMonth] = useState('')
   const [kind, setKind] = useState('')
   const [requestNote, setRequestNote] = useState('')
+
+  /**
+   * 사업 — 사람이 고르지 않았으면 **품목 이름으로 짐작해** 채운다(2026-12-02).
+   * 한 번 손대면(businessTouched) 더 짐작하지 않는다 — 고른 것을 되돌리지 않는다.
+   */
+  const [business, setBusiness] = useState('')
+  const [businessTouched, setBusinessTouched] = useState(false)
+  const [bizMaster, setBizMaster] = useState<EquipmentMaster>(EMPTY_MASTER)
+  useEffect(() => { void loadEquipmentMaster().then(setBizMaster) }, [])
+  useEffect(() => {
+    if (businessTouched) return
+    // 품목·제목·요청 내용 — 센 것부터. 걸리는 것이 없으면 비운 채로 둔다.
+    const guess = guessBusiness({ names: [kind, title, requestNote] }, bizMaster)
+    setBusiness(guess ?? '')
+  }, [kind, title, requestNote, bizMaster, businessTouched])
   const [memo, setMemo] = useState('')
 
   const [busy, setBusy] = useState(false)
@@ -363,7 +381,9 @@ export default function OpportunityCreateModal({
     title, stage, engineerId: engineerId ?? currentUserEngineerId,
     expectedAmount: amountNum > 0 ? amountNum : null,
     expectedClose: monthToDate(closeMonth),
-    kind, requestNote, memo,
+    kind,
+    business: business === '20' || business === '80' ? business : null,
+    requestNote, memo,
     sourceKind, partnerId, partnerContactId,
     contactIds, newContacts,
     createdBy: currentUserEngineerId,
@@ -751,6 +771,19 @@ export default function OpportunityCreateModal({
                 <Lb>예상 마감</Lb>
                 <input type="month" value={closeMonth} onChange={e => setCloseMonth(e.target.value)} style={fieldStyle} />
               </div>
+            </div>
+
+            {/* 사업 — 20(계측) · 80(반도체). 비워 두면 활동 이력 필터에서 **둘 다**에
+                보인다(2026-12-02). 품목 이름이 80 마스터에 걸리면 **미리 골라 둔다** —
+                사람이 바꾸면 그 값이 남는다(lib/forecastBusiness.ts 의 guessBusiness). */}
+            <div>
+              <Lb>사업</Lb>
+              <select value={business} onChange={e => { setBusinessTouched(true); setBusiness(e.target.value) }}
+                style={fieldStyle}>
+                <option value="">(비움)</option>
+                {BUSINESSES.map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+              <span style={hintStyle}>비우면 20·80 어느 쪽을 봐도 보인다</span>
             </div>
 
             <div>

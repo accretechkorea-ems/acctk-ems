@@ -30,6 +30,10 @@ import { isChangeEvent, isForecastEvent, isLeadEvent } from '@/lib/customerEvent
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import { eventLine, type CustomerEvent } from '@/lib/customerEventView'
 import { personLabelOf, timelineAuthor } from '@/lib/timelineAuthor'
+import {
+  BUSINESSES, businessOfDeviceName, businessOfFormKind, countByBusiness, type Business,
+} from '@/lib/timelineBusiness'
+import { EMPTY_MASTER, loadEquipmentMaster, type EquipmentMaster } from '@/lib/equipmentMaster'
 import { useEngineers } from '@/lib/appData/engineers'
 import { R } from '@/lib/radius'
 import { TITLE } from '@/lib/textTokens'
@@ -71,15 +75,16 @@ type Props = {
   /** 이 사업장들에 걸린 의뢰서 — 「의뢰」 종류의 줄이 된다. 연결되지 않은 과거 건은 오지 않는다. */
   inquiries?: InquiryRow[]
   /**
-   * 회사 카드의 「전체 보기」를 누른 횟수. 값이 바뀌면 필터를 **포캐스트만**으로 맞춘다
-   * (파이프라인 화면으로 떠나지 않고 이 카드에서 바로 본다).
+   * ⚠ **진입 경로가 필터를 넣는 길은 걷었다** (2026-12-02).
+   *
+   * 전에는 둘이 있었다 — `initialSiteIds`(사업장 화면에서 돌아오면 그 사업장 칩을
+   * 켜 둠)와 `forecastOnlyAt`(회사 카드의 「전체 보기」가 종류를 포캐스트만으로 맞춤).
+   * 그래서 지도·목록·상세에서 들어올 때마다 「화성공장 ✕」 같은 칩이 **저절로** 서 있었고,
+   * 사람은 자기가 걸지 않은 조건에 걸린 목록을 보았다 — 「왜 몇 건밖에 없지」가 그것이다.
+   *
+   * 이제 **필터는 사람이 필터 창에서 건 것만**이다. 처음은 늘 전체다.
+   * 여기에 다시 prop 을 두지 마라 — scripts/timeline-filter-check.js 가 본다.
    */
-  forecastOnlyAt?: number
-  /**
-   * 처음에 켜 둘 사업장 칩. 사업장 화면에서 ← 로 돌아왔을 때 **그 사업장이 켜진 채** 열린다
-   * — 보던 자리를 잃지 않게. 사람이 칩을 끄면 그때부터는 사람이 고른 대로 둔다.
-   */
-  initialSiteIds?: number[]
 }
 
 // 종류는 lib/timelineFilter.ts 가 정본이다 — 필터 모달과 줄 만들기가 같은 목록을 본다.
@@ -101,6 +106,11 @@ type Item = {
   bodySuffix?: string    // 내용 뒤에 괄호로 붙는 값 (영업 활동에서 만난 고객사 담당자)
   note?: string          // 내용 뒤에 덧붙는 부가정보 (홀딩 경과 등)
   owner: string          // 오른쪽 열 둘째 줄 — 방문 엔지니어 / 작성자
+  /**
+   * 그 줄의 **사업**(20 · 80). null 이면 어느 쪽도 아니다 — 필터에서 **둘 다**에 보인다.
+   * 판정은 lib/timelineBusiness.ts 한 곳이다(2026-12-02).
+   */
+  business?: Business | null
   badge?: string         // 대리점 견적 표시 등
   /** 제목(장비명) 바로 옆 뱃지 — 폐기된 장비를 가리키는 지난 기록에 붙는다. */
   titleBadge?: string
@@ -360,7 +370,7 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
   )
 }
 
-export default function ActivityTimeline({ history, devices, quotes, activities, holdings, customerId, onOpenQuotePdf, onOpenHolding, onAddRecord, onEditActivity, canEditActivity, focusKey, onFocused, sites, events, opportunities, stageHistories, inquiries, forecastOnlyAt, initialSiteIds, title }: Props) {
+export default function ActivityTimeline({ history, devices, quotes, activities, holdings, customerId, onOpenQuotePdf, onOpenHolding, onAddRecord, onEditActivity, canEditActivity, focusKey, onFocused, sites, events, opportunities, stageHistories, inquiries, title }: Props) {
   const [showUndated, setShowUndated] = useState(false)
 
   /** 고를 수 있는 것 전부 — 「좁히지 않음」의 기준이다(lib/timelineFilter.ts). */
@@ -369,17 +379,17 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
     [sites],
   )
   /**
-   * 필터는 **종류·사업장·기간 한 덩어리**다. 처음 상태를 정하는 순서가 셋이다.
-   *   ① initialSiteIds — 활동 현황에서 「그 줄로 가기」로 들어온 길. 가리키는 사업장이
-   *     있으므로 그것이 가장 세다.
-   *   ② 기억해 둔 것 — 이 화면을 떠날 때의 필터(lib/timelineFilter.ts). 사업장에
-   *     들어갔다 돌아오면 pane 이 새로 그려지는데, 사람이 고른 것은 그대로여야 한다.
-   *   ③ 전부 고른 상태.
+   * 필터는 **종류·사업장·기간 한 덩어리**고, 처음 상태를 정하는 길은 **둘**이다.
+   *   ① 기억해 둔 것 — 이 화면을 떠날 때 **사람이 고른** 필터(lib/timelineFilter.ts).
+   *     사업장에 들어갔다 돌아오면 pane 이 새로 그려지는데, 고른 것은 그대로여야 한다.
+   *   ② 전부 고른 상태 — **기본은 전체**다.
+   *
+   * ⚠ 2026-12-02 — 들어온 길이 넣던 ①(initialSiteIds)을 걷었다. 지도·목록·상세
+   *   어디서 들어와도 사람이 걸지 않은 조건은 서지 않는다.
    */
   const [filter, setFilter] = useState<TimelineFilter>(() => {
     const siteIds = (sites ?? []).map(s => s.id)
     const base = allSelected(TIMELINE_KINDS, siteIds)
-    if (initialSiteIds && initialSiteIds.length > 0) return { ...base, siteIds: [...initialSiteIds] }
     return recallFilter(customerId, { kinds: TIMELINE_KINDS, siteIds }) ?? base
   })
   const [filterOpen, setFilterOpen] = useState(false)
@@ -406,6 +416,24 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
     devices.forEach(d => map.set(d.device_id, [d.device_name, d.device_name2].map(v => v?.trim()).filter(Boolean).join(' ') || '-'))
     return (h: ServiceHistory) => (h.device_id == null ? '-' : map.get(Number(h.device_id)) ?? '-')
   }, [devices])
+
+  /** 장비 번호 → 이름. 사업 판정이 이 이름을 마스터에 맞춰 본다. */
+  const deviceNameById = useMemo(() => {
+    const m = new Map<number, string>()
+    devices.forEach(d => m.set(d.device_id, [d.device_name, d.device_name2].map(v => v?.trim()).filter(Boolean).join(' ')))
+    return (id?: number | null) => (id == null ? '' : m.get(Number(id)) ?? '')
+  }, [devices])
+
+  /**
+   * 장비 계열 마스터 — 사업(20 · 80) 판정에 쓴다. 모듈 캐시라 왕복이 늘지 않는다.
+   * 못 읽었으면 빈 마스터이고, 그때는 모든 줄의 사업이 null 이다(둘 다에 보인다).
+   */
+  const [master, setMaster] = useState<EquipmentMaster>(EMPTY_MASTER)
+  useEffect(() => { void loadEquipmentMaster().then(setMaster) }, [])
+  const bizOfDevice = useCallback(
+    (id?: number | null) => businessOfDeviceName(deviceNameById(id), master),
+    [deviceNameById, master],
+  )
 
   // 폐기된 장비를 가리키는 지난 기록은 **그대로 보여 준다** — 대신 이름 옆에 「폐기」를 붙여
   // 지금은 쓰지 않는 장비임을 알린다(목록에서는 숨겨져 있어 찾아도 안 나온다).
@@ -442,6 +470,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       // 아직 오지 않은 방문 — 다녀온 기록과 섞이지 않게 표시한다(예정 건을 미리 등록한다).
       badge: isFutureVisit(h.visit_date) ? '예정' : undefined,
       owner: engineerNames(h),
+      // 서비스 — 연결 장비의 계열.
+      business: bizOfDevice(h.device_id),
       sortAt: sortKey(null, h.visit_date),
       sortId: h.service_id,
     }))
@@ -459,6 +489,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       body: [`₩${numKR(q.total_supply || 0)}`, salesStatusLabel(q.status), isDealerStock(q) ? DEALER_STOCK_LABEL : null]
         .filter(Boolean).join(' · '),
       owner: withPosition(q.engineers),
+      // 견적 — 견적 종류가 말해 준다(general20 → 20 · equip80·parts80 → 80).
+      business: businessOfFormKind((q as { form_kind?: string | null }).form_kind),
       badge: isDealerQuote(q, customerId) ? '대리점' : undefined,
       onClick: q.pdf_url ? () => onOpenQuotePdf(q) : undefined,
       sortAt: sortKey(q.created_at, q.quote_date),
@@ -479,6 +511,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       // 만난 담당자는 내용 뒤 괄호. 안 고른 활동(전화상담 등)은 비워둔다.
       bodySuffix: contactLabel(a.contacts),
       owner: withPosition(a.engineers),
+      // 영업 활동에는 장비가 걸리지 않는다 — 어느 쪽도 아니라 둘 다에 보인다.
+      business: null,
       onEdit: canEditActivity(a) ? () => onEditActivity(a) : undefined,
       sortAt: sortKey(a.created_at, a.activity_date),
       sortId: a.activity_id,
@@ -498,6 +532,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       body: h.resolved_at ? `${h.title} — 해제 ${h.resolved_at}` : h.title,
       note: elapsedLabel(h),
       owner: withPosition(h.engineers),
+      // 홀딩 — 연결 장비의 계열.
+      business: bizOfDevice(h.device_id),
       badge: h.resolved_at ? '해제됨' : '진행 중',
       onClick: () => onOpenHolding(h),
       sortAt: sortKey(h.created_at, h.started_at),
@@ -526,12 +562,20 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       const when = whenLabel(o.expected_close)
       const body = [money, when ? `${when} 예정` : ''].filter(Boolean).join(' · ')
       const owner = ownerLabel(o.engineers)
+      /**
+       * 포캐스트 — 그 건의 **사업 칸**이다(db/opportunity_business_20261202.sql).
+       * 칸이 아직 없으면 undefined 로 와서 null 이 된다 — 그때는 둘 다에 보인다.
+       */
+      const business = ((v) => (v === '20' || v === '80' ? v : null))(
+        String((o as { business?: string | null }).business ?? '').trim(),
+      ) as Business | null
       const base = {
         kind: '포캐스트' as const,
         siteId: o.customer_id ?? null,
         dot: '#f59e0b',
         title: (o.title ?? '').trim() || '(제목 없음)',
         owner,
+        business,
         sortId: o.opportunity_id,
       }
       const madeOn = (o.created_at ?? '').slice(0, 10) || null
@@ -580,6 +624,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       badge: q.status === 'cancelled' ? '취소' : q.status === 'drafting' ? '작성 중' : undefined,
       // 작성자 — 의뢰서는 사람을 조인하지 않는다. 번호 칸을 표에서 찾아 읽는다.
       owner: timelineAuthor('의뢰', q as unknown as Record<string, unknown>, nameOf),
+      // 의뢰 — 연결 장비의 계열(그 칸이 없는 옛 줄은 둘 다에 보인다).
+      business: bizOfDevice(q.device_id),
       onClick: () => { window.location.href = `/inquiries/${q.id}` },
       sortAt: sortKey(q.created_at, q.issued_date),
       // 의뢰서 id 는 uuid 라 숫자 보조키가 없다 — 같은 시각이면 날짜만으로 가른다.
@@ -609,6 +655,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
         dot: '#d1d5db',
         title: line.title,
         body: line.body,
+        // 사건·변경·리드 — 어느 사업의 일인지 줄에 적혀 있지 않다. 둘 다에 보인다.
+        business: null,
         /**
          * 작성자 — **그 일을 한 사람**(actor_engineer_id)이다. 2026-12-02 에 들였다.
          * 사건 줄의 line.owner 는 「담당으로 배정된 사람」처럼 **대상**을 적는 자리라,
@@ -621,7 +669,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
     })
 
     return [...serviceItems, ...quoteItems, ...salesItems, ...holdingItems, ...forecastItems, ...inquiryItems, ...eventItems]
-  }, [history, quotes, activities, holdings, events, opportunities, stageHistories, inquiries, customerId, deviceNameOf, disposedIds, onOpenQuotePdf, onOpenHolding, onEditActivity, canEditActivity, nameOf])
+  }, [history, quotes, activities, holdings, events, opportunities, stageHistories, inquiries, customerId, deviceNameOf, disposedIds, onOpenQuotePdf, onOpenHolding, onEditActivity, canEditActivity, nameOf, bizOfDevice])
 
   /** 필터를 모두 걸어 남은 줄. */
   const scoped = useMemo(() => applyFilter(items, filter, available), [items, filter, available])
@@ -637,6 +685,11 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
   )
   const siteCounts = useMemo(
     () => countBySite(applyFilter(items, { ...filter, siteIds: available.siteIds }, available)),
+    [items, filter, available],
+  )
+  // 사업별 건수 — 다른 묶음은 이미 걸린 상태에서 센다(종류·사업장과 같은 규칙).
+  const businessCounts = useMemo(
+    () => countByBusiness(applyFilter(items, { ...filter, businesses: [...BUSINESSES] }, available)),
     [items, filter, available],
   )
   const chips = useMemo(() => filterChips(filter, available, siteNameOf), [filter, available, siteNameOf])
@@ -689,18 +742,8 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, items, filter])
 
-  /**
-   * 회사 카드의 「전체 보기」 — 포캐스트만 켠다. 누른 횟수가 바뀔 때만 움직이므로
-   * 사람이 그 뒤에 필터를 다시 고치면 그대로 둔다.
-   */
-  const forecastClickRef = useRef<number | undefined>(undefined)
-  useEffect(() => {
-    if (forecastOnlyAt === undefined) return
-    if (forecastClickRef.current === forecastOnlyAt) return
-    forecastClickRef.current = forecastOnlyAt
-    if (forecastOnlyAt === 0) return                      // 처음 그릴 때는 아무것도 하지 않는다
-    setFilter(f => ({ ...f, kinds: ['포캐스트'] }))
-  }, [forecastOnlyAt])
+  // ⚠ 회사 카드의 「전체 보기」가 종류를 **포캐스트만**으로 맞추던 효과는 걷었다
+  //   (2026-12-02). 사람이 걸지 않은 조건이 서 있으면 목록이 거짓말을 한다.
 
   return (
     <div>
@@ -776,6 +819,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
           available={{ kinds: [...available.kinds], siteIds: available.siteIds }}
           kindCounts={kindCounts}
           siteCounts={siteCounts}
+          businessCounts={businessCounts}
           siteName={siteNameOf}
           matchCount={next => applyFilter(items, next, available).length}
           onApply={next => { setFilter(next); setFilterOpen(false) }}

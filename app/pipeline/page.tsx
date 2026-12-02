@@ -958,6 +958,7 @@ export default function PipelinePage() {
             canEdit={canEdit}
             busy={detail.busy || opp.isSavingOpp}
             hasMemoColumn={detail.hasMemoColumn}
+            hasBusinessColumn={detail.hasBusinessColumn}
             activityTypes={detail.activityTypes}
             /* Composer 접힘 줄의 칩 셋 — **이 사람이 최근 가장 많이 쓴 셋**이다.
                활동 전체(건에 묶인 것)를 보고 센다. 창 안에서는 **이 건의 활동**만 보이므로

@@ -48,6 +48,7 @@ import { salesStatusLabel } from '@/lib/categoryColors'
 import { parentNameOf } from '@/lib/customerLabel'
 import { buildDealTimeline, TIMELINE_DOT, type DealTimelineRow } from '@/lib/dealTimeline'
 import { COMPOSER_DEFAULT_TYPES } from '@/lib/activityComposer'
+import { BUSINESSES } from '@/lib/timelineBusiness'
 import { planIsLate, sortPlans, type DealPlan } from '@/lib/dealPlan'
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
 import type { Engineer, SalesActivity, SalesOpportunity } from '@/components/customer/types'
@@ -133,7 +134,7 @@ const evRow: CSSProperties = {
   display: 'grid', gridTemplateColumns: '18px 1fr', gap: 10, padding: '7px 0', borderTop: `1px solid ${BORDER}`,
 }
 
-export type DealField = 'title' | 'expected_amount' | 'expected_close' | 'engineer_id' | 'kind' | 'memo'
+export type DealField = 'title' | 'expected_amount' | 'expected_close' | 'engineer_id' | 'kind' | 'memo' | 'business'
 
 /** 「출처 · 리드」 카드가 읽는 것 — 리드 한 줄에서 쓰는 칸만 적는다. */
 export type DealLead = {
@@ -173,6 +174,11 @@ type Props = {
   busy?: boolean
   /** 메모·종류 칸이 DB 에 있나. 없으면 그 둘만 읽기 전용이 된다. */
   hasMemoColumn?: boolean
+  /**
+   * 사업 칸이 DB 에 있는가(db/opportunity_business_20261202.sql).
+   * 없으면 그 줄을 **아예 세우지 않는다** — 골라도 담기지 않는 칸을 보여 주지 않는다.
+   */
+  hasBusinessColumn?: boolean
   /** 오늘('YYYY-MM-DD') — 예정/활동을 가르고 지난 예정을 빨갛게 한다. */
   today: string
   activityTypes?: readonly string[]
@@ -280,7 +286,7 @@ function EditCell({ text, editing, canEdit, onStart, needsInput, style, children
 
 export default function DealDetailModal({
   deal, activities, stages, plans, engineers, lead, contacts, kindSuggestions,
-  canEdit, busy, hasMemoColumn = true, today, activityTypes, frequentTypes, meLabel,
+  canEdit, busy, hasMemoColumn = true, hasBusinessColumn = false, today, activityTypes, frequentTypes, meLabel,
   onClose, onPatch, onChangeStage, onWin, onLost, onCloseDeal, onDelete,
   onAddRecord, onCheckPlan, onWriteQuote, onOpenQuote, onOpenLead, onOpenAgency,
   onAddContact, onOpenCompany,
@@ -393,6 +399,8 @@ export default function DealDetailModal({
 
   const memo = (deal as { memo?: string | null }).memo ?? ''
   const kind = (deal as { kind?: string | null }).kind ?? ''
+  /** 사업 — 칸이 없는 DB 에서는 빈 글자다(줄 자체가 서지 않는다). */
+  const business = (deal as { business?: string | null }).business ?? ''
   const createdBy = nameOf((deal as { created_by?: number | null }).created_by)
 /**
  * 직판 카드가 적을 사람 — 만든 사람 → 담당 영업 → (없으면 빈 글자).
@@ -531,6 +539,25 @@ export default function DealDetailModal({
                   onChange={e => setDraft(e.target.value)} onBlur={() => void commit('expected_close')}
                   onKeyDown={keyDown('expected_close', false)} style={{ ...inputStyle, colorScheme: 'light' }} />
               </EditCell>
+
+              {/* 사업 — 20(계측) · 80(반도체). 포캐스트 줄에는 장비도 견적 종류도 없어
+                  판정할 거리가 없다. 그래서 칸으로 들고 있는다(2026-12-02).
+                  비워 두면 활동 이력 필터에서 **둘 다**에 보인다 — 모르는 건을 한쪽으로
+                  접지 않는다. 칸이 아직 없는 DB 에서는 이 줄이 서지 않는다. */}
+              {hasBusinessColumn && (<>
+                <span style={labelStyle}>사업</span>
+                <EditCell text={business} editing={editing === 'business'} canEdit={canEdit}
+                  onStart={() => startEdit('business', business)}>
+                  <select ref={el => { inputRef.current = el }} value={draft}
+                    onChange={e => setDraft(e.target.value)} onBlur={() => void commit('business')}
+                    onKeyDown={keyDown('business', false)} style={inputStyle}>
+                    <option value="">(없음)</option>
+                    {BUSINESSES.map(b => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </EditCell>
+                <span />
+                <span />
+              </>)}
 
               <span style={labelStyle}>종류</span>
               {/* 종류는 **한 줄을 다 쓴다**(2026-11-30) — 「교체·증설(2호기)」처럼 길어질 수 있어

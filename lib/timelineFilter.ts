@@ -9,6 +9,8 @@
 // 「좁히지 않음」의 뜻: 묶음을 **전부** 고른 상태다. 전부 고른 것과 아무것도 고르지
 // 않은 것을 같게 보지 않는다 — 아무것도 고르지 않으면 0건이 맞다(사람이 그렇게 골랐다).
 
+import { BUSINESSES, inBusiness, narrowsBusiness, type Business } from './timelineBusiness'
+
 export const TIMELINE_KINDS = ['영업', '서비스', '견적', '의뢰', '포캐스트', '홀딩', '리드', '사건', '변경'] as const
 export type TimelineKind = (typeof TIMELINE_KINDS)[number]
 
@@ -25,6 +27,12 @@ export const DEFAULT_OFF_KINDS: readonly TimelineKind[] = ['변경']
 export type TimelineFilter = {
   kinds: TimelineKind[]
   siteIds: number[]
+  /**
+   * 사업(20 · 80) — **기본은 둘 다**다(2026-12-02). 둘 다면 아무것도 걸리지 않는다.
+   * 어느 사업인지 모르는 줄(사건·변경·메모)은 무엇을 골라도 보인다
+   * (lib/timelineBusiness.ts 의 inBusiness).
+   */
+  businesses: string[]
   /** 'YYYY-MM-DD' 또는 ''. */
   from: string
   to: string
@@ -35,6 +43,8 @@ export type FilterableRow = {
   kind: string
   date: string | null
   siteId?: number | null
+  /** 그 줄의 사업. null 이면 둘 다에 보인다(lib/timelineBusiness.ts). */
+  business?: Business | null
 }
 
 /**
@@ -42,7 +52,13 @@ export type FilterableRow = {
  * 다만 기본으로 꺼 두는 종류(DEFAULT_OFF_KINDS)는 빼고 시작한다.
  */
 export const allSelected = (kinds: readonly TimelineKind[], siteIds: readonly number[]): TimelineFilter =>
-  ({ kinds: kinds.filter(k => !DEFAULT_OFF_KINDS.includes(k)), siteIds: [...siteIds], from: '', to: '' })
+  ({
+    kinds: kinds.filter(k => !DEFAULT_OFF_KINDS.includes(k)),
+    siteIds: [...siteIds],
+    // 사업은 **둘 다** 켠 채로 시작한다.
+    businesses: [...BUSINESSES],
+    from: '', to: '',
+  })
 
 export const sameSet = (a: readonly (string | number)[], b: readonly (string | number)[]): boolean =>
   a.length === b.length && new Set(a).size === new Set([...a, ...b]).size
@@ -78,13 +94,16 @@ export function applyFilter<T extends FilterableRow>(
   const byKind = !sameSet(f.kinds, available.kinds)
   const bySite = narrowsSite(f, available.siteIds)
   const byPeriod = narrowsPeriod(f)
-  if (!byKind && !bySite && !byPeriod) return rows
+  const byBusiness = narrowsBusiness(f.businesses ?? [])
+  if (!byKind && !bySite && !byPeriod && !byBusiness) return rows
 
   const kinds = new Set<string>(f.kinds)
   const sites = new Set<number>(f.siteIds)
   return rows.filter(r => {
     if (byKind && !kinds.has(r.kind)) return false
     if (bySite && (r.siteId == null || !sites.has(r.siteId))) return false
+    // 사업 — 모르는 줄은 늘 든다(사건·변경·메모).
+    if (byBusiness && !inBusiness(r, f.businesses ?? [])) return false
     if (byPeriod) {
       if (!r.date) return false
       if (f.from && r.date < f.from) return false
@@ -117,7 +136,7 @@ export type FilterChip = {
   key: string
   label: string
   /** 무엇을 지울 것인가. */
-  drop: { kind: TimelineKind } | { siteId: number } | { period: true }
+  drop: { kind: TimelineKind } | { siteId: number } | { period: true } | { business: string }
 }
 
 /**
@@ -140,6 +159,12 @@ export function filterChips(
       if (f.siteIds.includes(id)) out.push({ key: `site:${id}`, label: siteName(id) || `사업장 ${id}`, drop: { siteId: id } })
     }
   }
+  // 사업 — 둘 다면 칩이 없다(아무것도 말해 주지 않는다).
+  if (narrowsBusiness(f.businesses ?? [])) {
+    for (const b of f.businesses ?? []) {
+      out.push({ key: `biz:${b}`, label: b, drop: { business: b } })
+    }
+  }
   if (narrowsPeriod(f)) {
     const label = f.from && f.to ? `${f.from} ~ ${f.to}` : f.from ? `${f.from} 이후` : `${f.to} 이전`
     out.push({ key: 'period', label, drop: { period: true } })
@@ -154,6 +179,12 @@ export function dropChip(
   available: { kinds: readonly TimelineKind[]; siteIds: readonly number[] },
 ): TimelineFilter {
   if ('period' in chip.drop) return { ...f, from: '', to: '' }
+  if ('business' in chip.drop) {
+    const gone = chip.drop.business
+    const left = (f.businesses ?? []).filter(b => b !== gone)
+    // 마지막 하나를 지우면 **둘 다**로 돌아간다(0건이 되지 않게).
+    return { ...f, businesses: left.length === 0 ? [...BUSINESSES] : left }
+  }
   if ('kind' in chip.drop) {
     const gone = chip.drop.kind
     const kinds = f.kinds.filter(k => k !== gone)
@@ -190,8 +221,13 @@ export function rememberFilter(
   available: { kinds: readonly TimelineKind[]; siteIds: readonly number[] },
 ): void {
   if (customerId == null) return
-  const narrowed = narrowsKind(f, available.kinds) || narrowsSite(f, available.siteIds) || narrowsPeriod(f)
-  if (narrowed) memory.set(customerId, { ...f, kinds: [...f.kinds], siteIds: [...f.siteIds] })
+  const narrowed = narrowsKind(f, available.kinds) || narrowsSite(f, available.siteIds)
+    || narrowsPeriod(f) || narrowsBusiness(f.businesses ?? [])
+  if (narrowed) {
+    memory.set(customerId, {
+      ...f, kinds: [...f.kinds], siteIds: [...f.siteIds], businesses: [...(f.businesses ?? BUSINESSES)],
+    })
+  }
   else memory.delete(customerId)
 }
 
@@ -209,10 +245,13 @@ export function recallFilter(
   if (!f) return null
   const siteIds = f.siteIds.filter(id => available.siteIds.includes(id))
   const kinds = f.kinds.filter(k => available.kinds.includes(k))
+  // 옛 기억에는 사업 칸이 없다 — 그때는 둘 다로 읽는다.
+  const businesses = (f.businesses ?? []).filter(b => BUSINESSES.includes(b as Business))
   return {
     ...f,
     kinds: kinds.length > 0 ? kinds : [...available.kinds],
     siteIds: siteIds.length > 0 ? siteIds : [...available.siteIds],
+    businesses: businesses.length > 0 ? businesses : [...BUSINESSES],
   }
 }
 

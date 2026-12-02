@@ -73,12 +73,13 @@ ok('사업장 — 회사를 모르면 site 만', M.siteHref({ customer_id: 776, 
 ok('단독 상세 페이지로 보내지 않는다',
   /\/customer\//.test(M.siteHref({ customer_id: 776, company_name: 'A', parent_customer_id: 1 })), false)
 
-console.log('── ③ 「회사 보기」를 낼까 ──')
-const withParent = { customer_id: 776, company_name: 'A', parent_customer_id: 1525 }
-ok('사업장이 둘이면 낸다', M.showCompanyButton(withParent, 2))
-ok('한 곳뿐이면 내지 않는다(같은 화면이다)', M.showCompanyButton(withParent, 1), false)
-ok('수를 모르면 내지 않는다', M.showCompanyButton(withParent, undefined), false)
-ok('회사를 모르면 내지 않는다', M.showCompanyButton({ customer_id: 9, company_name: 'A' }, 5), false)
+console.log('── ③ 단추는 없다 — 글자 링크 둘 (2026-12-02) ──')
+/**
+ * 팝업 아래에 파란 단추 두 개가 있었다(「회사 보기」·「사업장 상세」). 걷었다 —
+ * 회사로 가는 길은 **제목의 회사명**, 사업장으로 가는 길은 **장비 줄 오른쪽 끝의
+ * 「사업장 상세 ›」** 하나씩이다. 좌측 카드와 같은 모양·같은 자리다.
+ */
+ok('단추를 가리던 판정도 걷었다', typeof M.showCompanyButton, 'undefined')
 
 console.log('── ④ 장비 한 줄 ──')
 ok('한 대면 그 이름', deviceNameSummary([{ device_name: 'SURFCOM NEX030' }]), 'SURFCOM NEX030')
@@ -92,18 +93,23 @@ ok('제목이 공용 함수를 쓴다', /const title = popupTitle\(c\)/.test(MAP
 ok('회사 링크도', /const companyUrl = companyHref\(c, 'map'\)/.test(MAP))
 // 지도에서 들어간 길은 **들어온 곳**을 싣는다 — ← 가 지도로 돌아온다(7-2).
 ok('지도에서 간 길에 origin=map 이 실린다', /siteHref\(c, 'map'\)/.test(MAP))
-ok('「회사 보기」 여부도', /showCompanyButton\(c, siteCountByCompany\?\.get\(/.test(MAP))
+ok('단추를 가리던 판정을 부르지 않는다', /showCompanyButton/.test(MAP), false)
 ok('점선 밑줄은 한 곳에서 정한다', /COMPANY_LINK_CSS/.test(MAP) && /text-decoration-style:dotted/.test(read('lib/mapPopup.ts')))
-ok('단추 둘', /makeButton\('회사 보기', companyUrl, false\)/.test(MAP) && /makeButton\('사업장 상세', detailUrl, true\)/.test(MAP))
-ok('「회사 보기」는 조건부다', /if \(withCompany && companyUrl\)/.test(MAP))
+// 파란 단추가 하나도 없다 — 만들던 함수까지 걷었다.
+ok('파란 단추가 없다', /makeButton/.test(MAP), false)
+// 장비 줄 오른쪽 끝의 글자 링크 하나가 사업장으로 가는 길이다.
+ok('장비 줄에 「사업장 상세 ›」 링크', /class="overlay-site-detail"/.test(MAP))
+ok('그 줄은 가로로 선다(링크가 오른쪽 끝)', /display:flex; align-items:center; gap:8px;/.test(MAP))
+// 두 링크 모두 카카오맵이 먹지 못하게 한 함수로 잇는다.
+ok('두 링크를 한 함수로 잇는다', /wireLink\(overlayContent\.querySelector\('\.overlay-company'\), companyUrl\)/.test(MAP)
+  && /wireLink\(overlayContent\.querySelector\('\.overlay-site-detail'\), detailUrl\)/.test(MAP))
 ok('장비는 한 줄 요약', /const deviceSummary = deviceNameSummary\(devices\)/.test(MAP))
 ok('네 줄 쌓던 것이 없다', /deviceLines\.slice\(0, 4\)/.test(MAP), false)
 ok('거리(출발지) 줄은 그대로다', /navRow\.appendChild\(makeHomeButton\(\)\)/.test(MAP) && /activeOffices\(officesRef\.current\)/.test(MAP))
-ok('사업장 수는 **거르기 전** 것을 받는다', /siteCountByCompany\?: Map<number, number>/.test(MAP))
+// 그 단추를 가리려고 세던 사업장 수도 더 넘기지 않는다(쓰는 곳이 없어졌다).
 const PAGE = read('app/page.tsx')
-ok('그 수를 전체에서 센다', /const siteCountByCompany = useMemo\(\(\) => \{[\s\S]{0,300}for \(const c of customers\)/.test(PAGE))
-ok('거른 목록으로 세지 않는다', /for \(const c of filteredCustomers\)/.test(PAGE), false)
-ok('지도에 넘긴다', /siteCountByCompany=\{siteCountByCompany\}/.test(PAGE))
+ok('사업장 수를 더 받지 않는다', /siteCountByCompany/.test(MAP), false)
+ok('세던 자리도 걷었다', /siteCountByCompany/.test(PAGE), false)
 
 console.log('── ⑥ 좌측 카드 ──')
 const CARD = read('components/home/CustomerCard.tsx')

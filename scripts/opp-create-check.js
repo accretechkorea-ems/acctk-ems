@@ -106,8 +106,15 @@ ok('함수 없음을 알아본다', C.rpcMissing({ code: '42883' }) && C.rpcMiss
 ok('칸 없음을 알아본다', C.columnMissing({ code: '42703' }) && C.columnMissing({ code: 'PGRST204' }) && !C.columnMissing({ code: '23505' }))
 ok('차례로 가다 실패하면 앞서 만든 것을 지운다',
   /const rollback = async \(\)/.test(LIB) && /from\('customers'\)\.delete\(\)\.eq\('customer_id', id\)/.test(LIB))
-ok('칸이 없으면 그 넷만 빼고 다시 담는다',
-  /columnMissing\(oppErr\)/.test(LIB) && /\.insert\(baseRow\(f, siteId\)\)/.test(LIB))
+// 2026-12-02 — 사업 칸(business)이 늘었다. 적용 시점이 달라 **따로** 뺀다: 먼저 사업만,
+//   그래도 안 되면 출처·요청 내용 넷까지. 한 묶음으로 두면 그 넷까지 함께 빠진다.
+ok('칸이 없으면 없는 칸만 빼고 다시 담는다',
+  /columnMissing\(oppErr\)/.test(LIB)
+  && /put\(\{ \.\.\.baseRow\(f, siteId\), \.\.\.extraRow\(f\), \.\.\.businessRow\(f\) \}\)/.test(LIB)
+  && /put\(\{ \.\.\.baseRow\(f, siteId\), \.\.\.extraRow\(f\) \}\)/.test(LIB)
+  && /put\(baseRow\(f, siteId\)\)/.test(LIB))
+// 사업 칸은 **고른 때만** 담는다 — 비우면 그 칸을 보내지 않는다(null 도 보내지 않는다).
+ok('사업은 고른 때만 담는다', /f\.business \? \{ business: f\.business \} : \{\}/.test(LIB))
 // 「포캐스트를 만들지 못했습니다」는 RPC 쪽에도 있어 **마지막 자리**로 본다.
 ok('차례는 회사 → 사업장 → 포캐스트',
   LIB.indexOf("'회사를 만들지 못했습니다'") < LIB.indexOf("'사업장을 만들지 못했습니다'")

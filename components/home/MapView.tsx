@@ -12,7 +12,7 @@ import { DIRECT_SALE_LABEL } from '@/lib/customerAgency'
 import { useMe } from '@/lib/appData/MeProvider'
 import { useToast } from '@/components/common/Toast'
 import { R } from '@/lib/radius'
-import { COMPANY_LINK_CSS, companyHref, popupTitle, showCompanyButton, siteHref } from '@/lib/mapPopup'
+import { COMPANY_LINK_CSS, companyHref, popupTitle, siteHref } from '@/lib/mapPopup'
 import { deviceNameSummary } from '@/lib/deviceName'
 
 /** 클러스터 숫자 박스의 세 크기(px). 건수가 많을수록 큰 상자를 쓴다. */
@@ -26,7 +26,6 @@ type Props = {
    * 팝업이 「회사 보기」를 낼지 가린다 — 화면 필터로 한 곳만 남은 회사에서 단추가
    * 사라지면 안 되므로 거른 목록으로 세지 않는다.
    */
-  siteCountByCompany?: Map<number, number>
   focusedCustomerId: number | null
   restoredMapCenter: { lat: number; lng: number } | null
   restoredMapLevel: number | null
@@ -53,7 +52,6 @@ const nationalCenter = (): [number, number] =>
 export default function MapView({
   customers,
   deviceMap,
-  siteCountByCompany,
   focusedCustomerId,
   restoredMapCenter,
   restoredMapLevel,
@@ -110,7 +108,6 @@ export default function MapView({
     const title = popupTitle(c)
     // 지도에서 들어간 길에는 **들어온 곳**을 실어 보낸다 — ← 가 지도로 돌아온다(7-2).
     const companyUrl = companyHref(c, 'map')
-    const withCompany = showCompanyButton(c, siteCountByCompany?.get(Number(c.parent_customer_id ?? 0)))
     const makeNavUrl = (o: { lat: number; lng: number; name: string }) =>
       `https://map.naver.com/p/directions/${o.lng},${o.lat},${encodeURIComponent(o.name)}/${c.longitude},${c.latitude},${encodeURIComponent(c.company_name)}/-/car`
     const overlayContent = document.createElement('div')
@@ -165,15 +162,20 @@ export default function MapView({
           <!-- 장비는 **한 줄**이다(2026-11-28, 야간4 6-1) — 「SURFCOM NEX030 외 3대」.
                전에는 네 줄까지 세로로 쌓고 그 아래 「외 N대 더」를 붙여, 장비가 많은 핀은
                팝업이 지도를 반쯤 가렸다. 자세한 목록은 사업장 상세가 보여 준다.
-               글자 규칙은 카드·표와 **같은 함수**다(lib/deviceName.ts 의 deviceNameSummary). -->
-          <div style="display:flex; flex-direction:column; gap:3px;">
+               글자 규칙은 카드·표와 **같은 함수**다(lib/deviceName.ts 의 deviceNameSummary).
+
+               2026-12-02 — **그 줄 오른쪽 끝에 「사업장 상세 ›」**를 둔다. 아래에 있던
+               파란 단추 두 개(「회사 보기」·「사업장 상세」)는 걷었다 — 회사로 가는 길은
+               제목의 회사명 링크 하나고, 사업장으로 가는 길은 이 링크 하나다.
+               좌측 카드와 **같은 모양·같은 자리**다(components/home/CustomerCard.tsx). -->
+          <div style="display:flex; align-items:center; gap:8px;">
             ${deviceSummary === '-'
-              ? `<span style="font-size:11px; color:#6b7280; font-style:italic;">장비 없음</span>`
-              : `<span title="${esc(deviceSummary)}" style="font-size:11px; color:#234ea2; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(deviceSummary)}</span>`}
+              ? `<span style="flex:1; min-width:0; font-size:11px; color:#6b7280; font-style:italic;">장비 없음</span>`
+              : `<span title="${esc(deviceSummary)}" style="flex:1; min-width:0; font-size:11px; color:#234ea2; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(deviceSummary)}</span>`}
+            <a href="${esc(siteHref(c, 'map'))}" class="overlay-site-detail" style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0; font-size:12px; font-weight:600; color:#234ea2; text-decoration:none; white-space:nowrap; padding:2px 0;">사업장 상세<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></a>
           </div>
 
           <div style="margin-top:12px; padding-top:12px; border-top:1px solid #ebebeb; display:flex; flex-direction:column; gap:7px;">
-            <div class="overlay-detail"></div>
             <div class="overlay-nav" style="display:flex; align-items:center; gap:7px;"></div>
           </div>
 
@@ -182,9 +184,8 @@ export default function MapView({
     `
 
     // 버튼을 DOM API로 직접 생성 — innerHTML querySelector 방식 대신 직접 참조 보장
-    const detailSlot = overlayContent.querySelector('.overlay-detail') as HTMLElement
     const navRow = overlayContent.querySelector('.overlay-nav') as HTMLElement
-    if (detailSlot && navRow) {
+    if (navRow) {
       /**
        * 가는 길은 **분할 보기** 하나다(2026-11-28, 야간4 6-1) — 단독 상세 페이지
        * `/customer/{id}` 로 보내지 않는다(7절이 걷는 길이다).
@@ -197,32 +198,20 @@ export default function MapView({
         window.location.href = url
       }
 
-      /** 단추 한 벌 — 터치 시퀀스를 카카오맵이 가로채지 못하게 네 자리를 모두 막는다. */
-      const makeButton = (label: string, url: string, primary: boolean) => {
-        const b = document.createElement('button')
-        b.type = 'button'
-        b.textContent = label
-        b.style.cssText = primary
-          ? `flex:1 1 0;min-width:0;text-align:center;padding:8px 14px;background:#234ea2;color:#ffffff;border-radius:${R.icon}px;font-size:13px;font-weight:700;border:none;cursor:pointer;font-family:inherit;`
-          : `flex:1 1 0;min-width:0;text-align:center;padding:8px 14px;background:#ffffff;color:#4b5563;border-radius:${R.icon}px;font-size:13px;font-weight:700;border:1px solid #ebebeb;cursor:pointer;font-family:inherit;`
-        b.addEventListener('touchstart', e => { e.stopPropagation() }, { passive: true })
-        b.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); goTo(url) })
-        b.addEventListener('pointerup', e => { e.stopPropagation(); goTo(url) })
-        b.addEventListener('click', e => { e.stopPropagation(); goTo(url) })
-        return b
+      /**
+       * 글자 링크 하나를 잇는다 — 카카오맵이 a 의 기본 동작과 터치 시퀀스를 먹는 일이
+       * 있어 네 자리를 모두 막고 우리가 옮긴다(2026-12-02에 단추 둘을 이것으로 바꿨다).
+       */
+      const wireLink = (el: HTMLElement | null, url: string | null) => {
+        if (!el || !url) return
+        el.addEventListener('touchstart', e => { e.stopPropagation() }, { passive: true })
+        el.addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); goTo(url) })
+        el.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); goTo(url) })
       }
-      detailSlot.style.display = 'flex'
-      detailSlot.style.gap = '7px'
-      // 「회사 보기」는 **사업장이 둘 이상일 때만**이다 — 한 곳뿐이면 같은 화면으로 가는
-      // 단추가 둘이 된다(lib/mapPopup.ts 의 showCompanyButton).
-      if (withCompany && companyUrl) detailSlot.appendChild(makeButton('회사 보기', companyUrl, false))
-      const detailBtn = makeButton('사업장 상세', detailUrl, true)
-      // 제목의 회사명 링크도 같은 길을 쓴다(카카오맵이 a 의 기본 동작을 먹는 일이 있다).
-      const companyLink = overlayContent.querySelector('.overlay-company') as HTMLAnchorElement | null
-      if (companyLink && companyUrl) {
-        companyLink.addEventListener('touchstart', e => { e.stopPropagation() }, { passive: true })
-        companyLink.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); goTo(companyUrl) })
-      }
+      // 회사로 가는 길은 **제목의 회사명** 하나다(아래 단추는 걷었다).
+      wireLink(overlayContent.querySelector('.overlay-company'), companyUrl)
+      // 사업장으로 가는 길은 **장비 줄 오른쪽 끝**의 글자 링크 하나다.
+      wireLink(overlayContent.querySelector('.overlay-site-detail'), detailUrl)
 
       // 출발지 버튼 하나 — 한 줄을 n 등분한다(flex:1). 자택까지 넷이면 4분할이다.
       const NAV_CSS = `flex:1 1 0;min-width:0;text-align:center;padding:7px 0;background:#ffffff;border:1px solid #ebebeb;border-radius:${R.icon}px;font-size:12px;text-decoration:none;font-weight:700;`
@@ -262,7 +251,6 @@ export default function MapView({
         return b
       }
 
-      detailSlot.appendChild(detailBtn)
       // 자택이 맨 왼쪽 — 내 출발지가 먼저다. 그 뒤로 활성 사무실 전부를 sort_order 순으로.
       navRow.appendChild(makeHomeButton())
       // 좌표가 없는 사무실은 길을 못 찾으므로 건너뛴다.

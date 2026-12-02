@@ -177,8 +177,12 @@ ok('사업장에서 돌아올 때 칩을 자동으로 걸지 않는다',
   /setSelectedSiteId\(null\)/.test(HOME) && !/setTimelineFocusSiteId\(selectedSiteId\)/.test(HOME),
   'setTimelineFocusSiteId 를 다시 넣지 말 것 — 돌아오면 한 사업장으로 좁혀진다')
 ok('← 가 들어온 곳으로 간다', /if \(origin === 'map'\)/.test(HOME) && /origin\.startsWith\('\/'\)/.test(HOME))
-ok('활동 현황에서 넘어온 길(?site=)은 그대로다',
-  /setPendingFocusSiteId\(site\)/.test(HOME) && /setTimelineFocusSiteId\(site\)/.test(HOME))
+// 2026-12-02 — ?site= 는 **그 사업장을 펼쳐 여는 일**만 한다. 타임라인 필터에 칩을 걸던
+//   값(timelineFocusSiteId)은 걷었다 — 들어온 길이 필터를 넣지 않는다(필터는 사람이
+//   필터 창에서 건 것만이다). 그 값을 다시 넣지 말 것.
+ok('활동 현황에서 넘어온 길(?site=)은 그 사업장을 연다',
+  /setPendingFocusSiteId\(site\)/.test(HOME))
+ok('그 길이 타임라인 필터를 건드리지 않는다', /timelineFocusSiteId/.test(HOME), false)
 
 console.log('\n── 회사·대리점·사업장 선택은 서로 배타다(2026-11-21 7차 버그) ──')
 ok('고르는 길이 한 자리에 모여 있다',

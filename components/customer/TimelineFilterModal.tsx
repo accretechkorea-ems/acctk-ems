@@ -19,6 +19,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
 import type { TimelineFilter, TimelineKind } from '@/lib/timelineFilter'
+import { BUSINESSES, BUSINESS_LABEL } from '@/lib/timelineBusiness'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
@@ -32,6 +33,8 @@ type Props = {
   available: { kinds: TimelineKind[]; siteIds: number[] }
   kindCounts: Record<string, number>
   siteCounts: Map<number, number>
+  /** 사업별 건수 — 없으면 0으로 적는다(2026-12-02). */
+  businessCounts?: Record<string, number>
   siteName: (id: number) => string
   /** 고른 상태로 몇 건이 남는가 — 부르는 쪽이 같은 규칙으로 센다. */
   matchCount: (next: TimelineFilter) => number
@@ -65,7 +68,7 @@ function Check({ on, name, count, onToggle }: { on: boolean; name: string; count
   )
 }
 
-export default function TimelineFilterModal({ value, available, kindCounts, siteCounts, siteName, matchCount, onApply, onClose }: Props) {
+export default function TimelineFilterModal({ value, available, kindCounts, siteCounts, businessCounts, siteName, matchCount, onApply, onClose }: Props) {
   const [draft, setDraft] = useState<TimelineFilter>(value)
   const match = useMemo(() => matchCount(draft), [draft, matchCount])
 
@@ -77,6 +80,15 @@ export default function TimelineFilterModal({ value, available, kindCounts, site
     ...d,
     siteIds: d.siteIds.includes(id) ? d.siteIds.filter(v => v !== id) : [...d.siteIds, id],
   }))
+  /**
+   * 사업(20 · 80) — **기본은 둘 다**다(2026-12-02). 둘 다면 아무것도 걸리지 않는다.
+   * 어느 사업인지 모르는 줄(사건·변경·메모)은 무엇을 골라도 보인다.
+   */
+  const toggleBusiness = (b: string) => setDraft(d => {
+    const had = (d.businesses ?? []).includes(b)
+    const next = had ? (d.businesses ?? []).filter(v => v !== b) : [...(d.businesses ?? []), b]
+    return { ...d, businesses: next }
+  })
 
   return (
     <ModalOverlay onClose={onClose}>
@@ -94,7 +106,7 @@ export default function TimelineFilterModal({ value, available, kindCounts, site
         footStyle={{ padding: '14px 22px 18px', borderTop: `1px solid ${BORDER}`, justifyContent: 'flex-start' }}
         title={<h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>활동 이력 필터</h2>}
         footer={<>
-          <button type="button" onClick={() => setDraft({ kinds: [...available.kinds], siteIds: [...available.siteIds], from: '', to: '' })}
+          <button type="button" onClick={() => setDraft({ kinds: [...available.kinds], siteIds: [...available.siteIds], businesses: [...BUSINESSES], from: '', to: '' })}
             style={{ border: 'none', background: 'none', padding: 0, fontSize: 13, fontWeight: 600, color: SUB, cursor: 'pointer', fontFamily: 'inherit' }}>
             초기화
           </button>
@@ -120,6 +132,23 @@ export default function TimelineFilterModal({ value, available, kindCounts, site
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {available.kinds.map(k => (
                 <Check key={k} on={draft.kinds.includes(k)} name={k} count={kindCounts[k] ?? 0} onToggle={() => toggleKind(k)} />
+              ))}
+            </div>
+          </div>
+
+          {/* 사업 — 20(계측)·80(반도체). 한 사업장에 둘이 함께 쌓인다(2026-12-02).
+              판정은 lib/timelineBusiness.ts 한 곳이다: 견적은 견적 종류(form_kind),
+              서비스·수리·의뢰·포캐스트·리드는 연결 장비의 계열, 어느 쪽도 아닌 줄
+              (사건·변경·메모)은 **둘 다**에 보인다. */}
+          <div>
+            <div style={labelStyle}>
+              사업
+              <button type="button" style={linkStyle} onClick={() => setDraft(d => ({ ...d, businesses: [...BUSINESSES] }))}>전체 선택</button>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {BUSINESSES.map(b => (
+                <Check key={b} on={(draft.businesses ?? []).includes(b)} name={BUSINESS_LABEL[b]}
+                  count={businessCounts?.[b] ?? 0} onToggle={() => toggleBusiness(b)} />
               ))}
             </div>
           </div>

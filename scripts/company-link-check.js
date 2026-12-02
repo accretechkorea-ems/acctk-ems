@@ -96,5 +96,23 @@ ok('제목에 두 수치', /견적 이력 \$\{quotes\.length\}건 · 진행 \$\{
 ok('진행 수는 PENDING_STATUS 로 센다',
   /const pendingCount = quotes\.filter\(q => q\.status === PENDING_STATUS\)\.length/.test(MODAL))
 
+console.log('\n── ⑦ 분할 보기 머리줄 — 회사명만 링크다 (2026-12-02) ──')
+/**
+ * 「← 회사 » 사업장」에서 **회사명만** 회사 화면으로 가는 길이고, ← 는 들어온 곳으로
+ * 돌아가는 규칙 그대로다. 둘을 한 과녁으로 두면 「뒤로」와 「회사로」가 섞인다.
+ * 글자는 한 부품이 만든다(components/customer/CompanyLink.tsx) — 분할 보기에서는
+ * pane 을 갈아 끼우고(onOpen), 상세 페이지에서는 목록 보기로 옮겨 간다(companyListHref).
+ */
+{
+  const BAND = fs.readFileSync(path.join(ROOT, 'components/customer/SiteHeaderBand.tsx'), 'utf8')
+  const LINK = fs.readFileSync(path.join(ROOT, 'components/customer/CompanyLink.tsx'), 'utf8')
+  ok('머리줄이 그 부품을 쓴다', /<CompanyLink/.test(BAND))
+  ok('분할 보기에서는 pane 을 갈아 끼운다', /onOpen\?: \(\) => void/.test(LINK) && /if \(onOpen\)/.test(LINK))
+  ok('상세 페이지에서는 목록 보기로 옮겨 간다', /companyListHref\(companyId\)/.test(LINK))
+  ok('회사를 모르면 그냥 글자다', /return <span style=\{text\}>\{name\}<\/span>/.test(LINK))
+  // ← 는 따로다 — 회사명 링크와 한 과녁이 아니다.
+  ok('← 는 머리줄의 다른 자리다', /onBack/.test(BAND))
+}
+
 console.log(fail === 0 ? '\n전부 통과' : `\n${fail}건 실패`)
 process.exit(fail === 0 ? 0 : 1)

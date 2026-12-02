@@ -136,8 +136,9 @@ export default function HomePage() {
   /** 등록 폼의 회사를 고정한 채 열었는가(회사 카드의 「+ 사업장 추가」). */
   /** 등록 폼을 「기존 회사에 사업장 추가」로 열 회사(없으면 새 업체 등록). */
   const [addPresetCompanyId, setAddPresetCompanyId] = useState<number | null>(null)
-  /** 회사 타임라인에서 처음에 켜 둘 사업장 — 사업장 화면에서 ← 로 돌아올 때 넘어온다. */
-  const [timelineFocusSiteId, setTimelineFocusSiteId] = useState<number | null>(null)
+  // ⚠ 2026-12-02 — 「회사 타임라인에서 처음에 켜 둘 사업장」을 걷었다(timelineFocusSiteId).
+  //   들어온 길이 필터를 넣지 않는다 — 필터는 사람이 필터 창에서 건 것만이다.
+  //   ?site= 로 **그 사업장을 펼쳐 여는 일**(pendingFocusSiteId)은 그대로다.
   /** 활동 현황에서 넘어온 줄(?focus=). 한 번 찾아가고 나면 비운다. */
   const [timelineFocusKey, setTimelineFocusKey] = useState<string | null>(null)
   /** 아직 회사를 못 찾은 ?site= — 목록 자료가 들어온 뒤에 편다. */
@@ -271,7 +272,6 @@ useEffect(() => {
     if (Number.isInteger(site) && site > 0) {
       setView('list')
       setPendingFocusSiteId(site)
-      setTimelineFocusSiteId(site)
       setTimelineFocusKey(q.get('focus'))
     }
     const o = (q.get('origin') ?? '').trim()
@@ -530,20 +530,6 @@ if (typeof parsed.openOverlayCustomerId === 'number') {
     [companies],
   )
 
-  /**
-   * 회사별 **사업장 수** — 거르기 **전** 전체에서 센다(2026-11-28, 야간4 6-1).
-   * 지도 팝업이 「회사 보기」를 낼지 가리는 데 쓴다. 거른 목록으로 세면 화면 필터로
-   * 한 곳만 남은 회사에서 단추가 사라진다 — 그 회사에는 여전히 사업장이 여럿이다.
-   */
-  const siteCountByCompany = useMemo(() => {
-    const m = new Map<number, number>()
-    for (const c of customers) {
-      const pid = Number(c.parent_customer_id ?? 0)
-      if (!Number.isInteger(pid) || pid <= 0) continue
-      m.set(pid, (m.get(pid) ?? 0) + 1)
-    }
-    return m
-  }, [customers])
 
   const filteredCustomers = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -614,7 +600,6 @@ if (typeof parsed.openOverlayCustomerId === 'number') {
     setSelectedAgencyId(null)
     setSelectedSiteId(null)
     setSelectedCompanyId(id)
-    setTimelineFocusSiteId(null)
   }
   const openAgency = (id: number | null) => {
     setSelectedCompanyId(null)
@@ -1190,7 +1175,6 @@ useEffect(() => {
                 onAddSite={() => openAddCustomer(true)}
                 canEditCompany={isSuperAdmin(me)}
                 me={{ engineer_id: me?.engineer_id ?? null, permission_level: me?.permission_level ?? null }}
-                focusSiteId={timelineFocusSiteId}
                 focusKey={timelineFocusKey}
                 onFocused={() => setTimelineFocusKey(null)}
                 onBackToList={() => setSelectedCompanyId(null)}
@@ -1221,7 +1205,6 @@ useEffect(() => {
           <MapView
             customers={filteredCustomers}
             deviceMap={deviceMap}
-            siteCountByCompany={siteCountByCompany}
             focusedCustomerId={focusedCustomerId}
             restoredMapCenter={mapCenter}
             restoredMapLevel={mapLevel}

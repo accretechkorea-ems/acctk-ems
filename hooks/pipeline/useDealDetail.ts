@@ -50,6 +50,11 @@ export function useDealDetail({ engineerId, reload }: {
    * DB 에서도 처음 한 번은 읽기 전용으로 보인다. 저장이 42703 으로 떨어지면 그때 끈다.
    */
   const [hasMemoColumn, setHasMemoColumn] = useState(true)
+  /**
+   * 사업 칸이 있는가(db/opportunity_business_20261202.sql) — **모르면 있다고 본다**.
+   * 한 번 42703 을 만나면 그 사실을 기억해 그 줄을 세우지 않는다.
+   */
+  const [hasBusinessColumn, setHasBusinessColumn] = useState(true)
 
   const loadPlans = useCallback(async (id: number) => {
     try {
@@ -134,6 +139,12 @@ export function useDealDetail({ engineerId, reload }: {
     const { error } = await supabase.from('sales_opportunities').update(body).eq('opportunity_id', o.opportunity_id)
     setBusy(false)
     if (error) {
+      // 사업 칸이 아직 없다 — 그 줄을 접고 무엇을 적용해야 하는지 알린다(2026-12-02).
+      if (columnMissing(error) && field === 'business') {
+        setHasBusinessColumn(false)
+        toast.error('사업 칸이 아직 없습니다 — db/opportunity_business_20261202.sql 을 먼저 적용해주세요')
+        return false
+      }
       if (columnMissing(error) && SCHEMA_FIELDS.includes(field)) {
         setHasMemoColumn(false)
         toast.error('메모·종류 칸이 아직 없습니다 — db/opportunity_memo_20261130.sql 을 먼저 적용해주세요')
@@ -241,7 +252,7 @@ export function useDealDetail({ engineerId, reload }: {
 
   return {
     openId, open, close,
-    stages, plans, lead, contacts, busy, hasMemoColumn,
+    stages, plans, lead, contacts, busy, hasMemoColumn, hasBusinessColumn,
     activityTypes: activityTypeLabels(types),
     patch, addRecord, checkPlan,
     /** 담당자를 더한 뒤 그 카드만 다시 읽는다. */

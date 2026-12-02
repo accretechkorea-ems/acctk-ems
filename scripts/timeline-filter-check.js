@@ -108,6 +108,7 @@ console.log('\n── 포캐스트 줄 — 생성·종료 둘뿐 ──')
 // 전에는 「고침」 줄(updated_at)이 하나 더 있었다 — 제목·금액만 고쳐도 올라가는 시각이라
 // 활동이 아닌데 줄로 섰다(2026-11-22 에 걷었다). 집계·필터는 줄을 세므로 함께 맞는다.
 const TL = fs.readFileSync(path.join(ROOT, 'components', 'customer', 'ActivityTimeline.tsx'), 'utf8')
+const read0 = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const code = TL.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 eq('포캐스트 줄에 updated_at 을 쓰지 않는다', /updated_at/.test(code), false)
 eq('「고침」 꼬리표가 없다', /고침/.test(code), false)
@@ -221,6 +222,144 @@ ok('빈 칸에 「-」를 적지 않는다', !/return h\.visitor \?\? '-'/.test(
   const MODAL = fs.readFileSync(path.join(ROOT, 'components', 'forecast', 'DealDetailModal.tsx'), 'utf8')
   ok('포캐스트 타임라인도 표를 지난다', /dealAuthorId\(kind, row/.test(DEAL) && !/nameOf\(deal\.engineer_id\)/.test(DEAL))
   ok('작성자가 날짜 아래 오른쪽이다', /\{r\.who && <span style=\{\{ marginLeft: 'auto'/.test(MODAL))
+}
+
+console.log('\n── 자동 필터 금지 (2026-12-02) ──')
+/**
+ * 들어온 길이 필터를 넣던 두 자리를 걷었다 —
+ *   initialSiteIds  사업장 화면에서 ← 로 돌아오면 그 사업장 칩을 켜 둠(「화성공장 ✕」).
+ *   forecastOnlyAt  회사 카드의 「전체 보기」가 종류를 포캐스트만으로 맞춤.
+ * 사람이 걸지 않은 조건이 서 있으면 목록이 거짓말을 한다 — 「왜 몇 건밖에 없지」가 그것이다.
+ * 필터는 **사람이 필터 창에서 건 것만**이고, 처음은 늘 전체다.
+ */
+ok('진입 경로가 넣던 prop 이 없다', /initialSiteIds|forecastOnlyAt/.test(TL), false)
+{
+  const PANE = fs.readFileSync(path.join(ROOT, 'components', 'home', 'list', 'CompanyPane.tsx'), 'utf8')
+  ok('넘기던 쪽에도 없다', /initialSiteIds|forecastOnlyAt|focusSiteId/.test(PANE), false)
+}
+// 처음 상태는 **전부 고른 것**이다(기본으로 꺼 두는 「변경」만 빼고).
+{
+  const base = F.allSelected(['영업', '견적', '변경'], [11, 22])
+  eq('처음은 전체', [base.kinds, base.siteIds, base.businesses, base.from, base.to],
+    [['영업', '견적'], [11, 22], ['20', '80'], '', ''])
+}
+
+console.log('\n── 사업(20 · 80) — 판정은 한 곳에서 (2026-12-02) ──')
+/**
+ * 한 사업장에 20(계측)과 80(반도체) 일이 함께 쌓인다. 가려 볼 수 없으면 눈으로 훑어야 한다.
+ *   견적                         견적 종류(quotes.form_kind).
+ *   서비스·수리·의뢰·포캐스트·리드  연결 장비의 계열(lib/equipmentMaster).
+ *   어느 쪽도 아닌 줄              **둘 다**에 보인다 — 한쪽으로 접으면 다른 쪽에서 사라진다.
+ */
+const B = load(path.join(ROOT, 'lib', 'timelineBusiness.ts'))
+eq('사업 둘', [...B.BUSINESSES], ['20', '80'])
+// 견적 종류 — 2026-12-02 읽기 확인: general20 · equip80 · parts80 · null 넷이다.
+eq('general20 → 20', B.businessOfFormKind('general20'), '20')
+eq('equip80 → 80', B.businessOfFormKind('equip80'), '80')
+eq('parts80 → 80', B.businessOfFormKind('parts80'), '80')
+eq('모르는 값은 둘 다', B.businessOfFormKind(null), null)
+// 장비 이름 — 마스터에 걸리면 그 계열, 걸리지 않으면 20(마스터는 80 장비만 담는다).
+{
+  const master = { empty: false, lineups: [
+    { id: 1, name: 'SURFCOM', line: '80', models: [{ id: 11, name: 'SURFCOM NEX 030', configs: [] }] },
+    { id: 2, name: 'CMM', line: '20', models: [] },
+  ] }
+  eq('계열 이름으로 걸린다', B.businessOfDeviceName('SURFCOM 1800', master), '80')
+  // 「SURFCOM」과 「SURFCOM NEX 030」이 둘 다 걸리면 **긴 쪽**이 맞다.
+  eq('긴 이름이 이긴다', B.businessOfDeviceName('SURFCOM NEX-030', master), '80')
+  eq('20 계열이면 20', B.businessOfDeviceName('CMM 500', master), '20')
+  eq('마스터에 없으면 20', B.businessOfDeviceName('어떤 장비', master), '20')
+  eq('이름이 없으면 둘 다', B.businessOfDeviceName('', master), null)
+  // 마스터를 못 읽었으면 판정하지 않는다 — 전부 20 으로 접으면 80 줄이 사라진다.
+  eq('마스터가 비면 둘 다', B.businessOfDeviceName('SURFCOM', { empty: true, lineups: [] }), null)
+}
+// 거르기 — 둘 다면 안 걸리고, 모르는 줄은 늘 든다.
+ok('둘 다면 안 걸린다', B.inBusiness({ business: '20' }, ['20', '80']))
+ok('고른 쪽만 든다', B.inBusiness({ business: '80' }, ['80']) && !B.inBusiness({ business: '20' }, ['80']))
+ok('모르는 줄은 늘 든다', B.inBusiness({ business: null }, ['80']))
+ok('좁혔는지', B.narrowsBusiness(['80']) && !B.narrowsBusiness(['20', '80']))
+// 건수 — 모르는 줄은 **둘 다에 센다**(어느 쪽을 골라도 보이기 때문이다).
+eq('사업별 건수', B.countByBusiness([{ business: '20' }, { business: '80' }, { business: null }]),
+  { '20': 2, '80': 2 })
+
+// 필터가 그 판정을 지난다.
+{
+  const rows = [
+    { kind: '견적', date: '2026-11-01', siteId: 11, business: '20' },
+    { kind: '서비스', date: '2026-11-02', siteId: 11, business: '80' },
+    { kind: '사건', date: '2026-11-03', siteId: 11, business: null },
+  ]
+  const avail = { kinds: ['견적', '서비스', '사건'], siteIds: [11] }
+  const pick = (businesses) => F.applyFilter(rows, { ...F.allSelected(avail.kinds, avail.siteIds), businesses }, avail).map(r => r.kind)
+  eq('둘 다 — 셋 그대로', pick(['20', '80']), ['견적', '서비스', '사건'])
+  eq('80 만 — 서비스와 사건', pick(['80']), ['서비스', '사건'])
+  eq('20 만 — 견적과 사건', pick(['20']), ['견적', '사건'])
+}
+// 칩 — 둘 다면 칩이 없고, 좁히면 고른 것만 선다. 마지막 칩을 지우면 둘 다로 돌아간다.
+{
+  const avail = { kinds: ['견적'], siteIds: [] }
+  const f = { ...F.allSelected(avail.kinds, avail.siteIds), businesses: ['80'] }
+  const chips = F.filterChips(f, avail, () => '')
+  eq('사업 칩이 선다', chips.filter(c => c.key.startsWith('biz:')).map(c => c.label), ['80'])
+  eq('둘 다면 칩이 없다', F.filterChips({ ...f, businesses: ['20', '80'] }, avail, () => '').filter(c => c.key.startsWith('biz:')), [])
+  const back = F.dropChip(f, chips.find(c => c.key === 'biz:80'), avail)
+  eq('마지막 칩을 지우면 둘 다', back.businesses, ['20', '80'])
+}
+// 화면 — 필터 창에 「사업」 줄이 서고, 줄마다 사업이 매겨진다.
+ok('필터 창에 사업 줄', /사업$/m.test(read0('components/customer/TimelineFilterModal.tsx'))
+  && /BUSINESSES\.map\(b =>/.test(read0('components/customer/TimelineFilterModal.tsx')))
+ok('견적 줄은 견적 종류로', /business: businessOfFormKind\(/.test(TL))
+ok('서비스·홀딩·의뢰 줄은 장비 계열로', (TL.match(/business: bizOfDevice\(/g) ?? []).length >= 3)
+ok('사건·변경·리드는 둘 다', /business: null,/.test(TL))
+
+console.log('\n── 포캐스트의 사업 칸 (2026-12-02) ──')
+/**
+ * 포캐스트 줄에는 장비도 견적 종류도 없다 — 판정할 거리가 없어 **칸**으로 들고 있는다
+ * (db/opportunity_business_20261202.sql). 사람이 고르지 않으면 걸려 있는 것에서 짐작한다.
+ */
+const FB = load(path.join(ROOT, 'lib', 'forecastBusiness.ts'))
+{
+  const master = { empty: false, lineups: [{ id: 1, name: 'SURFCOM', line: '80', models: [] }] }
+  // ① 연결 견적의 종류가 가장 세다.
+  eq('견적이 20 하나면 20', FB.guessBusiness({ formKinds: ['general20'] }, master), '20')
+  eq('견적이 80 둘이면 80', FB.guessBusiness({ formKinds: ['equip80', 'parts80'] }, master), '80')
+  // 둘이 섞였으면 **짐작하지 않는다** — 반을 맞히는 것보다 비우는 쪽이 낫다.
+  eq('섞였으면 비운다', FB.guessBusiness({ formKinds: ['general20', 'equip80'] }, master), null)
+  // ② 견적이 없으면 이름으로.
+  eq('이름으로 짐작한다', FB.guessBusiness({ names: ['SURFCOM NEX 030'] }, master), '80')
+  eq('짐작할 거리가 없으면 비운다', FB.guessBusiness({ names: [''] }, master), null)
+  // 견적이 이름보다 세다.
+  eq('견적이 이름을 이긴다', FB.guessBusiness({ formKinds: ['general20'], names: ['SURFCOM'] }, master), '20')
+}
+eq('받은 값을 사업으로 읽는다', [FB.toBusiness('20'), FB.toBusiness('80'), FB.toBusiness('90'), FB.toBusiness(null)],
+  ['20', '80', null, null])
+ok('칸 없음을 알아본다', FB.businessColumnMissing({ code: '42703' }) && FB.businessColumnMissing({ code: 'PGRST204' })
+  && !FB.businessColumnMissing({ code: '23505' }))
+
+// SQL — 값 둘 + null 허용 + [0단계] + 알림.
+{
+  const SQL = read0('db/opportunity_business_20261202.sql')
+  ok('칸 하나를 더한다', /add column if not exists business text/.test(SQL))
+  ok('값은 둘뿐이고 null 을 허용한다', /check \(business is null or business in \('20', '80'\)\)/.test(SQL))
+  ok('[0단계] 조회가 있다', /\[0단계\]/.test(SQL) && /information_schema\.columns/.test(SQL))
+  ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(SQL))
+  // 백필은 기본으로 돌리지 않는다 — 짐작을 사실로 굳히지 않는다.
+  ok('백필은 주석이다', /백필은 하지 않는다/.test(SQL) && /--   update public\.sales_opportunities/.test(SQL))
+  ok('APPLIED.md 에 적어 두었다', /opportunity_business_20261202\.sql/.test(read0('db/APPLIED.md')))
+}
+// 화면 — 등록 창·상세 모달·칸반 카드.
+{
+  const CREATE = read0('components/forecast/OpportunityCreateModal.tsx')
+  const DETAIL = read0('components/forecast/DealDetailModal.tsx')
+  const CARD = read0('components/pipeline/OpportunityCard.tsx')
+  ok('등록 창에 드롭다운', /<Lb>사업<\/Lb>/.test(CREATE) && /BUSINESSES\.map\(b =>/.test(CREATE))
+  ok('등록 창이 짐작해 채운다', /guessBusiness\(\{ names: \[kind, title, requestNote\] \}, bizMaster\)/.test(CREATE))
+  // 한 번 손대면 더 짐작하지 않는다 — 고른 것을 되돌리지 않는다.
+  ok('고른 뒤에는 짐작하지 않는다', /if \(businessTouched\) return/.test(CREATE))
+  ok('상세 모달에 드롭다운', /<span style=\{labelStyle\}>사업<\/span>/.test(DETAIL))
+  // 칸이 아직 없으면 그 줄을 세우지 않는다(골라도 담기지 않는 칸을 보여 주지 않는다).
+  ok('칸이 없으면 줄이 서지 않는다', /\{hasBusinessColumn && \(<>/.test(DETAIL))
+  ok('칸반 카드에 작은 칩', /\{business && \(/.test(CARD) && /borderRadius: R\.pill, background: NEUTRAL_BG/.test(CARD))
 }
 
 if (fail > 0) { console.error(`\n실패 ${fail}건`); process.exit(1) }
