@@ -125,6 +125,14 @@ ${full}` : head,
       return { label: '홀딩 시작', title: str(p.device ?? p.title), body: str(p.reason) || '홀딩이 걸렸습니다', owner: str(p.owner) }
     case 'holding_resolved':
       return { label: '홀딩 해제', title: str(p.device ?? p.title), body: str(p.reason) || '홀딩이 풀렸습니다', owner: str(p.owner) }
+    case 'forecast_reopened':
+      return {
+        label: '포캐스트 다시 열기',
+        title: str(p.title),
+        body: [str(p.to_stage) ? `단계 ${str(p.to_stage)}` : '', str(p.reason)].filter(Boolean).join(' · ')
+          || '닫은 건을 다시 열었습니다',
+        owner: str(p.owner),
+      }
     case 'forecast_created':
       return { label: '포캐스트 생성', title: str(p.title), body: str(p.amount_text), owner: str(p.owner) }
     // 단계가 옮겨 간 줄(2026-11-28, 야간4 4-2). 금액·제목 같은 잡 변경은 줄로 서지 않는다.

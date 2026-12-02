@@ -25,7 +25,9 @@ import { BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, TEXT } from '@/compone
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { CHART_COLORS } from '@/lib/categoryColors'
 import { R } from '@/lib/radius'
-import { COMPOSER_HINT, COMPOSER_PLAN_HINT, isPlanDate } from '@/lib/activityComposer'
+import {
+  COMPOSER_COLLAPSED_LABEL, COMPOSER_HINT, COMPOSER_PLACEHOLDER, COMPOSER_PLAN_HINT, isPlanDate,
+} from '@/lib/activityComposer'
 
 /** 「예정」의 색 — 타임라인의 할 일 점과 **같은 값**이다(CHART_COLORS.amber). */
 export const PLAN_COLOR = CHART_COLORS.amber
@@ -61,19 +63,31 @@ type Props = {
   frequentTypes: readonly string[]
   /** 오늘('YYYY-MM-DD') — 이보다 뒤면 예정이다. */
   today: string
-  /** 「담당 ○○○」에 적을 글자. 비면 그 칸을 세우지 않는다. */
+  /** 「담당 ○○○」에 적을 글자. 고를 수 있는 사람이 오면 **드롭다운**이 그 자리에 선다. */
   meLabel?: string
+  /**
+   * 담당으로 고를 수 있는 사람 (2026-12-02).
+   *
+   * 전에는 「담당 ○○○」 **글자**만 있었다 — 적는 사람과 담당이 늘 같다고 본 것이다.
+   * 그런데 대신 적어 주는 일이 있다(비서가·팀장이). 그때 담당이 적은 사람으로 남으면
+   * 그 사람의 활동으로 세어진다. 비면 종전처럼 글자만 선다.
+   */
+  engineers?: readonly { engineer_id: number; name: string; position?: string | null }[]
+  /** 처음 고를 사람 — **기본은 나**다. */
+  defaultEngineerId?: number | null
   canEdit: boolean
   /** 적고 나서 참이면 접고 비운다. 거짓이면 적은 것을 그대로 둔다(다시 누를 수 있게). */
-  onSubmit: (type: string, content: string, date: string) => Promise<boolean>
+  onSubmit: (type: string, content: string, date: string, engineerId: number | null) => Promise<boolean>
 }
 
-export default function ActivityComposer({ types, frequentTypes, today, meLabel, canEdit, onSubmit }: Props) {
+export default function ActivityComposer({ types, frequentTypes, today, meLabel, engineers, defaultEngineerId, canEdit, onSubmit }: Props) {
   const [open, setOpen] = useState(false)
   const [type, setType] = useState('')
   const [text, setText] = useState('')
   const [date, setDate] = useState('')
   const [allTypes, setAllTypes] = useState(false)
+  /** 담당 — 기본은 나다. 창을 접으면 다시 나로 돌아온다. */
+  const [whoId, setWhoId] = useState<string>(defaultEngineerId != null ? String(defaultEngineerId) : '')
   const [busy, setBusy] = useState(false)
   const areaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -88,13 +102,19 @@ export default function ActivityComposer({ types, frequentTypes, today, meLabel,
   const shown = allTypes ? types : types.slice(0, TYPE_CHIP_LIMIT)
 
   const expand = (t?: string) => { if (t) setType(t); setOpen(true) }
-  const reset = () => { setOpen(false); setText(''); setDate(''); setAllTypes(false) }
+  const reset = () => {
+    setOpen(false)
+    setText('')
+    setDate('')
+    setAllTypes(false)
+    setWhoId(defaultEngineerId != null ? String(defaultEngineerId) : '')
+  }
 
   const submit = async () => {
     const body = text.trim()
     if (!body || busy) return
     setBusy(true)
-    const done = await onSubmit(pickedType, body, day)
+    const done = await onSubmit(pickedType, body, day, whoId ? Number(whoId) : null)
     setBusy(false)
     if (done) reset()
   }
@@ -112,9 +132,12 @@ export default function ActivityComposer({ types, frequentTypes, today, meLabel,
           ...boxBase, border: `1px solid ${BORDER}`, padding: '7px 10px',
           display: 'flex', alignItems: 'center', gap: 8, cursor: 'text',
         }}>
-        <span style={{ fontSize: 12, color: MUTED }}>✎ 기록 추가…</span>
-        {/* 자주 쓰는 셋 — 누르면 그 종류로 펼친다. */}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0 }}>
+        {/* ✎ 는 걷었다(2026-12-02) — 「기록 추가…」가 이미 그 뜻이고, 그림글자를 UI
+            아이콘으로 쓰지 않는다(디자인 표). */}
+        <span style={{ fontSize: 12, color: MUTED }}>{COMPOSER_COLLAPSED_LABEL}</span>
+        {/* 자주 쓰는 셋 — 누르면 그 종류로 펼친다. **글자 바로 오른쪽**에 왼쪽 정렬이다
+            (2026-12-02). 오른쪽 끝으로 밀어 두면 줄 가운데가 비어 둘이 한 줄로 읽히지 않았다. */}
+        <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           {frequentTypes.map(t => (
             <button key={t} type="button" data-quick={t}
               onClick={e => { e.stopPropagation(); expand(t) }}
@@ -150,7 +173,7 @@ export default function ActivityComposer({ types, frequentTypes, today, meLabel,
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit() }
         }}
         rows={3}
-        placeholder="무엇을 했는지 / 무엇을 할지"
+        placeholder={COMPOSER_PLACEHOLDER}
         style={{
           width: '100%', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '7px 9px',
           fontSize: 12, lineHeight: 1.6, color: TEXT, background: CARD_BG, outline: 'none',
@@ -162,7 +185,20 @@ export default function ActivityComposer({ types, frequentTypes, today, meLabel,
           style={{ ...field, width: 132, flex: 'none', borderColor: planned ? PLAN_COLOR : BORDER, color: planned ? PLAN_COLOR : TEXT }} />
         {/* 앞날이면 그 자리에서 알린다 — 저장하고 나서 「어디 갔지」 하지 않게. */}
         {planned && <span style={{ fontSize: 11, fontWeight: LABEL_WEIGHT, color: PLAN_COLOR }}>예정</span>}
-        {meLabel && <span style={{ fontSize: 11, color: MUTED }}>{`담당 ${meLabel}`}</span>}
+        {/* 담당 — 고를 수 있는 사람이 오면 드롭다운, 아니면 종전처럼 글자다. */}
+        {engineers && engineers.length > 0 ? (
+          <select value={whoId} onChange={e => setWhoId(e.target.value)}
+            title="담당" style={{ ...field, width: 132, flex: 'none' }}>
+            <option value="">담당 없음</option>
+            {engineers.map(e => (
+              <option key={e.engineer_id} value={e.engineer_id}>
+                {[e.name, (e.position ?? '').trim()].filter(Boolean).join(' ')}
+              </option>
+            ))}
+          </select>
+        ) : (
+          meLabel && <span style={{ fontSize: 11, color: MUTED }}>{`담당 ${meLabel}`}</span>
+        )}
         <span style={{ fontSize: 11, color: planned ? PLAN_COLOR : FAINT, minWidth: 0 }}>
           {planned ? COMPOSER_PLAN_HINT : COMPOSER_HINT}
         </span>

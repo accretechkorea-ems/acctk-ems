@@ -185,8 +185,30 @@ const html = draw()
 ok('창이 그려졌다(빈 글자가 아니다)', html.length > 2000)
 
 // ① 푸터 — 눈에 보이는 단추 넷.
-// 2026-11-30 V2 — 푸터는 **넷**이다: 삭제 · 실주 · 수주 · 닫기. 그 밖의 단추는 없다.
-for (const t of ['삭제', '실주', '수주', '닫기']) ok(`푸터에 「${t}」가 그려진다`, html.includes(`>${t}</button>`))
+/**
+ * 2026-12-02 — 푸터는 **셋**이다: 삭제 · 실주 · 수주. 「닫기」는 걷었다 —
+ * 닫는 길은 ✕ · Esc · 바깥 클릭 셋이고, 오른쪽 아래의 파란 단추는 **저장**으로 읽혔다
+ * (이 창에는 저장 단추가 없다. 값은 칸에서 바로 저장된다).
+ */
+for (const t of ['삭제', '실주', '수주']) ok(`푸터에 「${t}」가 그려진다`, html.includes(`>${t}</button>`))
+ok('「닫기」는 걷었다', html.includes('>닫기</button>'), false)
+// 좌 칸(380) 안 왼쪽 정렬 · 구분선이 바닥까지 — 본문의 경계와 같은 자리다.
+ok('푸터도 380 으로 갈린다', /gridTemplateColumns: `\$\{DEAL_LEFT_WIDTH\}px 1fr`, width: '100%'/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('그 칸에 구분선이 있다', /borderRight: `1px solid \$\{BORDER\}`, paddingRight: 12/.test(read('components/forecast/DealDetailModal.tsx')))
+// 「수주」는 초록이다 — 값을 적지 않고 토큰을 부른다(디자인 표).
+ok('수주는 초록 토큰', /const WIN = 'var\(--color-success\)'/.test(read('components/forecast/DealDetailModal.tsx')) && /footBtn\(canEdit \? WIN : FAINT\)/.test(read('components/forecast/DealDetailModal.tsx')))
+// 닫힌 건 — 셋 대신 「다시 열기」 하나다.
+ok('닫힌 건은 다시 열기 하나', /\{closed/.test(read('components/forecast/DealDetailModal.tsx')) && />다시 열기<\/button>/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('닫혔는지는 닫은 자국으로 본다', /const closed = String\(deal\.closed_at \?\? ''\)\.trim\(\) !== ''/.test(read('components/forecast/DealDetailModal.tsx')))
+// 다시 열기 — 단계를 되돌리고 종료 사유를 비우고 사건 한 줄을 남긴다.
+{
+  const HOOK = read('hooks/pipeline/useDealDetail.ts')
+  ok('닫은 자국을 비운다', /closed_at: null, lost_at: null, stage: back/.test(HOOK))
+  ok('종료 사유를 비운다', /lost_reason: null, lost_note: null, competitor: null/.test(HOOK))
+  ok('단계는 닫기 전으로', /\[\.\.\.stages\]\.reverse\(\)\.find/.test(HOOK) && /\|\| '협상'/.test(HOOK))
+  ok('사건을 남긴다', /type: 'forecast_reopened'/.test(HOOK))
+  ok('사유 칸이 없으면 빼고 쓴다', /columnMissing\(error\)/.test(HOOK) && /put\(base\)/.test(HOOK))
+}
 ok('푸터 단추는 넷뿐이다', (html.match(/<\/button>/g) || []).length >= 4)
 // 「종료」였던 단추는 **이름만** 수주로 바뀌었다 — 노출 조건은 그대로다.
 ok('옛 이름 「종료」는 없다', html.includes('>종료</button>'), false)
@@ -233,7 +255,11 @@ console.log('── V2 · Composer (2026-11-30) ──')
  * 늘 펼쳐져 있던 **한 줄 입력줄**(종류 드롭다운·내용·날짜·＋기록·견적 쓰기)을 걷고
  * 타임라인 맨 위에 **한 상자**를 두었다. 접힘 한 줄 / 펼침 한 벌이다.
  */
-ok('접힘 한 줄이 선다', html.includes('data-composer="접힘"') && html.includes('✎ 기록 추가…'))
+// 2026-12-02 — ✎ 를 걷었다(글자가 이미 그 뜻이고, 그림글자를 아이콘으로 쓰지 않는다).
+ok('접힘 한 줄이 선다', html.includes('data-composer="접힘"') && html.includes('기록 추가…'))
+ok('✎ 는 없다', html.includes('✎'), false)
+// 자주 쓰는 칩은 **글자 바로 오른쪽**이다 — 오른쪽 끝으로 밀지 않는다.
+ok('칩이 왼쪽 정렬이다', /marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0/.test(noComment(read('components/forecast/ActivityComposer.tsx'))), false)
 // 자주 쓰는 셋 — 하네스는 frequentTypes 를 주지 않으므로 기본 셋이 선다.
 ok('자주 쓰는 종류 칩 셋', COMPOSER_DEFAULT_TYPES.map(t => `data-quick="${t}"`).every(x => html.includes(x)))
 ok('옛 입력줄이 남아 있지 않다', !html.includes('내용 — 무엇을 했는지 / 무엇을 할지') && !html.includes('＋ 기록'))
@@ -248,19 +274,50 @@ ok('펼치면 내용 칸에 바로 포커스', /if \(open\) areaRef\.current\?\.
 ok('종류가 많으면 앞 다섯 + 「종류 더 ▾」', /const TYPE_CHIP_LIMIT = 5/.test(COMPOSER) && /종류 더 ▾/.test(COMPOSER))
 ok('Ctrl+Enter 로 기록 · Esc 로 접기', /e\.metaKey \|\| e\.ctrlKey/.test(COMPOSER) && /e\.key === 'Escape'[\s\S]{0,80}reset\(\)/.test(COMPOSER))
 ok('내용이 비면 기록을 누를 수 없다', /disabled=\{busy \|\| !text\.trim\(\)\}/.test(COMPOSER))
-ok('저장·취소 뒤에는 접고 비운다', /const reset = \(\) => \{ setOpen\(false\); setText\(''\)/.test(COMPOSER))
+ok('저장·취소 뒤에는 접고 비운다', /const reset = \(\) => \{\s*\r?\n\s*setOpen\(false\)/.test(COMPOSER))
 
 // 날짜 하나로 갈린다 — 앞날이면 주황 「예정」·「예정으로 저장」.
 ok('앞날은 예정이다', isPlanDate('2026-12-01', TODAY) && !isPlanDate(TODAY, TODAY) && !isPlanDate('2026-11-01', TODAY))
 ok('그때만 주황으로 바뀐다', /borderColor: planned \? PLAN_COLOR : BORDER/.test(COMPOSER) && />예정<\/span>|\{'예정'\}/.test(COMPOSER))
 ok('단추 이름도 바뀐다', /planned \? '예정으로 저장' : '기록'/.test(COMPOSER))
 ok('그 안내가 예정을 말한다', COMPOSER_PLAN_HINT.includes('예정') && COMPOSER_PLAN_HINT.includes('체크'))
-ok('저장 길은 그대로 — onSubmit 한 자리', /await onSubmit\(pickedType, body, day\)/.test(COMPOSER))
+// 저장 길은 한 자리다 — 담당 id 가 넷째 인자로 함께 간다(2026-12-02).
+ok('저장 길은 그대로 — onSubmit 한 자리',
+  /await onSubmit\(pickedType, body, day, whoId \? Number\(whoId\) : null\)/.test(COMPOSER))
+// 담당 드롭다운 — 기본은 나다.
+ok('담당 드롭다운이 있다', /engineers && engineers\.length > 0 \?/.test(COMPOSER)
+  && /defaultEngineerId != null \? String\(defaultEngineerId\) : ''/.test(COMPOSER))
+// 내용 칸의 안내 — 날짜가 무엇을 가르는지 그 자리에서 말한다.
+ok('안내 글이 규칙을 말한다', /placeholder=\{COMPOSER_PLACEHOLDER\}/.test(COMPOSER)
+  && /날짜가 오늘 이후면 할 일로/.test(read('lib/activityComposer.ts')))
+// 종류 여섯 — 리드 등록·A/S 는 이 창에서 빼고, 견적제출·협상을 넣는다.
+{
+  const AC = load(path.join(ROOT, 'lib/activityComposer.ts'))
+  ok('종류 여섯', [...AC.COMPOSER_DEFAULT_TYPES],
+    ['전화상담', '방문미팅', '사양검토', '견적제출', '협상', '경쟁입찰'])
+  ok('이 창에서 빼는 둘', [...AC.COMPOSER_EXCLUDED_TYPES], ['리드 등록', 'A/S'])
+  ok('DB 목록에서 그 둘을 뺀다',
+    AC.composerTypes(['전화상담', '리드 등록', 'A/S', '사양검토']),
+    ['전화상담', '사양검토', '방문미팅', '견적제출', '협상', '경쟁입찰'])
+  // 띄어쓰기만 다른 이름은 **같은 것**으로 묶는다(2026-12-02 확인: 자료에는 0건).
+  ok('공백을 턴 열쇠', [AC.typeKey('방문 미팅'), AC.typeKey('방문미팅')], ['방문미팅', '방문미팅'])
+  ok('같은 종류는 칩 하나로',
+    AC.frequentActivityTypes([
+      { activity_type: '방문 미팅', engineer_id: 1, activity_date: '2026-11-01' },
+      { activity_type: '방문미팅', engineer_id: 1, activity_date: '2026-11-02' },
+    ], 1, 1),
+    ['방문 미팅'])
+  ok('띄어쓰기만 다른 묶음을 알려 준다',
+    AC.spacingDuplicates([{ activity_type: '방문 미팅' }, { activity_type: '방문미팅' }]),
+    { 방문미팅: ['방문 미팅', '방문미팅'] })
+}
 
 console.log('── V2 · 「생성」은 초록 · 머리줄 제목은 글자 ──')
 // 타임라인의 「생성」 줄 — 점과 글자가 **같은 초록**이다(CHART_COLORS.green).
 ok('생성 점이 초록', TIMELINE_DOT.life, CHART_COLORS.green)
-ok('생성 글자도 그 색', /r\.kind === 'life' \? TIMELINE_DOT\.life : BLUE/.test(noComment(read('components/forecast/DealDetailModal.tsx'))))
+// 2026-12-02 — **글자는 본문색**이고 초록은 점에만 남는다. 종류 칸에 색이 둘이 되어
+//   「생성」이 다른 종류의 것처럼 읽혔다.
+ok('생성 글자는 본문색', /r\.kind === 'life' \? TEXT : BLUE/.test(noComment(read('components/forecast/DealDetailModal.tsx'))))
 // 머리줄 제목 — 평소엔 **글자**다(시안 .ti). 테두리는 투명이고 호버 때만 뜬다.
 ok('제목은 상자가 아니라 글자', /const TITLE_CELL: CSSProperties = \{ fontSize: 14, fontWeight: 400, color: TEXT_NOTE/.test(read('components/forecast/DealDetailModal.tsx'))
   && /style=\{TITLE_CELL\}/.test(read('components/forecast/DealDetailModal.tsx')))
@@ -273,8 +330,8 @@ ok('모달은 min(1400px, 96vw)', DEAL_MODAL_WIDTH, 1400)
 ok('그 값으로 폭을 건다', MODAL.includes('min(${DEAL_MODAL_WIDTH}px, 96vw)'))
 ok('높이 92vh', MODAL.includes("height: '92vh'"))
 ok('좌 칸 380px', DEAL_LEFT_WIDTH, 380)
-ok('좌 칸은 **구르지 않는다**', /borderRight[\s\S]{0,160}overflow: 'hidden'/.test(MODAL))
-ok('메모가 남는 높이를 먹는다', /cardStyle, flex: 1, minHeight: 0/.test(MODAL))
+ok('좌 칸은 **구르지 않는다**', /borderRight[\s\S]{0,160}overflow: 'hidden'/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('메모가 남는 높이를 먹는다', /cardStyle, flex: 1, minHeight: 0/.test(read('components/forecast/DealDetailModal.tsx')))
 ok('구르는 것은 타임라인뿐', (MODAL.match(/overflowY: 'auto'/g) || []).length <= 3)
 
 console.log('── V2 · 단계 줄 ──')
@@ -328,19 +385,19 @@ ok('합계 금액은 링크 파랑', /krwFull\(col\.sum\)[\s\S]{0,140}color: BLU
 
 console.log('── 보정2 · 글자 농도 · 직급 · 입력 필요 ──')
 // ① 값 글자는 **진한 것**이다(라벨만 흐리다).
-ok('카드 한 줄의 값은 진한 글자', /const rowStyle: CSSProperties = \{[^}]*color: TEXT,/.test(MODAL))
-ok('만든 날도 진한 글자', /만든 날<\/span>[\s\S]{0,120}color: TEXT/.test(MODAL))
+ok('카드 한 줄의 값은 진한 글자', /const rowStyle: CSSProperties = \{[^}]*color: TEXT,/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('만든 날도 진한 글자', /만든 날<\/span>[\s\S]{0,120}color: TEXT/.test(read('components/forecast/DealDetailModal.tsx')))
 // 차례 — 만든 날 · 담당 → 금액 · 마감 → 종류(한 줄 전체).
 ok('1행은 만든 날 · 담당 영업', MODAL.indexOf('>만든 날</span>') < MODAL.indexOf('>담당 영업</span>')
   && MODAL.indexOf('>담당 영업</span>') < MODAL.indexOf('>예상 금액</span>'))
 ok('2행은 예상 금액 · 예상 마감', MODAL.indexOf('>예상 금액</span>') < MODAL.indexOf('>예상 마감</span>'))
 ok('3행은 종류 — 맨 끝', MODAL.indexOf('>예상 마감</span>') < MODAL.indexOf('>종류</span>'))
-ok('종류는 한 줄을 다 쓴다', /종류<\/span>[\s\S]{0,260}gridColumn: '2 \/ 5'/.test(MODAL))
+ok('종류는 한 줄을 다 쓴다', /종류<\/span>[\s\S]{0,260}gridColumn: '2 \/ 5'/.test(read('components/forecast/DealDetailModal.tsx')))
 // 그려 본 것에서도 그 차례다.
 ok('그린 것도 같은 차례', html.indexOf('>만든 날</span>') < html.indexOf('>예상 금액</span>')
   && html.indexOf('>예상 금액</span>') < html.indexOf('>종류</span>'))
-ok('메모 본문도 진한 글자', /whiteSpace: 'pre-wrap'[\s\S]{0,40}flex: 1/.test(MODAL) && /fontSize: 12, color: TEXT, lineHeight: 1\.6, whiteSpace: 'pre-wrap'/.test(MODAL))
-ok('라벨만 TEXT_LABEL 이다', /const labelStyle: CSSProperties = \{ fontSize: 12, color: TEXT_LABEL \}/.test(MODAL))
+ok('메모 본문도 진한 글자', /whiteSpace: 'pre-wrap'[\s\S]{0,40}flex: 1/.test(read('components/forecast/DealDetailModal.tsx')) && /fontSize: 12, color: TEXT, lineHeight: 1\.6, whiteSpace: 'pre-wrap'/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('라벨만 TEXT_LABEL 이다', /const labelStyle: CSSProperties = \{ fontSize: 12, color: TEXT_LABEL \}/.test(read('components/forecast/DealDetailModal.tsx')))
 // 머리줄 회사명은 **링크 파랑**이다 — 거기서는 제목이 아니라 나가는 길이다.
 ok('머리줄 회사명은 링크 톤', MODAL.includes('tone="link"'))
 ok('그 톤이 파랑 + 점선', /tone === 'link' \? BLUE : TEXT/.test(read('components/customer/CompanyLink.tsx')))
@@ -348,15 +405,15 @@ ok('기본값은 종전대로 검정', /tone = 'ink'/.test(read('components/cust
 
 // ③ 담당 영업은 **이름 + 직급** — 카드·끝난 건 표와 같은 규칙.
 ok('이름 뒤에 직급', html.includes('조민준 책임'))
-ok('그 규칙을 한 곳에서 만든다', /const ownerLabelOf = useMemo/.test(MODAL))
-ok('직급이 없으면 이름만', /\.filter\(Boolean\)\.join\(' '\)/.test(MODAL))
+ok('그 규칙을 한 곳에서 만든다', /const ownerLabelOf = useMemo/.test(read('components/forecast/DealDetailModal.tsx')))
+ok('직급이 없으면 이름만', /\.filter\(Boolean\)\.join\(' '\)/.test(read('components/forecast/DealDetailModal.tsx')))
 
 // ④ 금액·마감이 비면 「입력 필요」 빨강 — 눌러서 바로 채운다.
 const EMPTY = draw({ deal: { ...DEAL, expected_amount: null, expected_close: null } })
 ok('비면 「입력 필요」가 선다', (EMPTY.match(/입력 필요/g) || []).length, 2)
 ok('그 글자는 빨갛다', new RegExp('color:' + HEX('dc2626')).test(EMPTY) || EMPTY.includes('입력 필요'))
 ok('채워져 있으면 뜨지 않는다', html.includes('입력 필요'), false)
-ok('눌러서 바로 고친다(읽기 모습도 단추다)', /role={canEdit \? 'button' : undefined}/.test(MODAL))
+ok('눌러서 바로 고친다(읽기 모습도 단추다)', /role={canEdit \? 'button' : undefined}/.test(read('components/forecast/DealDetailModal.tsx')))
 
 console.log('── V2 · 좌 칸 카드 넷 ──')
 // 2026-11-30 — 「출처 ·」를 걷었다. 카드가 거기 있는 것만으로 출처다.

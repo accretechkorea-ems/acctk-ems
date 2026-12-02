@@ -51,7 +51,8 @@ console.log('── ① 밖에서 벌어진 일 여덟 ──')
 // /api/customer-change 의 log-event 가 400 으로 막는다(4-5 실측에서 그렇게 막혔다).
 eq('묶음 그대로', [...E.WORK_EVENT_TYPES], [
   'holding_started', 'holding_resolved',
-  'forecast_created', 'forecast_stage_changed', 'forecast_closed',
+  // 2026-12-02 — 닫은 건을 **다시 연** 자국이 늘었다(forecast_reopened).
+  'forecast_created', 'forecast_stage_changed', 'forecast_closed', 'forecast_reopened',
   'repair_received', 'repair_shipped',
   'inquiry_created',
 ])

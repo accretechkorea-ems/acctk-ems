@@ -16,6 +16,7 @@ import { useCallback, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/common/Toast'
 import { fetchStageHistories, type StageHistoryRow } from '@/lib/opportunityStageHistory'
+import { logCustomerEvent } from '@/lib/customerEventLog'
 import { useActivityTypes, activityTypeLabels } from '@/lib/activityTypes'
 import { todayKST } from '@/lib/date'
 import { isPlanDate, planToActivity, type DealPlan } from '@/lib/dealPlan'
@@ -158,13 +159,64 @@ export function useDealDetail({ engineerId, reload }: {
     return true
   }
 
+  /**
+   * **닫은 건을 다시 연다** (2026-12-02).
+   *
+   * 종료·실주로 닫힌 건이 잘못 닫히는 일이 있다(실주 눌렀다가 되살아난 건, 수주로
+   * 닫았는데 발주가 미뤄진 건). 전에는 되돌릴 길이 화면에 없어 Kevin 이 손으로 고쳤다.
+   *
+   * 되돌리는 것 셋 —
+   *   ① 닫은 자국(closed_at · lost_at)을 비운다.
+   *   ② **종료 사유**(lost_reason · lost_note · competitor)를 비운다 — 열린 건에
+   *     사유가 남아 있으면 다음 사람이 「이건 실주인가」를 매번 되묻는다.
+   *   ③ 단계를 **닫기 전으로** 되돌린다. 단계 이력의 마지막 옮김에서 from 을 읽고,
+   *     이력이 없으면 「협상」으로 둔다(수주·실주 바로 앞 단계다).
+   * 그리고 **사건 한 줄**을 남긴다 — 끝난 줄이 왜 되살아났는지 남아야 한다.
+   *
+   * 사유 칸이 아직 없는 DB 에서는(42703) 그 칸들을 빼고 한 번 더 쓴다.
+   */
+  const reopen = async (o: SalesOpportunity): Promise<boolean> => {
+    setBusy(true)
+    // 닫기 전 단계 — 마지막으로 **수주·실주로 옮긴** 줄의 from 이다.
+    const closing = [...stages].reverse().find(s => ['수주', '실주'].includes(String(s.to_stage ?? '').trim()))
+    const back = String(closing?.from_stage ?? '').trim() || '협상'
+    const base = { closed_at: null, lost_at: null, stage: back, updated_at: new Date().toISOString() }
+    const why = { lost_reason: null, lost_note: null, competitor: null }
+    const put = (body: Record<string, unknown>) => supabase.from('sales_opportunities')
+      .update(body).eq('opportunity_id', o.opportunity_id)
+    let { error } = await put({ ...base, ...why })
+    if (error && columnMissing(error)) {
+      console.warn('[dealDetail] 종료 사유 칸이 아직 없다 — 그 칸들을 빼고 다시 연다')
+      ;({ error } = await put(base))
+    }
+    setBusy(false)
+    if (error) {
+      console.error('[dealDetail] reopen failed', error)
+      toast.error(error.message || '다시 열지 못했습니다')
+      return false
+    }
+    // 자국 — 실패해도 다시 연 일은 되돌리지 않는다(기록이 일을 막지 않는다).
+    void logCustomerEvent({
+      customerId: Number(o.customer_id ?? 0),
+      type: 'forecast_reopened',
+      payload: { title: o.title ?? null, to_stage: back, reason: '닫은 건을 다시 열었습니다' },
+    })
+    await reload()
+    return true
+  }
+
   /** 활동 한 줄을 담는다. */
-  const addActivity = async (o: SalesOpportunity, activityType: string, content: string, when: string): Promise<boolean> => {
-    if (!engineerId) { toast.error('사용자 정보를 불러오는 중입니다'); return false }
+  /**
+   * 활동 한 줄을 담는다.
+   * `who` — Composer 의 담당 드롭다운이 고른 사람(2026-12-02). 비면 **나**다.
+   */
+  const addActivity = async (o: SalesOpportunity, activityType: string, content: string, when: string, who?: number | null): Promise<boolean> => {
+    const mine = who ?? engineerId
+    if (!mine) { toast.error('사용자 정보를 불러오는 중입니다'); return false }
     const { error } = await supabase.from('sales_activities').insert({
       opportunity_id: o.opportunity_id,
       customer_id: o.customer_id,
-      engineer_id: engineerId,
+      engineer_id: mine,
       activity_date: when,
       activity_type: activityType,
       content: content.trim(),
@@ -184,13 +236,13 @@ export function useDealDetail({ engineerId, reload }: {
    * 예정에는 종류를 함께 담는다. 그 칸이 아직 없으면 **종류만 빼고 다시 담는다** —
    * 적은 줄을 잃는 것보다 낫다(db/tasks_kind_20261130.sql).
    */
-  const addRecord = async (o: SalesOpportunity, activityType: string, content: string, when: string): Promise<boolean> => {
+  const addRecord = async (o: SalesOpportunity, activityType: string, content: string, when: string, who?: number | null): Promise<boolean> => {
     const text = content.trim()
     if (!text) return false
     setBusy(true)
     try {
       if (!isPlanDate(when, todayKST())) {
-        const ok = await addActivity(o, activityType, text, when)
+        const ok = await addActivity(o, activityType, text, when, who)
         if (ok) await reload()
         return ok
       }
@@ -200,6 +252,8 @@ export function useDealDetail({ engineerId, reload }: {
       const base = {
         action: 'create', title: text, due_date: when,
         kind: 'forecast', ref_type: 'forecast', ref_id: o.opportunity_id,
+        // 할 일도 **고른 담당**에게 붙는다(비면 나다).
+        engineer_id: who ?? engineerId,
       }
       let res = await post({ ...base, activity_type: activityType })
       if (!res.ok) {
@@ -254,7 +308,7 @@ export function useDealDetail({ engineerId, reload }: {
     openId, open, close,
     stages, plans, lead, contacts, busy, hasMemoColumn, hasBusinessColumn,
     activityTypes: activityTypeLabels(types),
-    patch, addRecord, checkPlan,
+    patch, addRecord, checkPlan, reopen,
     /** 담당자를 더한 뒤 그 카드만 다시 읽는다. */
     refreshAround: (opportunityId: number, customerId: number) => { void loadAround(opportunityId, customerId) },
   }

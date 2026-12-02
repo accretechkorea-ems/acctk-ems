@@ -965,6 +965,7 @@ export default function PipelinePage() {
                거기서 세면 늘 한두 가지밖에 안 나온다. */
             frequentTypes={frequentActivityTypes(activities, me.engineer_id)}
             meLabel={(() => { const e = engineers.find(x => x.engineer_id === me.engineer_id); return e ? `${e.name} ${e.position ?? ''}`.trim() : '' })()}
+            meEngineerId={me.engineer_id}
             onClose={detail.close}
             onPatch={(field, value) => detail.patch(d, field, value)}
             onChangeStage={next => { void moveTo(d, next) }}
@@ -985,6 +986,7 @@ export default function PipelinePage() {
                칸반 카드에 있던 그 길이다(사유 창은 같은 한 벌이다). */
             onCloseDeal={!isClosed(d) && d.stage === '수주' ? () => setLostTarget({ opp: d, what: '종료' }) : undefined}
             onDelete={async () => { await opp.deleteOpp(d); detail.close() }}
+            onReopen={() => { void detail.reopen(d) }}
             /* 한 줄 적기 — **날짜 하나로** 예정(tasks)과 활동(sales_activities)이 갈린다. */
             onAddRecord={(type, content, when) => detail.addRecord(d, type, content, when)}
             onCheckPlan={plan => detail.checkPlan(d, plan)}

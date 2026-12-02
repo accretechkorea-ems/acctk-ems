@@ -63,6 +63,8 @@ export type CustomerEventType =
    */
   | 'holding_started' | 'holding_resolved'
   | 'forecast_created' | 'forecast_closed' | 'forecast_stage_changed'
+  /** 닫은 건을 **다시 열었다**(2026-12-02) — 끝난 줄이 왜 되살아났는지 남아야 한다. */
+  | 'forecast_reopened'
   | 'repair_received' | 'repair_shipped'
   | 'inquiry_created'
 
@@ -98,7 +100,7 @@ export const WORK_EVENT_TYPES: readonly CustomerEventType[] = [
   'holding_started', 'holding_resolved',
   // 단계 고침도 **일**이다(2026-11-28, 야간4 4-2) — 이 목록에 없으면
   // /api/customer-change 의 log-event 가 400 으로 막는다(실측에서 보았다).
-  'forecast_created', 'forecast_stage_changed', 'forecast_closed',
+  'forecast_created', 'forecast_stage_changed', 'forecast_closed', 'forecast_reopened',
   'repair_received', 'repair_shipped',
   'inquiry_created',
 ]
@@ -114,7 +116,7 @@ export function isWorkEvent(type: string): boolean {
  * 노란 「포캐스트」로 갈라져 서면 한 건으로 읽히지 않는다.
  */
 export const FORECAST_EVENT_TYPES: readonly CustomerEventType[] = [
-  'forecast_created', 'forecast_stage_changed', 'forecast_closed',
+  'forecast_created', 'forecast_stage_changed', 'forecast_closed', 'forecast_reopened',
 ]
 
 /** 그 사건이 포캐스트 줄인가. */

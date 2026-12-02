@@ -47,7 +47,7 @@ import { krwFull, krwShort } from '@/lib/forecastBoard'
 import { salesStatusLabel } from '@/lib/categoryColors'
 import { parentNameOf } from '@/lib/customerLabel'
 import { buildDealTimeline, TIMELINE_DOT, type DealTimelineRow } from '@/lib/dealTimeline'
-import { COMPOSER_DEFAULT_TYPES } from '@/lib/activityComposer'
+import { COMPOSER_DEFAULT_TYPES, composerTypes } from '@/lib/activityComposer'
 import { BUSINESSES } from '@/lib/timelineBusiness'
 import { planIsLate, sortPlans, type DealPlan } from '@/lib/dealPlan'
 import type { StageHistoryRow } from '@/lib/opportunityStageHistory'
@@ -122,6 +122,11 @@ const valueStyle = (editable: boolean): CSSProperties => ({
 })
 // 한 줄 입력줄이 쓰던 두 모양(composeField · composeBtn)은 **걷었다**(2026-11-30) —
 // 그 줄을 Composer 한 상자가 대신한다(components/forecast/ActivityComposer.tsx).
+/**
+ * 「수주」의 글자색 — 디자인 표의 **활성 초록**이다. 값을 적지 않고 토큰을 부른다
+ * (app/globals.css 의 --color-success — scripts/color-token-check.js 가 그 값을 센다).
+ */
+const WIN = 'var(--color-success)'
 const footBtn = (color: string): CSSProperties => ({
   height: 34, padding: '0 14px', borderRadius: R.control, border: `1px solid ${BORDER}`,
   background: CARD_BG, fontSize: 13, fontWeight: LABEL_WEIGHT, color,
@@ -191,6 +196,8 @@ type Props = {
   frequentTypes?: readonly string[]
   /** 「담당 ○○○」에 적을 글자 — 지금 보고 있는 사람. 비면 그 칸을 세우지 않는다. */
   meLabel?: string
+  /** 지금 보는 사람의 번호 — Composer 의 담당 드롭다운 기본값이다(2026-12-02). */
+  meEngineerId?: number | null
 
   onClose: () => void
   onPatch: (field: DealField, value: string | number | null) => Promise<boolean>
@@ -200,8 +207,13 @@ type Props = {
   /** 매출 없이 끝난 건을 닫는다. 쓸 수 있을 때만 넘어온다(수주 단계·아직 안 닫힘). */
   onCloseDeal?: () => void
   onDelete: () => void
+  /**
+   * **닫은 건을 다시 연다** (2026-12-02). 주지 않으면 그 단추가 꺼진 채 선다.
+   * 단계를 닫기 전으로 되돌리고 종료 사유를 비우고 사건 한 줄을 남긴다.
+   */
+  onReopen?: () => void
   /** 한 줄 적기 — 날짜가 오늘 이후면 예정(tasks), 아니면 활동(sales_activities). */
-  onAddRecord: (type: string, content: string, date: string) => Promise<boolean>
+  onAddRecord: (type: string, content: string, date: string, engineerId: number | null) => Promise<boolean>
   /** 예정을 체크 — 같은 종류·내용으로 **오늘 활동**을 만들고 그 할 일을 끝낸다. */
   onCheckPlan: (plan: DealPlan) => Promise<boolean>
   onWriteQuote: () => void
@@ -286,9 +298,9 @@ function EditCell({ text, editing, canEdit, onStart, needsInput, style, children
 
 export default function DealDetailModal({
   deal, activities, stages, plans, engineers, lead, contacts, kindSuggestions,
-  canEdit, busy, hasMemoColumn = true, hasBusinessColumn = false, today, activityTypes, frequentTypes, meLabel,
+  canEdit, busy, hasMemoColumn = true, hasBusinessColumn = false, today, activityTypes, frequentTypes, meLabel, meEngineerId,
   onClose, onPatch, onChangeStage, onWin, onLost, onCloseDeal, onDelete,
-  onAddRecord, onCheckPlan, onWriteQuote, onOpenQuote, onOpenLead, onOpenAgency,
+  onAddRecord, onCheckPlan, onWriteQuote, onOpenQuote, onOpenLead, onOpenAgency, onReopen,
   onAddContact, onOpenCompany,
 }: Props) {
   const [editing, setEditing] = useState<DealField | null>(null)
@@ -297,7 +309,11 @@ export default function DealDetailModal({
   // 적는 일의 상태는 **Composer 가 제 안에** 들고 있다(종류·내용·날짜·보내는 중).
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null)
 
-  const types = activityTypes && activityTypes.length > 0 ? activityTypes : [...COMPOSER_DEFAULT_TYPES]
+  /**
+   * 고를 수 있는 종류 — DB 목록에서 **이 창에서 적을 일이 아닌 것을 빼고**, 비면
+   * 기본 여섯으로 떨어진다(2026-12-02, lib/activityComposer.ts 의 composerTypes).
+   */
+  const types = composerTypes(activityTypes ?? [])
   /**
    * 접힘 줄의 칩 셋. 부모가 **이 사람의 자국**으로 골라 넘긴다(lib/activityComposer.ts).
    * 넘어오지 않으면 기본 셋이다 — 빈 자리를 보여 주지 않는다.
@@ -398,6 +414,8 @@ export default function DealDetailModal({
 
 
   const memo = (deal as { memo?: string | null }).memo ?? ''
+  /** 닫힌 건인가 — 닫은 자국이 있으면 그렇다. 푸터가 「다시 열기」 하나로 바뀐다. */
+  const closed = String(deal.closed_at ?? '').trim() !== ''
   const kind = (deal as { kind?: string | null }).kind ?? ''
   /** 사업 — 칸이 없는 DB 에서는 빈 글자다(줄 자체가 서지 않는다). */
   const business = (deal as { business?: string | null }).business ?? ''
@@ -452,21 +470,40 @@ export default function DealDetailModal({
             </span>
           </div>
         }
-        footer={<>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button type="button" onClick={onDelete} disabled={!canEdit || busy} style={footBtn(canEdit ? DANGER : FAINT)}>삭제</button>
-            <button type="button" onClick={onLost} disabled={!canEdit || busy} style={footBtn(canEdit ? DANGER : FAINT)}>실주</button>
-            {/* 「수주」 — 지금까지 「종료」였던 단추와 **같은 자리**다(매출 없이 끝난 건을 닫는다).
-                노출 조건은 그대로이고 **이름만** 바뀌었다. 그 조건이 아닐 때는 단계를 수주로
-                옮기는 쪽(onWin)이 선다 — 둘 다 「이 건을 땄다」는 한 가지 뜻이다. */}
-            {onCloseDeal
-              ? <button type="button" onClick={onCloseDeal} disabled={!canEdit || busy}
-                  title="매출 없이 끝난 건을 닫습니다(단계는 그대로)" style={footBtn(canEdit ? TEXT : FAINT)}>수주</button>
-              : <button type="button" onClick={onWin} disabled={!canEdit || busy} style={footBtn(canEdit ? TEXT : FAINT)}>수주</button>}
+        /**
+         * 푸터 (2026-12-02) —
+         *   · 「닫기」를 걷었다. 닫는 길은 ✕ · Esc · 바깥 클릭 셋이고, 오른쪽 아래의 파란
+         *     단추는 **저장**으로 읽혔다(이 창에는 저장 단추가 없다).
+         *   · 좌·우 **구분선이 바닥까지** 내려온다 — 본문의 380 경계와 같은 자리다.
+         *     단추는 그 좌 칸 안에서 **왼쪽 정렬**이다.
+         *   · 「수주」는 **초록**이다(디자인 표의 활성색) — 되돌릴 수 없는 일 셋 가운데
+         *     하나만 좋은 일이라, 삭제·실주(빨강)와 색으로 갈린다.
+         *   · **닫힌 건**은 셋 대신 「다시 열기」 하나다. 끝난 건에 삭제·실주·수주를
+         *     세워 두면 무엇을 눌러야 하는지 알 수 없다.
+         */
+        footer={
+          <div style={{ display: 'grid', gridTemplateColumns: `${DEAL_LEFT_WIDTH}px 1fr`, width: '100%' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', borderRight: `1px solid ${BORDER}`, paddingRight: 12 }}>
+              {closed
+                ? (
+                  <button type="button" onClick={onReopen} disabled={!canEdit || busy || !onReopen}
+                    title="닫은 건을 다시 엽니다 — 단계를 되돌리고 종료 사유를 비웁니다"
+                    style={footBtn(canEdit && onReopen ? TEXT : FAINT)}>다시 열기</button>
+                ) : (<>
+                  <button type="button" onClick={onDelete} disabled={!canEdit || busy} style={footBtn(canEdit ? DANGER : FAINT)}>삭제</button>
+                  <button type="button" onClick={onLost} disabled={!canEdit || busy} style={footBtn(canEdit ? DANGER : FAINT)}>실주</button>
+                  {/* 「수주」 — 지금까지 「종료」였던 단추와 **같은 자리**다(매출 없이 끝난 건을 닫는다).
+                      노출 조건은 그대로이고 **이름만** 바뀌었다. 그 조건이 아닐 때는 단계를 수주로
+                      옮기는 쪽(onWin)이 선다 — 둘 다 「이 건을 땄다」는 한 가지 뜻이다. */}
+                  {onCloseDeal
+                    ? <button type="button" onClick={onCloseDeal} disabled={!canEdit || busy}
+                        title="매출 없이 끝난 건을 닫습니다(단계는 그대로)" style={footBtn(canEdit ? WIN : FAINT)}>수주</button>
+                    : <button type="button" onClick={onWin} disabled={!canEdit || busy} style={footBtn(canEdit ? WIN : FAINT)}>수주</button>}
+                </>)}
+            </div>
+            <div />
           </div>
-          <button type="button" onClick={onClose}
-            style={{ ...footBtn(CARD_BG), background: BLUE, borderColor: BLUE }}>닫기</button>
-        </>}
+        }
       >
         {/* ── 단계 줄 — 배경 없이 글자만, 가로를 다섯으로 ─────────────────── */}
         {/* 바 위 여백은 거의 없다(2026-11-30) — 머리줄 밑선에 붙어야 제목과 단계가 한 덩이로 읽힌다. */}
@@ -736,6 +773,8 @@ export default function DealDetailModal({
               frequentTypes={quickTypes}
               today={today}
               meLabel={meLabel}
+              engineers={engineers}
+              defaultEngineerId={meEngineerId ?? null}
               canEdit={canEdit}
               onSubmit={onAddRecord}
             />
@@ -779,10 +818,10 @@ export default function DealDetailModal({
                     <span aria-hidden style={{ width: 10, height: 10, borderRadius: '50%', background: TIMELINE_DOT[r.kind], marginTop: 4, justifySelf: 'center' }} />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12, minWidth: 0 }}>
-                        {/* 「생성」만 초록이다(2026-11-30) — 그 줄은 **이 건이 태어난 자리**라
-                            다른 기록과 같은 파랑으로 두면 흐름의 시작이 묻힌다. 점과 글자가
-                            같은 값을 쓴다(CHART_COLORS.green = TIMELINE_DOT.life). */}
-                        <span style={{ color: r.kind === 'life' ? TIMELINE_DOT.life : BLUE, fontWeight: LABEL_WEIGHT, flexShrink: 0 }}>{r.label}</span>
+                        {/* 2026-12-02 — 「생성」의 **글자는 본문색**이고 초록은 **점에만** 남는다.
+                            11-30 에는 글자도 초록이었는데, 종류 칸에 색이 둘(파랑·초록)이 되어
+                            「생성」이 다른 줄과 다른 종류의 것처럼 읽혔다. 흐름의 시작은 점이 말한다. */}
+                        <span style={{ color: r.kind === 'life' ? TEXT : BLUE, fontWeight: LABEL_WEIGHT, flexShrink: 0 }}>{r.label}</span>
                         <b style={{ color: TEXT, fontWeight: LABEL_WEIGHT, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</b>
                         <span style={{ marginLeft: 'auto', color: MUTED, fontSize: 11, whiteSpace: 'nowrap' }}>{dashDay(r.date)}</span>
                       </div>
