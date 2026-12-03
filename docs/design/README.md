@@ -7,6 +7,7 @@
 |---|---|---|
 | `deal-detail.png` · `deal-detail.html` | 포캐스트 상세 모달 **V2** (2026-11-30) | `components/forecast/DealDetailModal.tsx` |
 | `opp-create.png` · `opp-create.html` | 포캐스트 **등록 창 V2** (2026-11-30) | `components/forecast/OpportunityCreateModal.tsx` |
+| `card-review-v3.html` | 명함 **검토 화면 V3** (2026-12-03) — 머리줄 하나·칩 필터·하단 바 제거 | `app/cards/import/page.tsx` |
 
 ⚠ **시안의 hex 색은 모양 확인용이다.** 코드에는 `lib/textTokens.ts` 의 글자 토큰과
 `lib/categoryColors.ts` 의 `CHART_COLORS` 만 쓴다(.claude/rules/design-system.md —

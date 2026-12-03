@@ -185,7 +185,9 @@ ok('내 묶음만 되돌린다',
   /\.eq\('import_batch_id', batchId\)[\s\S]{0,200}\.eq\('engineer_id', caller\.engineer_id\)[\s\S]{0,120}\.eq\('status', STATUS_ACTIVE\)/.test(IMP))
 ok('값은 그대로 둔다(status 만 바꾼다)', /\.update\(\{ status: STATUS_DRAFT \}\)/.test(IMP))
 ok('승인한 면은 값이 보인다(읽기 전용)', /function LockedFields/.test(PAGE) && /readOnly tabIndex=\{-1\}/.test(PAGE))
-ok('버린 면도 값이 흐리게 보인다', /cur\.state === 'skipped'/.test(PAGE) && /opacity: 0\.5/.test(PAGE))
+// 2026-12-03 V3 — 버림 면도 **띠 + 읽기 전용 칸**이다(흐리기는 0.6).
+ok('버린 면도 값이 보인다', /cur\.state === 'skipped'/.test(PAGE)
+  && /버린 명함입니다 — 등록되지 않습니다/.test(PAGE) && /opacity: 0\.6/.test(PAGE))
 ok('이미 승인한 면의 주 단추는 「다음」', /\{NEXT_ONLY_LABEL\} ›/.test(PAGE))
 
 console.log('\n── ⑥ 턱 — 500쪽 한 벌이 닿지 않는다 ──')

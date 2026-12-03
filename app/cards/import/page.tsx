@@ -60,12 +60,15 @@ import { pageBlob, setPaused, addUsage, clearSession, getSession, markPageRead, 
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
   REVIEW_LABEL, approveAllLabel, companySuggestLabel,
-  DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, discardQuestion, isFaceless, listSummary,
-  tallyLabel, tallyOf,
+  DISCARD_ONE_LABEL, RESTORE_ONE_LABEL, isFaceless, listSummary,
+  tallyOf,
   mergeChipLabel, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
   LOST_SOURCE_NOTE, PAUSE_LABEL, RESUME_LABEL, pausedLabel,
   canDiscard, canMakePerson, MAKE_PERSON_LABEL, MAKE_PERSON_NOTE,
   failHint, stateForPage,
+  CHIP_STATES, ROW_HEIGHT, chipCount, matchesChip, rowSubLabel,
+  LEAVE_CANCEL_LABEL, LEAVE_CONFIRM_LABEL, leaveQuestion,
+  type ChipState,
   NEXT_ONLY_LABEL, RETRY_ONE_LABEL, UNAPPROVE_ALL_LABEL, UNAPPROVE_LABEL,
   retryAllLabel, unapproveAllQuestion,
   mergeCardFaces, placeFace, rowLabel, shouldSwapOwner, stateAfterMerge,
@@ -432,21 +435,36 @@ function ImportReviewInner() {
   )
 
   const cur = rows[at]
-  /** 보이는 줄 — 다른 줄에 합쳐진 면은 **제 줄을 갖지 않는다**. */
-  const visible = useMemo(
+  /**
+   * 지금 고른 **상태 칩** — null 이면 전부 (2026-12-03, V3).
+   * 259쪽에서 실패가 106장 나왔을 때 그 106장을 찾는 길이 없었다. 숫자를 누를 수
+   * 있게 하면 그 수가 곧 길이 된다.
+   */
+  const [chip, setChip] = useState<ChipState | null>(null)
+  /** 합쳐진 면을 뺀 줄 — 집계는 **칩과 무관하게** 이것으로 센다. */
+  const standing = useMemo(
     () => rows.map((r, i) => ({ r, i })).filter(({ r }) => r.mergedIntoPage == null),
     [rows],
+  )
+  /** 목록에 **보이는 줄** — 칩이 걸러 낸다. */
+  const visible = useMemo(
+    () => standing.filter(({ r }) => matchesChip(r.state, chip)),
+    [standing, chip],
   )
   const groupOf = useCallback(
     (page: number) => rows.filter(r => r.mergedIntoPage === page).map(r => r.page).sort((a, b) => a - b),
     [rows],
   )
 
+  /**
+   * 집계 — **칩과 무관하다**(standing 으로 센다). 칩을 눌러 목록이 줄어도 숫자는
+   * 그대로여야 한다. 그러지 않으면 칩을 누른 순간 그 칩의 수가 전체가 된다.
+   */
   const tally = useMemo(
-    () => tallyOf(visible.map(({ r }) => (r.state === 'reading' ? 'wait' : r.state))),
-    [visible],
+    () => tallyOf(standing.map(({ r }) => (r.state === 'reading' ? 'wait' : r.state))),
+    [standing],
   )
-  const mergedCount = rows.length - visible.length
+  const mergedCount = rows.length - standing.length
   const fileName = useMemo(
     () => session?.fileName || (batchId ? readFileName(batchId) : null) || '',
     [session, batchId],
@@ -827,7 +845,67 @@ function ImportReviewInner() {
     return () => { dead = true }
   }, [viewPage])
 
-  const leave = () => { clearSession(); router.push('/cards') }
+  /**
+   * **떠난다** (2026-12-03, V3).
+   *
+   * ── 무엇이 바뀌었나 ───────────────────────────────────────────────────
+   *   「이어서」를 걷었다. 전에는 떠나도 draft 가 남아 다음에 이어 볼 수 있었는데,
+   *   그 길이 **쌓이기만 했다** — 등록하지 않은 draft 가 묶음마다 남고 명함첩
+   *   어디에도 보이지 않으니 아무도 치우지 않는다. 이제 **떠나면 사라진다.**
+   *
+   *   사라지는 것을 말하지 않고 사라지게 두지는 않는다 — 검토 중인 줄이 있으면
+   *   한 번 묻는다(ask). 등록을 끝낸 뒤에는 묻지 않는다(그때 이미 물었다).
+   *
+   * @param opts.ask   검토 중인 줄이 있으면 묻는다(기본 묻는다)
+   * @param opts.purge 그 묶음의 draft 를 지운다(기본 지운다)
+   */
+  const leave = useCallback(async (opts: { ask?: boolean; purge?: boolean } = {}) => {
+    const ask = opts.ask ?? true
+    const purge = opts.purge ?? true
+    /** 사라질 줄 — 아직 등록하지 않은 것들(대기 + 읽는 중). */
+    const pending = tally.wait
+    if (ask && pending > 0) {
+      const yes = await confirm({
+        title: '검토를 끝낼까요?',
+        message: leaveQuestion(pending),
+        confirmText: LEAVE_CONFIRM_LABEL, cancelText: LEAVE_CANCEL_LABEL,
+        variant: 'danger',
+      })
+      if (!yes) return
+    }
+    // 떠나는 길은 **반드시 간다** — 지우지 못해도 화면은 옮긴다.
+    if (purge && batchId) {
+      try {
+        leavingRef.current = true
+        await fetch('/api/cards/import', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'discard', import_batch_id: batchId }),
+        })
+      } catch (e) {
+        console.warn('[cards/import] 떠나며 검토 대기를 지우지 못했다', e)
+      }
+    }
+    clearSession()
+    router.push('/cards')
+  }, [batchId, confirm, router, tally.wait])
+
+  /**
+   * 탭을 닫거나 새로고침할 때 — 브라우저가 **제 글자로** 묻는다(우리 글자를 넣을 수
+   * 없다. 2017년부터 브라우저가 거절한다). 검토 중인 줄이 있을 때만 건다.
+   *
+   * ⚠ 그때는 draft 를 지울 수 없다 — 떠나는 중의 fetch 는 끝까지 가지 않는다.
+   *   남은 줄은 `db/cards_draft_cleanup_20261203.sql` 이 치운다.
+   */
+  const leavingRef = useRef(false)
+  useEffect(() => {
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (leavingRef.current || tally.wait === 0) return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBefore)
+    return () => window.removeEventListener('beforeunload', onBefore)
+  }, [tally.wait])
 
   /**
    * 등록 — 승인한 것은 이미 명함첩에 있다. 대기가 남았으면 **한 번만** 묻는다.
@@ -861,32 +939,13 @@ function ImportReviewInner() {
       if (!json?.ok) { toast.error(json?.error ?? '주인을 옮기지 못했습니다'); return }
       toast.success(`${json.moved ?? 0}건을 ${who} 이름으로 등록했습니다`)
     }
-    leave()
+    // 등록을 끝냈다 — **묻지 않고** 떠난다(위에서 이미 물었다). 남은 대기는 치운다.
+    await leave({ ask: false })
   }
 
-  /** **이 묶음 버리기** — 대기 줄만 사라진다(승인한 줄은 이미 명함첩에 있다). */
-  const discard = async () => {
-    if (busy || !batchId) return
-    const yes = await confirm({
-      title: '이 묶음을 버릴까요?',
-      message: discardQuestion(tally.wait),
-      confirmText: '버리기', cancelText: '그만두기', variant: 'danger',
-    })
-    if (!yes) return
-    setBusy(true)
-    try {
-      const res = await fetch('/api/cards/import', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'discard', import_batch_id: batchId }),
-      })
-      const json = await res.json() as { ok?: boolean; discarded?: number; error?: string }
-      if (!json?.ok) { toast.error(json?.error ?? '버리지 못했습니다'); return }
-      toast.success(`${json.discarded ?? 0}건을 버렸습니다`)
-      leave()
-    } finally {
-      setBusy(false)
-    }
-  }
+  // ⚠ **「이 묶음 버리기」는 걷었다** (2026-12-03, V3). 떠나는 것이 곧 버리는 것이다
+  //   — leave() 가 묻고 그 묶음의 draft 를 지운다. 단추 둘이 같은 일을 하면 하나는
+  //   늘 거짓말이 된다(「버리기」를 누르지 않고 나가도 사라진다).
 
   if (!authorized) return <AccessGate loading={guardLoading} />
 
@@ -896,7 +955,9 @@ function ImportReviewInner() {
         <div style={{ ...card, padding: '18px 20px', maxWidth: 620 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: TEXT, marginBottom: 8 }}>검토를 열 수 없습니다</div>
           <div style={{ fontSize: 13, color: SUB, lineHeight: 1.8 }}>{schemaMissing}</div>
-          <button type="button" style={{ ...btn(), marginTop: 14 }} onClick={leave}>명함 목록으로</button>
+          {/* 아무것도 읽지 않았다 — 묻지도, 지우지도 않는다. */}
+          <button type="button" style={{ ...btn(), marginTop: 14 }}
+            onClick={() => void leave({ ask: false, purge: false })}>명함 목록으로</button>
         </div>
       </main>
     )
@@ -918,60 +979,170 @@ function ImportReviewInner() {
       height: '100dvh', background: PAGE_BG, padding: 16, boxSizing: 'border-box',
       display: 'flex', flexDirection: 'column', gap: 12,
     }}>
-      {/* 본문 3단 — 머리줄은 없다. 단계 줄·「나중에 이어서」는 걷었다. */}
+      {/**
+        * ── **머리줄 하나** (2026-12-03, V3) ────────────────────────────────
+        *
+        *   전에는 셋으로 흩어져 있었다 — 좌 목록 머리의 파일명·진행, 하단 바의 집계·
+        *   단추들, 그리고 목록 위의 「검토 대기 N장」 띠. 화면을 처음 본 사람이
+        *   **어디를 봐야 하는지** 알 수 없었다. 한 줄로 모은다:
+        *     파일명·쪽수·진행 막대 → 상태 칩 여섯(= 필터) → 할 일 단추들
+        *
+        *   하단 바는 **없앴다.** 그 자리의 집계는 칩이 되었고, 단추는 여기로 왔다.
+        */}
+      <div style={{
+        ...card, height: 56, flexShrink: 0, display: 'flex', alignItems: 'center',
+        gap: 14, padding: '0 16px',
+      }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, maxWidth: 380 }}>
+          <div style={{
+            fontSize: 14, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap',
+            overflow: 'hidden', textOverflow: 'ellipsis',
+          }}>{fileName || '검토 대기'}</div>
+          <div style={{ fontSize: 11, color: SUB, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span>
+              {reading
+                ? readingLabel(readDone, totalPages)
+                : readDone < totalPages && lostPages === 0
+                  ? pausedLabel(readDone, totalPages)
+                  : listSummary({
+                    pages: totalPages,
+                    cards: tally.approved + tally.wait + tally.skipped + tally.dup,
+                    approved: tally.approved,
+                    wait: tally.wait,
+                  })}
+            </span>
+            {/* 멈추기 · 이어서 읽기 — 500쪽은 30분 전후다(2026-12-02). 멈춰도 읽은 쪽은
+                그대로 남고, 이어서 읽기가 **안 읽은 쪽부터** 간다.
+                ⚠ 이것은 **같은 탭 안에서 읽기를 멈추는 길**이다. 걷은 「이어서」는
+                  「다음에 와서 그 묶음을 이어 검토하는」 쪽이다 — 둘은 다른 것이다. */}
+            {reading && (
+              <button type="button" onClick={pauseRead}
+                style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {PAUSE_LABEL}
+              </button>
+            )}
+            {!reading && readDone < totalPages && lostPages === 0 && (
+              <button type="button" onClick={resumeRead}
+                style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
+                {RESUME_LABEL}
+              </button>
+            )}
+            {/* 탭을 닫았다 돌아왔다 — 원본이 없어 이어서 읽을 수 없다. */}
+            {!reading && lostPages > 0 && (
+              <span style={{ fontSize: 11, color: DANGER }}>{LOST_SOURCE_NOTE}</span>
+            )}
+          </div>
+        </div>
+
+        {/* 진행 막대 — 읽은 쪽 / 전체. 숫자(위 요약)와 짝이다. */}
+        <div style={{
+          width: 160, height: 6, flexShrink: 0, background: NEUTRAL_BG,
+          borderRadius: R.pill, overflow: 'hidden',
+        }}>
+          <div style={{
+            height: '100%', background: BLUE, borderRadius: R.pill,
+            width: `${totalPages > 0 ? Math.round((readDone / totalPages) * 100) : 0}%`,
+            transition: 'width 0.15s ease',
+          }} />
+        </div>
+
+        {/**
+          * 상태 칩 여섯 — **누르면 그 상태만** 보이고 다시 누르면 전체다.
+          * 수는 칩과 무관하게 센다(tally 는 standing 으로 만든다) — 누른 순간
+          * 그 칩의 수가 전체가 되어 버리면 필터가 거짓말을 한다.
+          */}
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+          {CHIP_STATES.map(c => {
+            const n = chipCount({ ...tally, merged: mergedCount }, c)
+            const on = chip === c
+            const tone = BADGE[c]
+            return (
+              <button key={c} type="button"
+                onClick={() => setChip(prev => (prev === c ? null : c))}
+                title={`${REVIEW_LABEL[c]} ${n}건만 보기`}
+                style={{
+                  height: 28, padding: '0 10px', borderRadius: R.pill, cursor: 'pointer',
+                  fontFamily: 'inherit', fontSize: 12, display: 'inline-flex',
+                  alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
+                  // 수가 0 인 칩은 **흐리게** 둔다 — 누를 일이 없다.
+                  border: `1px solid ${n > 0 ? BORDER : BORDER}`,
+                  background: n > 0 ? tone.bg : CARD_BG,
+                  color: n > 0 ? tone.fg : MUTED,
+                  outline: on ? `2px solid ${BLUE}` : undefined,
+                  outlineOffset: on ? 1 : undefined,
+                }}>
+                {REVIEW_LABEL[c]}
+                <b style={{ fontSize: 13, fontWeight: 700 }}>{n}</b>
+              </button>
+            )
+          })}
+        </div>
+
+        <span style={{ flex: 1 }} />
+
+        {/* 읽기에 쓴 돈 — 있을 때만. */}
+        {session && session.usage.input + session.usage.output > 0 && (
+          <span style={{ fontSize: 12, color: MUTED, whiteSpace: 'nowrap' }}>{costLabel(session.usage)}</span>
+        )}
+        {/* 실패가 있으면 **그것부터** — 다시 읽기가 승인보다 앞에 선다(2026-12-03). */}
+        {tally.failed > 0 && (
+          <button type="button" style={{ ...btn(), color: BLUE }} disabled={busy || reading}
+            onClick={retryAllFailed}>{retryAllLabel(tally.failed)}</button>
+        )}
+        {/* 잘못 승인한 것을 되돌리는 길 — 한 번 묻는다. */}
+        {tally.approved > 0 && (
+          <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy}
+            onClick={() => void unapproveAll()}>{UNAPPROVE_ALL_LABEL}</button>
+        )}
+        <button type="button" style={btn()} disabled={busy || tally.wait === 0}
+          onClick={() => void approveAll()}>{approveAllLabel(tally.wait)}</button>
+        {/* **명함 주인** — 이 묶음 전체에 걸린다. 등록 단추 **왼쪽**이다(V3). */}
+        {ownerReady !== false && people.length > 0 && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: SUB, whiteSpace: 'nowrap' }}>
+            명함 주인
+            <select value={ownerId ?? me?.engineer_id ?? ''}
+              onChange={e => setOwnerId(e.target.value ? Number(e.target.value) : null)}
+              style={{
+                height: 30, padding: '0 8px', border: `1px solid ${BORDER}`, borderRadius: R.control,
+                fontSize: 12, color: TEXT, background: CARD_BG, fontFamily: 'inherit',
+              }}>
+              {people.map(pp => (
+                <option key={pp.engineer_id} value={pp.engineer_id}>
+                  {`${personLabel(pp)}${pp.engineer_id === Number(me?.engineer_id ?? 0) ? ' (나)' : ''}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button type="button" style={btn('primary')} disabled={busy}
+          onClick={() => void register()}>{registerLabel(tally.approved)}</button>
+      </div>
+
+      {/* 본문 3단 */}
       <div style={{ display: 'flex', gap: 12, flex: 1, minHeight: 0 }}>
         {/* 좌 — 쪽 목록 */}
         <div style={{ ...card, width: LEFT_W, flexShrink: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <div style={{ padding: '10px 12px', borderBottom: `1px solid ${BORDER}` }}>
-            <div style={{
-              fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap',
-              overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>{fileName || '검토 대기'}</div>
-            <div style={{ fontSize: 11, color: SUB, marginTop: 3, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span>
-                {reading
-                  ? readingLabel(readDone, totalPages)
-                  : readDone < totalPages && lostPages === 0
-                    ? pausedLabel(readDone, totalPages)
-                    : listSummary({
-                      pages: totalPages,
-                      cards: tally.approved + tally.wait + tally.skipped + tally.dup,
-                      approved: tally.approved,
-                      wait: tally.wait,
-                    })}
-              </span>
-              {/* 멈추기 · 이어서 읽기 — 500쪽은 30분 전후다(2026-12-02). 멈춰도 읽은 쪽은
-                  그대로 남고, 이어서 읽기가 **안 읽은 쪽부터** 간다. */}
-              {reading && (
-                <button type="button" onClick={pauseRead}
-                  style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {PAUSE_LABEL}
-                </button>
-              )}
-              {!reading && readDone < totalPages && lostPages === 0 && (
-                <button type="button" onClick={resumeRead}
-                  style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700 }}>
-                  {RESUME_LABEL}
-                </button>
-              )}
-              {/* 탭을 닫았다 돌아왔다 — 원본이 없어 이어서 읽을 수 없다. */}
-              {!reading && lostPages > 0 && (
-                <span style={{ fontSize: 11, color: DANGER }}>{LOST_SOURCE_NOTE}</span>
-              )}
-            </div>
-          </div>
           <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 1, overflowY: 'auto' }}>
             {loading && <div style={{ padding: 14, fontSize: 12, color: SUB }}>불러오는 중…</div>}
+            {visible.length === 0 && !loading && (
+              <div style={{ padding: 14, fontSize: 12, color: SUB }}>
+                {chip ? `${REVIEW_LABEL[chip]} 줄이 없습니다 — 칩을 다시 눌러 전체를 봅니다.` : '검토할 쪽이 없습니다.'}
+              </div>
+            )}
             {visible.map(({ r, i }) => {
               const pages = groupOf(r.page)
               const dim = r.state !== 'wait' && r.state !== 'approved'
+              const failed = r.state === 'failed'
+              /** 까닭 글자 — 둘째 줄과 좌 목록이 같은 글자를 쓴다. */
+              const why = r.reason ? BULK_REASON_LABEL[r.reason as BulkReason] ?? null : null
               return (
                 <div key={r.page} className="card-row"
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '4px 8px',
+                    display: 'flex', alignItems: 'center', gap: 6, height: ROW_HEIGHT, padding: '0 8px',
                     borderRadius: R.control,
                     border: `1px solid ${i === at ? BLUE : 'transparent'}`,
-                    background: i === at ? BLUE_TINT : 'transparent',
+                    // 실패 줄은 **연한 붉은 바탕** — 259쪽에서 106장을 눈으로 찾아야 했다.
+                    background: i === at ? BLUE_TINT : failed ? BADGE.failed.bg : 'transparent',
                   }}>
                   <button type="button" onClick={() => setAt(i)}
                     style={{
@@ -979,22 +1150,35 @@ function ImportReviewInner() {
                       border: 'none', background: 'none', padding: 0, cursor: 'pointer',
                       fontFamily: 'inherit', textAlign: 'left',
                     }}>
-                    <span style={{ width: 18, fontSize: 11, color: MUTED, flexShrink: 0 }}>{r.page + 1}</span>
-                    {/* 320 안에서 **말줄임 없이** 한 줄 — 「…」로 잘린 이름은 고를 수 없다. */}
-                    {/* 버린 줄은 **회색 취소선** — 목록에서 한눈에 갈린다(되살릴 수 있다). */}
-                    <span style={{
-                      flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden',
-                      fontSize: 12, color: r.state === 'skipped' ? MUTED : dim ? SUB : TEXT,
-                      textDecoration: r.state === 'skipped' ? 'line-through' : 'none',
-                    }}>
-                      {r.state === 'reading'
-                        ? '읽는 중…'
-                        : rowLabel({
-                          state: r.state, name: r.form.name, company: r.form.company,
-                          mergedInto: r.mergedIntoPage,
-                          // 실패 줄은 「읽지 못함 — 요청이 몰렸습니다」처럼 까닭까지 적는다.
-                          failReason: r.reason ? BULK_REASON_LABEL[r.reason as BulkReason] ?? null : null,
-                        })}
+                    <span style={{ width: 22, fontSize: 11, color: MUTED, flexShrink: 0, textAlign: 'right' }}>{r.page + 1}</span>
+                    {/**
+                      * **두 줄** (2026-12-03, V3) — 첫 줄 이름·회사, 둘째 줄 직급·이메일.
+                      * 값이 없어도 줄 높이는 그대로다(40px) — 줄마다 높이가 다르면 눈이
+                      * 목록을 훑지 못한다. 실패 줄은 둘째 줄에 **까닭과 할 일**이 선다.
+                      */}
+                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                      <span style={{
+                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        fontSize: 12, fontWeight: LABEL_WEIGHT,
+                        color: failed ? DANGER : r.state === 'skipped' ? MUTED : dim ? SUB : TEXT,
+                        textDecoration: r.state === 'skipped' ? 'line-through' : 'none',
+                      }}>
+                        {r.state === 'reading'
+                          ? '읽는 중…'
+                          : rowLabel({
+                            state: r.state, name: r.form.name, company: r.form.company,
+                            mergedInto: r.mergedIntoPage,
+                          })}
+                      </span>
+                      <span style={{
+                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        fontSize: 11, color: failed ? DANGER : MUTED, minHeight: 14,
+                      }}>
+                        {rowSubLabel({
+                          state: r.state, position: r.form.position, email: r.form.email,
+                          failReason: why,
+                        }) || '\u00a0'}
+                      </span>
                     </span>
                   </button>
                   {/* 합쳐진 명함은 한 줄 — 쪽 칩을 누르면 분리한다. */}
@@ -1113,6 +1297,14 @@ function ImportReviewInner() {
           <div style={{ padding: '10px 12px', borderBottom: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', gap: 8 }}>
             <b style={{ fontSize: 13, color: TEXT }}>읽힌 내용</b>
             <span style={{ fontSize: 11, color: SUB }}>파란 칸 = 사진에서 읽음</span>
+            <span style={{ flex: 1 }} />
+            {/* 지금 쪽의 상태 — 머리줄의 칩과 같은 색이다(V3). */}
+            {cur && cur.state !== 'reading' && cur.state !== 'wait' && (
+              <span style={{
+                fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: R.pill,
+                background: BADGE[cur.state].bg, color: BADGE[cur.state].fg,
+              }}>{REVIEW_LABEL[cur.state]}</span>
+            )}
           </div>
           {/* 13칸이 **스크롤 없이** 한눈에 선다 — 520 폭에서 2열. */}
           <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
@@ -1136,21 +1328,55 @@ function ImportReviewInner() {
                     </button>
                   </>
                 )}
-                {/* 승인한 쪽 — **값을 읽기 전용으로 보여 주고** 되돌릴 길을 둔다(2026-12-03). */}
+                {/**
+                  * 승인한 쪽 — **띠 + 읽기 전용 13칸** (2026-12-03, V3).
+                  * 전에는 「고칠 수 없습니다」 한 줄뿐이라 **무엇이 승인됐는지 볼 수
+                  * 없었다**. 잘못 승인한 것을 알아보려면 값이 보여야 하고, 보고 나서
+                  * 되돌릴 수 있어야 한다. 되돌리는 단추는 **그 띠 안**에 둔다 — 값을
+                  * 보다가 손이 가는 자리다.
+                  */}
                 {cur.state === 'approved' && (
                   <>
-                    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.75 }}>
+                    <div style={{
+                      width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8,
+                      fontSize: 12, color: BADGE.approved.fg, background: BADGE.approved.bg,
+                      border: `1px solid ${BADGE.approved.bg}`, borderRadius: R.control, padding: '7px 10px',
+                    }}>
+                      <span>승인한 명함입니다 — 값은 잠겨 있습니다</span>
+                      <span style={{ flex: 1 }} />
+                      <button type="button" onClick={() => void unapproveOne()} disabled={busy || !cur.cardId}
+                        style={{
+                          height: 26, padding: '0 10px', borderRadius: R.icon, cursor: 'pointer',
+                          border: `1px solid ${BORDER}`, background: CARD_BG,
+                          fontSize: 12, fontWeight: 700, color: BADGE.approved.fg, fontFamily: 'inherit',
+                        }}>{UNAPPROVE_LABEL} → 대기</button>
+                    </div>
+                    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <LockedFields row={cur} />
                     </div>
-                    <button type="button" onClick={() => void unapproveOne()} disabled={busy || !cur.cardId}
-                      style={{ ...btn(), color: DANGER }}>{UNAPPROVE_LABEL}</button>
                   </>
                 )}
-                {/* 버린 쪽 — 값을 **흐리게** 보여 준다(되살리기는 하단 단추다). */}
+                {/* 버린 쪽 — 같은 모양이고 되돌리는 단추는 「되살리기」다(하단에도 있다). */}
                 {cur.state === 'skipped' && (
-                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.5 }}>
-                    <LockedFields row={cur} />
-                  </div>
+                  <>
+                    <div style={{
+                      width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8,
+                      fontSize: 12, color: BADGE.skipped.fg, background: BADGE.skipped.bg,
+                      border: `1px solid ${BADGE.skipped.bg}`, borderRadius: R.control, padding: '7px 10px',
+                    }}>
+                      <span>버린 명함입니다 — 등록되지 않습니다</span>
+                      <span style={{ flex: 1 }} />
+                      <button type="button" onClick={restoreOne}
+                        style={{
+                          height: 26, padding: '0 10px', borderRadius: R.icon, cursor: 'pointer',
+                          border: `1px solid ${BORDER}`, background: CARD_BG,
+                          fontSize: 12, fontWeight: 700, color: BADGE.skipped.fg, fontFamily: 'inherit',
+                        }}>{RESTORE_ONE_LABEL}</button>
+                    </div>
+                    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.6 }}>
+                      <LockedFields row={cur} />
+                    </div>
+                  </>
                 )}
                 {/* 읽기가 사람을 못 본 쪽 — **사람이 그 판정을 뒤집는 길**(2026-12-03). */}
                 {canMakePerson(cur.state) && (
@@ -1201,9 +1427,14 @@ function ImportReviewInner() {
               </>
             )}
           </div>
-          {/* 단추는 **둘뿐**이다 — 건너뛰기·다음을 걷었다. */}
+          {/**
+            * 단추 셋 — **이전 | 버리기(가운데) | 승인 → 다음** (2026-12-03, V3).
+            * 버리기를 가운데에 둔 까닭: 왼쪽(되돌아가기)과 오른쪽(나아가기) 사이에
+            * 「이건 아니다」가 있다. 셋이 손가락 하나로 이어진다.
+            */}
           <div style={{ padding: '10px 12px', borderTop: `1px solid ${BORDER}`, display: 'flex', gap: 8, alignItems: 'center' }}>
             <button type="button" style={btn()} onClick={() => setAt(p => Math.max(0, p - 1))}>‹ 이전</button>
+            <span style={{ flex: 1 }} />
             {/* 버리기 — 테두리 단추에 빨간 글자. 되살릴 수 있어 **묻지 않는다**(Delete). */}
             {cur?.state === 'skipped' ? (
               <button type="button" style={{ ...btn(), color: BLUE }} onClick={restoreOne}>
@@ -1238,52 +1469,8 @@ function ImportReviewInner() {
         </div>
       </div>
 
-      {/* 하단 바 */}
-      <div style={{ ...card, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <span style={{ fontSize: 13, color: TEXT }}>{tallyLabel({ ...tally, merged: mergedCount })}</span>
-        {/* 되돌릴 수 없는 일은 **작은 링크**로 왼쪽 끝에. 확인을 한 번 받는다. */}
-        <button type="button" onClick={() => void discard()} disabled={busy || !batchId}
-          style={{
-            fontSize: 12, color: DANGER, background: 'none', border: 'none', padding: 0,
-            cursor: 'pointer', fontFamily: 'inherit',
-          }}>이 묶음 버리기</button>
-        {session && session.usage.input + session.usage.output > 0 && (
-          <span style={{ fontSize: 12, color: MUTED }}>{costLabel(session.usage)}</span>
-        )}
-        <span style={{ flex: 1 }} />
-        {/* 실패가 있으면 **그것부터** — 다시 읽기가 승인보다 앞에 선다(2026-12-03). */}
-        {tally.failed > 0 && (
-          <button type="button" style={{ ...btn(), color: BLUE }} disabled={busy || reading}
-            onClick={retryAllFailed}>{retryAllLabel(tally.failed)}</button>
-        )}
-        {/* 잘못 승인한 것을 되돌리는 길 — 한 번 묻는다. */}
-        {tally.approved > 0 && (
-          <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy}
-            onClick={() => void unapproveAll()}>{UNAPPROVE_ALL_LABEL}</button>
-        )}
-        <button type="button" style={btn()} disabled={busy || tally.wait === 0}
-          onClick={() => void approveAll()}>{approveAllLabel(tally.wait)}</button>
-        {/* **명함 주인** — 이 묶음 전체에 걸린다. 한 장씩 고르게 하지 않는다. */}
-        {ownerReady !== false && people.length > 0 && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: SUB }}>
-            명함 주인
-            <select value={ownerId ?? me?.engineer_id ?? ''}
-              onChange={e => setOwnerId(e.target.value ? Number(e.target.value) : null)}
-              style={{
-                height: 30, padding: '0 8px', border: `1px solid ${BORDER}`, borderRadius: R.control,
-                fontSize: 12, color: TEXT, background: CARD_BG, fontFamily: 'inherit',
-              }}>
-              {people.map(pp => (
-                <option key={pp.engineer_id} value={pp.engineer_id}>
-                  {`${personLabel(pp)}${pp.engineer_id === Number(me?.engineer_id ?? 0) ? ' (나)' : ''}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button type="button" style={btn('primary')} disabled={busy}
-          onClick={() => void register()}>{registerLabel(tally.approved)}</button>
-      </div>
+      {/* ⚠ **하단 바는 없앴다** (2026-12-03, V3) — 집계는 머리줄의 칩이 되었고
+          단추는 머리줄로 올라갔다. 「이 묶음 버리기」는 걷었다(떠나는 것이 곧 버리는 것이다). */}
     </main>
   )
 }

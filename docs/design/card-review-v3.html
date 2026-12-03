@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>명함 검토 V3 — 머리줄 통합·하단 바 제거</title></head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#f3f4f6;font-family:'Noto Sans KR',Pretendard,system-ui,sans-serif;color:#111827;font-size:13px}
+button{font-family:inherit;cursor:pointer}
+.wrap{width:1660px;height:900px;padding:10px 12px;box-sizing:border-box;display:grid;grid-template-columns:400px 1fr 520px;grid-template-rows:56px 1fr;gap:10px;background:#f3f4f6}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+/* 머리줄 */
+.card.top{grid-column:1/4;flex-direction:row;align-items:center;gap:14px;padding:0 16px}
+.top .fn{display:flex;flex-direction:column;gap:2px;min-width:0}
+.top .fn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+.top .fn .s{font-size:11px;color:#6b7280}
+.top .prog{width:160px;height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;flex:none}
+.top .prog i{display:block;height:100%;width:62%;background:#2563eb}
+.top .chips{display:flex;gap:6px;margin-left:6px}
+.chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;color:#374151;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.chip b{font-size:13px}
+.chip.ok{border-color:#bbf7d0;color:#166534;background:#f0fdf4}
+.chip.wt{border-color:#bfdbfe;color:#1d4ed8;background:#eff6ff}
+.chip.fail{border-color:#fecaca;color:#b91c1c;background:#fef2f2}
+.chip.mute{color:#6b7280}
+.chip.on{box-shadow:0 0 0 2px #2563eb}
+.top .sp{flex:1}
+.top .link{font-size:12px;color:#b91c1c;cursor:pointer;margin-right:6px}
+.top .b{height:36px;padding:0 16px;border-radius:8px;border:1px solid #d1d5db;background:#fff;font-size:13px;font-weight:600;color:#374151}
+.top .b.p{background:#1e40af;border-color:#1e40af;color:#fff}
+/* 좌 목록 */
+.list{overflow:auto;flex:1}
+.it{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;font-size:12px;color:#374151;border-bottom:1px solid #f8fafc}
+.it .n{width:22px;color:#9ca3af;font-size:11px;text-align:right;flex:none}
+.it .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.it .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:#111827}
+.it .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#6b7280}
+.it .pg{font-size:10px;color:#1d4ed8;background:#eff6ff;border-radius:4px;padding:1px 5px;flex:none;font-weight:600}
+.it .st{font-size:11px;padding:2px 8px;border-radius:999px;background:#f3f4f6;color:#6b7280;flex:none;font-weight:600}
+.it .st.wt{background:#eff6ff;color:#1d4ed8}.it .st.ok{background:#dcfce7;color:#166534}.it .st.no{background:#f3f4f6;color:#9ca3af}.it .st.del{background:#fee2e2;color:#b91c1c}
+.it .st.fail{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+.it.fail{background:#fff7f7}
+.it.fail .nm{color:#b91c1c}
+.it.on{background:#eff6ff;box-shadow:inset 3px 0 0 #2563eb}
+.it.dim .nm{color:#9ca3af;text-decoration:line-through}
+/* 가운데 */
+.img{flex:1;background:#111827;display:flex;align-items:center;justify-content:center;position:relative}
+.shot{width:72%;aspect-ratio:1.7;background:#fff;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;justify-content:center;padding:40px 48px;box-sizing:border-box;gap:12px}
+.shot .logo{font-weight:700;font-size:22px}.shot .nm{font-size:26px;font-weight:600;margin-top:16px}.shot .ln{font-size:14px;color:#374151;line-height:1.6}
+.tools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.tools button,.ft button{white-space:nowrap;height:30px;padding:0 12px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:12px}
+.pgno{position:absolute;left:12px;top:12px;font-size:12px;color:#fff;background:rgba(0,0,0,.4);padding:4px 10px;border-radius:999px}
+.ft{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
+.ft .seg{display:inline-flex;background:rgba(255,255,255,.12);border-radius:999px;padding:2px;margin-right:6px}
+.ft .seg span{white-space:nowrap;height:26px;padding:0 12px;border-radius:999px;color:#fff;font-size:12px;display:inline-flex;align-items:center}
+.ft .seg span.on{background:#fff;color:#111827;font-weight:600}
+.ft button.dis{opacity:.35}
+/* 우 */
+.rh{padding:10px 14px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:8px}
+.rh b{font-size:13px}.rh .s{font-size:11px;color:#6b7280}.rh .sp{flex:1}
+.rh .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:600}
+.lock{margin:10px 14px 0;font-size:12px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;padding:7px 10px;display:flex;align-items:center;gap:8px}
+.lock .sp{flex:1}
+.lock button{height:26px;padding:0 10px;border-radius:6px;border:1px solid #bbf7d0;background:#fff;font-size:12px;color:#166534;font-weight:600}
+.form{padding:8px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;flex:1;align-content:start}
+.f{display:flex;flex-direction:column;gap:3px}.f.w{grid-column:1/3}
+.f label{font-size:11px;color:#6b7280}
+.f input,.f textarea{height:32px;border:1px solid #e5e7eb;background:#f9fafb;border-radius:7px;padding:0 10px;font:inherit;font-size:13px;color:#4b5563}
+.f textarea{height:44px;padding:5px 10px;resize:none}
+.rf{padding:10px 14px;border-top:1px solid #f1f5f9;display:flex;gap:8px;align-items:center}
+.rf .b{height:36px;padding:0 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;font-size:13px;font-weight:600;color:#374151}
+.rf .b.r{color:#b91c1c;border-color:#fecaca}
+.rf .sp{flex:1}
+.rf .b.p{background:#1e40af;border-color:#1e40af;color:#fff;display:inline-flex;align-items:center;gap:8px;padding:0 20px}
+.rf .b.p .k{font-size:10px;background:rgba(255,255,255,.2);padding:1px 6px;border-radius:999px}
+.note{font-size:12px;color:#6b7280;padding:6px 14px;width:1632px}.note b{color:#111827}
+</style>
+
+<div style="width:1660px;background:#f3f4f6;display:flex;flex-direction:column">
+<div class="note"><b>검토 V3</b> — 하단 바 제거. 머리줄 하나로: 파일명·쪽수·진행 막대 / 상태 칩(승인·대기·실패·없음·버림·합침 — 누르면 목록이 그 상태만 보임) / 「실패 다시 읽기」·「남은 N건 전부 승인」·「등록」(「이 묶음 버리기」는 검토 화면에서 제거 — 「+ 명함」 선택창의 「검토 이어서」 줄로 이동, 목록 위 주황 띠도 제거). 명함 주인은 super_admin에게만, 등록 버튼 왼쪽. 목록 줄 40px 두 줄(이름·회사 / 직급·이메일), 실패 줄은 붉은 바탕. 우측 버튼은 이전 | 버리기(가운데) | 승인 → 다음. 승인·버림 면도 값 13칸 읽기 전용으로 보이고 「승인 취소」로 대기 복귀, 실패 면은 사유 + 「다시 읽기」.</div>
+<div class="wrap">
+  <div class="card top">
+    <div class="fn"><b>Document_20261202111312_0001.pdf</b><span class="s">259쪽 · 명함 214장 · 읽는 중 161/259 · 약 4분</span></div>
+    <div class="prog"><i></i></div>
+    <div class="chips">
+      <span class="chip ok on">승인 <b>62</b></span>
+      <span class="chip wt">대기 <b>46</b></span>
+      <span class="chip fail">실패 <b>106</b></span>
+      <span class="chip mute">없음 <b>0</b></span>
+      <span class="chip mute">버림 <b>0</b></span>
+      <span class="chip mute">합침 <b>45</b></span>
+    </div>
+    <span class="sp"></span>
+        <button class="b">실패 106건 다시 읽기</button>
+    <button class="b">남은 46건 전부 승인</button>
+    <button class="b p">등록 (승인 62건)</button>
+  </div>
+
+  <div class="card">
+    <div class="list">
+      <div class="it"><span class="n">59</span><div class="tx"><span class="nm">ジャンスンタン · 株式会社東京精密</span><span class="sub">主任 · jan@accretech.jp</span></div><span class="pg">59·60</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">61</span><div class="tx"><span class="nm">田邉智紀 · 株式会社東京精密</span><span class="sub">課長 · tanabe@accretech.jp</span></div><span class="pg">61·62</span><span class="st wt">대기</span></div>
+      <div class="it fail"><span class="n">63</span><div class="tx"><span class="nm">읽지 못함</span><span class="sub">요청 한도 — 다시 읽기</span></div><span class="st fail">실패</span></div>
+      <div class="it fail"><span class="n">64</span><div class="tx"><span class="nm">읽지 못함</span><span class="sub">요청 한도 — 다시 읽기</span></div><span class="st fail">실패</span></div>
+      <div class="it"><span class="n">73</span><div class="tx"><span class="nm">김동동 · 삼성전자주식회사</span><span class="sub">책임 · dd.kim@samsung.com</span></div><span class="st wt">대기</span></div>
+      <div class="it on"><span class="n">74</span><div class="tx"><span class="nm">이영우 · SK하이닉스</span><span class="sub">TL · yw.lee@sk.com</span></div><span class="pg">74·75</span><span class="st ok">승인</span></div>
+      <div class="it"><span class="n">76</span><div class="tx"><span class="nm">경태선 · SK하이닉스</span><span class="sub">책임 · ts.kyung@sk.com</span></div><span class="pg">76·77</span><span class="st ok">승인</span></div>
+      <div class="it"><span class="n">78</span><div class="tx"><span class="nm">김현중 · SK하이닉스</span><span class="sub">부사장 · hyunjung1.kim@sk.com</span></div><span class="st wt">대기</span></div>
+      <div class="it fail"><span class="n">79</span><div class="tx"><span class="nm">읽지 못함</span><span class="sub">시간 초과 — 다시 읽기</span></div><span class="st fail">실패</span></div>
+      <div class="it"><span class="n">81</span><div class="tx"><span class="nm">장재명 · SK하이닉스</span><span class="sub">선임 · jm.jang@sk.com</span></div><span class="st wt">대기</span></div>
+      <div class="it dim"><span class="n">90</span><div class="tx"><span class="nm">유승광 · (주)유니테스트</span><span class="sub">—</span></div><span class="pg">90·91</span><span class="st del">버림</span></div>
+      <div class="it"><span class="n">92</span><div class="tx"><span class="nm">이창호 · 윌테크놀러지</span><span class="sub">대표 · ch.lee@wiltech.co.kr</span></div><span class="pg">92·93</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">94</span><div class="tx"><span class="nm">정승원 · (주)루켄테크놀러지스</span><span class="sub">이사</span></div><span class="pg">94·95</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">96</span><div class="tx"><span class="nm">최은미 · SK하이닉스</span><span class="sub">책임 · em.choi@sk.com</span></div><span class="pg">96·97</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">98</span><div class="tx"><span class="nm">김성엽 · SK하이닉스</span><span class="sub">TL</span></div><span class="pg">98·99</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">100</span><div class="tx"><span class="nm">이규봉 · SK하이닉스</span><span class="sub">책임</span></div><span class="pg">100·101</span><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">102</span><div class="tx"><span class="nm">박신규 · (주)유니테스트</span><span class="sub">과장</span></div><span class="st wt">대기</span></div>
+      <div class="it"><span class="n">103</span><div class="tx"><span class="nm">읽는 중…</span><span class="sub">&nbsp;</span></div><span class="st no">읽는 중</span></div>
+      <div class="it"><span class="n">104</span><div class="tx"><span class="nm">읽는 중…</span><span class="sub">&nbsp;</span></div><span class="st no">읽는 중</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="img">
+      <span class="pgno">74쪽 / 259</span>
+      <div class="tools"><button>↻ 회전</button><button>⤢ 크게</button></div>
+      <div class="shot"><div class="logo">SK 하이닉스</div><div class="nm">이영우 <span style="font-size:14px;color:#6b7280;font-weight:400">TL · D-TEST기술</span></div><div class="ln">010 4308 2789<br>yw.lee@sk.com<br>경기도 이천시 부발읍 경충대로 2091</div></div>
+      <div class="ft"><span class="seg"><span class="on">앞 · 74쪽</span><span>뒤 · 75쪽</span></span><button>↑ 위와 합치기</button><button>↓ 아래와 합치기</button><button>분리</button><button class="dis">원본으로</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="rh"><b>읽힌 내용</b><span class="s">파란 칸 = 사진에서 읽음</span><span class="sp"></span><span class="badge">승인됨</span></div>
+    <div class="lock">✓ 승인한 명함입니다 — 값은 잠겨 있습니다<span class="sp"></span><button>승인 취소 → 대기</button></div>
+    <div class="form">
+      <div class="f"><label>이름</label><input value="이영우" readonly></div>
+      <div class="f"><label>영문 이름</label><input value="Young-Woo Lee" readonly></div>
+      <div class="f"><label>직급</label><input value="TL" readonly></div>
+      <div class="f"><label>부서</label><input value="D-TEST기술" readonly></div>
+      <div class="f"><label>회사</label><input value="SK하이닉스" readonly></div>
+      <div class="f"><label>영문 회사명</label><input value="SK hynix" readonly></div>
+      <div class="f"><label>휴대폰</label><input value="010-4308-2789" readonly></div>
+      <div class="f"><label>전화</label><input value="" readonly></div>
+      <div class="f"><label>팩스</label><input value="" readonly></div>
+      <div class="f"><label>이메일</label><input value="yw.lee@sk.com" readonly></div>
+      <div class="f w"><label>주소</label><input value="경기도 이천시 부발읍 경충대로 2091" readonly></div>
+      <div class="f w"><label>홈페이지</label><input value="www.skhynix.com" readonly></div>
+      <div class="f w"><label>메모</label><textarea readonly></textarea></div>
+    </div>
+    <div class="rf"><button class="b">‹ 이전</button><span class="sp"></span><button class="b r">버리기</button><span class="sp"></span><button class="b p">다음 <span class="k">Enter</span></button></div>
+  </div>
+</div>
+</div>
+
+</body>
+</html>

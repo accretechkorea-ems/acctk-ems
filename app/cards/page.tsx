@@ -35,7 +35,7 @@ import { applyCardFilter, cardFileName, filterFromQuery, queryFromFilter, type C
 import { canChangeCardOwner, canDeleteCard, selectionTitle, skippedNotice } from '@/lib/businessCardBulk'
 import { isSuperRole } from '@/lib/roles'
 import {
-  STATUS_ACTIVE, STATUS_DRAFT, discardQuestion, pageRangeLabel, pendingBannerLabel, readFileName,
+  STATUS_ACTIVE,
 } from '@/lib/cardReview'
 import { exportCardXlsx } from '@/lib/businessCardExcel'
 import CardFormModal from '@/components/cards/CardFormModal'
@@ -44,7 +44,7 @@ import CardFilterModal from '@/components/cards/CardFilterModal'
 import ExcelIconButton from '@/components/common/ExcelIconButton'
 // 선택 띠의 가름선 — 고객사 목록의 선택 바와 **같은 값**을 그대로 쓴다(새 색을 만들지 않는다).
 import { BAR_LINE } from '@/components/home/list/BulkBar'
-import { BLUE, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_TINT, BORDER, CARD_BG, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 
@@ -97,21 +97,7 @@ const clamp1: React.CSSProperties = {
   lineHeight: 1.25,
 }
 
-/** 대기 줄들이 속한 묶음 — 가장 최근 것 하나. */
-function draftBatch(drafts: readonly BusinessCard[]): string {
-  const sorted = [...drafts].sort((a, b) => String(b.registered_at).localeCompare(String(a.registered_at)))
-  return String(sorted[0]?.import_batch_id ?? '')
-}
 
-/** 「파일명 · 1~20쪽 · 11-25」. 파일명은 브라우저가 기억한다(표에는 없다). */
-function draftLabel(drafts: readonly BusinessCard[]): string {
-  const batch = draftBatch(drafts)
-  const name = batch ? readFileName(batch) : null
-  const pages = drafts.map(d => Number(d.import_page ?? -1)).filter(n => n >= 0).sort((a, b) => a - b)
-  const range = pages.length > 0 ? pageRangeLabel(pages[0], pages[pages.length - 1]) : ''
-  const day = String(drafts[0]?.registered_at ?? '').slice(5, 10)
-  return [name, range, day].filter(Boolean).join(' · ')
-}
 
 /**
  * 영문 값 — 본칸 **아랫줄**에 작은 글씨로. 본칸과 같으면 적지 않는다(두 번 읽히지 않게).
@@ -175,8 +161,7 @@ function CardsPageInner() {
   const [picking, setPicking] = useState(false)
   /** 필터 창 — 사업부·등록자·기간·가져오기를 한곳에서 고른다(2026-11-25). */
   const [filterOpen, setFilterOpen] = useState(false)
-  /** 내 검토 대기 — 목록 위의 띠로만 보인다(명함첩에는 넣지 않는다). */
-  const [drafts, setDrafts] = useState<BusinessCard[]>([])
+  // ⚠ **검토 대기를 들고 있지 않는다** (2026-12-03, V3) — 띠가 사라졌다.
 
   const filter = useMemo(() => filterFromQuery(params), [params])
   const today = new Date().toISOString()
@@ -218,7 +203,7 @@ function CardsPageInner() {
       .order('registered_at', { ascending: false })
       .limit(2000)
     // 범위 안에 아무것도 들 수 없는 사람(번호가 없다) — 조회를 아끼고 빈 목록으로 둔다.
-    if (!seesAllCards && !(myId > 0)) { setRows([]); setDrafts([]); setLoading(false); return }
+    if (!seesAllCards && !(myId > 0)) { setRows([]); setLoading(false); return }
     // 아직 없는 칸이 섞여 있으면 42703 으로 **조회 전체가 거절된다** — 짧은 것으로 내려간다.
     let { data, error } = await read(SELECT_TRIES[0], true)
     for (let i = 1; i < SELECT_TRIES.length && error?.code === '42703'; i++) {
@@ -234,7 +219,6 @@ function CardsPageInner() {
     const all = (data ?? []) as unknown as BusinessCard[]
     // **승인된 줄만** 명함첩에 보인다. 검토 대기(draft)는 띠로만 알린다.
     setRows(all.filter(r => String(r.status ?? STATUS_ACTIVE) === STATUS_ACTIVE))
-    setDrafts(all.filter(r => String(r.status ?? '') === STATUS_DRAFT && Number(r.engineer_id ?? 0) === Number(me?.engineer_id ?? -1)))
     setLoading(false)
   }, [supabase, me?.engineer_id, seesAllCards])
 
@@ -446,32 +430,8 @@ function CardsPageInner() {
     }
   }
 
-  /** 검토 대기를 통째로 버린다 — 읽은 글자가 사라진다. */
-  const discardDrafts = async () => {
-    const batch = draftBatch(drafts)
-    if (!batch) return
-    const ok = await confirm({
-      title: '검토 대기를 버릴까요?',
-      message: discardQuestion(drafts.length),
-      confirmText: '버리기', cancelText: '그대로 두기', variant: 'danger',
-    })
-    if (!ok) return
-    setBusy(true)
-    try {
-      const res = await fetch('/api/cards/import', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'discard', import_batch_id: batch }),
-      })
-      const json = await res.json() as { ok?: boolean; discarded?: number; error?: string }
-      if (!json?.ok) { toast.error(json?.error ?? '버리지 못했습니다'); return }
-      toast.success(`${json.discarded ?? 0}장을 버렸습니다`)
-      await load()
-    } catch {
-      toast.error('버리지 못했습니다')
-    } finally {
-      setBusy(false)
-    }
-  }
+  // ⚠ **검토 대기 버리기는 걷었다** (2026-12-03, V3) — 검토 화면을 떠날 때 그 묶음이
+  //   사라지므로 여기서 버릴 것이 남지 않는다. 옛 draft 는 db/cards_draft_cleanup_20261203.sql.
 
   /** 열람 창의 「삭제」 — 고른 줄 지우기와 **같은 라우트**를 쓴다(권한도 같다). */
   const deleteOne = async (card: BusinessCard) => {
@@ -605,27 +565,15 @@ function CardsPageInner() {
     <main style={{ padding: narrow ? '12px 12px 96px' : 16, background: PAGE_BG, minHeight: '100vh', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {header}
 
-      {/* 검토 대기 띠 — 시안 3번째 패널. 내 대기 줄이 있을 때만 선다. */}
-      {drafts.length > 0 && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px',
-          borderRadius: R.card, background: '#fff7ed', border: '1px solid #fed7aa', flexWrap: 'wrap',
-        }}>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <b style={{ fontSize: 14, color: TEXT }}>{pendingBannerLabel(drafts.length)}</b>
-            <div style={{ fontSize: 12, color: SUB, marginTop: 2 }}>
-              {draftLabel(drafts)} · 검토 대기는 목록·엑셀에 나오지 않습니다
-            </div>
-          </div>
-          <button type="button" style={btn()} onClick={() => router.push(`/cards/import?batch=${draftBatch(drafts)}`)}>
-            이어서
-          </button>
-          <button type="button" style={{ ...btn(), color: DANGER, borderColor: '#fecaca' }}
-            disabled={busy} onClick={() => void discardDrafts()}>
-            버리기
-          </button>
-        </div>
-      )}
+      {/**
+        * ⚠ **검토 대기 띠는 걷었다** (2026-12-03, V3).
+        *
+        *   「검토 대기 N장 … 이어서 / 버리기」가 목록 위에 서 있었다. 그 길이
+        *   **쌓이기만 했다** — 검토를 끝내지 않고 나가면 draft 가 남고, 다음에
+        *   「이어서」를 눌러도 쪽 이미지는 없어(메모리였다) 글자만 보며 검토해야
+        *   했다. 이제 **검토 화면을 떠나면 그 묶음은 사라진다**(그 화면이 묻고
+        *   지운다 — app/cards/import 의 leave). 그래서 이어 볼 것이 없다.
+        */}
 
       {/* 고른 것이 있으면 검은 띠 — 고객사 목록의 선택 바와 같은 모양이다. */}
       {picked.size > 0 && (

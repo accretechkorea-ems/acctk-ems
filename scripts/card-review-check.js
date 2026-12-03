@@ -84,7 +84,9 @@ eq('상태 이름', [V.STATUS_DRAFT, V.STATUS_ACTIVE], ['draft', 'active'])
 
 console.log('\n── ② 검토 대기는 명함첩에 나오지 않는다 ──')
 ok('목록이 active 만 담는다', PAGE.includes("String(r.status ?? STATUS_ACTIVE) === STATUS_ACTIVE"))
-ok('대기는 따로 떼어 띠로만', PAGE.includes('setDrafts(all.filter'))
+// 2026-12-03 V3 — 띠를 걷었다. 승인된 줄만 명함첩에 보이는 규칙은 그대로다
+//   (목록 조회가 status 로 거른다) — 대기를 따로 들고 있지 않는다.
+ok('승인된 줄만 명함첩에 보인다', PAGE.includes('STATUS_ACTIVE') && !PAGE.includes('setDrafts('))
 ok('중복 판정도 active 만 본다', BULK.includes("existingQuery.eq('status', STATUS_ACTIVE)"))
 ok('읽은 줄은 draft 로 담는다',
   BULK.includes('...(asDraft ? { status: STATUS_DRAFT, import_page: page } : {})'))
@@ -285,12 +287,22 @@ ok('합친 줄에 「뒷면」이라 적지 않는다', !V.rowLabel({ state: 'me
 
 console.log('\n── ⑧ 이 묶음 버리기 ──')
 // 2026-11-30 — 되돌릴 수 없는 일은 **하단 왼쪽 작은 링크**다(상단 큰 단추였다).
-ok('하단에 작은 링크로 있다', REVIEW.includes('이 묶음 버리기') && /fontSize: 12, color: DANGER, background: 'none'/.test(REVIEW))
-ok('묻고 나서 버린다',
-  REVIEW.includes('discardQuestion(tally.wait)') && REVIEW.includes("title: '이 묶음을 버릴까요?'"))
+/**
+ * 2026-12-03 V3 — **「이 묶음 버리기」를 걷었다.** 떠나는 것이 곧 버리는 것이다
+ * (leave 가 묻고 그 묶음의 draft 를 지운다). 단추 둘이 같은 일을 하면 하나는 늘
+ * 거짓말이 된다 — 「버리기」를 누르지 않고 나가도 사라졌다.
+ */
+// ⚠ **주석을 걷은 글**로 본다 — 「걷었다」를 적어 둔 주석이 검사에 걸리지 않게.
+ok('「이 묶음 버리기」가 없다', !REVIEW
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+  .includes('이 묶음 버리기'))
+ok('떠날 때 묻고 지운다', /message: leaveQuestion\(pending\)/.test(REVIEW)
+  && /action: 'discard', import_batch_id: batchId/.test(REVIEW))
 ok('그 묶음만 버린다', REVIEW.includes("action: 'discard', import_batch_id: batchId"))
-ok('버린 뒤 목록으로 나간다',
-  REVIEW.includes('건을 버렸습니다') && /toast\.success[\s\S]{0,60}leave\(\)/.test(REVIEW))
+// 2026-12-03 V3 — 버리고 나가는 길이 **떠나는 길 하나**로 합쳐졌다.
+ok('지운 뒤 목록으로 나간다',
+  /clearSession\(\)[\s\S]{0,60}router\.push\('\/cards'\)/.test(REVIEW))
 ok('라우트에 버리기가 있다', read('app/api/cards/import/route.ts').includes("action === 'discard'"))
 ok('물음이 **되돌릴 수 없다**를 적는다', V.discardQuestion(3).includes('되돌릴 수 없습니다'))
 
@@ -383,17 +395,22 @@ ok('아직 읽지 않았다고 적어 보낸다', MODAL.includes('read: false'))
 // 보내지 않고(그 화면이 PC 전용이다) 그 자리에서 첫 쪽을 읽는다.
 ok('폰에서는 검토 화면으로 보내지 않는다', read(FORM_PATH).includes('const toBulk = onBulk && !narrow'))
 
-console.log('\n── ⑦ 목록 위의 띠 ──')
-ok('대기가 있으면 띠', PAGE.includes('pendingBannerLabel(drafts.length)'))
-ok('이어서', PAGE.includes("router.push(`/cards/import?batch=${draftBatch(drafts)}`)"))
-ok('버리기', PAGE.includes('void discardDrafts()') && PAGE.includes("action: 'discard'"))
-ok('버리기 전에 묻는다', PAGE.includes('discardQuestion(drafts.length)'))
-eq('띠 글자', V.pendingBannerLabel(24), '검토 대기 24장')
-ok('버리기 물음이 **되돌릴 수 없다**를 적는다', V.discardQuestion(3).includes('되돌릴 수 없습니다'))
-ok('파일 이름은 브라우저가 기억한다',
-  /export function writeFileName/.test(read('lib/cardReview.ts')) && V.FILE_NAME_KEY === 'cards.import.fileName')
-ok('표에는 파일 이름 칸이 없다', !/file_name/.test(read('lib/businessCard.ts')))
-
+console.log('\n── ⑦ 목록 위의 띠는 **걷었다** (2026-12-03 V3) ──')
+/**
+ * 「검토 대기 N장 … 이어서 / 버리기」가 명함첩 위에 서 있었다. 그 길이 **쌓이기만
+ * 했다** — 검토를 끝내지 않고 나가면 draft 가 남고, 「이어서」를 눌러도 쪽 이미지는
+ * 메모리뿐이라 **글자만** 보며 검토해야 했다. 그리고 명함첩·검색·엑셀에 나오지
+ * 않으니 아무도 치우지 않았다(255쪽·259쪽 시험으로 수백 줄이 쌓였다).
+ *
+ * 이제 **검토 화면을 떠나면 그 묶음이 사라진다** — 이어 볼 것이 없으므로 띠도 없다.
+ * 옛 draft 는 db/cards_draft_cleanup_20261203.sql 이 한 번 치운다.
+ */
+ok('띠가 없다', !PAGE.includes('pendingBannerLabel'))
+ok('「이어서」가 없다', !/cards\/import\?batch=/.test(PAGE))
+ok('명함첩에서 대기를 버리는 길도 없다', !PAGE.includes('discardDrafts'))
+ok('대기를 들고 있지 않는다', !PAGE.includes('setDrafts('))
+// 글자는 남겨 둔다 — 「+ 명함」 쪽에서 쓸 수 있고, 지우면 되돌릴 때 다시 적어야 한다.
+ok('글자 함수는 그대로 있다', typeof V.pendingBannerLabel === 'function')
 console.log('\n── ⑨ V2 보정 — 배치·그림·합침·읽기 정확도 (2026-11-30) ──')
 const READ = read('lib/cardBulkRead.ts')
 const SESSION2 = read('lib/cardImportSession.ts')

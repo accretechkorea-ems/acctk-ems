@@ -769,3 +769,74 @@ export function unapproveAllQuestion(approved: number): string {
 }
 /** 이미 승인한 면의 주 단추 글자 — 승인할 것이 없으므로 「다음」이다. */
 export const NEXT_ONLY_LABEL = '다음'
+
+// ── 머리줄 통합 · 칩 필터 (2026-12-03, V3) ───────────────────────────────
+/**
+ * 머리줄의 **상태 칩 여섯** — 누르면 좌 목록이 그 상태만 보인다.
+ *
+ * ── 왜 칩인가 ──────────────────────────────────────────────────────────────
+ *   259쪽 묶음에서 실패가 106장 나왔을 때, 그 106장을 **찾는 길이 없었다**. 하단 바의
+ *   집계는 수만 말하고 목록은 259줄을 쪽 순서로 늘어놓는다 — 실패만 보려면 끝까지
+ *   굴려야 했다. 숫자를 **누를 수 있게** 하면 그 수가 곧 길이 된다.
+ *
+ * 차례는 사람이 보는 차례다 — 할 일(승인·대기·실패)이 앞, 결과(없음·버림·합침)가 뒤.
+ */
+export const CHIP_STATES = ['approved', 'wait', 'failed', 'none', 'skipped', 'merged'] as const
+export type ChipState = (typeof CHIP_STATES)[number]
+
+/** 그 칩이 세는 수 — 「없음」은 빈 면까지 함께 센다(하단 집계와 같은 규칙이었다). */
+export function chipCount(t: ReviewTally, chip: ChipState): number {
+  if (chip === 'none') return t.none + t.empty
+  return t[chip]
+}
+
+/**
+ * 그 줄이 **지금 칩**에 보이나 — 칩이 null 이면 전부 보인다.
+ *
+ * ⚠ 「읽는 중」은 **대기 칩**에 든다(집계가 그렇게 센다 — tally 를 만들 때 reading 을
+ *   wait 로 바꾼다). 그래야 칩의 수와 목록 줄 수가 **같아진다**.
+ * ⚠ 「없음」 칩은 빈 면도 받는다(chipCount 와 짝).
+ */
+export function matchesChip(state: ReviewState | 'reading', chip: ChipState | null): boolean {
+  if (chip == null) return true
+  const s = state === 'reading' ? 'wait' : state
+  if (chip === 'none') return s === 'none' || s === 'empty'
+  return s === chip
+}
+
+/**
+ * 목록 줄의 **둘째 줄** — 직급 · 이메일. 없으면 **빈 글자**(줄 높이는 그대로 둔다).
+ *
+ * 실패한 줄은 그 자리에 **까닭**을 적는다 — 무엇을 해야 하는지가 그 줄에 보여야 한다.
+ */
+export function rowSubLabel(row: {
+  state: ReviewState | 'reading'
+  position?: string | null
+  email?: string | null
+  failReason?: string | null
+}): string {
+  if (row.state === 'failed') {
+    return row.failReason ? `${row.failReason} — ${RETRY_ONE_LABEL}` : RETRY_ONE_LABEL
+  }
+  if (row.state === 'reading') return ''
+  const parts = [String(row.position ?? '').trim(), String(row.email ?? '').trim()].filter(Boolean)
+  return parts.join(' · ')
+}
+
+/** 목록 줄 높이 — **두 줄**이 들어간다(시안 40px). 값이 없어도 줄어들지 않는다. */
+export const ROW_HEIGHT = 40
+
+/**
+ * 검토 화면을 **떠날 때** 묻는 말 (2026-12-03, V3).
+ *
+ * ── 왜 묻나 ────────────────────────────────────────────────────────────────
+ *   「이어서」를 걷었다. 전에는 떠나도 draft 가 남아 다음에 이어 볼 수 있었는데, 그
+ *   길이 **쌓이기만 했다** — 등록하지 않은 draft 가 묶음마다 남고, 명함첩 어디에도
+ *   보이지 않으니 아무도 치우지 않는다. 이제 **떠나면 그 묶음은 사라진다.**
+ *   사라지는 것을 말하지 않고 사라지게 두지는 않는다.
+ */
+export function leaveQuestion(pending: number): string {
+  return `검토 중인 ${pending}건이 사라집니다. 나갈까요?`
+}
+export const LEAVE_CONFIRM_LABEL = '나가기'
+export const LEAVE_CANCEL_LABEL = '검토 계속'
