@@ -62,7 +62,8 @@ import { shortSiteName } from '@/lib/customerList'
 import SegmentedControl from '@/components/common/SegmentedControl'
 import ClosedTable from '@/components/pipeline/ClosedTable'
 import { FORECAST_VIEWS, onBoard, tableRows, viewCounts, type ForecastView } from '@/lib/forecastClosed'
-import { fetchStageHistories, summarizeStageHistory, type StageHistoryRow } from '@/lib/opportunityStageHistory'
+import { fetchStageHistories, summarizeStageHistory, type StageHistoryRow, lastStageBeforeClose } from '@/lib/opportunityStageHistory'
+import { loadLostReasons } from '@/lib/lostReasonList'
 import type { TaskRow } from '@/lib/tasks'
 import { useStoredFlag } from '@/lib/storedFlag'
 import { exportForecastXlsx } from '@/lib/forecastExcel'
@@ -450,6 +451,20 @@ export default function PipelinePage() {
        * 표가 아직 없으면 빈 Map 이고 그 칸만 빈 글자다 — 내려받기가 막히지 않는다.
        */
       const hist = await fetchStageHistories(supabase, inRange.map(o => o.opportunity_id))
+      /**
+       * **실주 사유 목록** — 사유가 `lost_reason_id` 로 붙은 건은 글자가 아니라 번호만
+       * 들고 있다(db/lost_reasons_20261126.sql 적용 뒤의 모양). 번호를 글자로 바꿀
+       * 표가 없으면 엑셀에 빈 칸이 찍힌다. 표가 아직 없으면 기본 여덟 줄로 돈다.
+       */
+      const { rows: lostReasonRows } = await loadLostReasons()
+      /** 번호 → 글자. 못 찾으면 종전처럼 글자 칸(lost_reason·fail_reason)을 쓴다. */
+      const reasonText = (row: { lost_reason?: string | null; fail_reason?: string | null; lost_reason_id?: number | null }): string => {
+        if (row.lost_reason_id != null) {
+          const hit = lostReasonRows.find(r => r.reason_id === row.lost_reason_id)
+          if (hit) return hit.label
+        }
+        return (row.lost_reason ?? row.fail_reason ?? '').trim()
+      }
       const oppRows: StatsRow[] = inRange
         .map(o => {
           const closed = isClosed(o)
@@ -468,10 +483,20 @@ export default function PipelinePage() {
             createdAt: (o.created_at ?? '').slice(0, 10),
             stage,
             stageHistory: summarizeStageHistory(hist.get(o.opportunity_id) ?? []),
+            // 「단계/상태」는 지금 어디인지만 말한다 — 실주한 건은 늘 「실주」다.
+            // 「어느 단계에서 깨졌나」는 **닫히기 직전**의 단계가 답한다.
+            lastStage: lastStageBeforeClose(hist.get(o.opportunity_id) ?? []),
             result: (stage === '실주' ? '실주' : closed ? (stage === '수주' ? '수주' : '취소') : '진행') as StatsRow['result'],
             closedAt: (o.closed_at ?? '').slice(0, 10),
-            lostReason: o.lost_reason ?? '',
-            competitor: String((o as unknown as { competitor?: string | null }).competitor ?? ''),
+            // ⚠ 종료일(closed_at)과 **다른 날짜다** — 취소·수주로 닫힌 건에도 종료일은
+            //   찍히지만 실주일은 실주한 건에만 있다. 섞으면 「실주가 언제 몰리나」를 못 센다.
+            lostAt: (o.lost_at ?? '').slice(0, 10),
+            // 사유는 **번호가 먼저**다(표를 적용한 뒤에는 글자 칸이 비어 있을 수 있다).
+            lostReason: reasonText({
+              lost_reason: o.lost_reason,
+              lost_reason_id: o.lost_reason_id ?? null,
+            }),
+            competitor: String(o.competitor ?? ''),
             quoteNos: (o.quotes ?? []).map(q => q.quote_number).filter(Boolean).join(', '),
           }
         })
@@ -482,7 +507,10 @@ export default function PipelinePage() {
         // ⚠ quotes → customers 도 길이 **둘**이다(customer_id = 받는 곳 · dealer_id = 대리점).
         //   힌트 없이 쓰면 PGRST201 로 거절된다 — 이 내려받기는 그 상태로 **이미 깨져 있었다**
         //   (2026-11-30 확인, 300). scripts/embed-hint-check.js 가 찾아냈다.
-        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, dealer_id, customers!quotes_customer_id_fkey(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
+        // ⚠ 실주 세 칸(경쟁사·실주일·사유)이 **늘 빈 글자였다**(2026-12-04 에 찾았다).
+        //   읽어 오지 않았기 때문이다 — 「견적 단독」 줄은 전체의 절반쯤인데 그 줄만
+        //   실주 분석에서 통째로 빠져 있었다.
+        .select(`quote_id, quote_number, quote_date, status, total_supply, engineer_id, category, repair_id, opportunity_id, customer_id, dealer_id, competitor, fail_reason, lost_at, lost_reason_id, customers!quotes_customer_id_fkey(${CUSTOMER_NAME_SELECT}), quote_items(product_name, group_kind)`)
         .is('opportunity_id', null)
         .gte('quote_date', from).lte('quote_date', to)
       if (error) { console.error('[stats] 견적을 읽지 못했다', error); toast.error('견적을 읽지 못했습니다'); return }
@@ -490,6 +518,8 @@ export default function PipelinePage() {
       type LooseQuote = {
         quote_number: string | null; quote_date: string | null; status: string | null
         total_supply: number | null; engineer_id: number | null; category: string | null; repair_id: number | null
+        competitor?: string | null; fail_reason?: string | null
+        lost_at?: string | null; lost_reason_id?: number | null
         /** 사명 id — 비어 있으면 표에 「E.U 미지정」으로 적는다(2026-11-28, 야간4 8-2). */
         customer_id?: number | null
         customers?: { company_name: string | null; site_name?: string | null; parent?: { company_name?: string | null } | { company_name?: string | null }[] | null } | null
@@ -520,9 +550,11 @@ export default function PipelinePage() {
             stage: st,
             result: (st === '실패' ? '실주' : st === '구매취소' ? '취소'
               : /발주|주문|매출/.test(st) ? '수주' : '진행') as StatsRow['result'],
+            // 견적에는 종료일 칸이 없다 — 실주일로 대신하지 않는다(다른 뜻이다).
             closedAt: '',
-            lostReason: '',
-            competitor: '',
+            lostAt: (q.lost_at ?? '').slice(0, 10),
+            lostReason: reasonText({ fail_reason: q.fail_reason, lost_reason_id: q.lost_reason_id }),
+            competitor: String(q.competitor ?? ''),
             quoteNos: q.quote_number ?? '',
           }
         })

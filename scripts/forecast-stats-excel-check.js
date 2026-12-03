@@ -73,17 +73,32 @@ eq('본체 묶음 열쇠는 한 곳에서 온다', X.statsKindOf({ items: [{ gro
 eq('다섯 가지뿐', [...X.STATS_KINDS], ['장비', '소모품', '업그레이드', '수리', '기타'])
 
 console.log('\n── ② 열 ──')
-eq('열 열일곱', [...X.STATS_HEAD], [
+// ⚠ 2026-12-04(4-4)에 **두 칸이 늘었다** — 「마지막 단계」·「실주일」.
+eq('열 열아홉', [...X.STATS_HEAD], [
   '구분', '종류', '회사', '사업장', '대리점', '담당자', '팀', '품명', '금액',
-  '생성일', '단계/상태', '단계 이력', '종료 상태', '종료일', '실주 사유', '경쟁사', '연결 견적 번호',
+  '생성일', '단계/상태', '단계 이력', '마지막 단계', '종료 상태', '종료일',
+  '실주일', '실주 사유(12-04 이후 필수)', '경쟁사', '연결 견적 번호',
 ])
+// 받은 사람이 「엑셀이 고장났다」고 읽지 않게 **왜 비어 있는지**를 머리글이 말한다
+// (2026-12-03 에 재어 보니 사유 입력률이 0.8% 였다).
+ok('실주 사유 머리글이 까닭을 적었다', X.STATS_HEAD.includes('실주 사유(12-04 이후 필수)'))
 const row = {
   kindOfUnit: '포캐스트', kind: '장비', company: '네오오토', site: '본사', dealer: '',
   owner: '박상 선임', team: '80CS', product: '측정실 증설', amount: 490406000,
   createdAt: '2026-11-02', stage: '협상', stageHistory: '상담 9/4 → 협상 10/15', result: '진행', closedAt: '',
   lostReason: '', competitor: '', quoteNos: 'KJW261102A',
 }
-eq('한 줄이 그 차례로 선다', X.statsRowCells(row).length, 17)
+eq('한 줄이 그 차례로 선다', X.statsRowCells(row).length, 19)
+// 새로 는 두 칸은 없으면 **빈 글자**다 — undefined 를 그대로 흘리면 열이 밀린다.
+eq('마지막 단계가 없으면 빈 글자', X.statsRowCells(row)[12], '')
+eq('실주일이 없으면 빈 글자', X.statsRowCells(row)[15], '')
+const lostRow = {
+  ...row, stage: '실주', result: '실주', lastStage: '협상',
+  closedAt: '2026-11-24', lostAt: '2026-11-24', lostReason: '가격', competitor: 'ZEISS',
+}
+eq('마지막 단계는 단계 이력 바로 뒤', X.statsRowCells(lostRow)[12], '협상')
+eq('실주일은 종료일 바로 뒤', X.statsRowCells(lostRow)[15], '2026-11-24')
+eq('그 뒤가 사유·경쟁사', [X.statsRowCells(lostRow)[16], X.statsRowCells(lostRow)[17]], ['가격', 'ZEISS'])
 // 「단계/상태」는 **지금** 어디인지, 「단계 이력」은 **거쳐 온 길**이다. 두 칸이 다르다.
 eq('단계 이력 칸이 단계 칸 바로 뒤에 선다',
   [X.statsRowCells(row)[10], X.statsRowCells(row)[11]], [row.stage, row.stageHistory])
@@ -106,6 +121,27 @@ eq('모양', X.statsFileName('FY2026', '2026-11-27'), '포캐스트통계_FY2026
 eq('팀까지 붙인 기간', X.statsFileName('FY2026_80CS', '2026-11-27'), '포캐스트통계_FY2026_80CS_20261127.xlsx')
 ok('쓸 수 없는 글자를 뗀다', !/[\\/:*?"<>|]/.test(X.statsFileName('FY2026/80:CS', '2026-11-27')))
 
+console.log('\n── ④-2 마지막 단계 — 닫히기 **직전** 자리 ──')
+const H = load(path.join(ROOT, 'lib/opportunityStageHistory.ts'))
+const h = (from, to, at) => ({ opportunity_id: 1, from_stage: from, to_stage: to, changed_at: at })
+// 「단계/상태」는 실주한 건이면 늘 「실주」다 — 그 칸으로는 「어디에서 깨졌나」를 못 묻는다.
+eq('실주 직전의 단계를 돌려준다', H.lastStageBeforeClose([
+  h(null, '상담', '2026-09-04'), h('상담', '견적제출', '2026-09-20'),
+  h('견적제출', '협상', '2026-10-15'), h('협상', '실주', '2026-11-24'),
+]), '협상')
+eq('수주도 닫힘이다', H.lastStageBeforeClose([h('협상', '수주', '2026-11-24')]), '협상')
+eq('아직 안 닫혔으면 빈 글자', H.lastStageBeforeClose([h(null, '상담', '2026-09-04')]), '')
+eq('이력이 없으면 빈 글자', H.lastStageBeforeClose([]), '')
+// ⚠ 되돌리기(다시 열기)가 있으므로 **마지막** 닫힘을 본다 — 처음 닫힌 자리가 아니다.
+eq('다시 열렸다 또 닫히면 **나중 것**', H.lastStageBeforeClose([
+  h('상담', '실주', '2026-09-10'), h('실주', '협상', '2026-10-01'),
+  h('협상', '수주', '2026-11-02'),
+]), '협상')
+// 차례가 섞여 들어와도 시각으로 세운다.
+eq('차례가 섞여도 시각으로 세운다', H.lastStageBeforeClose([
+  h('협상', '수주', '2026-11-02'), h('상담', '실주', '2026-09-10'),
+]), '협상')
+
 console.log('\n── ⑤ 화면 ──')
 const PAGE = read('app/pipeline/page.tsx')
 ok('⬇ 팝오버에 「통계용(전체)」이 있다', /통계용\(전체\) 내려받기/.test(PAGE))
@@ -121,6 +157,22 @@ ok('단계 이력은 낼 건들만 한 번 묻는다',
 ok('그 요약을 칸에 넣는다',
   /stageHistory: summarizeStageHistory\(hist\.get\(o\.opportunity_id\) \?\? \[\]\)/.test(PAGE))
 ok('견적 단독 줄은 빈 글자다', /stageHistory: '',/.test(PAGE))
+ok('마지막 단계도 그 이력에서 뽑는다',
+  /lastStage: lastStageBeforeClose\(hist\.get\(o\.opportunity_id\) \?\? \[\]\)/.test(PAGE))
+// ⚠ 종료일(closed_at)과 **다른 날짜다** — 섞으면 「실주가 언제 몰리나」를 못 센다.
+ok('실주일은 lost_at 에서 온다', /lostAt: \(o\.lost_at \?\? ''\)\.slice\(0, 10\)/.test(PAGE))
+ok('종료일은 그대로 closed_at', /closedAt: \(o\.closed_at \?\? ''\)\.slice\(0, 10\)/.test(PAGE))
+
+// ⚠ **이 절에서 찾은 구멍이다.** 「견적 단독」 줄의 실주 세 칸이 늘 빈 글자였다 —
+//   읽어 오지 않았기 때문이다. 그 줄은 전체의 절반쯤인데 실주 분석에서 통째로 빠졌다.
+ok('견적 단독 줄도 실주 칸을 읽어 온다',
+  /competitor, fail_reason, lost_at, lost_reason_id/.test(PAGE))
+ok('그 값을 칸에 넣는다', /competitor: String\(q\.competitor \?\? ''\)/.test(PAGE)
+  && /lostAt: \(q\.lost_at \?\? ''\)\.slice\(0, 10\)/.test(PAGE))
+ok('사유는 번호가 먼저다(표를 적용하면 글자 칸이 빈다)',
+  /lostReason: reasonText\(\{ fail_reason: q\.fail_reason, lost_reason_id: q\.lost_reason_id \}\)/.test(PAGE))
+ok('번호를 글자로 바꿀 목록을 받아 둔다', /const \{ rows: lostReasonRows \} = await loadLostReasons\(\)/.test(PAGE))
+ok('목록에 없으면 종전처럼 글자 칸을 쓴다', /return \(row\.lost_reason \?\? row\.fail_reason \?\? ''\)\.trim\(\)/.test(PAGE))
 ok('끝난 결과 네 가지', /'실주' : closed \? \(stage === '수주' \? '수주' : '취소'\) : '진행'/.test(PAGE))
 ok('기존 엑셀 파일 이름은 그대로다', /포캐스트_\$\{safe\}\.xlsx/.test(read('lib/forecastExcel.ts')))
 

@@ -83,10 +83,28 @@ export function statsKindOf(input: KindInput): StatsKind {
 
 // ── 한 줄 ───────────────────────────────────────────────────────────────────
 
-/** 표의 열 — 순서가 곧 머리줄이다. */
+/**
+ * 표의 열 — 순서가 곧 머리줄이다.
+ *
+ * ⚠ **2026-12-04 에 두 칸이 늘었다**(야간 7부-2 4-4) — 「마지막 단계」와 「실주일」.
+ *   1부 조사(docs/excel-survey-20261203.md)가 꼽은 네 칸 가운데 실주 사유·경쟁사는
+ *   이미 있었고, 이 둘이 없었다.
+ *
+ *   · **마지막 단계** — 「단계/상태」는 지금 어디인지만 말하는데, 실주한 건은 그 값이
+ *     늘 「실주」다. 그래서 피벗에서 「실주는 **어느 단계에서** 생기나」를 물을 수가
+ *     없었다. 닫히기 직전에 있던 단계가 그 답이다.
+ *   · **실주일** — 「종료일」(closed_at)과 **다른 날짜다.** 취소·수주로 닫힌 건에도
+ *     종료일은 찍히지만 실주일은 실주한 건에만 있다. 둘을 한 칸에 섞으면 「실주가
+ *     언제 몰리나」를 셀 수 없다.
+ *
+ * ⚠ 「실주 사유」 머리글에 **왜 비어 있는지**를 적었다. 2026-12-03 에 재어 보니
+ *   입력률이 0.8%(2/238)였다. 12-04 부터 필수가 되므로(lib/lostReasonPolicy.ts)
+ *   그 뒤로 찬다 — 적어 두지 않으면 받은 사람이 「엑셀이 고장났다」고 읽는다.
+ */
 export const STATS_HEAD = [
   '구분', '종류', '회사', '사업장', '대리점', '담당자', '팀', '품명', '금액',
-  '생성일', '단계/상태', '단계 이력', '종료 상태', '종료일', '실주 사유', '경쟁사', '연결 견적 번호',
+  '생성일', '단계/상태', '단계 이력', '마지막 단계', '종료 상태', '종료일',
+  '실주일', '실주 사유(12-04 이후 필수)', '경쟁사', '연결 견적 번호',
 ] as const
 
 export type StatsRow = {
@@ -112,19 +130,31 @@ export type StatsRow = {
    * 견적 단독 줄과 이력이 아직 없는 건은 빈 글자다.
    */
   stageHistory: string
+  /**
+   * **닫히기 직전에 있던 단계.** 「어디까지 갔다가 깨졌나」 —
+   * 실주한 건의 「단계/상태」는 늘 「실주」라 그 칸으로는 물을 수 없는 질문이다.
+   * 아직 닫히지 않았거나 이력이 없으면 빈 글자다.
+   */
+  lastStage?: string
   /** 수주 · 실주 · 취소 · 진행. */
   result: '수주' | '실주' | '취소' | '진행'
   closedAt: string
+  /**
+   * **실주일**(lost_at) — 종료일(closed_at)과 다른 날짜다. 취소·수주로 닫힌 건에도
+   * 종료일은 찍히지만 실주일은 실주한 건에만 있다.
+   */
+  lostAt?: string
   lostReason: string
   competitor: string
   /** 연결된 견적 번호들(쉼표로 잇는다). */
   quoteNos: string
 }
 
-/** 한 줄을 표의 칸 차례대로. */
+/** 한 줄을 표의 칸 차례대로. 새로 는 두 칸은 없으면 **빈 글자**다(열이 밀리지 않게). */
 export const statsRowCells = (r: StatsRow): (string | number)[] => [
   r.kindOfUnit, r.kind, r.company, r.site, r.dealer, r.owner, r.team, r.product, r.amount,
-  r.createdAt, r.stage, r.stageHistory ?? '', r.result, r.closedAt, r.lostReason, r.competitor, r.quoteNos,
+  r.createdAt, r.stage, r.stageHistory ?? '', r.lastStage ?? '', r.result, r.closedAt,
+  r.lostAt ?? '', r.lostReason, r.competitor, r.quoteNos,
 ]
 
 /** 시트 전체 — 머리줄 + 줄들. 생성일 **내림차순**으로 세운다. */

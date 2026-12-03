@@ -150,3 +150,25 @@ export function summarizeStageHistory(rows: readonly StageHistoryRow[]): string 
   }
   return parts.join(' → ')
 }
+
+/** 끝났다고 보는 단계 — 이 둘로 넘어간 자리가 「닫힌」 자리다. */
+const CLOSING_STAGES = ['수주', '실주'] as const
+
+/**
+ * **닫히기 직전에 있던 단계** — 「어디까지 갔다가 깨졌나」 (2026-12-04, 야간 7부-2 4-4).
+ *
+ * 「단계/상태」 칸은 지금 어디인지만 말하는데, 실주한 건은 그 값이 늘 「실주」다.
+ * 그래서 피벗에서 「실주는 **어느 단계에서** 생기나」를 물을 수 없었다. 이 칸이 그 답이다.
+ *
+ * 수주·실주로 넘어간 **마지막** 이동을 찾아 그 `from_stage` 를 돌려준다.
+ * ⚠ 되돌리기(다시 열기)가 있으므로 **마지막** 닫힘을 본다 — 처음 닫힌 자리가 아니다.
+ *   라우트의 `reopen` 이 되돌릴 단계를 고르는 규칙과 **같은 규칙**이다
+ *   (app/api/opportunity/route.ts). 두 벌로 베끼면 한쪽만 고쳐진다.
+ * 아직 닫히지 않았거나 이력이 없으면 빈 글자다.
+ */
+export function lastStageBeforeClose(rows: readonly StageHistoryRow[]): string {
+  const sorted = [...rows].sort((a, b) => String(a.changed_at).localeCompare(String(b.changed_at)))
+  const closing = [...sorted].reverse()
+    .find(r => (CLOSING_STAGES as readonly string[]).includes(String(r.to_stage ?? '').trim()))
+  return String(closing?.from_stage ?? '').trim()
+}

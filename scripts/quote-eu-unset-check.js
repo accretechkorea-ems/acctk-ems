@@ -84,7 +84,13 @@ const sel = PIPE.slice(PIPE.indexOf('const { data: loose'))
 // 2026-11-30 — 그 임베드에는 **FK 이름이 박힌다**(quotes → customers 가 둘이다:
 //   customer_id 받는 곳 · dealer_id 대리점). 힌트가 없으면 PGRST201 이다.
 // 2026-11-30 — dealer_id 도 함께 읽는다(대리점 재고 건을 모양으로 가리려면 둘 다 필요하다).
-ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /opportunity_id, customer_id, dealer_id, customers(![a-z_]+)?\(/.test(sel.slice(0, 900)))
+// 2026-12-04 — **붙어 있는지를 묻지 않는다.** 4-4 에서 그 사이에 실주 네 칸
+//   (competitor·fail_reason·lost_at·lost_reason_id)이 들어오면서 이 줄이 깨졌다.
+//   지키려는 것은 「두 칸을 읽는가」이지 「나란히 적혀 있는가」가 아니다.
+const headSel = sel.slice(0, 1200)
+ok('칸반의 견적 조회가 customer_id 를 함께 읽는다', /\bcustomer_id\b/.test(headSel))
+ok('대리점 쪽(dealer_id)도 함께 읽는다', /\bdealer_id\b/.test(headSel))
+ok('customers 임베드에 FK 이름이 박혀 있다', /customers![a-z_]+\(/.test(headSel))
 ok('그 임베드에 FK 이름이 박혀 있다', /customers!quotes_customer_id_fkey\(/.test(sel.slice(0, 900)))
 ok('칸반의 LooseQuote 가 customer_id 를 받는다', /customer_id\?: number \| null/.test(sel.slice(0, 2500)))
 
