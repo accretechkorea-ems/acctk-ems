@@ -55,6 +55,11 @@ export const RATE_LIMIT_RPM = 4000
 export const RATE_LIMIT_ITPM = 2_000_000
 /** 쪽당 입력 토큰 — 2026-12-03 실측(count_tokens). 프롬프트 2,532 + 그림. */
 export const TOKENS_PER_PAGE = 4118
+/**
+ * 쪽을 긴 변 1,200px 그림으로 줄이면 이 값이 된다 — **지금은 쓰지 않는다**.
+ * 13%뿐이고 정확도를 재어 보지 못해 되돌렸다(lib/cardBulkRead.ts 의 설명).
+ * 재어 본 뒤에 다시 꺼낼 때를 위해 숫자만 남겨 둔다.
+ */
 export const TOKENS_PER_PAGE_SHRUNK = 3567
 /** 분당 몇 쪽까지 — 토큰 한도와 요청 한도 가운데 **낮은 쪽**이다. */
 export function pagesPerMinute(tokensPerPage: number): number {

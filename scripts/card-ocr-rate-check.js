@@ -179,28 +179,39 @@ eq('시간을 다 썼으면 더 기다리지 않는다',
 console.log('\n── ⑥ 쪽당 토큰과 분당 쪽수 (2026-12-03 실측) ──')
 eq('조직 분당 요청', S.RATE_LIMIT_RPM, 4000)
 eq('조직 분당 입력 토큰', S.RATE_LIMIT_ITPM, 2000000)
-eq('쪽당 토큰 — PDF 그대로', S.TOKENS_PER_PAGE, 4118)
-eq('쪽당 토큰 — 1200px 그림', S.TOKENS_PER_PAGE_SHRUNK, 3567)
-eq('분당 쪽수 — 전', S.pagesPerMinute(S.TOKENS_PER_PAGE), 485)
-eq('분당 쪽수 — 후', S.pagesPerMinute(S.TOKENS_PER_PAGE_SHRUNK), 560)
+eq('쪽당 토큰 — PDF 그대로 (지금 보내는 꼴)', S.TOKENS_PER_PAGE, 4118)
+eq('분당 쪽수', S.pagesPerMinute(S.TOKENS_PER_PAGE), 485)
 // 요청 수 한도가 걸리는 것은 쪽당 토큰이 500 아래로 내려갈 때뿐이다 — 그런 일은 없다.
 eq('요청 한도가 천장일 때', S.pagesPerMinute(100), 4000)
+/**
+ * 쪽을 1,200px 그림으로 줄이면 3,567 토큰(분당 560쪽)이 된다 — **지금은 쓰지 않는다**.
+ * 13%뿐이고 정확도를 재어 보지 못해 되돌렸다. 숫자만 남겨 둔다.
+ */
+eq('줄였을 때의 숫자(참고)', S.TOKENS_PER_PAGE_SHRUNK, 3567)
+eq('줄였을 때의 분당 쪽수(참고)', S.pagesPerMinute(S.TOKENS_PER_PAGE_SHRUNK), 560)
 
-console.log('\n── ⑦ 보내는 그림 ──')
-eq('긴 변', B.MAX_EDGE, 1200)
-eq('JPEG 품질', B.QUALITY, 0.85)
-ok('PDF 쪽은 보낼 때 그림으로 바꾼다', /export async function pdfPageToImage/.test(code('lib/pdfToImage.ts')))
-ok('보내는 자리 하나만 그 일을 한다', /const f = await forModel\(await pieceFile\(p\)\)/.test(READ))
-ok('사진은 그대로 보낸다', /if \(file\.type !== 'application\/pdf'\) return file/.test(READ))
-// ⚠ 못 그리면 **원본 PDF 를 그대로** 보낸다 — 축소는 돈이고 읽는 일이 먼저다.
-ok('못 그리면 원본을 보낸다', /\} catch \{\s*return file\s*\}/.test(code('lib/pdfToImage.ts')))
+console.log('\n── ⑦ 보내는 꼴 — 쪽은 PDF 그대로 ──')
+/**
+ * ⚠ **쪽을 그림으로 줄이는 길은 걷었다**(2026-12-03 되돌림). 13%만 줄고, 모델이 보는
+ *   그림을 사람이 보는 것과 다르게 만드는 값이 더 컸다 — 정확도를 재어 보지 못했다.
+ *   다시 넣으려면 그때 이 절을 함께 바꾼다.
+ */
+ok('쪽은 뽑은 그대로 보낸다', /const f = await pieceFile\(p\)/.test(READ))
+ok('보내는 길에 축소가 끼지 않는다', !/forModel/.test(READ))
+ok('사진 줄이기는 그대로 있다', /export async function shrink/.test(READ))
+eq('사진 긴 변', B.MAX_EDGE, 1200)
+eq('사진 JPEG 품질', B.QUALITY, 0.8)
+// 그리는 함수는 **남아 있다** — 정확도를 재어 본 뒤에 다시 꺼내 쓴다.
+ok('그리는 함수는 남아 있다', /export async function pdfPageToImage/.test(code('lib/pdfToImage.ts')))
+ok('못 그리면 원본을 돌려준다', /\} catch \{\s*return file\s*\}/.test(code('lib/pdfToImage.ts')))
 /**
  * ⚠ pdf.js 를 쓰는 자리는 **cardBulkRead 밖**에 있어야 한다. `import.meta` 가 그
  *   파일에 들어오면 node 가 ES 모듈로 보아, 이 모듈을 불러오는 하네스 셋이
  *   `exports is not defined` 로 깨진다(2026-12-03 실제로 깨졌다).
+ *   그래서 **되돌린 뒤에도 이 분리는 그대로 둔다.**
  */
 ok('읽기 모듈에 import.meta 가 없다', !/import\.meta/.test(code('lib/cardBulkRead.ts')))
-ok('그 자리는 늦게 불러온다', /await import\('\.\/pdfToImage'\)/.test(READ))
+ok('그리는 자리는 제 파일에 있다', /import\.meta\.url/.test(code('lib/pdfToImage.ts')))
 ok('뷰어는 PDF 그대로 본다(사람이 대조하는 자리다)', /blob\?\.type === 'application\/pdf'/.test(PAGE))
 
 console.log('\n── ⑧ 부르는 자리 ──')

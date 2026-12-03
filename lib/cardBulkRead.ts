@@ -126,22 +126,23 @@ export async function pieceFile(p: ReadPiece): Promise<File> {
 }
 
 /**
- * ── 모델에 보내는 그림의 크기 ──────────────────────────────────────────────
+ * ── **사진**을 줄이는 크기 ─────────────────────────────────────────────────
  *
- *   긴 변 **1,200px · JPEG 품질 0.85**. 명함 글자(9pt 전화번호까지)는 이 크기에서
- *   또렷하다 — 1,200px 이면 명함 긴 변 90mm 에 **340dpi** 가 넘는다.
+ *   긴 변 **1,200px · JPEG 품질 0.8**. 사진으로 올린 명함에만 걸린다(아래 shrink).
+ *   PDF 쪽은 **줄이지 않는다** — 종전처럼 한 쪽짜리 PDF 그대로 보낸다.
  *
- * ── 토큰은 얼마나 줄나 (2026-12-03 실측, count_tokens) ────────────────────
+ * ── 쪽당 입력 토큰 (2026-12-03 실측, count_tokens) ────────────────────────
  *   PDF 쪽 그대로        4,118 토큰  (프롬프트 2,532 + 쪽 1,586)
  *   1200×667 그림        3,567 토큰  (프롬프트 2,532 + 그림 1,035)
- *   → 쪽당 **551 토큰(13%)** 줄어든다.
  *
- *   ⚠ **지배항은 그림이 아니라 프롬프트다**(2,532 = 61%). 그 프롬프트는 줄마다
- *     실제 OCR 버그를 고친 것이라 줄이지 않는다 — 줄이면 정확도가 먼저 떨어진다.
- *     그림을 더 줄여도(1,000px → 925 토큰) 남는 몫이 작다.
+ *   ⚠ **지배항은 그림이 아니라 프롬프트다**(2,532 = 61%). 쪽을 그림으로 줄여도
+ *     13%뿐이라, 정확도를 재어 보지 못한 채 바꿀 값이 아니었다(되돌렸다).
+ *     그 프롬프트도 줄이지 않는다 — 줄마다 실제 OCR 버그를 고친 것이다.
+ *
+ * ※ lib/pdfToImage.ts 가 이 두 값을 함께 쓴다(지금은 보내는 길에 없다).
  */
 export const MAX_EDGE = 1200
-export const QUALITY = 0.85
+export const QUALITY = 0.8
 
 /**
  * PDF 의 **쪽 수만** 센다 — 올리기 전에 거절할지 보려고(MAX_PDF_PAGES 규칙).
@@ -158,16 +159,17 @@ export async function pdfPageCount(file: File): Promise<number | null> {
 }
 
 /**
- * 모델에 보낼 꼴로 — PDF 쪽은 그림으로, 사진은 그대로(이미 줄여 두었다).
- * 보내는 자리 하나(send)만 이것을 부른다.
+ * ⚠ **PDF 쪽을 그림으로 줄여 보내는 길은 걷었다** (2026-12-03, 되돌림).
+ *
+ *   한 번 넣었다가 되돌렸다. 재어 보니 **쪽당 4,118 → 3,567 토큰(13%)** 밖에
+ *   줄지 않았고(쪽당 토큰의 61%가 프롬프트다), 그 13%를 얻으려고 **모델이 보는
+ *   그림을 사람이 보는 것과 다르게** 만드는 값이 더 컸다 — 축소가 OCR 정확도를
+ *   떨어뜨리는지 실제 명함으로 **재어 보지 못했기 때문이다**.
+ *
+ *   그래서 쪽은 종전처럼 **한 쪽짜리 PDF 그대로** 보낸다(모델에는 document
+ *   블록으로 간다 — lib/cardOcrServer.ts). 그리는 함수는 lib/pdfToImage.ts 에
+ *   남겨 두었다: 정확도를 재어 본 뒤에 다시 꺼내 쓸 수 있다.
  */
-export async function forModel(file: File): Promise<File> {
-  if (file.type !== 'application/pdf') return file
-  // pdf.js 를 쓰는 자리는 **따로 둔다** — `import.meta` 가 있는 파일은 node 가 ES
-  //   모듈로 보아, 이 모듈을 불러오는 하네스가 `exports is not defined` 로 깨진다.
-  const { pdfPageToImage } = await import('./pdfToImage')
-  return pdfPageToImage(file)
-}
 
 /** 사진을 긴 변 1,200px·jpg 로 줄인다. 줄이지 못하면 원본을 보낸다. */
 export async function shrink(file: File): Promise<File> {
@@ -360,8 +362,8 @@ export async function readCardPages(opts: {
       }
       // 게으른 쪽은 **여기서** 뽑는다 — 보낼 때 하나씩이라 메모리가 한 쪽만 쓴다.
       for (const p of group) {
-        // 게으른 쪽은 여기서 뽑고(메모리는 한 쪽만), **보내는 꼴로** 바꾼다.
-        const f = await forModel(await pieceFile(p))
+        // 게으른 쪽은 **여기서** 뽑는다 — 보낼 때 하나씩이라 메모리가 한 쪽만 쓴다.
+        const f = await pieceFile(p)
         body.append('files', f, f.name)
       }
       try {
