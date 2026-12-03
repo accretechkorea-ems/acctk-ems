@@ -131,12 +131,19 @@ for (const [name, src] of SPOTS) {
   ok(`${name} — updated_at 0건`, hits === 0, `${hits}건`)
 }
 eq('합계 0건', dirty, 0)
-// CompanyPane 은 **영업 기록을 저장할 때** sales_activities.updated_at 을 쓴다(쓰기다).
-// 그 한 자리 말고 최근 활동을 보여 주는 칸에는 없어야 한다.
-eq('회사 화면의 updated_at 은 영업 기록 저장 한 자리뿐',
-  (COMPANY.match(/updated_at/g) ?? []).length, 1)
-ok('그 한 자리는 sales_activities 저장이다',
-  /from\('sales_activities'\)\.update\(\{[\s\S]{0,400}updated_at: nowIso/.test(COMPANY))
+/**
+ * 회사 화면에는 이제 `updated_at` 이 **하나도 없다**(2026-12-04, 2절 ③).
+ *
+ * ⚠ 전에는 「영업 기록 저장 **한 자리뿐**」을 지켰다. 그 한 자리가 영업 활동 쓰기였고,
+ *   그 쓰기가 /api/activity 로 옮겨 가자 이 검사가 깨졌다 — **코드가 나빠져서가
+ *   아니라 옳게 옮겨서** 깨진 것이다. 지키려던 것은 「최근 활동을 보여 주는 칸이
+ *   updated_at 을 보지 않는가」이지 자리 수가 아니다. 그래서 0 으로 고쳐 묻고,
+ *   그 한 자리가 **어디로 갔는지**를 함께 지킨다.
+ */
+eq('회사 화면에는 updated_at 이 없다', (COMPANY.match(/updated_at/g) ?? []).length, 0)
+ok('그 자리는 라우트로 갔다',
+  /\.update\(\{ \.\.\.patch, updated_at: new Date\(\)\.toISOString\(\) \}\)/
+    .test(fs.readFileSync(path.join(ROOT, 'app/api/activity/route.ts'), 'utf8')))
 
 console.log('\n── ⑤ 묶음 세우기 ──')
 const g = (name, date) => ({ companyName: name, touch: date ? { date, source: '서비스', actorId: null } : null })

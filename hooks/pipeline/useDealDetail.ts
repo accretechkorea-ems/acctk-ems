@@ -245,17 +245,25 @@ export function useDealDetail({ engineerId, reload }: {
   const addActivity = async (o: SalesOpportunity, activityType: string, content: string, when: string, who?: number | null): Promise<boolean> => {
     const mine = who ?? engineerId
     if (!mine) { toast.error('사용자 정보를 불러오는 중입니다'); return false }
-    const { error } = await supabase.from('sales_activities').insert({
-      opportunity_id: o.opportunity_id,
-      customer_id: o.customer_id,
-      engineer_id: mine,
-      activity_date: when,
-      activity_type: activityType,
-      content: content.trim(),
+    // 쓰기는 **라우트 한 곳**을 지난다(app/api/activity/route.ts, 2026-12-04 2절 ③).
+    // 고른 담당이 재직 중인지도 서버가 다시 본다 — 퇴사자에게 붙으면 그 줄은
+    // 아무의 목록에도 뜨지 않고 조용히 사라진다.
+    const res = await fetch('/api/activity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create',
+        opportunityId: o.opportunity_id,
+        customerId: o.customer_id,
+        engineerId: mine,
+        activityDate: when,
+        activityType,
+        content: content.trim(),
+      }),
     })
-    if (error) {
-      console.error('[dealDetail] add activity failed', error)
-      toast.error(error.message || '활동을 담지 못했습니다')
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({})) as { error?: string }
+      console.error('[dealDetail] add activity failed', json)
+      toast.error(json?.error ?? '활동을 담지 못했습니다')
       return false
     }
     return true

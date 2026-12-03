@@ -27,6 +27,11 @@ export const ADMIN_ACTIONS = [
   // 영업 활동 한 줄 지우기 (2026-11-30). **남의 글을 지웠는지**가 이 줄의 핵심이라
   //   detail 에 by_author 를 함께 적는다(app/api/activity-delete/route.ts).
   'activity_deleted',
+  // 영업 활동 한 줄 **고치기** (2026-12-04, 2절 ③). 지우기와 같은 까닭이다 —
+  //   바뀌기 전의 글이 어디에도 남지 않는다. detail 에 before/after 와
+  //   by_author 를 적는다(app/api/activity/route.ts).
+  //   ⚠ **담는 일은 적지 않는다** — 담긴 줄 자체가 기록이다.
+  'activity_edited',
   // 숨긴 견적을 **되살렸다** (2026-12-03, 2절 2-1). 견적은 이제 지우지 않고 숨기므로,
   //   되살리는 일이 생겼다 — 그 일은 admin 이상만 할 수 있고 여기 한 줄로 남는다.
   'quote_restored',

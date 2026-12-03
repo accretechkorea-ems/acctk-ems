@@ -88,10 +88,12 @@ ok('createClient 도 부르지 않는다', !/createClient\(/.test(HOOK))
 ok('포캐스트 창도 쓰지 않는다 (useDealDetail)', !writesOpp(DEAL))
 ok('견적 쪽도 쓰지 않는다 (useQuoteCustomer)', !writesOpp(QUOTE))
 ok('둘 다 라우트를 지난다', /fetch\('\/api\/opportunity'/.test(DEAL) && /fetch\('\/api\/opportunity'/.test(QUOTE))
-// ⚠ 활동 한 줄(sales_activities)은 **아직 브라우저가 쓴다** — 2절 ③ 에서 옮긴다.
-//   그 사실을 여기 적어 둔다. 다 옮긴 줄 알고 revoke SQL 을 돌리면 그 길이 죽는다.
-ok('활동 쓰기는 아직 남아 있다 (2절 ③ 몫)', /from\('sales_activities'\)[\s\S]{0,80}\.insert\(/.test(DEAL),
-  '옮겼다면 이 줄을 지우고 arch-baseline 을 다시 세어라')
+// 활동 한 줄(sales_activities)도 **2026-12-04(2절 ③)에 옮겼다** — 여기는 그 사실만
+//   지킨다(그 표의 약속은 scripts/activity-write-check.js 가 전부 본다).
+//   ⚠ 전에는 이 줄이 「아직 남아 있다」를 지켰다 — 다 옮긴 줄 알고 revoke SQL 을
+//     돌리면 활동 담기가 죽기 때문이다. 이제 옮겼으니 **뒤집어** 지킨다.
+ok('활동 쓰기도 옮겼다', !/from\('sales_activities'\)[\s\S]{0,80}\.(insert|update)\(/.test(DEAL))
+ok('그 길도 라우트를 지난다', /fetch\('\/api\/activity'/.test(DEAL))
 ok('라우트 하나를 지난다', /fetch\('\/api\/opportunity'/.test(HOOK))
 // 여섯 길이 다 그 라우트로 간다.
 for (const a of ['create', 'update', 'stage', 'lose', 'close', 'remove']) {

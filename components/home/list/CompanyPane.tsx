@@ -427,27 +427,40 @@ export default function CompanyPane({
     if (!siteId) { onError('사업장을 고르세요'); return }
     if (!me.engineer_id) { onError('사용자 정보를 불러오는 중입니다'); return }
     setSavingActivity(true)
-    const nowIso = new Date().toISOString()
-    const { error } = editingActivity
-      ? await supabase.from('sales_activities').update({
-          opportunity_id: form.opportunity_id,
-          activity_date: form.activity_date,
-          activity_type: form.activity_type,
-          contact_id: form.contact_id,
-          content: form.content.trim(),
-          updated_at: nowIso,
-        }).eq('activity_id', editingActivity.activity_id)
-      : await supabase.from('sales_activities').insert({
-          customer_id: siteId,
-          engineer_id: me.engineer_id,
-          opportunity_id: form.opportunity_id,
-          activity_date: form.activity_date,
-          activity_type: form.activity_type,
-          contact_id: form.contact_id,
-          content: form.content.trim(),
-        })
+    /**
+     * 쓰기는 **라우트 한 곳**을 지난다(app/api/activity/route.ts, 2026-12-04 2절 ③).
+     * 고칠 수 있는 사람인지는 화면이 아니라 서버가 그 줄을 다시 읽어 판정하고,
+     * 고친 자국은 admin_events 한 줄로 남는다.
+     */
+    const res = await fetch('/api/activity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editingActivity
+        ? {
+            action: 'update',
+            activityId: editingActivity.activity_id,
+            opportunityId: form.opportunity_id,
+            activityDate: form.activity_date,
+            activityType: form.activity_type,
+            contactId: form.contact_id,
+            content: form.content.trim(),
+          }
+        : {
+            action: 'create',
+            customerId: siteId,
+            engineerId: me.engineer_id,
+            opportunityId: form.opportunity_id,
+            activityDate: form.activity_date,
+            activityType: form.activity_type,
+            contactId: form.contact_id,
+            content: form.content.trim(),
+          }),
+    })
     setSavingActivity(false)
-    if (error) { onError(error.message || '영업 기록을 저장하지 못했습니다'); return }
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}))
+      onError(json?.error ?? '영업 기록을 저장하지 못했습니다')
+      return
+    }
     setActivityOpen(false)
     setRecordOpen(false)
     setEditingActivity(null)

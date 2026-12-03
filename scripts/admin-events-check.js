@@ -61,10 +61,15 @@ ok('42P01·PGRST205 면 서버 로그로 떨어진다',
   && /console\.log\('\[adminEvent\]'/.test(read('lib/adminEvents.ts')))
 ok('던지지 않는다(본 일을 막지 않는다)', /본 일은 그대로다/.test(read('lib/adminEvents.ts')))
 
-console.log('\n── ③ 적는 자리 여섯 ──')
-// 2026-11-30 — 여덟 가지. 영업 활동 한 줄 지우기가 늘었다(app/api/activity-delete/route.ts).
+console.log('\n── ③ 적는 자리 ──')
+// 2026-11-30 — 영업 활동 한 줄 지우기가 늘었다(app/api/activity-delete/route.ts).
 //   그 줄의 핵심은 **남의 글을 지웠는가**라 detail 에 by_author 를 함께 적는다.
-eq('적는 일 열 가지', [...A.ADMIN_ACTIONS], [
+//
+// ⚠ **차례는 묻지 않는다**(2026-12-04). 전에는 적힌 차례 그대로 견주었는데,
+//   activity_edited 를 짝인 activity_deleted **옆에** 두자 이 검사가 깨졌다 —
+//   읽기 좋은 자리에 둔 것이 틀린 일이 되어 버린다. 지키려는 것은
+//   「무엇을 적는가」이지 줄 차례가 아니다.
+eq('적는 일 — 이 목록 그대로', [...A.ADMIN_ACTIONS].sort(), [
   'password_reset', 'engineer_updated', 'division_switched',
   'customer_restored', 'team_created', 'team_deleted', 'quote_revived', 'activity_deleted',
   // 2026-12-03(2절) — 견적을 지우지 않고 숨기게 되면서 **되살리는 일**이 생겼다.
@@ -72,7 +77,11 @@ eq('적는 일 열 가지', [...A.ADMIN_ACTIONS], [
   // 2026-12-03 — **본인이** 비밀번호를 바꿨다. password_reset(관리자가 초기화)의 짝이라,
   //   초기화한 뒤 그 사람이 실제로 바꿨는지를 이 줄로 센다(값은 적지 않는다).
   'password_changed',
-])
+  // 2026-12-04(2절 ③) — 영업 활동 한 줄 **고치기**. 지우기와 같은 까닭이다:
+  //   바뀌기 전의 글이 어디에도 남지 않는다. ⚠ **담는 일은 적지 않는다** —
+  //   담긴 줄 자체가 기록이고, 사건을 또 적으면 활동 이력에 두 번 선다.
+  'activity_edited',
+].sort())
 for (const [what, file, action] of [
   ['비밀번호 초기화', 'app/api/admin/reset-password/route.ts', 'password_reset'],
   ['역할·팀 변경', 'app/api/update-engineer/route.ts', 'engineer_updated'],
@@ -80,6 +89,7 @@ for (const [what, file, action] of [
   ['팀 추가', 'app/api/team/route.ts', 'team_created'],
   ['팀 삭제', 'app/api/team/route.ts', 'team_deleted'],
   ['미수주 → 견적중 되돌리기', 'app/api/quote-revive/route.ts', 'quote_revived'],
+  ['영업 활동 고치기', 'app/api/activity/route.ts', 'activity_edited'],
 ]) ok(`${what}`, new RegExp(`action: '${action}'`).test(read(file)), '기록 호출이 없다')
 // 사업부 전환 플래그는 **팀** 설정이다(teams.can_switch_division) — 팀 기록에 담긴다.
 ok('사업부 전환 플래그는 팀 기록에 담긴다', /can_switch_division: created\.can_switch_division/.test(read('app/api/team/route.ts')))
