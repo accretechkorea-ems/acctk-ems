@@ -77,7 +77,7 @@ ok('화면 글자에 마크다운 별표가 없다', faces.every(t => !t.include
 ok('화면 글자에 절 번호가 없다', faces.every(t => !/\[\d\]-\d/.test(t)),
   '「[5]-2」는 우리끼리의 말이다')
 // 「다 됐다」고 적어 두고 빈 카드를 내보내지 않는다 — 수를 센다.
-eq('지금 그려지는 장수', A.analyticsReadyCount(), { ready: 8, total: 22 })
+eq('지금 그려지는 장수', A.analyticsReadyCount(), { ready: 10, total: 22 })
 
 console.log('\n── ② 「자료 쌓이는 중」 — 숫자를 지어내지 않는다 ──')
 eq('기준일', A.ANALYTICS_BASELINE, '2026-12-04')
@@ -188,6 +188,71 @@ ok('패널도 새 hex 가 없다', !/#[0-9a-fA-F]{3,6}/.test(PANEL))
 ok('radius 는 토큰이다', /R\.(tag|tile|card|pill|control)/.test(BARS))
 // 0 으로 나누지 않는다 — 전부 0 인 카드에서 NaN% 막대가 뜨던 자리다.
 ok('0 으로 나누지 않는다', /Math\.max\(1, \.\.\.rows\.map/.test(BARS))
+
+
+console.log('\n── ⑧ 깔때기 — **단계 차례가 곧 뜻**이다 ──')
+// ⚠ 값 큰 차례로 세우면 「어디에서 줄어드나」가 보이지 않는다. 0 건인 단계도 남긴다.
+const OPPS = [
+  { opportunity_id: 1, stage: '상담', expected_amount: 100, closed_at: null },
+  { opportunity_id: 2, stage: '협상', expected_amount: 900, closed_at: null },
+  { opportunity_id: 3, stage: '협상', expected_amount: 50, closed_at: null },
+  { opportunity_id: 4, stage: '수주', expected_amount: 500, closed_at: '2026-11-01' },
+  { opportunity_id: 5, stage: '협상', expected_amount: 700, closed_at: '2026-11-02' },
+]
+const fun = A.funnelOf(OPPS)
+eq('칸은 넷 — 단계 차례 그대로', fun.map(s => s.label), ['상담', '사양검토', '견적제출', '협상'])
+eq('0 건인 단계도 남는다', fun.map(s => s.count), [1, 0, 0, 2])
+eq('금액도 함께 센다', fun.map(s => s.value), [100, 0, 0, 950])
+// ⚠ **닫힌 건은 서지 않는다** — 「지금 몇 건이 서 있나」를 묻는 그림이다.
+ok('닫힌 건은 빠진다', A.openOpps(OPPS).length === 3)
+ok('깔때기 밖 단계(수주·실주)도 빠진다', !A.openOpps(OPPS).some(o => o.stage === '수주'))
+eq('줄이 없어도 칸은 넷', A.funnelOf([]).map(s => s.count), [0, 0, 0, 0])
+
+console.log('\n── ⑨ 실주 — **건수**로 센다 ──')
+// ⚠ 금액으로 세면 큰 건 하나가 사유 하나를 1위로 올린다. 자주 생긴다는 뜻이 아닌데도.
+const LOST = [
+  { lost_at: '2026-12-05', lost_reason_id: 1, competitor: 'ZEISS' },
+  { lost_at: '2026-12-06', lost_reason_id: 1, competitor: ' zeiss ' },
+  { lost_at: '2026-12-07', lost_reason_id: 2, competitor: 'Mitutoyo' },
+  { lost_at: '2026-12-08', lost_reason_id: null, competitor: '' },
+]
+const rl = id => ({ 1: '가격', 2: '납기' })[id] ?? `#${id}`
+eq('사유별 건수', A.lostByReason(LOST, rl).map(s => [s.label, s.count]),
+  [['가격', 2], ['납기', 1], ['(미입력)', 1]])
+// ⚠ 같은 회사를 달리 적은 글자(앞뒤 공백·대소문자)는 **한 줄**이다 — 안 묶으면 1위가 갈린다.
+eq('경쟁사는 글자를 다듬어 묶는다', A.lostByCompetitor(LOST).map(s => [s.label, s.count]),
+  [['ZEISS', 2], ['Mitutoyo', 1], ['(미입력)', 1]])
+ok('미입력은 맨 뒤', A.lostByReason(LOST, rl).at(-1).label === '(미입력)')
+eq('사유 미입력 비율', A.lostBlankRate(LOST), { filled: 3, total: 4, rate: 75 })
+// ⚠ 0 건이어도 **0% 가 아니라 0/0** 이다 — 나누다 NaN 이 되면 화면에 「NaN%」가 뜬다.
+eq('줄이 없으면 0/0', A.lostBlankRate([]), { filled: 0, total: 0, rate: 0 })
+// ⚠⚠ 화면이 크게 띄우는 수는 **안 적힌 비율**이다(카드 제목이 「미입력」이다).
+//   적힌 비율을 그대로 띄우면 뜻이 뒤집힌다 — 「미입력」 카드에 0% 가 떠 있으면
+//   「미입력이 0%」, 곧 다 적혔다는 말로 읽힌다. 실제로는 그 반대였다.
+ok('미입력 카드는 100 - rate 를 띄운다', /\{100 - rate\}%/.test(PANEL))
+// 그리고 **0 건일 때는 비율을 쓰지 않는다** — 0/0 은 0% 가 아니라 잴 것이 없는 것이다.
+ok('실주 0 건이면 「잴 것이 없습니다」', /기준일 이후 실주가 아직 없습니다/.test(PANEL))
+
+console.log('\n── ⑩ 적힌 줄이 있으면 **그린다** ──')
+// ⚠ 「자료 쌓이는 중」을 끝까지 붙들고 있으면, 처음 적은 사람이 「적어도 안 보이네」를
+//   보고 그만둔다. 한 줄이라도 오면 그 줄을 그려야 한다.
+ok('카드가 속을 받으면 그린다',
+  /const draws = spec\.status === 'ready' \|\| \(spec\.status === 'collecting' && children != null\)/.test(CARD))
+ok('사유는 적힌 줄이 있을 때만 속을 넘긴다', /'lost-reason': lostCounts\.reason > 0/.test(PANEL))
+ok('경쟁사도 그렇다', /'lost-competitor': lostCounts\.competitor > 0/.test(PANEL))
+// ⚠ 미입력 카드만은 **늘 그린다** — 「아직 아무도 안 적었다」가 곧 답이다.
+ok('미입력 카드는 늘 그린다', /'lost-blank': <BlankRateBody/.test(PANEL))
+
+console.log('\n── ⑪ ⚠ 깔때기에는 **기간을 걸지 않는다** ──')
+// 「지금 어디에 몇 건이 서 있나」를 묻는 그림이다. 기간을 걸면 「12월에 만든 건」만
+// 세어 파이프라인이 텅 빈 것처럼 보인다. 팀 필터는 그대로 탄다.
+ok('팀만 거른 영업기회를 넘긴다', /opps=\{scopedOpps\}/.test(PAGE))
+ok('그 거르기에 기간이 없다',
+  /const scopedOpps = opps\.filter\(o =>[\s\S]{0,200}teamFilter \? \(o\.engineer_id/.test(PAGE))
+ok('matchPeriod 를 쓰지 않는다', !/scopedOpps[\s\S]{0,200}matchPeriod/.test(PAGE))
+// 사유 이름도 **등록표**에서 온다 — 화면에 사유 글자를 적지 않는다.
+ok('사유 이름은 등록표에서', /reasonLabel=\{id => lostReasons\.find/.test(PAGE))
+ok('그 목록은 공용 함수가 읽는다', /loadLostReasons\(\)/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

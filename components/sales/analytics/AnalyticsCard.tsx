@@ -25,6 +25,12 @@ export default function AnalyticsCard({ spec, note, children }: {
   note?: string
   children?: ReactNode
 }) {
+  /**
+   * ⚠ `collecting` 은 **「아직 못 그린다」가 아니다**(2026-12-04, [5]-2). 한 줄이라도
+   *   적히면 그 줄을 그려야 한다 — 안 그러면 처음 적은 사람이 「적어도 안 보이네」를
+   *   보고 그만둔다. 속을 받았으면 그리고, 못 받았을 때만 「자료 쌓이는 중」이다.
+   */
+  const draws = spec.status === 'ready' || (spec.status === 'collecting' && children != null)
   return (
     <div style={{
       background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.card,
@@ -35,7 +41,7 @@ export default function AnalyticsCard({ spec, note, children }: {
         {/* 제목만으로는 무엇을 세는지 모른다 — 묻는 말을 한 줄 둔다. */}
         <div style={{ fontSize: 11, color: MUTED, marginTop: 3, lineHeight: 1.5 }}>{spec.ask}</div>
       </div>
-      {spec.status === 'ready' ? (
+      {draws ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>{children}</div>
       ) : (
         <div style={{

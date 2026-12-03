@@ -40,7 +40,9 @@ export type SectionId = (typeof ANALYTICS_SECTIONS)[number]['id']
  * 카드의 자료 상태 — **셋뿐이다.**
  *
  *   ready      그릴 수 있다. 자료가 다 있다.
- *   collecting 칸은 있는데 **사람이 아직 안 적었다**. 「자료 쌓이는 중」을 적는다.
+ *   collecting 칸은 있는데 **사람이 아직 안 적었다**. 적힌 줄이 있으면 **그린다** —
+ *              한 줄도 없을 때만 「자료 쌓이는 중」이다(2026-12-04 [5]-2). 끝까지
+ *              빈 상태로 두면, 처음 적은 사람이 「적어도 안 보이네」를 보고 그만둔다.
  *   later      이 절에서 **읽지 않는 자료**다. 없는 수를 지어내지 않는다.
  *
  * ⚠ `collecting` 과 `later` 를 한 글자로 뭉개지 않는다. 앞은 **입력을 기다리는** 것이고
@@ -87,7 +89,7 @@ export const ANALYTICS_CARDS: readonly AnalyticsCard[] = [
   { id: 'profit-low', section: 'profit', title: '이익률 낮은 건', ask: '어느 건이 남지 않았나', status: 'ready' },
 
   // ── 파이프라인 — 「어디에서 막히나」 ──────────────────────────────────────
-  { id: 'pipe-funnel', section: 'pipeline', title: '단계 깔때기', ask: '어느 단계에 몇 건이 서 있나', status: 'later', needs: '영업기회 단계를 아직 읽지 않습니다' },
+  { id: 'pipe-funnel', section: 'pipeline', title: '단계 깔때기', ask: '어느 단계에 몇 건이 서 있나', status: 'ready' },
   {
     id: 'pipe-source', section: 'pipeline', title: '출처별 영업기회', ask: '어디서 들어온 건이 되는가',
     status: 'later', needs: '영업기회에 출처 칸이 아직 없습니다',
@@ -99,7 +101,9 @@ export const ANALYTICS_CARDS: readonly AnalyticsCard[] = [
   { id: 'lost-reason', section: 'lost', title: '실주 사유', ask: '무엇 때문에 졌나', status: 'collecting' },
   { id: 'lost-competitor', section: 'lost', title: '경쟁사', ask: '누구에게 졌나', status: 'collecting' },
   { id: 'lost-stage', section: 'lost', title: '실주한 단계', ask: '어디까지 갔다가 깨졌나', status: 'later', needs: '단계 이력을 아직 읽지 않습니다' },
-  { id: 'lost-blank', section: 'lost', title: '사유 미입력', ask: '얼마나 안 적히고 있나', status: 'collecting' },
+  // ⚠ 이 카드만은 **0 건이어도 뜻이 있다** — 「아직 아무도 안 적었다」가 곧 답이다.
+  //   그래서 다른 실주 카드와 달리 `collecting` 이 아니라 늘 그린다.
+  { id: 'lost-blank', section: 'lost', title: '사유 미입력', ask: '얼마나 안 적히고 있나', status: 'ready' },
 
   // ── 서비스 · 장비 — 「판 뒤에 무엇이 도나」 ───────────────────────────────
   { id: 'svc-revenue', section: 'service', title: '수리 매출', ask: '수리로 얼마가 들어왔나', status: 'later', needs: '수리 자료를 아직 읽지 않습니다' },
@@ -315,4 +319,101 @@ export function lowProfitRows(rows: readonly AnalyticsQuote[], limit = 8, under 
     }))
     .sort((a, b) => b.supply - a.supply)
     .slice(0, limit)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 파이프라인 · 실주 (2026-12-04, 야간 7부-2 [5]-2)
+//
+//   영업기회는 화면이 **이미 읽어 둔 것**을 쓴다(조회를 더 내지 않는다). 거르기는
+//   화면이 하고, 여기서는 합치기만 한다 — 위 구성·이익과 같은 약속이다.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 깔때기의 칸 — **차례가 곧 뜻**이다(앞에서 뒤로 흐른다).
+ *
+ * ⚠ 값 큰 차례로 세우지 않는다. 깔때기는 「어디에서 줄어드나」를 보는 그림이라
+ *   **단계 차례**가 아니면 아무 말도 하지 않는다. 그래서 다른 카드와 달리
+ *   정렬을 하지 않고, 0 건인 단계도 자리를 남긴다.
+ */
+export const FUNNEL_STAGES = ['상담', '사양검토', '견적제출', '협상'] as const
+
+export type AnalyticsOpp = {
+  opportunity_id: number
+  stage?: string | null
+  expected_amount?: number | null
+  closed_at?: string | null
+}
+
+/** 아직 안 닫힌 건만 — 닫힌 건은 깔때기에 서지 않는다(지금 서 있는 수를 묻는 그림이다). */
+export const openOpps = (rows: readonly AnalyticsOpp[]): AnalyticsOpp[] =>
+  rows.filter(o => !o.closed_at && (FUNNEL_STAGES as readonly string[]).includes(String(o.stage ?? '').trim()))
+
+export function funnelOf(rows: readonly AnalyticsOpp[]): Slice[] {
+  const open = openOpps(rows)
+  return FUNNEL_STAGES.map(stage => {
+    const hit = open.filter(o => String(o.stage ?? '').trim() === stage)
+    return {
+      key: stage, label: stage, count: hit.length,
+      value: hit.reduce((a, o) => a + (o.expected_amount ?? 0), 0),
+    }
+  })
+}
+
+/** 실주 한 건 — 세는 데 필요한 만큼. */
+export type AnalyticsLost = {
+  lost_at?: string | null
+  lost_reason_id?: number | null
+  competitor?: string | null
+}
+
+/**
+ * 실주 사유별 — **건수**로 센다(금액이 아니다).
+ *
+ * ⚠ 「가격 때문에 졌다」가 몇 번인지를 묻는 카드다. 금액으로 세면 큰 건 하나가
+ *   사유 하나를 1위로 올려 버린다 — 그 사유가 자주 생긴다는 뜻이 아닌데도.
+ */
+export function lostByReason(
+  rows: readonly AnalyticsLost[],
+  labelOf: (id: number) => string,
+): Slice[] {
+  const map = new Map<string, Slice>()
+  for (const r of rows) {
+    const key = r.lost_reason_id == null ? '' : String(r.lost_reason_id)
+    const label = key === '' ? BLANK_LABEL : labelOf(r.lost_reason_id!)
+    const hit = map.get(key) ?? { key, label, value: 0, count: 0 }
+    hit.value += 1
+    hit.count += 1
+    map.set(key, hit)
+  }
+  const list = [...map.values()].sort(byValueDesc)
+  const blanks = list.filter(s => s.key === '')
+  return [...list.filter(s => s.key !== ''), ...blanks]
+}
+
+/** 경쟁사별 — 같은 회사를 다르게 적은 글자(앞뒤 공백·대소문자)는 한 줄로 묶는다. */
+export function lostByCompetitor(rows: readonly AnalyticsLost[]): Slice[] {
+  const map = new Map<string, Slice>()
+  for (const r of rows) {
+    const raw = String(r.competitor ?? '').trim()
+    const key = raw.toLowerCase()
+    const hit = map.get(key) ?? { key, label: raw === '' ? BLANK_LABEL : raw, value: 0, count: 0 }
+    hit.value += 1
+    hit.count += 1
+    map.set(key, hit)
+  }
+  const list = [...map.values()].sort(byValueDesc)
+  const blanks = list.filter(s => s.key === '')
+  return [...list.filter(s => s.key !== ''), ...blanks]
+}
+
+/**
+ * 사유 미입력 — **적힌 비율**을 센다.
+ *
+ * ⚠ 이 카드만은 **자료가 0 건이어도 뜻이 있다**. 「아직 아무도 안 적었다」가 곧 답이다.
+ *   그래서 다른 실주 카드와 달리 늘 그린다.
+ */
+export function lostBlankRate(rows: readonly AnalyticsLost[]): { filled: number; total: number; rate: number } {
+  const total = rows.length
+  const filled = rows.filter(r => r.lost_reason_id != null).length
+  return { filled, total, rate: total === 0 ? 0 : Math.round((filled / total) * 100) }
 }

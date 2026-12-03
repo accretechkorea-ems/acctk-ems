@@ -340,10 +340,18 @@ ok('고른 칸 하나만 담는다(단위는 그 칸에서 읽는다)',
   /const \[span, setSpan\] = useState<PeriodSpan>/.test(PAGE)
   && /value=\{span\.unit\}/.test(SPAN)
   && !/useState<WindowUnit>/.test(PAGE) && !/useState<WindowUnit>/.test(SPAN))
-// 화면 본체(SalesPage)의 효과는 **자료를 읽는 것 하나**뿐이다.
+// 화면 본체(SalesPage)의 효과는 **처음 한 번 읽는 것**뿐이다.
 //   위쪽 모달들의 효과는 제 창의 일이라 센 데서 뺀다 — 본체부터 자른 뒤를 센다.
+//
+// ⚠ 2026-12-04([5]-2) — 둘이 되었다(실적 자료 · 실주 사유 이름). 지키려는 것은
+//   「효과가 **하나**인가」가 아니라 **「돌고 도는 길이 없는가」**다 — 효과가 고른 칸을
+//   건드리면 그 효과가 저를 다시 깨운다. 그래서 수를 세는 대신 **의존성이 전부 빈 칸**
+//   인지를 본다(빈 칸이면 처음 한 번뿐이라 돌 수가 없다).
 const BODY = PAGE.slice(PAGE.indexOf('export default function SalesPage'))
-eq('본체의 효과는 하나(첫 조회)뿐이다', (BODY.match(/^  useEffect\(/gm) || []).length, 1)
+const BODY_EFFECTS = BODY.match(/^  useEffect\([\s\S]*?\n?.*?\}?, \[[^\]]*\]\)/gm) || []
+eq('본체의 효과는 처음 한 번 읽는 둘뿐이다', BODY_EFFECTS.length, 2)
+ok('그 둘 다 의존성이 **빈 칸**이다(다시 돌지 않는다)',
+  BODY_EFFECTS.every(e => /, \[\]\)$/.test(e)), BODY_EFFECTS.join(' || '))
 ok('효과가 기간을 건드리지 않는다', !/useEffect\([^)]*setSpan/.test(PAGE))
 // 창을 다시 세워도 **같은 창**이다(제자리) — 고른 칸이 창 안에 있으면 그대로 돌려준다.
 {

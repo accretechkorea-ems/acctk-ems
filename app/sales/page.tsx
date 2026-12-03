@@ -70,6 +70,9 @@ import AnalyticsPanel from '@/components/sales/analytics/AnalyticsPanel'
 // 분류 이름은 **등록표**에서 온다(관리 화면에서 고친 글자) — 화면에 적어 두지 않는다.
 import { useQuoteCategories, categoryLabel } from '@/lib/quoteCategories'
 import { ANALYTICS_BASELINE, afterBaseline } from '@/lib/salesAnalytics'
+// 실주 사유 이름도 **등록표**에서 온다 — 표가 없으면 기본 여덟 줄로 돈다(lib/lostReason.ts).
+import { loadLostReasons } from '@/lib/lostReasonList'
+import type { LostReason } from '@/lib/lostReason'
 // 금액 축약은 **칸반과 같은 함수**다(지시) — 한 벌만 둔다.
 import { krwFull, krwShort } from '@/lib/forecastBoard'
 import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
@@ -1606,6 +1609,7 @@ export default function SalesPage() {
   const [tab, setTab] = useState<SalesTab>('실적')
   const [lostOpps, setLostOpps] = useState<LostOppRow[]>([])
   const { categories } = useQuoteCategories()
+  const [lostReasons, setLostReasons] = useState<readonly LostReason[]>([])
   /**
    * 차트 창에 띄울 사람 — **그 창이 받는 그 타입**이다(아래 EngineerQuoteModal 의 engineer).
    * 실적 수치가 함께 붙어 있어 Engineer 만으로는 모자란다.
@@ -1688,6 +1692,10 @@ export default function SalesPage() {
   //   검사기가 fetchAll 안의 setState 를 짚는 날과 안 짚는 날이 있다(주변 코드가 바뀌면
   //   달라진다). 지금은 짚지 않으므로 두지 않는다 — 두면 「쓰이지 않는 지시」로 또 경고다.
   useEffect(() => { fetchAll() }, [])
+  // 실주 사유 이름 — 모듈 캐시라 앱이 사는 동안 **한 번만** 읽는다(lib/lostReasonList.ts).
+  // (setState 가 await 뒤라 위 줄과 달리 「효과 안의 동기 setState」로 걸리지 않는다 —
+  //  끄는 줄을 두면 「쓰이지 않는 지시」로 도리어 경고가 하나 는다.)
+  useEffect(() => { void loadLostReasons().then(r => setLostReasons(r.rows)) }, [])
 
   /**
    * **이 사람이 볼 수 있는 직원인가** — 범위 판정 한 곳 (2026-12-02).
@@ -1817,6 +1825,14 @@ const visibleEngineers = sortedEngineers.filter(e => {
   //   배열)가 들어가야 하는데, 그러면 React Compiler 가 「이 컴포넌트는 최적화를 건너뛴다」로
   //   **오류**를 낸다(react-hooks/preserve-manual-memoization). 세는 줄은 수백 건이고
   //   한 번 도는 비용이 메모를 지키려 애쓰는 값보다 싸다 — 바로 센다.
+  /**
+   * 깔때기가 볼 영업기회 — **팀만 걸고 기간은 걸지 않는다**(2026-12-04, [5]-2).
+   * 「지금 어디에 몇 건이 서 있나」를 묻는 그림이라, 기간을 걸면 「12월에 만든 건」만
+   * 세어 파이프라인이 텅 빈 것처럼 보인다.
+   */
+  const scopedOpps = opps.filter(o =>
+    teamFilter ? (o.engineer_id != null && filteredEngineerIds.includes(o.engineer_id)) : true)
+
   const lostCountRows = lostOpps.filter(o =>
     afterBaseline(o.lost_at, ANALYTICS_BASELINE)
     && (teamFilter ? (o.engineer_id != null && filteredEngineerIds.includes(o.engineer_id)) : true))
@@ -2091,7 +2107,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
              거르기를 다시 하지 않는다 — 두 탭이 다른 줄을 세면 수가 어긋난다. */
           <AnalyticsPanel
             orderQuotes={scopedOrderQuotes}
+            opps={scopedOpps}
+            lostRows={lostCountRows}
             categoryLabel={code => categoryLabel(categories, code)}
+            reasonLabel={id => lostReasons.find(r => r.reason_id === id)?.label ?? `#${id}`}
             lostCounts={lostCounts}
           />
         )}

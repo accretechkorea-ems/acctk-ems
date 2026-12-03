@@ -26,7 +26,8 @@ import {
   ANALYTICS_SECTIONS, ANALYTICS_CARDS, cardsOf, collectingNote,
   byCategory, byForm, byChannel, byCustomer, paretoOf,
   profitByCategory, profitBuckets, lowProfitRows,
-  type AnalyticsQuote, type SectionId,
+  funnelOf, lostByReason, lostByCompetitor, lostBlankRate,
+  type AnalyticsQuote, type AnalyticsOpp, type AnalyticsLost, type SectionId,
 } from '@/lib/salesAnalytics'
 import AnalyticsCard from './AnalyticsCard'
 import RankBars, { type RankRow } from './RankBars'
@@ -41,11 +42,21 @@ const GRID: React.CSSProperties = {
   display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 12,
 }
 
-export default function AnalyticsPanel({ orderQuotes, categoryLabel, lostCounts }: {
+export default function AnalyticsPanel({ orderQuotes, opps, lostRows, categoryLabel, reasonLabel, lostCounts }: {
   /** 화면이 이미 거른 **수주** 건(기간·팀). */
   orderQuotes: readonly AnalyticsQuote[]
+  /**
+   * 영업기회 — **기간을 걸지 않는다**(2026-12-04, [5]-2). 깔때기는 「지금 어디에
+   * 몇 건이 서 있나」를 묻는 그림이라, 기간을 걸면 「12월에 만든 건」만 세어
+   * 파이프라인이 텅 빈 것처럼 보인다. 팀 필터는 그대로 탄다.
+   */
+  opps: readonly AnalyticsOpp[]
+  /** 기준일 이후 실주 건(팀 필터가 걸려 있다). */
+  lostRows: readonly AnalyticsLost[]
   /** 분류 코드 → 이름. 등록표(quote_categories)에서 온다. */
   categoryLabel: (code: string) => string
+  /** 실주 사유 id → 이름. 등록표(lost_reasons)에서 온다. */
+  reasonLabel: (id: number) => string
   /** 실주 카드가 적을 수 — 「채워진 건 / 기준일 이후 전체」. */
   lostCounts: { reason: number; competitor: number; total: number }
 }) {
@@ -64,6 +75,13 @@ export default function AnalyticsPanel({ orderQuotes, categoryLabel, lostCounts 
     buckets: profitBuckets(orderQuotes),
     low: lowProfitRows(orderQuotes),
   }), [orderQuotes, categoryLabel])
+
+  const lost = useMemo(() => ({
+    funnel: funnelOf(opps),
+    reason: lostByReason(lostRows, reasonLabel),
+    competitor: lostByCompetitor(lostRows),
+    blank: lostBlankRate(lostRows),
+  }), [opps, lostRows, reasonLabel])
 
   const asRows = (slices: readonly { key: string; label: string; value: number; count: number }[], limit = 6): RankRow[] =>
     slices.slice(0, limit).map(s => ({ key: s.key, label: s.label, value: s.value, text: krwShort(s.value), sub: `${s.count}건` }))
@@ -87,6 +105,21 @@ export default function AnalyticsPanel({ orderQuotes, categoryLabel, lostCounts 
         emptyText="원가가 적힌 건이 없습니다" />
     ),
     'profit-low': <LowProfitBody rows={profit.low} />,
+    // ⚠ 깔때기는 **값 큰 차례로 세우지 않는다** — 단계 차례가 곧 그림의 뜻이다.
+    'pipe-funnel': (
+      <RankBars rows={lost.funnel.map(s => ({ key: s.key, label: s.label, value: s.count, text: `${s.count}건`, sub: s.value > 0 ? krwShort(s.value) : undefined }))}
+        emptyText="열려 있는 영업기회가 없습니다" />
+    ),
+    // ⚠ 실주 사유·경쟁사는 **적힌 줄이 있을 때만** 속을 넘긴다. 한 줄도 없으면
+    //   카드가 「자료 쌓이는 중」을 적는다(AnalyticsCard 의 draws).
+    'lost-reason': lostCounts.reason > 0
+      ? <RankBars rows={lost.reason.map(s => ({ key: s.key, label: s.label, value: s.count, text: `${s.count}건` }))} />
+      : undefined,
+    'lost-competitor': lostCounts.competitor > 0
+      ? <RankBars rows={lost.competitor.map(s => ({ key: s.key, label: s.label, value: s.count, text: `${s.count}건` }))} />
+      : undefined,
+    // ⚠ 이 카드만은 **0 건이어도 뜻이 있다** — 「아직 아무도 안 적었다」가 곧 답이다.
+    'lost-blank': <BlankRateBody {...lost.blank} />,
   }
 
   return (
@@ -139,6 +172,33 @@ function noteFor(cardId: string, c: { reason: number; competitor: number; total:
   if (cardId === 'lost-reason' || cardId === 'lost-blank') return collectingNote(c.reason, c.total)
   if (cardId === 'lost-competitor') return collectingNote(c.competitor, c.total)
   return undefined
+}
+
+/**
+ * 사유 **미입력** — 큰 수는 「안 적힌 비율」이다(카드 제목이 그 말이다).
+ *
+ * ⚠ 적힌 비율(`rate`)을 그대로 크게 띄우면 **뜻이 뒤집힌다** — 「사유 미입력」 카드에
+ *   0% 가 떠 있으면 「미입력이 0%」, 곧 다 적혔다는 말로 읽힌다. 실제로는 그 반대였다.
+ * ⚠ 실주가 **0 건일 때는 비율을 쓰지 않는다.** 0/0 은 0% 가 아니라 **잴 것이 없는** 것이고,
+ *   0% 로 적으면 그 또한 「다 적혔다」로 읽힌다.
+ */
+function BlankRateBody({ filled, total, rate }: { filled: number; total: number; rate: number }) {
+  if (total === 0) {
+    return (
+      <div style={{ fontSize: 11, color: MUTED, textAlign: 'center', padding: '18px 0', lineHeight: 1.6 }}>
+        기준일 이후 실주가 아직 없습니다
+        <br />— 잴 것이 없습니다
+      </div>
+    )
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+      <span className="num" style={{ fontSize: 28, fontWeight: 800, color: TEXT, letterSpacing: '-0.5px' }}>{100 - rate}%</span>
+      <span style={{ fontSize: 11, color: SUB, textAlign: 'center', lineHeight: 1.6 }}>
+        기준일 이후 실주 {total}건 중 {total - filled}건에 사유가 비어 있습니다
+      </span>
+    </div>
+  )
 }
 
 function ParetoBody({ topCount, total, share, topValue, allValue }: {
