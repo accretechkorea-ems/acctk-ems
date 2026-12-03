@@ -63,7 +63,10 @@ export function useDashboardCards(engineerId: number | null, fiscalYear: number)
     setQuotes(s => ({ ...s, loading: true }))
     const { data, error } = await supabase.from('quotes')
       // 뒤의 셋(quote_id·fail_reason·opportunity_id)은 **포캐스트 막대**가 쓴다(2026-12-02).
-      .select('quote_id, status, quote_date, purchase_order_at, tax_invoice_completed_at, total_supply, total_profit, engineer_id, fail_reason, opportunity_id')
+      // 뒤 여섯(quote_number~profit_rate)은 「내 분석」 모달이 보는 칸이다 (2026-12-04, [6]).
+      // ⚠ 조회를 새로 만들지 않고 **칸만** 더했다 — 같은 표를 이미 읽고 있고,
+      //   따로 읽으면 브라우저가 직접 보는 조회(규칙 1)가 늘어난다.
+      .select('quote_id, status, quote_date, purchase_order_at, tax_invoice_completed_at, total_supply, total_profit, engineer_id, fail_reason, opportunity_id, quote_number, category, form_kind, dealer_id, customer_id, profit_rate')
       .eq('engineer_id', engineerId)
     if (error) console.error('[dashboard] quotes load failed', error)
     setQuotes({ data: (data ?? []) as CardQuote[], loading: false, error: !!error, message: error ? messageOf(error) : undefined })
@@ -104,7 +107,9 @@ export function useDashboardCards(engineerId: number | null, fiscalYear: number)
     void run<CardOpportunity[]>('opportunities', setOpportunities, [], async () => {
       const { data, error } = await supabase.from('sales_opportunities')
         // expected_close 는 **포캐스트 막대가 서는 달**이다(2026-12-02).
-        .select('opportunity_id, stage, expected_amount, closed_at, created_at, engineer_id, expected_close')
+        // lost_reason_id·lost_at 은 「내 분석」 카드의 **실주 사유 1위**가 본다 (2026-12-04, [6]) —
+        // 조회를 새로 만들지 않고 **칸 둘만** 더했다(홈은 자료 요청이 가장 많은 화면이다).
+        .select('opportunity_id, stage, expected_amount, closed_at, created_at, engineer_id, expected_close, lost_reason_id, lost_at, competitor')
         .eq('engineer_id', engineerId)
       return { data: (data ?? []) as CardOpportunity[], error }
     })

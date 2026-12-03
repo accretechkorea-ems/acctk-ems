@@ -26,6 +26,20 @@ export type CardQuote = {
   quote_id?: number | null
   fail_reason?: string | null
   opportunity_id?: number | null
+  /**
+   * ── 아래 여섯은 **「내 분석」 모달**이 보는 칸이다 (2026-12-04, [6]) ────
+   * 분류·양식·대리점·고객·이익률·견적번호. 카드 넷과 「내 실적」은 보지 않는다.
+   *
+   * ⚠ 이 칸들을 **따로 읽지 않는다.** 처음에는 모달이 열릴 때 견적을 다시
+   *   읽었는데, 그러면 브라우저가 직접 보는 조회(규칙 1)가 늘어 arch 가 막았다.
+   *   같은 표를 홈이 이미 읽고 있으니 **칸만 더한다** — 왕복도 줄어든다.
+   */
+  quote_number?: string | null
+  category?: string | null
+  form_kind?: string | null
+  dealer_id?: number | null
+  customer_id?: number | null
+  profit_rate?: number | null
 }
 
 export type MonthKpi = {
@@ -151,6 +165,16 @@ export type CardOpportunity = {
   engineer_id: number | null
   /** 예상 마감월 — **포캐스트 막대가 서는 달**이다(2026-12-02). 단계 카드는 보지 않는다. */
   expected_close?: string | null
+  /**
+   * 실주 사유·실주한 날 — 「내 분석」 카드의 **실주 사유 1위**가 본다 (2026-12-04, [6]).
+   *
+   * ⚠ 이 둘을 위해 조회를 **새로 만들지 않았다.** 같은 표를 이미 읽고 있어서
+   *   칸 둘만 더했다 — 홈은 자료 요청이 가장 많은 화면이다(실측 18건, 3-8).
+   */
+  lost_reason_id?: number | null
+  lost_at?: string | null
+  /** 경쟁사 — 분석 모달의 「사유 미입력」 카드가 건수로만 센다. */
+  competitor?: string | null
 }
 
 export type StageBar = { stage: string; count: number; amount: number }

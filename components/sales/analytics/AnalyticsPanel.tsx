@@ -46,6 +46,7 @@ const GRID: React.CSSProperties = {
 
 export default function AnalyticsPanel({
   orderQuotes, opps, lostRows, categoryLabel, reasonLabel, lostCounts, service, inPeriod, months, supplyOf,
+  stickyTop = 50,
 }: {
   /** 화면이 이미 거른 **수주** 건(기간·팀). */
   orderQuotes: readonly AnalyticsQuote[]
@@ -75,6 +76,15 @@ export default function AnalyticsPanel({
   months: readonly string[]
   /** 견적 금액 — 수리 매출이 이어진 견적에서 값을 가져온다. */
   supplyOf: (quoteId: number) => number | null
+  /**
+   * 구역 점프 줄이 **따라 내려올 때 멈추는 높이**(px). 기본 50 (2026-12-04, [6]).
+   *
+   * 실적 현황에서는 위에 탭 줄이 있어 50 이 맞는다. **모달 안에서는 0** 이다 —
+   * 모달은 제 머리줄이 따로 있고 본문만 구르므로, 50 을 그대로 쓰면 머리줄 아래에
+   * **빈 띠**가 생긴다(실제로 그렇게 떴다). 기본값을 그대로 두어 실적 현황의 모양은
+   * 한 픽셀도 바뀌지 않는다 — 부르는 쪽이 다를 때만 넘긴다.
+   */
+  stickyTop?: number
 }) {
   const refs = useRef<Record<string, HTMLDivElement | null>>({})
 
@@ -167,7 +177,7 @@ export default function AnalyticsPanel({
       <div style={{
         background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control,
         padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-        position: 'sticky', top: 50, zIndex: Z.inPage,
+        position: 'sticky', top: stickyTop, zIndex: Z.inPage,
       }}>
         <span style={{ fontSize: 11, color: MUTED, fontWeight: 600, marginRight: 2 }}>구역</span>
         {ANALYTICS_SECTIONS.map(s => (

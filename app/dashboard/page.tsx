@@ -22,6 +22,7 @@ import { loadActivityTypes } from '@/lib/activityTypes'
 import ActivityCard from '@/components/activity/ActivityCard'
 import ActivityDetailModal from '@/components/activity/ActivityDetailModal'
 import DashCard from '@/components/dashboard/DashCard'
+import MyAnalyticsCard from '@/components/dashboard/MyAnalyticsCard'
 import MySnippetCard from '@/components/dashboard/MySnippetCard'
 import { MyStatCard } from '@/components/dashboard/HomeCards'
 import MyQuoteCard from '@/components/dashboard/MyQuoteCard'
@@ -311,6 +312,24 @@ function DashboardPageInner() {
                 카드 부품은 그대로 남아 있다(components/dashboard/HomeCards.tsx). */}
           <div className="home-cell">
             {me && <MySnippetCard me={{ engineer_id: me.engineer_id, permission_level: me.permission_level }} />}
+          </div>
+
+          {/* 3행 — 내 분석 (2026-12-04, [6]).
+              **맨 뒤에 둔다.** 「내 실적」 옆이 뜻으로는 더 맞지만, 거기 끼우면 1·2행이
+              통째로 밀려 멀쩡한 카드 넷의 자리가 바뀐다. 이 밤의 약속이 「기능·모양
+              불변」이라, 새 카드는 **새 줄에** 세운다. 한 줄에 칸 하나뿐인 것은
+              위 격자 주석의 규칙 그대로다 — 빈 자리는 카드 없이 둔다.
+              ⚠ 「내 실적」과 같은 조건으로 보여 준다 — 집계 대상자에게만이다.
+                비대상(임원·영업관리)에게는 수주율·목표가 뜻이 없다. */}
+          <div className="home-cell">
+            {me && inSalesStats(me) && (
+              <MyAnalyticsCard
+                quotes={cards.quotes}
+                opportunities={cards.opportunities}
+                engineerId={me.engineer_id}
+                fy={fiscalYear}
+              />
+            )}
           </div>
         </div>
       </div>
