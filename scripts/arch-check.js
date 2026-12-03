@@ -38,6 +38,16 @@ function walk(dir, out = []) {
 }
 
 const rel = p => path.relative(ROOT, p).split(path.sep).join('/')
+
+/**
+ * ── **생성본은 세지 않는다** (2026-12-04) ─────────────────────────────────
+ *
+ *   `lib/db.types.ts` 는 `npx supabase gen types` 가 만든다 — 5,172줄이고 사람이
+ *   고치지 않는다. 규칙 8(600줄)·규칙 3(hex)은 **사람이 건사하는 파일**에 대한
+ *   약속이므로 생성본에는 걸지 않는다.
+ *   ⚠ 대신 규칙 2 가 **그 파일이 있는지**를 본다 — 지우면 그쪽이 걸린다.
+ */
+const GENERATED = new Set(['lib/db.types.ts'])
 const FILES = ['app', 'components', 'lib', 'hooks']
   .filter(d => fs.existsSync(path.join(ROOT, d)))
   .flatMap(d => walk(path.join(ROOT, d)))
@@ -77,7 +87,7 @@ function gauge(key, label, count, worst) {
 // ── 규칙 2 — DB 타입 생성본 ────────────────────────────────────────────────
 //   `supabase gen types` 가 만든 파일이 있나. 있으면 0, 없으면 1(= 아직 빚이다).
 {
-  const CANDIDATES = ['lib/database.types.ts', 'lib/supabase/database.types.ts', 'types/database.types.ts']
+  const CANDIDATES = ['lib/db.types.ts', 'lib/database.types.ts', 'lib/supabase/database.types.ts', 'types/database.types.ts']
   const found = CANDIDATES.find(c => fs.existsSync(path.join(ROOT, c))) ?? null
   gauge('missingDbTypes', '규칙 2 — DB 타입 생성본이 없다', found ? 0 : 1, found ? [[found, 1]] : [])
 }
@@ -93,7 +103,7 @@ function gauge(key, label, count, worst) {
   const worst = []
   for (const f of FILES) {
     const r = rel(f)
-    if (TOKEN_FILES.has(r)) continue
+    if (TOKEN_FILES.has(r) || GENERATED.has(r)) continue
     const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length
     if (hits > 0) { n += 1; worst.push([r, hits]) }
   }
@@ -106,6 +116,7 @@ function gauge(key, label, count, worst) {
   const LIMIT = 600
   const over = []
   for (const f of FILES) {
+    if (GENERATED.has(rel(f))) continue
     const lines = fs.readFileSync(f, 'utf8').split('\n').length
     if (lines > LIMIT) over.push([rel(f), lines])
   }

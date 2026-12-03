@@ -494,7 +494,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
     })
     // 납품 예정 장비 — 품목을 읽고 **본체 묶음 줄이 있을 때만** 묻는다(lib/deliveryPending.ts).
     void Promise.all([
-      supabase.from('quote_items').select('product_name, model, quantity, row_kind, group_kind').eq('quote_id', poQuote.quote_id),
+      supabase.from('quote_items').select('product_name, model_name, quantity, row_kind, group_kind').eq('quote_id', poQuote.quote_id),
       supabase.from('customers').select('customer_id, company_name, site_name, parent_customer_id').eq('customer_id', poQuote.customer_id).single(),
     ]).then(async ([{ data: items }, { data: site }]) => {
       // 판정은 **품목**이 한다(2026-11-26 지시 ②) — 본체 묶음 줄이 없으면 묻지 않는다.

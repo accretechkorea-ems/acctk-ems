@@ -153,7 +153,7 @@ export function useToday(engineerId: number | null, opts: { seeUnassignedLeads: 
     if (seeLeads) {
       void run<SynthLead[]>('leads', setLeads, [], async () =>
         unwrap<SynthLead[]>(await supabase.from('leads')
-          .select('lead_id, lead_no, company, created_at')
+          .select('lead_id, lead_no, customer_company, created_at')
           .eq('status', '신규').is('assigned_to', null)
           .order('created_at', { ascending: true }).limit(50)))
     } else {

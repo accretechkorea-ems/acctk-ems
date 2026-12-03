@@ -95,6 +95,9 @@ const ALLOWED = new Set([
   // 2026-12-02 — 역할 라우트도 그 깃발을 본다. ALL 을 다 채우기 전까지는 깃발이
   //   「전사 팀」을 뜻하기 때문이다(전사 팀에는 admin 을 두지 않는다).
   'app/api/update-engineer/route.ts',
+  // 2026-12-04 — **생성본**이다(npx supabase gen types). 모든 칸 이름이 들어 있다 —
+  //   사람이 고치는 파일이 아니므로 이 규칙을 걸지 않는다.
+  'lib/db.types.ts',
 ])
 const SKIP_DIR = new Set(['node_modules', '.next', '.next-perf', '.git', 'docs', 'db', 'scripts', 'ems-backup'])
 const users = []

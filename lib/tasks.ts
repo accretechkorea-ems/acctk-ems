@@ -204,10 +204,18 @@ export function quoteExpiryItems(quotes: readonly SynthQuote[], today: string): 
   return out
 }
 
+/**
+ * 신규 리드 할 일.
+ *
+ * ⚠ 칸 이름은 **customer_company** 다 (2026-12-04). 전에는 `company` 로 적어 두었고
+ *   조회도 그 이름으로 보냈는데 **leads 에 그런 칸이 없다**(42703) — 그 할 일은
+ *   **늘 비어 있었다.** DB 타입 생성본(lib/db.types.ts)을 깔고 칸 이름을 기계로
+ *   견주면서 드러났다(scripts/db-columns-check.js).
+ */
 export type SynthLead = {
   lead_id: number
   lead_no: string | null
-  company: string | null
+  customer_company: string | null
   created_at: string | null
 }
 
@@ -215,7 +223,7 @@ export type SynthLead = {
 export function leadItems(leads: readonly SynthLead[]): TaskItem[] {
   return leads.map(l => ({
     key: `lead:${l.lead_id}`,
-    title: `${l.lead_no ?? l.lead_id}${l.company ? ` · ${l.company}` : ''} — 담당자 배정`,
+    title: `${l.lead_no ?? l.lead_id}${l.customer_company ? ` · ${l.customer_company}` : ''} — 담당자 배정`,
     due: l.created_at ? l.created_at.slice(0, 10) : null,
     kind: 'lead' as TaskKind,
     refType: 'lead' as TaskRefType,

@@ -105,7 +105,10 @@ eq('되돌린 견적은 되돌린 날부터 다시 1개월',
     .map(i => i.due), ['2026-11-30'])
 eq('체크할 수 없다(원본을 처리해야 사라진다)', expiry.every(i => i.real === false), true)
 
-const leads = T.leadItems([{ lead_id: 7, lead_no: 'LD-26-032', company: '삼우정밀', created_at: '2026-11-22T01:00:00Z' }])
+// ⚠ 2026-12-04 — 칸 이름은 **customer_company** 다. 전에는 `company` 로 적었고 조회도
+//   그 이름으로 보냈는데 **leads 에 그런 칸이 없다**(42703) — 이 할 일은 **늘 비어
+//   있었다.** DB 타입 생성본으로 칸을 기계로 견주며 드러났다(scripts/db-columns-check.js).
+const leads = T.leadItems([{ lead_id: 7, lead_no: 'LD-26-032', customer_company: '삼우정밀', created_at: '2026-11-22T01:00:00Z' }])
 eq('리드 — 번호 · 회사 — 담당자 배정', leads[0].title, 'LD-26-032 · 삼우정밀 — 담당자 배정')
 eq('리드의 기한은 등록일', leads[0].due, '2026-11-22')
 
