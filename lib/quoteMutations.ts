@@ -3,10 +3,10 @@
 // 규칙: 순수하게 DB/API 호출만 한다. toast/refetch/UI state 는 호출부가 처리한다.
 //   - 실패는 throw(상태 변경) 또는 반환값 { ok, error }(발주/세금)로 알린다.
 
-import { createClient } from '@/lib/supabase/client'
-import { customerChange } from '@/lib/customerChange'
+// ⚠ `createClient`·`customerChange`·`APPROVAL_STATUS` 는 2026-12-04 에 **빠졌다** —
+//   상태 바꾸기가 `/api/quote-status` 로 가면서 이 파일은 더 이상 DB 를 직접 만지지
+//   않고, 포캐스트 맞추기와 결재중 판정도 그 라우트가 한다.
 import type { DeliveryDraft } from '@/lib/deliveryPending'
-import { APPROVAL_STATUS } from '@/lib/quoteStatus'
 import type { LineInput } from '@/lib/approval/types'
 
 export type MutationResult = { ok: boolean; error?: string }
@@ -20,56 +20,63 @@ export type UpdateQuoteStatusParams = {
    * 고른 **실주 사유 카테고리**(2026-11-26, 지시 L3). 실패로 바꿀 때 창에서 고른 값이다
    * (components/forecast/LostModal.tsx). 칸이 아직 없으면 **이 셋만 빼고** 다시 쓴다 —
    * fail_reason(글자)은 어느 쪽이든 들어가므로 적용 전에도 실패 처리가 끝까지 된다.
+   *
+   * ⚠ 2026-12-04 — `lost_reason`(**고른 글자**)이 함께 간다. 라우트가 **그 글자로**
+   *   번호를 찾는다(`lostPatch`) — 보낸 번호를 믿지 않는다. 번호도 그대로 보내지만
+   *   서버는 쓰지 않는다(옛 호출부를 깨지 않으려고 꼴만 남겨 둔다).
    */
-  lost?: { lost_reason_id: number | null; competitor: string | null; lost_at: string }
+  lost?: {
+    lost_reason?: string
+    lost_reason_id: number | null
+    lost_note?: string | null
+    competitor: string | null
+    lost_at: string
+  }
 }
 
-// 삭제 요청('취소요청')과 실패는 성격이 달라 사유를 다른 칸에 남긴다.
-//   · '취소요청' → delete_reason 에 저장하고 fail_reason 은 건드리지 않는다.
-//   · 그 밖의 상태 → 기존대로 fail_reason 에 저장하고, 남아 있던 삭제 사유는 지운다
-//     (반려 후 되돌린 건에 옛 요청 사유가 남지 않게).
-const reasonPatch = (status: string, reason?: string) =>
-  status === '취소요청'
-    ? { delete_reason: reason || null }
-    : { fail_reason: reason || null, delete_reason: null }
+// ⚠ 사유를 어느 칸에 남기나('취소요청' → delete_reason · 그 밖 → fail_reason)는
+//   2026-12-04 에 `app/api/quote-status/route.ts` 로 옮겼다 — **규칙은 그대로**이고
+//   쓰는 자리와 같은 곳에 있어야 한다(여기 두면 두 벌이 생긴다).
 
-// 견적 상태 변경(취소요청/실패 등). RLS 적용된 사용자 클라이언트로 직접 update.
-// 실패 시 throw. (빈 문자열은 null 로 저장 — 실적 현황 기존 동작과 동일.)
+/**
+ * 견적 상태 변경(취소요청/실패 등). 실패 시 **throw** 한다(호출부가 toast 를 띄운다).
+ *
+ * ── **2026-12-04 — 라우트를 지난다**(`/api/quote-status`, 보안 2-1 ②) ──────
+ *   전에는 이 함수가 브라우저에서 `quotes` 를 직접 고쳤다. 그래서 이 파일의
+ *   짝인 `lib/lostReason.ts` 머리글이 이렇게 적어 두어야 했다 —
+ *
+ *     「실주를 적는 길 넷은 브라우저가 직접 쓴다 — 그 사이에 라우트가 없어서
+ *       **400 을 둘 자리가 없다**. 네 길을 라우트 뒤로 옮기는 일은 따로 해야 한다.」
+ *
+ *   넷째 길이 이것이고, 이제 넷 다 라우트 뒤에 있다.
+ *
+ * ⚠ **막는 넓이는 바뀌지 않았다.** 라우트도 `supabaseAdmin` 이 아니라 **사용자
+ *   토큰**으로 쓴다 — RLS 가 그대로 적용된다. 남의 견적을 막던 것은 화면이 아니라
+ *   RLS 였고, 그 정책을 코드에서 읽을 수 없어 다시 쓰면 좁아지거나 넓어진다.
+ *
+ * 라우트가 종전 동작을 **그대로** 들고 있다 — 조건부 UPDATE(결재 중이면 0행) ·
+ * 42703 폴백(사유 칸 없음) · 포캐스트 맞추기(service role). 그리고 **사유 문턱**이
+ * 거기 생겼다(기준일 뒤 건은 사유 없이 저장되지 않는다).
+ */
 export async function updateQuoteStatus(params: UpdateQuoteStatusParams): Promise<void> {
-  const supabase = createClient()
   // order_date · revenue_date 는 더 이상 쓰지 않는다. 수주·매출 시점은
   // 발주 라우트가 남기는 purchase_order_at · tax_invoice_completed_at 이 정본이다.
-  const base = { status: params.status, ...reasonPatch(params.status, params.reason) }
-  /** 결재가 도는 동안은 사람이 상태를 못 바꾼다(전자결재 6단계 B) — 조건부 UPDATE 로 둔다. */
-  const run = (patch: Record<string, unknown>) => supabase
-    .from('quotes')
-    .update(patch)
-    .eq('quote_id', params.quoteId)
-    .neq('status', APPROVAL_STATUS)
-    .select('quote_id')
-
-  let { data, error } = await run(params.lost ? { ...base, ...params.lost } : base)
-  // 사유 칸이 아직 없으면(db/lost_reasons_20261126.sql 미적용) 글자만 적는다.
-  if (error && params.lost && (error.code === '42703' || error.code === 'PGRST204')) {
-    console.warn('[quote] 실주 사유 칸이 아직 없다 — 글자만 적는다', error.code)
-    ;({ data, error } = await run(base))
+  const res = await fetch('/api/quote-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      quote_id: params.quoteId,
+      status: params.status,
+      reason: params.reason ?? '',
+      lost: params.lost ?? null,
+    }),
+  }).catch(() => null)
+  if (!res) throw new Error('상태를 바꾸지 못했습니다 — 연결을 확인해주세요')
+  if (!res.ok) {
+    const json = await res.json().catch(() => null) as { error?: string } | null
+    console.error('[quote] status update failed', { quoteId: params.quoteId, status: params.status, json })
+    throw new Error(json?.error ?? '상태를 바꾸지 못했습니다')
   }
-  if (error) {
-    // RLS 로 막히면 화면에는 메시지만 남아 원인을 알기 어렵다. 원본 객체(code·details·hint)를 콘솔에 남긴다.
-    console.error('[quote] status update failed', { quoteId: params.quoteId, status: params.status, error })
-    throw new Error(error.message)
-  }
-  if (!data || data.length === 0) {
-    // 0행이 되는 길은 둘이다 — 지금 '결재중' 이거나, RLS 가 막았거나(남의 견적).
-    // 어느 쪽이든 사용자가 할 일은 같아 한 문구로 알린다.
-    console.error('[quote] status update 0행', { quoteId: params.quoteId, status: params.status })
-    throw new Error('결재 중인 견적은 상태를 바꿀 수 없습니다')
-  }
-  // 연결된 포캐스트가 있으면 단계·금액을 맞춘다(2026-11-26) — **올리는 쪽으로만** 간다.
-  // 라우트가 한다(service role): 포캐스트는 남의 것일 수 있어 브라우저로는 못 고친다.
-  // 실패해도 상태 변경은 그대로다 — 맞추기가 일을 막지 않는다(콘솔에만 남긴다).
-  const synced = await customerChange({ action: 'forecast-sync', quoteId: params.quoteId })
-  if (!synced.ok) console.error('[quote] forecast sync failed', { quoteId: params.quoteId, error: synced.error })
 }
 
 /** 발주 요청 메모 길이 상한. app/api/purchase-order 의 REQUEST_MEMO_MAX 와 같아야 한다. */

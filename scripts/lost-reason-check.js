@@ -147,9 +147,12 @@ console.log('\n── ⑥ 칸이 없어도 끝까지 ──')
  *   막히면 글자를 빼고 id 로만. 보는 파일만 바뀌었다.
  */
 const CRUD = read('app/api/opportunity/route.ts')
-const MUT = read('lib/quoteMutations.ts')
+// 2026-12-04 — 견적 쪽 사다리도 **라우트로 갔다**(보안 2-1 ②, /api/quote-status).
+//   규칙은 그대로다: 42703 을 보면 사유 칸 셋을 빼고 글자만 적어 **끝까지 간다**.
+//   판정만 공용 함수 이름으로 바뀌었다(oppMissingColumn — 42703·PGRST204 둘을 본다).
+const MUT = read('app/api/quote-status/route.ts')
 ok('포캐스트 — 셋을 빼고 다시 쓴다', /42703/.test(CRUD) && /await run\(base\)/.test(CRUD))
-ok('견적 — 셋을 빼고 다시 쓴다', /42703/.test(MUT) && /await run\(base\)/.test(MUT))
+ok('견적 — 셋을 빼고 다시 쓴다', /oppMissingColumn\(error\)/.test(MUT) && /await run\(base\)/.test(MUT))
 ok('목록을 못 읽으면 기본 여덟 줄로 돈다', /FALLBACK_REASONS, fallback: true/.test(read('lib/lostReasonList.ts')))
 ok('창이 그 사실을 한 줄로 알린다', /LOST_SCHEMA_NOTE/.test(MODAL))
 // 2026-11-26 실측 — 옛 글자 칸의 CHECK 가 남아 있어 실주 처리가 **전부** 23514 로 막혀 있었다.

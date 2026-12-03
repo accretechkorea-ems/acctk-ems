@@ -350,7 +350,15 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
   /** 주소로 들어온 사유 창을 **한 번만** 연다(아래 loadData). */
   const reasonOpenedRef = useRef(false)
   const [reasonBusy, setReasonBusy] = useState(false)
-  const [failPicked, setFailPicked] = useState<{ lost_reason_id: number | null; competitor: string | null; lost_at: string } | null>(null)
+  /**
+   * ⚠ 2026-12-04 — `lost_reason`(**고른 글자**)을 함께 들고 간다. 전에는 세 칸만
+   *   뽑아 글자를 **버렸다**. 라우트가 그 글자로 번호를 찾으므로(보낸 번호를 믿지
+   *   않는다) 버리면 사유가 서버에 닿지 않는다.
+   */
+  const [failPicked, setFailPicked] = useState<{
+    lost_reason: string; lost_reason_id: number | null
+    lost_note: string | null; competitor: string | null; lost_at: string
+  } | null>(null)
   const [failPickOpen, setFailPickOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   // 삭제 요청은 결재로 올라간다 — 사유를 받은 뒤 이 모달에서 결재선을 지정한다.
@@ -1647,7 +1655,11 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
           what="실패"
           onClose={() => setFailPickOpen(false)}
           onSave={patch => {
-            setFailPicked({ lost_reason_id: patch.lost_reason_id, competitor: patch.competitor, lost_at: patch.lost_at })
+            // 창이 만든 값을 **그대로** 들고 간다 — 골라 낸 칸만 보내면 글자가 사라진다.
+            setFailPicked({
+              lost_reason: patch.lost_reason, lost_reason_id: patch.lost_reason_id,
+              lost_note: patch.lost_note, competitor: patch.competitor, lost_at: patch.lost_at,
+            })
             // fail_reason(글자)에는 사유 + 설명을 한 줄로 담는다 — 칸이 아직 없어도 뜻이 남는다.
             setEditFailReason([patch.lost_reason, patch.competitor, patch.lost_note].filter(Boolean).join(' · '))
             setFailPickOpen(false)
