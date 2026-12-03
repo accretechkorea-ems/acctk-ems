@@ -64,6 +64,7 @@ import ClosedTable from '@/components/pipeline/ClosedTable'
 import { FORECAST_VIEWS, onBoard, tableRows, viewCounts, type ForecastView } from '@/lib/forecastClosed'
 import { fetchStageHistories, summarizeStageHistory, type StageHistoryRow, lastStageBeforeClose } from '@/lib/opportunityStageHistory'
 import { loadLostReasons } from '@/lib/lostReasonList'
+import { lostAnalysisFileName, type LostRow } from '@/lib/lostAnalysisTemplate'
 import type { TaskRow } from '@/lib/tasks'
 import { useStoredFlag } from '@/lib/storedFlag'
 import { exportForecastXlsx } from '@/lib/forecastExcel'
@@ -432,7 +433,14 @@ export default function PipelinePage() {
    * 권한은 기존 엑셀과 같다 — 이 화면에 들어온 사람이면 누른다.
    */
   const [statsBusy, setStatsBusy] = useState(false)
-  const runStatsExport = async () => {
+  /**
+   * 두 벌이 **같은 자료**에서 나온다 —
+   *   'stats' 통계용(전체)   · 한 줄 = 한 건. 피벗을 돌릴 바탕.
+   *   'lost'  실주 분석(시범) · 그 가운데 **실주한 건만** + 분석 시트와 차트 셋.
+   * 자료를 두 번 모으지 않는다 — 모으는 일이 길고(조회 둘), 두 벌로 베끼면
+   * 한쪽만 고쳐진다.
+   */
+  const runStatsExport = async (mode: 'stats' | 'lost' = 'stats') => {
     setStatsBusy(true)
     try {
       const from = `${xFy}-04-01`
@@ -560,7 +568,40 @@ export default function PipelinePage() {
         })
 
       const all = [...oppRows, ...quoteRows]
-      await exportForecastStatsXlsx(all, `FY${xFy}${xTeam ? `_${xTeam}` : ''}`, today)
+      const periodLabel = `FY${xFy}${xTeam ? `_${xTeam}` : ''}`
+
+      if (mode === 'lost') {
+        /**
+         * **실주 분석(시범)** — 템플릿 방식 하나 (4-5).
+         * 실주한 건만 골라 「데이터」 시트에 깔고, 「분석」 시트에 COUNTIFS 세 묶음과
+         * 막대 차트 셋을 얹는다. 차트는 exceljs 가 쓸 줄 몰라 **zip 안에 끼워 넣는다**
+         * (lib/lostAnalysisXlsx.ts 의 머리글).
+         */
+        const lost: LostRow[] = all.filter(r => r.result === '실주').map(r => ({
+          company: r.company, site: r.site, owner: r.owner, team: r.team,
+          product: r.product, amount: r.amount, createdAt: r.createdAt,
+          lostAt: r.lostAt ?? '', lastStage: r.lastStage ?? '',
+          reason: r.lostReason, competitor: r.competitor, quoteNos: r.quoteNos,
+        }))
+        if (lost.length === 0) {
+          toast.error('그 기간에 실주한 건이 없습니다.')
+          return
+        }
+        const { buildLostAnalysisBytes } = await import('@/lib/lostAnalysisXlsx')
+        const bytes = await buildLostAnalysisBytes(lost)
+        // 내려받기는 브라우저 일이다 — 만드는 쪽(lib)은 바이트만 돌려준다.
+        const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = lostAnalysisFileName(periodLabel, today)
+        a.click()
+        URL.revokeObjectURL(url)
+        toast.success(`실주 ${lost.length}건으로 분석 파일을 만들었습니다(시범).`)
+        setExportOpen(false)
+        return
+      }
+
+      await exportForecastStatsXlsx(all, periodLabel, today)
       toast.success(`통계용 ${all.length}줄을 내려받았습니다(포캐스트 ${oppRows.length} · 견적 단독 ${quoteRows.length})`)
       setExportOpen(false)
     } finally {
@@ -956,6 +997,25 @@ export default function PipelinePage() {
                 fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
               }}>
               {statsBusy ? '만드는 중…' : '통계용(전체) 내려받기'}
+            </button>
+          </div>
+
+          {/* ── 실주 분석(시범) — 2026-12-04 야간 7부-2 4-5 ────────────────
+              **다른 길로 만든 하나다.** 위 둘은 줄만 적지만 이것은 「데이터 + 분석」
+              두 시트에 COUNTIFS 와 **막대 차트 셋**까지 넣는다. exceljs 는 차트를
+              쓸 줄 몰라 zip 안에 부품을 끼워 넣는다(lib/lostAnalysisXlsx.ts).
+              ⚠ 시범이다 — 엑셀로 한 번 열어 확인한 뒤에 다른 화면으로 넓힌다. */}
+          <div style={{ borderTop: `1px solid ${BORDER}`, marginTop: 4, paddingTop: 8 }}>
+            <span style={{ fontSize: 11, color: MUTED, lineHeight: 1.6, display: 'block', marginBottom: 6 }}>
+              실주 분석은 **차트가 든 파일**입니다 — 기간을 골라 사유·경쟁사·마지막 단계를 셉니다.
+            </span>
+            <button type="button" onClick={() => void runStatsExport('lost')} disabled={statsBusy}
+              style={{
+                width: '100%', padding: '8px 14px', borderRadius: R.icon, border: `1px solid ${BORDER}`,
+                cursor: statsBusy ? 'default' : 'pointer', background: CARD_BG, color: statsBusy ? MUTED : BLUE,
+                fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+              }}>
+              {statsBusy ? '만드는 중…' : '실주 분석(시범) 내려받기'}
             </button>
           </div>
         </div>
