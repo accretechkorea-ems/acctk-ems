@@ -171,3 +171,20 @@ export function clearSession(): void {
   session = null
   cached = []
 }
+
+/**
+ * 그 쪽을 **아직 안 읽은 것으로** 되돌린다 — 「다시 읽기」(2026-12-03).
+ *
+ * 읽기 효과는 `!p.read && (p.piece || p.blob)` 인 쪽을 집어 읽는다. 그래서 되돌릴 것은
+ * `read`·`reason`·`cardId` 셋이다. **쪽을 뽑는 법(piece)은 그대로 둔다** — 그것이 없으면
+ * 다시 읽을 수가 없다(탭을 닫았다 돌아온 묶음이 그렇다).
+ */
+export function markPageUnread(page: number): void {
+  if (!session) return
+  session = {
+    ...session,
+    pages: session.pages.map(p => (
+      p.page === page ? { ...p, read: false, reason: null, cardId: null } : p
+    )),
+  }
+}

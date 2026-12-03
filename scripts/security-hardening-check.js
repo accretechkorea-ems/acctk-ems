@@ -163,12 +163,26 @@ ok('CSP 는 그대로 있다', /Content-Security-Policy/.test(read('next.config.
     && CC.indexOf('const allowed = DEAL_ACTIONS') < CC.indexOf("if (action === 'site-status'"))
 }
 
-// 중-3 — 모델을 부르는 길은 **돈이 나간다**. 사람마다 시간당 턱을 둔다.
-for (const f of ['app/api/cards/ocr/route.ts', 'app/api/cards/ocr-bulk/route.ts']) {
-  const SRC = read(f)
-  ok(`${f.replace(/.*api\//, '')} — 사람마다 센다`, /hit\(bucket, String\(caller\.engineer_id \?\? caller\.email\), PER_HOUR/.test(SRC))
-  ok(`${f.replace(/.*api\//, '')} — 넘치면 429`, /status: 429/.test(SRC))
-  ok(`${f.replace(/.*api\//, '')} — 모델을 부르기 전에 센다`, SRC.indexOf('hit(bucket') < SRC.indexOf('ANTHROPIC_API_KEY'))
+/**
+ * 중-3 — 모델을 부르는 길은 **돈이 나간다**. 턱을 둔다.
+ *
+ * ⚠ 2026-12-03 — 묶음 쪽(ocr-bulk)의 턱을 **고쳤다.** 어제 적은 「사람당 시간당 60」은
+ *   「묶음마다 한 번」을 전제했는데 **쪽마다 한 번**이다(FACES_PER_REQUEST=1). 255쪽
+ *   실측에서 195쪽이 429 로 막혔고 그 줄들이 「승인」으로 찍혔다. 이제 **분당 속도 +
+ *   묶음당 천장 + 넉넉한 시간당**이고, 500쪽 한 벌이 어느 턱에도 닿지 않는다
+ *   (scripts/card-fail-check.js ⑥ 이 그 수를 센다).
+ */
+{
+  const ONE = read('app/api/cards/ocr/route.ts')
+  ok('cards/ocr — 사람마다 센다', /hit\(bucket, String\(caller\.engineer_id \?\? caller\.email\), PER_HOUR/.test(ONE))
+  const BULK = read('app/api/cards/ocr-bulk/route.ts')
+  ok('cards/ocr-bulk — 사람마다 센다', /\['사람당', bucket, PER_HOUR, who\]/.test(BULK))
+  ok('cards/ocr-bulk — 분당 속도도 센다', /\['분당', minBucket, PER_MIN, who\]/.test(BULK))
+  ok('cards/ocr-bulk — 묶음당 천장도 센다', /hit\(batchBucket, batchId, PER_BATCH, at\)/.test(BULK))
+  for (const [name, SRC] of [['cards/ocr', ONE], ['cards/ocr-bulk', BULK]]) {
+    ok(`${name} — 넘치면 429`, /status: 429/.test(SRC))
+    ok(`${name} — 모델을 부르기 전에 센다`, SRC.indexOf('hit(') < SRC.indexOf('ANTHROPIC_API_KEY'))
+  }
 }
 
 // 중-7 — DB 가 한 말을 그대로 돌려주지 않는다(표·칸·제약 이름이 그대로 갔다).

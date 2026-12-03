@@ -186,6 +186,72 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, card_id: cardId })
   }
 
+  /**
+   * ── **승인 취소** — 승인한 면을 다시 검토 대기로 (2026-12-03) ──────────
+   *
+   * ── 왜 필요한가 ────────────────────────────────────────────────────────
+   *   255쪽 실측에서 읽지도 못한 면이 「승인」으로 찍혔다(그 버그는 화면에서 고쳤다).
+   *   그때 **되돌릴 길이 아예 없었다** — 승인하면 명함첩에 들어가고, 검토 화면에서는
+   *   그 줄을 「고칠 수 없습니다」로만 보여 줬다. 잘못 승인한 것을 사람이 되돌릴 수
+   *   있어야 한다.
+   *
+   * ── 무엇을 되돌리나 ────────────────────────────────────────────────────
+   *   `status` 를 active → draft 로만 바꾼다. **값은 그대로 둔다**(사람이 고친 값을
+   *   지우지 않는다). 그 줄은 다시 검토 대기가 되어 목록·검색·엑셀에서 빠진다.
+   *
+   * ⚠ **내가 담은 이 묶음의 줄만** 되돌린다. 묶음 id 와 담은 사람을 함께 본다 —
+   *   남의 명함이나 평소에 담은 명함을 이 길로 draft 로 만들 수 없다.
+   */
+  if (action === 'unapprove') {
+    const cardId = Number(body.card_id)
+    if (!Number.isInteger(cardId) || cardId <= 0) return bad('명함을 찾지 못했습니다')
+    const batchId = String(body.import_batch_id ?? '')
+    if (!isBatchId(batchId)) return bad('가져오기 묶음을 찾지 못했습니다')
+
+    const { data, error } = await supabaseAdmin
+      .from('business_cards')
+      .update({ status: STATUS_DRAFT })
+      .eq('card_id', cardId)
+      .eq('import_batch_id', batchId)
+      .eq('engineer_id', caller.engineer_id)
+      .eq('status', STATUS_ACTIVE)
+      .is('deleted_at', null)
+      .select('card_id, name')
+    if (error) {
+      if (missingStatus(error)) return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+      console.error(`[${TAG}] unapprove failed`, { cardId, code: error.code })
+      return NextResponse.json({ error: '되돌리지 못했습니다' }, { status: 500 })
+    }
+    if ((data ?? []).length === 0) return bad('되돌릴 승인을 찾지 못했습니다', 404)
+    console.log(`[${TAG}] unapprove`, { cardId, by: caller.email })
+    return NextResponse.json({ ok: true, card_id: cardId })
+  }
+
+  /**
+   * ── **승인 전부 취소** — 이 묶음에서 내가 승인한 것 전부 (2026-12-03) ──
+   * approve_all 의 짝이다. 묶음 밖은 건드리지 않는다.
+   */
+  if (action === 'unapprove_all') {
+    const batchId = String(body.import_batch_id ?? '')
+    if (!isBatchId(batchId)) return bad('가져오기 묶음을 찾지 못했습니다')
+    const { data, error } = await supabaseAdmin
+      .from('business_cards')
+      .update({ status: STATUS_DRAFT })
+      .eq('import_batch_id', batchId)
+      .eq('engineer_id', caller.engineer_id)
+      .eq('status', STATUS_ACTIVE)
+      .is('deleted_at', null)
+      .select('card_id')
+    if (error) {
+      if (missingStatus(error)) return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+      console.error(`[${TAG}] unapprove_all failed`, { code: error.code })
+      return NextResponse.json({ error: '되돌리지 못했습니다' }, { status: 500 })
+    }
+    const ids = (data ?? []).map(r => r.card_id)
+    console.log(`[${TAG}] unapprove_all`, { 건수: ids.length, by: caller.email })
+    return NextResponse.json({ ok: true, reverted: ids.length, card_ids: ids })
+  }
+
   // ── 남은 대기 전부 승인 — 읽힌 값 그대로 ──────────────────────────────
   if (action === 'approve_all') {
     const batchId = String(body.import_batch_id ?? '')

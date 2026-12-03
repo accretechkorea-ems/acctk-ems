@@ -46,12 +46,35 @@ import {
 const supabaseAdmin = adminClient()
 const TAG = 'cards-ocr-bulk'
 
-// ── 비용 턱 (2026-12-02, 5절 — 보안 중-3) ───────────────────────────────
-// 모델을 부르는 길은 **돈이 나간다**. 여기는 한 번에 여러 장이라 한 장짜리보다 비싸다
-// (MAX_PER_REQUEST 장 × 한 번). 사람마다 한 시간에 60번 — 500쪽 PDF 한 벌을 다
-// 넘기고도 남는다(쪽마다 한 번이 아니라 묶음마다 한 번이다).
+// ── 비용 턱 — **2026-12-03 에 고쳤다** ─────────────────────────────────
+//
+// ⚠⚠ **어제(12-02) 넣은 턱이 틀렸다.** 주석에 「쪽마다 한 번이 아니라 묶음마다
+//   한 번이다」라고 적었는데 **사실이 아니다** — 화면은 `FACES_PER_REQUEST = 1` 로
+//   **쪽마다 한 번** 부른다(lib/cardBulkRead.ts, 2026-11-30 부터 그렇다. 한 요청에
+//   여러 면을 담으면 모델이 옆 명함의 값을 섞어 적어서 하나로 줄였다).
+//
+//   그래서 255쪽 PDF 는 **255번**을 부르고, 61번째부터 429 를 받았다. 그 줄들이
+//   「읽지 못함」이 되고, 검토 화면의 상태 판정이 그 까닭을 몰라 **「승인」으로
+//   떨어뜨렸다** — 실측에서 승인 168 · 대기 46 이 나온 까닭이다.
+//   (실패가 100쪽 즈음부터 보인 것은 메모리 카운터가 **인스턴스마다 따로**라
+//    여러 인스턴스에 나뉘어 갔기 때문이다. 시작 쪽은 때마다 다르다.)
+//
+// ── 그래서 턱을 **속도**와 **묶음**으로 바꾼다 ────────────────────────
+//   ① 분당 속도 — 한 쪽에 3.5초쯤 걸리고 요청은 **차례로** 나가므로 자연 속도는
+//     분당 17번 남짓이다. 60 은 그 3배가 넘어 정상 사용은 닿지 않고, 터지는
+//     스크립트는 잡는다. 걸리면 화면이 **기다렸다 다시 보낸다**(실패가 아니다).
+//   ② 묶음당 총량 — 한 묶음(≤500쪽)에 1,200번. 500쪽을 두 번 더 돌려도 남는다.
+//     사람이 아니라 **묶음 id** 로 센다 — 묶음 하나가 쓰는 돈의 천장이다.
+//   ③ 사람당 시간당은 **넉넉히** 둔다(1,200). 500쪽 두 벌을 한 시간에 넘기는
+//     경우까지 받는다. 벽이 아니라 천장이다.
+//
 // ⚠ 메모리로 센다(lib/rateLimit.ts) — 인스턴스마다 제 카운터다. 벽이 아니라 과속방지턱.
-const PER_HOUR: RateRule = { limit: 60, windowMs: 60 * 60 * 1000 }
+//   그래서 ①이 걸렸을 때 **막지 않고 기다리게** 하는 쪽이 맞다(클라이언트 백오프).
+const PER_MIN: RateRule = { limit: 60, windowMs: 60 * 1000 }
+const PER_BATCH: RateRule = { limit: 1200, windowMs: 2 * 60 * 60 * 1000 }
+const PER_HOUR: RateRule = { limit: 1200, windowMs: 60 * 60 * 1000 }
+const minBucket = newBucket()
+const batchBucket = newBucket()
 const bucket = newBucket()
 
 /** 담은 방식 — 이 라우트가 담는 줄은 늘 이렇다. */
@@ -112,14 +135,25 @@ export async function POST(req: Request) {
   if (authErr) return authErr
 
   const at = Date.now()
-  sweep(bucket, PER_HOUR, at)
-  const quota = hit(bucket, String(caller.engineer_id ?? caller.email), PER_HOUR, at)
-  if (!quota.ok) {
-    console.warn(`[${TAG}] 비용 턱`, { by: caller.email, retryAfter: quota.retryAfter })
-    return NextResponse.json(
-      { ok: false, reason: 'too_many' as const },
-      { status: 429, headers: { 'Retry-After': String(quota.retryAfter) } },
-    )
+  const who = String(caller.engineer_id ?? caller.email)
+  /**
+   * 셋을 본다 — 분당 속도 · 묶음당 총량 · 사람당 시간당.
+   * 어느 하나에 걸리면 **429 + Retry-After** 다. 화면은 그것을 보고 기다렸다 다시
+   * 보낸다(lib/cardBulkRead.ts) — 「실패」로 떨어뜨리지 않는다.
+   */
+  for (const [name, b, rule, key] of [
+    ['분당', minBucket, PER_MIN, who],
+    ['사람당', bucket, PER_HOUR, who],
+  ] as const) {
+    sweep(b, rule, at)
+    const q = hit(b, key, rule, at)
+    if (!q.ok) {
+      console.warn(`[${TAG}] 비용 턱 — ${name}`, { by: caller.email, retryAfter: q.retryAfter })
+      return NextResponse.json(
+        { ok: false, reason: 'rate' as const, retryAfter: q.retryAfter },
+        { status: 429, headers: { 'Retry-After': String(q.retryAfter) } },
+      )
+    }
   }
 
   const key = process.env.ANTHROPIC_API_KEY
@@ -154,6 +188,22 @@ export async function POST(req: Request) {
 
   const rawBatch = String(form.get('import_batch_id') ?? '')
   const batchId = isBatchId(rawBatch) && await hasBatchColumn() ? rawBatch : null
+
+  /**
+   * **묶음당 총량** — 돈의 천장을 묶음 하나에 둔다 (2026-12-03).
+   * 500쪽을 두 번 더 돌려도 남는 값이다. 묶음 id 를 알아야 세므로 여기서 본다.
+   */
+  if (batchId) {
+    sweep(batchBucket, PER_BATCH, at)
+    const q = hit(batchBucket, batchId, PER_BATCH, at)
+    if (!q.ok) {
+      console.warn(`[${TAG}] 비용 턱 — 묶음당`, { batchId, retryAfter: q.retryAfter })
+      return NextResponse.json(
+        { ok: false, reason: 'rate' as const, retryAfter: q.retryAfter },
+        { status: 429, headers: { 'Retry-After': String(q.retryAfter) } },
+      )
+    }
+  }
 
   // ── 셋을 **동시에** 읽는다 ──
   const read = await Promise.all(files.map(f => readCard(f, key)))

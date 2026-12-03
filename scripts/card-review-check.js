@@ -134,8 +134,9 @@ ok('검토 화면이 명함 권한을 따른다',
   read('lib/menuPerms.ts').includes("'/cards/import': 'business_cards'"))
 ok('이미지가 없으면 안내', REVIEW.includes('을 보며 검토해 주세요'))
 eq('대기만 손볼 수 있다', [V.isPending('wait'), V.isPending('approved'), V.isPending('merged')], [true, false, false])
+// 2026-12-03 — 「실패」 칸이 늘었다(읽지 못한 면. scripts/card-fail-check.js 가 본다).
 eq('집계', V.tallyOf(['approved', 'wait', 'skipped', 'merged', 'dup', 'none', 'empty']),
-  { approved: 1, wait: 1, skipped: 1, merged: 1, dup: 1, none: 1, empty: 1 })
+  { approved: 1, wait: 1, skipped: 1, merged: 1, dup: 1, none: 1, empty: 1, failed: 0 })
 // 막던 blockedReason 은 2026-11-30 에 없앴다 — 위 ④ 에서 「사라졌다」를 본다.
 eq('왼쪽 줄 글자', [
   V.rowLabel({ state: 'wait', name: '홍길동', company: '가나정밀' }),

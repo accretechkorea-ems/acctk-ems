@@ -49,14 +49,14 @@ import { R } from '@/lib/radius'
 import {
   CARD_FIELDS, FIELD_INPUT_TYPE, FIELD_LABEL, MEMO_MAX, type BusinessCard, type CardField,
 } from '@/lib/businessCard'
-import { costLabel } from '@/lib/businessCardBulk'
+import { BULK_REASON_LABEL, costLabel, type BulkReason } from '@/lib/businessCardBulk'
 import { holdIdleTimer } from '@/lib/session/pause'
 import { ownerColumnMissing, personLabel, proxyCreateQuestion } from '@/lib/businessCard'
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
 import { createClient } from '@/lib/supabase/client'
 import { useMe } from '@/lib/appData/MeProvider'
-import { pageBlob, setPaused, addUsage, clearSession, getSession, markPageRead, setMerge } from '@/lib/cardImportSession'
+import { pageBlob, setPaused, addUsage, clearSession, getSession, markPageRead, markPageUnread, setMerge } from '@/lib/cardImportSession'
 import { readCardPages } from '@/lib/cardBulkRead'
 import {
   REVIEW_LABEL, approveAllLabel, companySuggestLabel,
@@ -65,6 +65,9 @@ import {
   mergeChipLabel, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
   LOST_SOURCE_NOTE, PAUSE_LABEL, RESUME_LABEL, pausedLabel,
   canDiscard, canMakePerson, MAKE_PERSON_LABEL, MAKE_PERSON_NOTE,
+  failHint, stateForPage,
+  NEXT_ONLY_LABEL, RETRY_ONE_LABEL, UNAPPROVE_ALL_LABEL, UNAPPROVE_LABEL,
+  retryAllLabel, unapproveAllQuestion,
   mergeCardFaces, placeFace, rowLabel, shouldSwapOwner, stateAfterMerge,
   suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
@@ -79,6 +82,9 @@ const BADGE: Record<ReviewState, { bg: string; fg: string }> = {
   dup: { bg: '#fef3c7', fg: '#92400e' },
   none: { bg: NEUTRAL_BG, fg: MUTED },
   empty: { bg: NEUTRAL_BG, fg: MUTED },
+  // 실패 — **버림과 같은 붉은 쌍**을 쓴다(새 색을 만들지 않는다). 가리는 것은 글자다
+  //   (「버림」·「실패」). 둘 다 「등록되지 않는다」는 뜻이라 같은 결로 보이는 편이 낫다.
+  failed: { bg: '#fee2e2', fg: '#b91c1c' },
 }
 
 /** 쪽 이미지가 서는 **어두운 바탕** — 사진의 흰 여백과 화면을 가르는 자리다. */
@@ -135,6 +141,8 @@ type RowState = ReviewState | 'reading'
 type Row = {
   page: number
   state: RowState
+  /** 담지 못한 까닭 — 실패한 줄이 무엇을 할지 말해 주려고 들고 있는다(2026-12-03). */
+  reason: string | null
   cardId: number | null
   /** 합쳐 들어간 명함의 쪽. 비면 홀로 선 면이다. */
   mergedIntoPage: number | null
@@ -281,19 +289,29 @@ function ImportReviewInner() {
         return pages.map(p => {
           const old = before.get(p.page)
           const draft = drafts.get(p.page)
-          const state: RowState = !p.read ? 'reading'
-            : draft ? 'wait'
-              : p.mergedIntoPage != null ? 'merged'
-                : p.reason === 'dup' ? 'dup'
-                  : p.reason === 'empty' ? 'empty'
-                    : p.reason === 'no_person' ? 'none'
-                      : 'approved'
+          /**
+           * ⚠ **여기 한 줄이 255쪽 버그였다** (2026-12-03).
+           *
+           *   전에는 이 사다리의 끝이 `: 'approved'` 였다. 읽기 실패의 까닭
+           *   (api·parse·rate·too_big…)은 사다리에 없으므로 **읽지도 못한 면이 전부
+           *   「승인」으로 세어졌다** — 승인 168 · 대기 46 이 그것이다.
+           *   이제 판정은 순수 함수 하나가 하고(lib/cardReview.ts 의 stateForPage),
+           *   **모르는 까닭은 「실패」**다. 승인은 까닭이 아예 없을 때뿐이다.
+           */
+          const state: RowState = stateForPage({
+            read: !!p.read,
+            hasDraft: !!draft,
+            merged: p.mergedIntoPage != null,
+            reason: p.reason,
+          })
           // 승인·건너뜀은 **이 화면이 한 일**이라 그대로 들고 간다.
           //   「사람 있음으로 바꾸기」로 올린 대기도 같다 — 되읽기가 다시 「없음」으로
           //   내리면 사람이 적던 폼이 그 자리에서 사라진다(2026-12-03, 버그 2).
           const mine = old && (old.state === 'approved' || old.state === 'skipped'
             || (old.state === 'wait' && (state === 'none' || state === 'empty')))
           const keep = mine && old ? old.state : state
+          /** 실패 줄의 까닭 — 다시 읽어 성공하면 사라진다. */
+          const reason = keep === 'failed' ? (p.reason ?? null) : null
           const raw = rawOf(p.page)
           // 면은 **쪽 순서**로 넘긴다 — 「먼저 읽힌 값」이 그 차례를 뜻한다(lib/cardReview.ts).
           const groupPages = [p.page, ...pages.filter(k => k.mergedIntoPage === p.page).map(k => k.page)]
@@ -301,7 +319,7 @@ function ImportReviewInner() {
           const form = mergeCardFaces(groupPages.map(rawOf))
           const auto = new Set(Object.keys(form))
           return {
-            page: p.page, state: keep, cardId: draft?.card_id ?? p.cardId ?? null,
+            page: p.page, state: keep, reason, cardId: draft?.card_id ?? p.cardId ?? null,
             mergedIntoPage: p.mergedIntoPage, raw,
             // 사람이 고치던 값은 **덮지 않는다** — 읽는 동안 목록을 자꾸 다시 읽기 때문이다.
             form: old ? { ...form, ...pickEdited(old) } : form,
@@ -527,6 +545,90 @@ function ImportReviewInner() {
     if (!row || !canMakePerson(row.state)) return
     setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'wait' } : r)))
   }, [rows, at])
+
+  /**
+   * **다시 읽기** — 읽지 못한 쪽을 그 자리에서 다시 읽는다 (2026-12-03).
+   *
+   * 그 쪽을 「아직 안 읽은 것」으로 되돌리고 읽기 효과를 다시 건다. 쪽을 뽑는 법
+   * (piece)이 세션에 남아 있어야 한다 — 탭을 닫았다 돌아오면 그 법이 없고, 그때는
+   * 단추가 눌리지 않는다(파일을 다시 올려야 한다).
+   */
+  const retryPages = useCallback((pages: readonly number[]) => {
+    const live = getSession()
+    if (!live || pages.length === 0) return
+    const can = new Set(pages.filter(pg => {
+      const row = live.pages.find(x => x.page === pg)
+      return !!(row && (row.piece || row.blob))
+    }))
+    if (can.size === 0) { toast.error(LOST_SOURCE_NOTE); return }
+    // 세션의 그 쪽들을 **안 읽은 상태**로 — 읽기 효과의 todo 가 그것을 집는다.
+    for (const pg of can) markPageUnread(pg)
+    setRows(prev => prev.map(r => (
+      can.has(r.page) ? { ...r, state: 'reading', reason: null } : r
+    )))
+    // 읽기를 다시 건다(「이어서 읽기」와 같은 길).
+    started.current = false
+    setPaused(false)
+    setRunAt(n => n + 1)
+  }, [toast])
+
+  /** 지금 줄만 다시 읽는다. */
+  const retryOne = useCallback(() => {
+    const row = rows[at]
+    if (!row || row.state !== 'failed') return
+    retryPages([row.page])
+  }, [rows, at, retryPages])
+
+  /** 실패한 줄 전부 다시 읽는다. */
+  const retryAllFailed = useCallback(() => {
+    retryPages(rows.filter(r => r.state === 'failed').map(r => r.page))
+  }, [rows, retryPages])
+
+  /**
+   * **승인 취소** — 승인한 면을 다시 대기로 (2026-12-03).
+   * 서버가 그 줄의 status 를 draft 로 돌린다(값은 그대로 둔다).
+   */
+  const unapproveOne = useCallback(async () => {
+    const row = rows[at]
+    if (!row || row.state !== 'approved' || !row.cardId || busy) return
+    setBusy(true)
+    try {
+      const res = await fetch('/api/cards/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'unapprove', card_id: row.cardId, import_batch_id: batchId }),
+      })
+      const json = await res.json() as { ok?: boolean; error?: string }
+      if (!json?.ok) { toast.error(json?.error ?? '되돌리지 못했습니다'); return }
+      setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'wait' } : r)))
+      toast.success('대기로 되돌렸습니다')
+    } finally {
+      setBusy(false)
+    }
+  }, [rows, at, busy, batchId, toast])
+
+  /** 이 묶음에서 승인한 것 **전부** 되돌린다 — 한 번 묻는다. */
+  const unapproveAll = useCallback(async () => {
+    if (busy || tally.approved === 0) return
+    const yes = await confirm({
+      title: '승인을 되돌릴까요?',
+      message: unapproveAllQuestion(tally.approved),
+      confirmText: '되돌리기', cancelText: '그만두기', variant: 'danger',
+    })
+    if (!yes) return
+    setBusy(true)
+    try {
+      const res = await fetch('/api/cards/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'unapprove_all', import_batch_id: batchId }),
+      })
+      const json = await res.json() as { ok?: boolean; reverted?: number; error?: string }
+      if (!json?.ok) { toast.error(json?.error ?? '되돌리지 못했습니다'); return }
+      setRows(prev => prev.map(r => (r.state === 'approved' ? { ...r, state: 'wait' } : r)))
+      toast.success(`${json.reverted ?? 0}건을 대기로 되돌렸습니다`)
+    } finally {
+      setBusy(false)
+    }
+  }, [busy, tally.approved, batchId, toast, confirm])
 
   /** 되살린다 — 버린 줄을 다시 대기로. */
   const restoreOne = useCallback(() => {
@@ -887,7 +989,12 @@ function ImportReviewInner() {
                     }}>
                       {r.state === 'reading'
                         ? '읽는 중…'
-                        : rowLabel({ state: r.state, name: r.form.name, company: r.form.company, mergedInto: r.mergedIntoPage })}
+                        : rowLabel({
+                          state: r.state, name: r.form.name, company: r.form.company,
+                          mergedInto: r.mergedIntoPage,
+                          // 실패 줄은 「읽지 못함 — 요청이 몰렸습니다」처럼 까닭까지 적는다.
+                          failReason: r.reason ? BULK_REASON_LABEL[r.reason as BulkReason] ?? null : null,
+                        })}
                     </span>
                   </button>
                   {/* 합쳐진 명함은 한 줄 — 쪽 칩을 누르면 분리한다. */}
@@ -1014,8 +1121,37 @@ function ImportReviewInner() {
             {cur && cur.state !== 'wait' && cur.state !== 'reading' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 12, color: SUB }}>
-                  이 쪽은 <b style={{ color: TEXT }}>{REVIEW_LABEL[cur.state]}</b> 입니다 — 고칠 수 없습니다.
+                  이 쪽은 <b style={{ color: TEXT }}>{REVIEW_LABEL[cur.state]}</b> 입니다{cur.state === 'failed' ? '' : ' — 고칠 수 없습니다'}.
                 </div>
+                {/* 읽지 못한 쪽 — **까닭과 할 일**을 적고, 그 자리에서 다시 읽는다(2026-12-03). */}
+                {cur.state === 'failed' && (
+                  <>
+                    <div style={{ fontSize: 12, color: DANGER, lineHeight: 1.6 }}>
+                      {failHint(cur.reason)}
+                    </div>
+                    <button type="button" onClick={retryOne} disabled={busy}
+                      style={{ ...btn(), color: BLUE }}
+                      title={cur.reason ? BULK_REASON_LABEL[cur.reason as BulkReason] ?? cur.reason : undefined}>
+                      {RETRY_ONE_LABEL}
+                    </button>
+                  </>
+                )}
+                {/* 승인한 쪽 — **값을 읽기 전용으로 보여 주고** 되돌릴 길을 둔다(2026-12-03). */}
+                {cur.state === 'approved' && (
+                  <>
+                    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.75 }}>
+                      <LockedFields row={cur} />
+                    </div>
+                    <button type="button" onClick={() => void unapproveOne()} disabled={busy || !cur.cardId}
+                      style={{ ...btn(), color: DANGER }}>{UNAPPROVE_LABEL}</button>
+                  </>
+                )}
+                {/* 버린 쪽 — 값을 **흐리게** 보여 준다(되살리기는 하단 단추다). */}
+                {cur.state === 'skipped' && (
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.5 }}>
+                    <LockedFields row={cur} />
+                  </div>
+                )}
                 {/* 읽기가 사람을 못 본 쪽 — **사람이 그 판정을 뒤집는 길**(2026-12-03). */}
                 {canMakePerson(cur.state) && (
                   <>
@@ -1083,14 +1219,21 @@ function ImportReviewInner() {
               </button>
             )}
             <span style={{ flex: 1 }} />
-            <button type="button" style={{ ...btn('primary'), minWidth: 170 }}
-              disabled={busy || cur?.state !== 'wait'} onClick={() => void approve()}>
-              승인 → 다음
-              <span style={{
-                fontSize: 11, border: '1px solid rgba(255,255,255,.5)', borderRadius: R.tag,
-                padding: '0 5px', marginLeft: 4,
-              }}>Enter</span>
-            </button>
+            {/* 이미 승인한 면에서는 승인할 것이 없다 — **「다음」**이다(2026-12-03). */}
+            {cur?.state === 'approved' ? (
+              <button type="button" style={{ ...btn(), minWidth: 170 }} onClick={goNext}>
+                {NEXT_ONLY_LABEL} ›
+              </button>
+            ) : (
+              <button type="button" style={{ ...btn('primary'), minWidth: 170 }}
+                disabled={busy || cur?.state !== 'wait'} onClick={() => void approve()}>
+                승인 → 다음
+                <span style={{
+                  fontSize: 11, border: '1px solid rgba(255,255,255,.5)', borderRadius: R.tag,
+                  padding: '0 5px', marginLeft: 4,
+                }}>Enter</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1108,6 +1251,16 @@ function ImportReviewInner() {
           <span style={{ fontSize: 12, color: MUTED }}>{costLabel(session.usage)}</span>
         )}
         <span style={{ flex: 1 }} />
+        {/* 실패가 있으면 **그것부터** — 다시 읽기가 승인보다 앞에 선다(2026-12-03). */}
+        {tally.failed > 0 && (
+          <button type="button" style={{ ...btn(), color: BLUE }} disabled={busy || reading}
+            onClick={retryAllFailed}>{retryAllLabel(tally.failed)}</button>
+        )}
+        {/* 잘못 승인한 것을 되돌리는 길 — 한 번 묻는다. */}
+        {tally.approved > 0 && (
+          <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy}
+            onClick={() => void unapproveAll()}>{UNAPPROVE_ALL_LABEL}</button>
+        )}
         <button type="button" style={btn()} disabled={busy || tally.wait === 0}
           onClick={() => void approveAll()}>{approveAllLabel(tally.wait)}</button>
         {/* **명함 주인** — 이 묶음 전체에 걸린다. 한 장씩 고르게 하지 않는다. */}
@@ -1167,6 +1320,49 @@ function Field({ f, row, onChange }: {
       <input value={row.form[f] ?? ''} type={FIELD_INPUT_TYPE[f] ?? 'text'}
         onChange={e => onChange(f, e.target.value)} style={field(row.auto.has(f))} />
     </div>
+  )
+}
+
+/**
+ * **읽기 전용 13칸** — 승인한 면·버린 면의 값을 그대로 보여 준다 (2026-12-03).
+ *
+ * 왜 — 전에는 그 줄에 「고칠 수 없습니다」 한 줄뿐이라 **무엇이 승인됐는지 볼 수 없었다.**
+ * 잘못 승인한 것을 알아보려면 값이 보여야 하고, 보고 나서 되돌릴 수 있어야 한다.
+ * 고치지는 못한다(`readOnly`) — 고치려면 「승인 취소」로 대기로 돌린 뒤에 고친다.
+ */
+function LockedFields({ row }: { row: Row }) {
+  const rows: readonly (readonly CardField[])[] = [
+    ['name', 'name_en', 'position', 'department'],
+    ['company', 'company_en'],
+    ['mobile', 'phone', 'fax', 'email'],
+  ]
+  return (
+    <>
+      {rows.map((group, i) => (
+        <Grid2 key={i}>
+          {group.map(f => (
+            <div key={f} style={{ minWidth: 0 }}>
+              <div style={labelStyle}>{FIELD_LABEL[f]}</div>
+              <input value={row.form[f] ?? ''} readOnly tabIndex={-1}
+                style={{ ...field(false), background: NEUTRAL_BG, color: SUB }} />
+            </div>
+          ))}
+        </Grid2>
+      ))}
+      {(['address', 'website'] as const).map(f => (
+        <div key={f} style={{ minWidth: 0 }}>
+          <div style={labelStyle}>{FIELD_LABEL[f]}</div>
+          <input value={row.form[f] ?? ''} readOnly tabIndex={-1}
+            style={{ ...field(false), background: NEUTRAL_BG, color: SUB }} />
+        </div>
+      ))}
+      {row.form.memo ? (
+        <div>
+          <div style={labelStyle}>{FIELD_LABEL.memo}</div>
+          <div style={{ fontSize: 12, color: SUB, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{row.form.memo}</div>
+        </div>
+      ) : null}
+    </>
   )
 }
 

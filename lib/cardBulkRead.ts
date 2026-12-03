@@ -34,6 +34,36 @@ import type { FaceRaw } from './cardReview'
 export const FACES_PER_REQUEST = 1
 
 /**
+ * 요청이 몰려 거절(429)당했을 때 **기다렸다 다시 보낸다** (2026-12-03).
+ *
+ * ── 왜 생겼나 ──────────────────────────────────────────────────────────
+ *   쪽마다 한 번 부르므로 255쪽이면 255번이다. 어제 넣은 비용 턱이 시간당 60번이라
+ *   61번째부터 전부 429 였고, 그 줄들이 「읽지 못함」이 되어 **「승인」으로 찍혔다**.
+ *   턱은 분당 속도로 바꿨지만(app/api/cards/ocr-bulk), 턱이 있는 한 **걸릴 수는
+ *   있다** — 그때 실패로 떨어뜨리지 않고 기다리는 것이 맞다.
+ *
+ * 서버가 `Retry-After`(초)를 주면 그것을 따르고, 없으면 1초 → 2초 → 4초.
+ * 세 번까지만 기다린다 — 그보다 길면 사람에게 「다시 읽기」를 보여 주는 쪽이 낫다.
+ */
+export const RATE_RETRIES = 3
+export const RATE_BACKOFF_MS = [1000, 2000, 4000] as const
+/** 한 쪽을 기다리는 시간의 천장 — Retry-After 가 터무니없이 길어도 여기서 끊는다. */
+export const RATE_WAIT_MAX_MS = 15000
+
+/** 그 응답이 **기다렸다 다시 보낼** 것인가 — 429 이거나 까닭이 rate 다. */
+export function shouldWaitAndRetry(input: { status?: number; reason?: string | null }): boolean {
+  return input.status === 429 || input.reason === 'rate' || input.reason === 'too_many'
+}
+
+/** 얼마나 기다릴까(ms) — 서버가 말해 주면 그것, 아니면 지수. */
+export function waitMsFor(attempt: number, retryAfterSec?: number | null): number {
+  const told = Number(retryAfterSec)
+  if (Number.isFinite(told) && told > 0) return Math.min(told * 1000, RATE_WAIT_MAX_MS)
+  const i = Math.max(0, Math.min(attempt - 1, RATE_BACKOFF_MS.length - 1))
+  return RATE_BACKOFF_MS[i]
+}
+
+/**
  * 한 장 — 보낼 파일과 「몇 번째 장인가」.
  *
  * ── 왜 `get()` 인가 (2026-12-02) ─────────────────────────────────────
@@ -207,9 +237,11 @@ export async function readCardPages(opts: {
   batchId: string
   onPage: (r: PageResult) => void
   onUsage?: (input: number, output: number) => void
+  /** 요청이 몰려 **기다리는 중**임을 알린다 — 화면이 「잠시 대기 중…」을 띄운다. */
+  onWait?: (r: { pageBase: number; waitMs: number; attempt: number }) => void
   shouldStop?: () => boolean
 }): Promise<void> {
-  const { pieces, division, batchId, onPage, onUsage, shouldStop } = opts
+  const { pieces, division, batchId, onPage, onUsage, onWait, shouldStop } = opts
   const pageFrom = opts.pageFrom ?? 0
 
   /**
@@ -220,11 +252,17 @@ export async function readCardPages(opts: {
   let prevPage: number | null = null
   let done = 0
 
-  /** 한 묶음을 보낸다. 한 번 더 보내 본다 — 네트워크가 흔들렸다고 묶음을 버리지 않는다. */
+  /**
+   * 한 묶음을 보낸다. 흔들렸다고 묶음을 버리지 않는다 —
+   *   · 망 오류·그 밖의 실패 → **한 번 더**(종전 그대로)
+   *   · 429(요청이 몰렸다) → **기다렸다 다시**, 최대 RATE_RETRIES 번
+   */
   const send = async (
     group: readonly ReadPiece[],
     at: { pageBase: number; prevId: number | null; prevPage: number | null; retry?: boolean },
   ): Promise<BulkLine[]> => {
+    /** 429 로 기다린 횟수 — 그 몫은 아래 attempt 와 따로 센다. */
+    let waited = 0
     for (let attempt = 1; attempt <= 2; attempt++) {
       const body = new FormData()
       body.append('division', division)
@@ -243,12 +281,25 @@ export async function readCardPages(opts: {
       try {
         const res = await fetch('/api/cards/ocr-bulk', { method: 'POST', body })
         const json = await res.json() as {
-          ok?: boolean; lines?: BulkLine[]; reason?: string
+          ok?: boolean; lines?: BulkLine[]; reason?: string; retryAfter?: number
           usage?: { input: number; output: number }
         }
         if (json?.ok && Array.isArray(json.lines)) {
           onUsage?.(json.usage?.input ?? 0, json.usage?.output ?? 0)
           return json.lines
+        }
+        /**
+         * **요청이 몰렸다** — 기다렸다 다시 보낸다(실패로 떨어뜨리지 않는다).
+         * attempt 를 쓰지 않는다: 이것은 「흔들림」이 아니라 「차례를 기다리는 일」이라
+         * 따로 센다. 세 번까지 기다려 보고 그래도 안 되면 그때 실패다.
+         */
+        if (shouldWaitAndRetry({ status: res.status, reason: json?.reason }) && waited < RATE_RETRIES) {
+          waited += 1
+          const ms = waitMsFor(waited, json?.retryAfter ?? Number(res.headers.get('retry-after')))
+          onWait?.({ pageBase: at.pageBase, waitMs: ms, attempt: waited })
+          await new Promise(r => setTimeout(r, ms))
+          attempt -= 1   // 이 바퀴는 **세지 않는다** — 기다린 것이지 실패한 것이 아니다
+          continue
         }
         if (attempt === 2) {
           return group.map((_, i) => ({

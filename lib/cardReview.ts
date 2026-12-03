@@ -40,11 +40,17 @@ export type ReviewState =
   | 'none'
   /** 빈 면. */
   | 'empty'
+/**
+ * **읽지 못했다** (2026-12-03). 승인으로 갈 수 없고 등록에 들지 않는다.
+ * 아래 FAIL_REASONS 묶음을 보라 — 이 상태가 왜 생겼는지 적어 두었다.
+ */
+  | 'failed'
 
 /** 뱃지 글자 — 시안 그대로. */
 export const REVIEW_LABEL: Record<ReviewState, string> = {
   wait: '대기', approved: '승인', skipped: '버림',
   merged: '합침', dup: '중복', none: '없음', empty: '빈 면',
+  failed: '실패',
 }
 
 /** 사람이 손볼 수 있는 줄인가 — 대기만 승인·건너뛰기를 할 수 있다. */
@@ -237,6 +243,8 @@ export function pageLabel(page: number): string {
 /** 왼쪽 목록의 한 줄 글자 — 사람 명함은 「이름 · 회사」, 그 밖은 까닭. */
 export function rowLabel(row: {
   state: ReviewState; name?: string | null; company?: string | null; mergedInto?: number | null
+  /** 실패한 줄의 까닭 글자(BULK_REASON_LABEL). */
+  failReason?: string | null
 }): string {
   if (row.state === 'merged') {
     // **합쳐 들어간 쪽 번호**를 적는다(2026-11-25 3차) — 「뒷면」이라는 말은 걷었다.
@@ -245,6 +253,8 @@ export function rowLabel(row: {
   }
   if (row.state === 'none') return '사람 없는 면'
   if (row.state === 'empty') return '빈 면'
+  // 실패는 **까닭을 적는다** — 「읽지 못함」 한 글자로 뭉개면 무엇을 할지 알 수 없다.
+  if (row.state === 'failed') return row.failReason ? `읽지 못함 — ${row.failReason}` : '읽지 못함'
   const name = String(row.name ?? '').trim()
   const company = String(row.company ?? '').trim()
   if (!name && !company) return '읽지 못함'
@@ -255,10 +265,14 @@ export function rowLabel(row: {
 export type ReviewTally = {
   approved: number; wait: number; skipped: number
   merged: number; dup: number; none: number; empty: number
+  /** 읽지 못한 줄 (2026-12-03) — 하단에 **따로** 센다. */
+  failed: number
 }
 
 export function tallyOf(states: readonly ReviewState[]): ReviewTally {
-  const t: ReviewTally = { approved: 0, wait: 0, skipped: 0, merged: 0, dup: 0, none: 0, empty: 0 }
+  const t: ReviewTally = {
+    approved: 0, wait: 0, skipped: 0, merged: 0, dup: 0, none: 0, empty: 0, failed: 0,
+  }
   for (const s of states) {
     if (s === 'approved') t.approved += 1
     else if (s === 'wait') t.wait += 1
@@ -266,14 +280,19 @@ export function tallyOf(states: readonly ReviewState[]): ReviewTally {
     else if (s === 'merged') t.merged += 1
     else if (s === 'dup') t.dup += 1
     else if (s === 'none') t.none += 1
+    else if (s === 'failed') t.failed += 1
     else t.empty += 1
   }
   return t
 }
 
-/** 하단 왼쪽 — 「승인 N · 대기 N · 버림 N · 없음 N · 합침 N」(2026-12-01). */
+/**
+ * 하단 왼쪽 — 「승인 N · 대기 N · 버림 N · 없음 N · 합침 N」(2026-12-01).
+ * **실패가 있으면 그 뒤에 붙는다**(2026-12-03) — 0 일 때는 적지 않는다(평소에는 없다).
+ */
 export function tallyLabel(t: ReviewTally): string {
-  return `승인 ${t.approved} · 대기 ${t.wait} · 버림 ${t.skipped} · 없음 ${t.none + t.empty} · 합침 ${t.merged}`
+  const base = `승인 ${t.approved} · 대기 ${t.wait} · 버림 ${t.skipped} · 없음 ${t.none + t.empty} · 합침 ${t.merged}`
+  return t.failed > 0 ? `${base} · 실패 ${t.failed}` : base
 }
 
 /**
@@ -555,7 +574,7 @@ export function stateAfterMerge<T extends string>(state: T, form: FaceRaw): T | 
  * 뺀 것 — 읽는 중(reading)·이미 승인(approved)·이미 버림(skipped, 그쪽은 되살리기)·
  *         다른 줄에 합쳐진 면(merged, 그 줄은 주인 줄에 딸려 간다).
  */
-export const DISCARDABLE: readonly ReviewState[] = ['wait', 'none', 'empty', 'dup']
+export const DISCARDABLE: readonly ReviewState[] = ['wait', 'none', 'empty', 'dup', 'failed']
 
 /** 상태는 글자로 받는다 — 화면에는 **읽는 중**이 하나 더 있다(그 값은 버릴 수 없다). */
 export function canDiscard(state: string, merged: boolean): boolean {
@@ -651,3 +670,102 @@ export function suggestCompany(read: string | null | undefined, known: readonly 
 export function companySuggestLabel(name: string): string {
   return `기존: ${name} ← 이걸로`
 }
+
+// ── 읽기 실패 (2026-12-03, 255쪽 실측에서 드러난 것) ──────────────────────
+/**
+ * **읽지 못한 면이 「승인」으로 찍혔다.**
+ *
+ * ── 무엇이 일어났나 ────────────────────────────────────────────────────────
+ *   255쪽 PDF 를 읽었더니 100쪽 즈음부터 「읽지 못함」이 수십 장 이어지고, 그 줄들이
+ *   사람이 누른 적 없는데 **상태가 「승인」**이었다(승인 168 · 대기 46).
+ *
+ *   까닭은 검토 화면의 상태 판정 **마지막 한 줄**이었다 —
+ *
+ *       : p.reason === 'no_person' ? 'none'
+ *         : 'approved'        // ← 아는 까닭이 아니면 전부 여기로 떨어졌다
+ *
+ *   읽기 실패의 까닭(api·parse·rate·too_big…)은 그 사다리에 없다. 그래서 **읽지도 못한
+ *   면이 승인으로 세어졌고**, 하단 집계와 「등록 (승인 N건)」이 거짓을 말했다.
+ *   (⚠ 실제로 **담기지는 않았다** — 그 쪽에는 draft 줄이 아예 없어 approve_all 이 집을
+ *   것이 없다. 거짓말을 한 것은 숫자와 상태다.)
+ *
+ * ── 그래서 상태를 하나 더 둔다 ─────────────────────────────────────────────
+ *   `failed` — **읽지 못했다.** 승인으로 갈 수 없고, 등록에 들지 않고, 하단에 따로 세고,
+ *   「다시 읽기」가 그 줄만 다시 읽는다.
+ */
+export const FAIL_REASONS = [
+  'no_key', 'no_file', 'too_big', 'bad_type', 'parse', 'api', 'save', 'schema',
+  'rate', 'too_many',
+] as const
+
+/** 그 까닭이 **읽기 실패**인가 — 아는 까닭(중복·빈 면·합침·사람 없음)은 실패가 아니다. */
+export function isFailReason(reason: string | null | undefined): boolean {
+  return (FAIL_REASONS as readonly string[]).includes(String(reason ?? ''))
+}
+
+/**
+ * **그 쪽은 어떤 상태인가** — 판정을 한 함수로 모은다 (2026-12-03).
+ *
+ * 전에는 검토 화면 안의 삼항 사다리였고, 그 끝이 `'approved'` 였다. 아는 까닭이 아니면
+ * 전부 승인이 됐다 — 그 한 줄이 이번 버그다. 이제 **모르는 까닭은 실패**다.
+ */
+export function stateForPage(input: {
+  /** 읽었나(모델 응답이 왔나). */
+  read: boolean
+  /** 검토 대기 줄이 있나(= 담겼고 아직 승인 전이다). */
+  hasDraft: boolean
+  /** 다른 쪽에 합쳐졌나. */
+  merged: boolean
+  /** 담지 못한 까닭(없으면 null). */
+  reason: string | null | undefined
+}): ReviewState | 'reading' {
+  if (!input.read) return 'reading'
+  if (input.hasDraft) return 'wait'
+  if (input.merged) return 'merged'
+  const r = String(input.reason ?? '')
+  if (r === 'dup') return 'dup'
+  if (r === 'empty') return 'empty'
+  if (r === 'no_person') return 'none'
+  if (r === 'orphan_back') return 'none'
+  if (isFailReason(r)) return 'failed'
+  // 까닭이 **아예 없으면** 승인된 줄이다(승인하면 draft 가 아니어서 목록에서 빠진다).
+  if (r === '') return 'approved'
+  // 모르는 까닭 — **승인이 아니다.** 새 까닭이 생기면 여기로 떨어져 눈에 보인다.
+  return 'failed'
+}
+
+/** 사람이 **무엇을 해야 하나** — 까닭마다 한 마디. 우측 패널과 툴팁이 같은 글자를 쓴다. */
+export const FAIL_HINT: Readonly<Record<string, string>> = {
+  rate: '요청 한도 — 잠시 뒤 「다시 읽기」를 눌러 주세요',
+  too_many: '한 번에 너무 많이 보냈습니다 — 다시 읽기',
+  too_big: '파일이 너무 큽니다 — 그 쪽만 따로 올려 주세요',
+  bad_type: '읽을 수 없는 형식입니다',
+  parse: '글자를 읽지 못했습니다 — 다시 읽기',
+  api: '읽기 오류 — 다시 읽기',
+  save: '담는 중 오류 — 다시 읽기',
+  no_key: 'OCR 설정이 없습니다 — 관리자에게 알려 주세요',
+  no_file: '파일을 받지 못했습니다 — 다시 읽기',
+  schema: '표 손질이 먼저 필요합니다',
+}
+
+/** 그 줄에 뜨는 한 마디. 모르는 까닭이면 일반 문구. */
+export function failHint(reason: string | null | undefined): string {
+  return FAIL_HINT[String(reason ?? '')] ?? '읽지 못했습니다 — 다시 읽기'
+}
+
+/** 「다시 읽기」 단추. */
+export const RETRY_ONE_LABEL = '다시 읽기'
+/** 하단 — 「실패 12건 다시 읽기」. */
+export function retryAllLabel(failed: number): string {
+  return `실패 ${failed}건 다시 읽기`
+}
+
+/** 「승인 취소」 — 승인한 면을 대기로 되돌린다. */
+export const UNAPPROVE_LABEL = '승인 취소'
+/** 하단 — 「승인 전부 취소」. 되돌릴 수 있지만 수가 많아 한 번 묻는다. */
+export const UNAPPROVE_ALL_LABEL = '승인 전부 취소'
+export function unapproveAllQuestion(approved: number): string {
+  return `승인한 ${approved}건을 모두 대기로 되돌립니다. 명함첩에서 빠집니다.`
+}
+/** 이미 승인한 면의 주 단추 글자 — 승인할 것이 없으므로 「다음」이다. */
+export const NEXT_ONLY_LABEL = '다음'

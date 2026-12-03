@@ -38,6 +38,17 @@ export type BulkReason =
    */
   | 'orphan_back'
   | 'no_key' | 'no_file' | 'too_big' | 'bad_type' | 'parse' | 'api'
+  /**
+   * **요청이 몰렸다** — 비용 턱에 걸려 429 를 받았다 (2026-12-03).
+   *
+   * ⚠ 라우트는 2026-12-02 부터 이 까닭을 돌려주고 있었는데 **타입에 없었다.**
+   *   그래서 BULK_REASON_LABEL 에도 글자가 없어 화면이 '읽지 못함' 으로 뭉갰고,
+   *   검토 화면의 상태 판정은 그 까닭을 몰라 **「승인」으로 떨어뜨렸다**(255쪽 실측).
+   *   이제 **실패**로 세고, 「잠시 뒤 다시 읽기」를 말한다.
+   */
+  | 'rate'
+  /** 한 요청에 보낸 면이 너무 많다(MAX_PER_REQUEST) — 화면이 그 수로 끊으므로 나지 않는다. */
+  | 'too_many'
   /** 읽기는 됐는데 담다가 실패했다. */
   | 'save'
   /**
@@ -63,6 +74,8 @@ export const BULK_REASON_LABEL: Record<BulkReason, string> = {
   bad_type: '읽을 수 없는 형식',
   parse: '글자를 읽지 못함',
   api: '읽는 중 오류',
+  rate: '요청이 몰렸습니다',
+  too_many: '한 번에 너무 많이 보냈습니다',
   save: '담는 중 오류',
   schema: `표 손질이 먼저 필요합니다 — ${BULK_SQL_FILE}`,
 }
