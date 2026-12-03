@@ -56,6 +56,7 @@ const MOVED = [
   ['sales_activities (영업 활동)', 'sales_activities', 0],
   ['contacts (고객 담당자)', 'contacts', 0],
   ['tasks (할 일)', 'tasks', 0],
+  ['exchange_rate (환율 캐시)', 'exchange_rate', 0],
 ]
 for (const [what, table, allowed] of MOVED) {
   const n = countOf(table)
@@ -73,8 +74,8 @@ for (const [what, table, allowed] of MOVED) {
 
 console.log('\n── ② 늘지 않는다 ──')
 // 기준선은 arch-baseline.json 과 같은 자리에 두지 않는다 — 저쪽은 **읽기까지** 센다.
-const MAX_SITES = 75
-const MAX_TABLES = 21
+const MAX_SITES = 74
+const MAX_TABLES = 20
 ok(`쓰는 자리 ${sites.length} ≤ ${MAX_SITES}`, sites.length <= MAX_SITES,
   '새 화면이 브라우저에서 직접 쓰기 시작했다 — 라우트로 보내라')
 ok(`쓰는 표 ${groups.length} ≤ ${MAX_TABLES}`, groups.length <= MAX_TABLES,

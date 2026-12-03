@@ -71,7 +71,7 @@ import { clearDraft, draftSavedLabel } from '@/lib/quoteDraft'
 import type { OnBehalfAssignee } from '@/lib/quoteMutations'
 import { nowHmKST, todayKST } from '@/lib/date'
 import { RATE_SOURCE } from '@/lib/exchangeRate'
-import { CURRENCIES, USD_DEFAULT_RATE, type Currency, type Rates } from '@/lib/quoteCurrency'
+import { USD_DEFAULT_RATE, type Currency, type Rates } from '@/lib/quoteCurrency'
 import { loadQuoteUserDefaults } from '@/lib/quoteUserDefaults'
 import { type RecipientSource, recipientCustomerIds } from '@/lib/quoteCustomerPick'
 import {
@@ -733,13 +733,9 @@ function QuotePageInner() {
           // 달러는 **덮지 않는다** — 참고값으로만 둔다(사람이 정한 값이 화면에 있다).
           if (got.USD?.rate) setUsdReference({ rate: got.USD.rate, baseDate: ymd(got.USD.date) })
 
-          // 받은 통화를 통화별로 한 줄씩 저장한다(오늘 줄이 이미 있어도 한 줄 더 쌓는다 —
-          // 종전 엔 동작과 같다. 읽을 때 가장 최근 줄을 쓴다).
-          const toSave = CURRENCIES
-            .map(cur => ({ cur, rate: got[cur]?.rate }))
-            .filter((x): x is { cur: Currency; rate: number } => typeof x.rate === 'number' && x.rate > 0)
-            .map(x => ({ rate: x.rate, currency: x.cur, updated_at: todayStr }))
-          if (toSave.length > 0) await supabase.from('exchange_rate').insert(toSave)
+          // 저장은 **라우트가 한다**(2026-12-04, 보안 2-1) — 값을 받아 온 쪽이 적는다.
+          // 그래서 브라우저에는 이 표의 쓰기가 한 자리도 없다. 쌓는 규칙(오늘 줄이
+          // 있어도 한 줄 더)과 updated_at 은 옛 동작 그대로다.
           setRateLoading(false); return
         }
       } catch { /* API 실패 — 아래에서 갈라진다 */ }

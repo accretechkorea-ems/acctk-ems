@@ -1,4 +1,5 @@
-import { loadCaller } from '@/lib/apiCaller'
+import { adminClient, loadCaller } from '@/lib/apiCaller'
+import { todayKST } from '@/lib/date'
 import { RATE_SOURCE } from '@/lib/exchangeRate'
 import { CURRENCIES, findEximRow, ratesFromExim, type Currency } from '@/lib/quoteCurrency'
 import { NextResponse } from 'next/server'
@@ -55,6 +56,32 @@ export async function GET() {
       for (const cur of CURRENCIES) {
         const rate = rates[cur]
         if (rate !== undefined) byCurrency[cur] = { rate, date }
+      }
+
+      /**
+       * **받은 값을 여기서 저장한다** (2026-12-04, 보안 2-1).
+       *
+       * 전에는 화면이 이 응답을 받아 `supabase.from('exchange_rate').insert(...)` 를
+       * 직접 했다 — 그래서 브라우저에 그 표의 쓰기 권한이 필요했다. 값을 받아 온
+       * 쪽이 저장까지 하는 편이 자연스럽고, 권한도 한 자리로 모인다.
+       *
+       * ⚠ `updated_at` 은 **오늘(KST)** 이다 — 기관의 기준일(`date`)이 아니다.
+       *   화면의 캐시 판정이 「오늘 줄인가」를 묻기 때문이고(옛 동작 그대로),
+       *   기준일로 적으면 주말에 캐시가 영영 맞지 않는다.
+       * ⚠ 오늘 줄이 이미 있어도 **한 줄 더 쌓는다**(읽을 때 가장 최근 줄을 쓴다) —
+       *   옛 동작과 같다.
+       * 저장이 실패해도 **환율은 그대로 돌려준다** — 캐시를 못 적은 것이 값을
+       *   못 받은 것은 아니다.
+       */
+      {
+        const rows = CURRENCIES
+          .map(cur => ({ cur, rate: byCurrency[cur]?.rate }))
+          .filter((x): x is { cur: Currency; rate: number } => typeof x.rate === 'number' && x.rate > 0)
+          .map(x => ({ rate: x.rate, currency: x.cur, updated_at: todayKST() }))
+        if (rows.length > 0) {
+          const { error } = await adminClient().from('exchange_rate').insert(rows)
+          if (error) console.error('[exchange-rate] 캐시를 적지 못했다 — 값은 그대로 돌려준다', error)
+        }
       }
 
       // source — 화면이 「어디서 온 값인가」를 그대로 적는다. 이름은 lib/exchangeRate.ts
