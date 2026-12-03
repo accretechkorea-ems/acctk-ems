@@ -31,15 +31,25 @@ const ok = (name, cond, hint) => {
 }
 
 const SRC = fs.readFileSync(path.join(ROOT, 'scripts/arch-check.js'), 'utf8')
+/** 자는 **한 곳**이다 — arch-check 와 browser-writes-check 가 같은 것을 쓴다. */
+const LIB = fs.readFileSync(path.join(ROOT, 'scripts/browserWrites.js'), 'utf8')
+const B = require(path.join(ROOT, 'scripts/browserWrites.js'))
 
 console.log('── ① 자의 모양 ──')
-ok('두 꼴을 함께 센다', /\\b\(\?:supabase\|sb\)\\s\*\\\.\\s\*from\\\(/.test(SRC),
+ok('두 꼴을 함께 센다', /\(\?:supabase\|sb\)/.test(SRC),
   'supabase.from( 만 세면 lib/opportunityCreate.ts 의 여섯 자리를 놓친다')
-ok('import 를 따라가 「화면」을 정한다', /const browserFiles = \(\(\) => \{/.test(SRC))
+ok('「화면이 어디인가」는 한 곳에서 정한다', /browserWrites\.js/.test(SRC) && /function browserFiles/.test(LIB))
 // ⚠ 따라가면 안 되는 줄 — 빌드에서 사라진다.
-ok('import type 줄은 따라가지 않는다', /\/\^\\s\*import\\s\+type\\s\//.test(SRC))
-ok('app/api 는 뺀다', /if \(\/\^app\\\/api\\\/\/\.test\(r\)\) continue/.test(SRC))
-ok('씨앗은 화면 셋이다', /\/\^\(app\|components\|hooks\)\\\//.test(SRC))
+ok('import type 줄은 따라가지 않는다', /import\\s\+type\\s/.test(LIB))
+ok('app/api 는 뺀다', /\^app\\\/api\\\//.test(SRC) && /\^app\\\/api\\\//.test(LIB))
+ok('씨앗은 화면 셋이다', /\^\(app\|components\|hooks\)\\\//.test(LIB))
+// 자가 실제로 그 파일들을 「화면」으로 본다.
+{
+  const set = B.browserFiles(ROOT)
+  ok('lib/opportunityCreate.ts 를 화면으로 본다', set.has('lib/opportunityCreate.ts'))
+  ok('lib/approval/showroomUsage.ts 는 서버로 본다', !set.has('lib/approval/showroomUsage.ts'),
+    '타입만 가져오는 줄을 따라갔다')
+}
 
 console.log('\n── ② 아는 자리가 실제로 세어지나 ──')
 // arch-check 를 돌려 「가장 많은 다섯」 줄을 읽는다. 자가 고장 나면 이 목록이 변한다.

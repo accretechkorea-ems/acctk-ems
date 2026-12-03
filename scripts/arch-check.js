@@ -73,45 +73,13 @@ function gauge(key, label, count, worst) {
  *
  * 규칙 1 이 「화면이 DB 를 직접 만지나」를 재려면 **어디가 화면인지**를 먼저 알아야
  * 한다. 폴더 이름으로 가르면 틀린다 — `lib/opportunityCreate.ts` 는 lib 에 있지만
- * 브라우저가 **브라우저 클라이언트를 넘겨서** 부른다.
+ * 브라우저가 **브라우저 클라이언트를 넘겨서** 부른다. 그래서 import 를 따라간다.
  *
- * 그래서 import 를 따라간다. 씨앗은 `app/`(api 제외)·`components/`·`hooks/` 전부이고,
- * 거기서 닿는 `lib/*` 도 브라우저 코드다. `app/api/` 에서만 닿는 lib 파일은 서버다.
+ * ⚠ 그 판정은 **`scripts/browserWrites.js` 한 곳**에 있다. 세는 규칙이 두 벌이면
+ *   네 번째 구멍이 난다(이미 세 번 틀렸다) — `scripts/browser-writes-check.js` 도
+ *   같은 자를 쓴다.
  */
-const browserFiles = (() => {
-  const seen = new Set()
-  const stack = FILES.map(rel).filter(r => /^(app|components|hooks)\//.test(r) && !/^app\/api\//.test(r))
-  const exists = p => fs.existsSync(path.join(ROOT, p))
-  /** `@/lib/x` · `./x` · `../x` → 레포 안 경로(확장자를 붙여 가며 찾는다). */
-  const resolve = (fromRel, spec) => {
-    let base
-    if (spec.startsWith('@/')) base = spec.slice(2)
-    else if (spec.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), spec))
-    else return null
-    for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
-      if (/\.tsx?$/.test(cand) && exists(cand)) return cand
-    }
-    return null
-  }
-  while (stack.length) {
-    const r = stack.pop()
-    if (seen.has(r)) continue
-    seen.add(r)
-    /**
-     * ⚠ **타입만 가져오는 줄은 따라가지 않는다.** `import type { X } from '…'` 는
-     *   빌드에서 사라진다 — 그 줄을 따라가면 서버 전용 파일이 「브라우저 코드」가 된다
-     *   (components/showroom/MyRequests.tsx 가 lib/approval/showroomUsage.ts 의 **타입만**
-     *    가져온다. 따라갔더니 그 파일의 쓰기 10자리가 화면 몫으로 세어졌다).
-     */
-    const src = fs.readFileSync(path.join(ROOT, r), 'utf8')
-      .split('\n').filter(l => !/^\s*import\s+type\s/.test(l)).join('\n')
-    for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-      const next = resolve(r, m[1])
-      if (next && !seen.has(next)) stack.push(next)
-    }
-  }
-  return seen
-})()
+const browserFiles = load(path.join(__dirname, 'browserWrites.js')).browserFiles(ROOT)
 
 // ── 규칙 1 — 브라우저에서 도는 코드가 DB 를 직접 만진다 ────────────────────
 {
