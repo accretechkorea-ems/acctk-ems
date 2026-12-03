@@ -32,7 +32,7 @@ import {
   forecastForScope, layerTotal, spanLayer,
   type ForecastLayer, type SalesScope,
 } from '@/lib/salesForecast'
-import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
+import { buildForecast, calendarYearOf, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
 import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
@@ -247,7 +247,7 @@ function getRemainingLabel(span: PeriodSpan, today: string): string | null {
  * 분기는 회계분기가 아니라 **그 분기가 걸친 달력 해**를 적는다 — Q4(1~3월)는 다음 해다.
  */
 export function periodTitle(mode: PeriodMode, fy: number, month: number): string {
-  if (mode === 'month') return `${month < 4 ? fy + 1 : fy}년 ${month}월`
+  if (mode === 'month') return `${calendarYearOf(fy, month)}년 ${month}월`
   if (mode === 'h1') return `${fy}년 H1`
   if (mode === 'h2') return `${fy}년 H2`
   if (mode === 'year') return `${fy}년 연간`
@@ -350,7 +350,7 @@ export function chartMonthsOf(mode: PeriodMode): readonly number[] {
 
 /** 지금 고른 기간이 가로축의 **어느 칸**인가 — 그 칸만 진하게 칠한다(1-4). */
 export function selectedBarKey(mode: PeriodMode, fy: number, month: number): string | null {
-  if (mode === 'month') return `${month < 4 ? fy + 1 : fy}-${month}`
+  if (mode === 'month') return `${calendarYearOf(fy, month)}-${month}`
   return null       // 연간·H1·H2·분기는 **범위**다 — 그 안의 한 칸을 고른 것이 아니다
 }
 
@@ -1750,8 +1750,7 @@ export default function SalesPage() {
   const pad = (n: number) => String(n).padStart(2, '0')
   const periodStart = (() => {
     if (mode === 'month') {
-      const targetYear = month < 4 ? fy + 1 : fy
-      return `${targetYear}-${pad(month)}-01`
+      return `${calendarYearOf(fy, month)}-${pad(month)}-01`
     }
     if (mode === 'q2') return `${fy}-07-01`
     if (mode === 'q3') return `${fy}-10-01`

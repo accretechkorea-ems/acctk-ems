@@ -360,3 +360,14 @@ export function buildForecast(input: BuildForecastInput): ForecastResult {
 /** 합계 칸 하나의 전부 더한 값 — 표 아래 줄을 그릴 때 쓴다. */
 export const bucketTotal = (b: Bucket): number =>
   BUCKET_KEYS.reduce((s, k) => s + b[k], 0)
+
+/**
+ * 회계연도의 달 → **그 달이 선 달력 해** (2026-12-04, 3-6).
+ *
+ * 회계연도는 4월 시작이라 **1~3월은 다음 해**에 선다. FY2026 의 1월은 2027년 1월이다.
+ *
+ * ⚠ 이 한 줄이 **네 곳**에 따로 적혀 있었다(`app/sales/page.tsx` 셋 ·
+ *   `lib/salesStats.ts` 하나). 네 벌이 지금은 같지만, 한 곳만 고치면 **제목과 셈이
+ *   엇갈린다** — 화면에는 1월이라 적히는데 세는 것은 다른 해가 된다. 한 곳에 둔다.
+ */
+export const calendarYearOf = (fy: number, month: number): number => (month < 4 ? fy + 1 : fy)

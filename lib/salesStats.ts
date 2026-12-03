@@ -14,6 +14,8 @@
 // 찍히면 UTC 로는 전날이 되어 분기·회계연도가 통째로 밀린다.
 
 import { kstYmd, ymdParts } from './date'
+// 회계연도의 달 → 달력 해. **한 곳**에 있다(3-6) — 네 벌이면 하나만 고쳐도 엇갈린다.
+import { calendarYearOf } from './forecast'
 
 /** 보는 기간. 화면의 선택칸 값과 같은 글자다. */
 export type PeriodMode = 'year' | 'month' | 'q1' | 'q2' | 'q3' | 'q4' | 'h1' | 'h2'
@@ -73,9 +75,8 @@ export function matchPeriod(dateStr: string, fy: number, mode: PeriodMode, month
   const { y, m } = parts(dateStr)
   if (mode === 'year') return fiscalYearOf(dateStr) === fy
   if (mode === 'month') {
-    // 1~3월은 회계연도의 **다음 해**에 있다.
-    const targetYear = month < 4 ? fy + 1 : fy
-    return y === targetYear && m === month
+    // 1~3월은 회계연도의 **다음 해**에 있다(lib/forecast.ts 의 calendarYearOf).
+    return y === calendarYearOf(fy, month) && m === month
   }
   if (mode === 'q1') return fiscalYearOf(dateStr) === fy && m >= 4 && m <= 6
   if (mode === 'q2') return fiscalYearOf(dateStr) === fy && m >= 7 && m <= 9
