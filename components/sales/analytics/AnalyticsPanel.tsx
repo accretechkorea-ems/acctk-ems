@@ -27,7 +27,9 @@ import {
   byCategory, byForm, byChannel, byCustomer, paretoOf,
   profitByCategory, profitBuckets, lowProfitRows,
   funnelOf, lostByReason, lostByCompetitor, lostBlankRate,
+  repairsDone, repairRevenue, repairsByType, repairsByMonth, devicesInstalled,
   type AnalyticsQuote, type AnalyticsOpp, type AnalyticsLost, type SectionId,
+  type AnalyticsRepair, type AnalyticsDevice,
 } from '@/lib/salesAnalytics'
 import AnalyticsCard from './AnalyticsCard'
 import RankBars, { type RankRow } from './RankBars'
@@ -42,7 +44,9 @@ const GRID: React.CSSProperties = {
   display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 12,
 }
 
-export default function AnalyticsPanel({ orderQuotes, opps, lostRows, categoryLabel, reasonLabel, lostCounts }: {
+export default function AnalyticsPanel({
+  orderQuotes, opps, lostRows, categoryLabel, reasonLabel, lostCounts, service, inPeriod, months, supplyOf,
+}: {
   /** 화면이 이미 거른 **수주** 건(기간·팀). */
   orderQuotes: readonly AnalyticsQuote[]
   /**
@@ -59,6 +63,18 @@ export default function AnalyticsPanel({ orderQuotes, opps, lostRows, categoryLa
   reasonLabel: (id: number) => string
   /** 실주 카드가 적을 수 — 「채워진 건 / 기준일 이후 전체」. */
   lostCounts: { reason: number; competitor: number; total: number }
+  /**
+   * 서비스·장비 — **「분석」 탭을 처음 눌렀을 때** 화면이 읽어 넘긴다(2026-12-04, [5]-3).
+   * 아직 안 읽었으면 `null` 이다 — 그때는 카드가 「불러오는 중」을 적는다.
+   * 빈 배열과 `null` 은 다르다: 앞은 **0 건**, 뒤는 **아직 모름**이다.
+   */
+  service: { repairs: readonly AnalyticsRepair[]; devices: readonly AnalyticsDevice[] } | null
+  /** 그 기간인가 — **실적 탭과 같은 함수**를 그대로 받는다(여기서 날짜를 가르지 않는다). */
+  inPeriod: (d: string) => boolean
+  /** 기간에 든 달들 「YYYY-MM」 — 건수가 0 인 달도 자리를 남기려고 받는다. */
+  months: readonly string[]
+  /** 견적 금액 — 수리 매출이 이어진 견적에서 값을 가져온다. */
+  supplyOf: (quoteId: number) => number | null
 }) {
   const refs = useRef<Record<string, HTMLDivElement | null>>({})
 
@@ -82,6 +98,18 @@ export default function AnalyticsPanel({ orderQuotes, opps, lostRows, categoryLa
     competitor: lostByCompetitor(lostRows),
     blank: lostBlankRate(lostRows),
   }), [opps, lostRows, reasonLabel])
+
+  const svc = useMemo(() => {
+    if (!service) return null
+    const done = repairsDone(service.repairs, inPeriod)
+    return {
+      done,
+      revenue: repairRevenue(done, supplyOf),
+      byType: repairsByType(done),
+      byMonth: repairsByMonth(done, months),
+      install: devicesInstalled(service.devices, inPeriod),
+    }
+  }, [service, inPeriod, months, supplyOf])
 
   const asRows = (slices: readonly { key: string; label: string; value: number; count: number }[], limit = 6): RankRow[] =>
     slices.slice(0, limit).map(s => ({ key: s.key, label: s.label, value: s.value, text: krwShort(s.value), sub: `${s.count}건` }))
@@ -120,6 +148,17 @@ export default function AnalyticsPanel({ orderQuotes, opps, lostRows, categoryLa
       : undefined,
     // ⚠ 이 카드만은 **0 건이어도 뜻이 있다** — 「아직 아무도 안 적었다」가 곧 답이다.
     'lost-blank': <BlankRateBody {...lost.blank} />,
+    // ⚠ 아직 안 읽었으면 **「불러오는 중」**이다 — 0 을 그리면 「수리가 없다」로 읽힌다.
+    'svc-revenue': svc ? <RepairRevenueBody {...svc.revenue} /> : <LoadingBody />,
+    'svc-count': svc
+      ? <RankBars rows={svc.byMonth.map(s => ({ key: s.key, label: s.label, value: s.count, text: `${s.count}건` }))}
+          emptyText="그 기간에 고친 건이 없습니다" />
+      : <LoadingBody />,
+    'svc-type': svc
+      ? <RankBars rows={svc.byType.slice(0, 6).map(s => ({ key: s.key, label: s.label, value: s.count, text: `${s.count}건` }))}
+          emptyText="그 기간에 고친 건이 없습니다" />
+      : <LoadingBody />,
+    'svc-install': svc ? <InstallBody {...svc.install} /> : <LoadingBody />,
   }
 
   return (
@@ -182,6 +221,44 @@ function noteFor(cardId: string, c: { reason: number; competitor: number; total:
  * ⚠ 실주가 **0 건일 때는 비율을 쓰지 않는다.** 0/0 은 0% 가 아니라 **잴 것이 없는** 것이고,
  *   0% 로 적으면 그 또한 「다 적혔다」로 읽힌다.
  */
+function LoadingBody() {
+  return <div style={{ fontSize: 11, color: MUTED, textAlign: 'center', padding: '18px 0' }}>불러오는 중…</div>
+}
+
+/**
+ * 수리 매출 — ⚠ **견적이 안 붙은 건은 0 이 아니라 「모름」**이다. 0 으로 더하면
+ *   「공짜로 고쳤다」가 되고 매출이 조용히 줄어든다. 그 건수를 함께 적는다.
+ */
+function RepairRevenueBody({ amount, withQuote, noQuote }: { amount: number; withQuote: number; noQuote: number }) {
+  if (withQuote === 0 && noQuote === 0) {
+    return <div style={{ fontSize: 11, color: MUTED, textAlign: 'center', padding: '18px 0' }}>그 기간에 고친 건이 없습니다</div>
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+      <span className="num" style={{ fontSize: 28, fontWeight: 800, color: TEXT, letterSpacing: '-0.5px' }}>{krwShort(amount)}</span>
+      <span style={{ fontSize: 11, color: SUB, textAlign: 'center', lineHeight: 1.6 }}>
+        견적이 이어진 {withQuote}건의 합입니다
+        {noQuote > 0 && <><br />견적이 없는 {noQuote}건은 금액을 모릅니다</>}
+      </span>
+    </div>
+  )
+}
+
+function InstallBody({ total, noDate, byCategory }: { total: number; noDate: number; byCategory: readonly { key: string; label: string; count: number }[] }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+      <span className="num" style={{ fontSize: 28, fontWeight: 800, color: TEXT, letterSpacing: '-0.5px' }}>{total}대</span>
+      <span style={{ fontSize: 11, color: SUB, textAlign: 'center', lineHeight: 1.6 }}>
+        {byCategory.length > 0
+          ? byCategory.slice(0, 3).map(c => `${c.label} ${c.count}`).join(' · ')
+          : '그 기간에 설치한 장비가 없습니다'}
+        {/* ⚠ 설치일이 빈 줄은 기간을 물을 수 없어 뺐다 — 조용히 빼면 합이 안 맞는 까닭을 모른다. */}
+        {noDate > 0 && <><br />설치일이 빈 {noDate}대는 세지 않았습니다</>}
+      </span>
+    </div>
+  )
+}
+
 function BlankRateBody({ filled, total, rate }: { filled: number; total: number; rate: number }) {
   if (total === 0) {
     return (

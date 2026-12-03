@@ -73,6 +73,9 @@ import { ANALYTICS_BASELINE, afterBaseline } from '@/lib/salesAnalytics'
 // 실주 사유 이름도 **등록표**에서 온다 — 표가 없으면 기본 여덟 줄로 돈다(lib/lostReason.ts).
 import { loadLostReasons } from '@/lib/lostReasonList'
 import type { LostReason } from '@/lib/lostReason'
+// 수리·장비 조회는 lib 에 있다(불변 규칙 1 — 화면은 DB 를 직접 만지지 않는다).
+import { loadAnalyticsService } from '@/lib/salesAnalyticsLoad'
+import type { AnalyticsService } from '@/lib/salesAnalyticsLoad'
 // 금액 축약은 **칸반과 같은 함수**다(지시) — 한 벌만 둔다.
 import { krwFull, krwShort } from '@/lib/forecastBoard'
 import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
@@ -1611,6 +1614,15 @@ export default function SalesPage() {
   const { categories } = useQuoteCategories()
   const [lostReasons, setLostReasons] = useState<readonly LostReason[]>([])
   /**
+   * 서비스·장비 자료 — **「분석」 탭을 처음 누를 때** 읽는다(2026-12-04, [5]-3).
+   *
+   * ⚠ `repairs`·`devices` 는 실적 화면이 읽지 않던 표다. 첫 조회에 끼워 넣으면
+   *   「실적」 탭만 보는 사람에게까지 두 벌의 조회를 물린다. 그래서 늦게, 한 번만.
+   * ⚠ `null` 은 **아직 모름**이고 빈 배열은 **0 건**이다 — 카드가 둘을 다르게 적는다.
+   */
+  const [service, setService] = useState<AnalyticsService | null>(null)
+  const serviceOnceRef = useRef(false)
+  /**
    * 차트 창에 띄울 사람 — **그 창이 받는 그 타입**이다(아래 EngineerQuoteModal 의 engineer).
    * 실적 수치가 함께 붙어 있어 Engineer 만으로는 모자란다.
    */
@@ -1677,6 +1689,20 @@ export default function SalesPage() {
     setLostOpps((oRes.data ?? []) as unknown as LostOppRow[])
     setCurrentEngineer(await withTeamPerm(meData as Engineer | null))
     setLoading(false)
+  }
+
+  /**
+   * 서비스·장비를 **한 번만** 읽는다. 효과가 아니라 **탭 단추**가 부른다 —
+   * 효과로 두면 「탭이 바뀔 때마다」가 되고, 막으려면 또 깃발이 는다.
+   *
+   * ⚠ 조회 자체는 **화면이 아니라 lib** 에 있다(lib/salesAnalyticsLoad.ts) —
+   *   불변 규칙 1 「화면은 DB 를 직접 만지지 않는다」. 범위 상한·읽는 칸의 까닭은
+   *   그 파일의 머리글에 적어 두었다.
+   */
+  const loadService = async () => {
+    if (serviceOnceRef.current) return
+    serviceOnceRef.current = true
+    setService(await loadAnalyticsService(supabase))
   }
 
   // 첫 진입에 한 번 읽는다. fetchAll 선언 뒤에 둔다 — 위에 두면 선언 전 참조가 된다.
@@ -1956,7 +1982,8 @@ const visibleEngineers = sortedEngineers.filter(e => {
             필터 바 **위**에 둔다(필터 바는 따라 내려오고 이 줄은 머리에 남는다). */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginBottom: 10 }}>
           {SALES_TABS.map(t => (
-            <button key={t} type="button" onClick={() => setTab(t)}
+            // 「분석」을 **처음 누를 때** 서비스·장비를 읽는다(두 번째부터는 ref 가 막는다).
+            <button key={t} type="button" onClick={() => { setTab(t); if (t === '분석') void loadService() }}
               style={{
                 padding: '7px 16px', border: 'none', background: 'transparent', cursor: 'pointer',
                 fontSize: 13, fontWeight: 800, letterSpacing: '-0.2px',
@@ -2112,6 +2139,10 @@ const visibleEngineers = sortedEngineers.filter(e => {
             categoryLabel={code => categoryLabel(categories, code)}
             reasonLabel={id => lostReasons.find(r => r.reason_id === id)?.label ?? `#${id}`}
             lostCounts={lostCounts}
+            service={service}
+            inPeriod={d => matchPeriod(d, fy)}
+            months={monthKeysOf(span)}
+            supplyOf={id => quotes.find(q => q.quote_id === id)?.total_supply ?? null}
           />
         )}
       </div>

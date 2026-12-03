@@ -106,10 +106,10 @@ export const ANALYTICS_CARDS: readonly AnalyticsCard[] = [
   { id: 'lost-blank', section: 'lost', title: '사유 미입력', ask: '얼마나 안 적히고 있나', status: 'ready' },
 
   // ── 서비스 · 장비 — 「판 뒤에 무엇이 도나」 ───────────────────────────────
-  { id: 'svc-revenue', section: 'service', title: '수리 매출', ask: '수리로 얼마가 들어왔나', status: 'later', needs: '수리 자료를 아직 읽지 않습니다' },
-  { id: 'svc-count', section: 'service', title: '수리 건수', ask: '몇 건을 고쳤나', status: 'later', needs: '수리 자료를 아직 읽지 않습니다' },
-  { id: 'svc-type', section: 'service', title: '수리 유형', ask: '무엇이 자주 고장나나', status: 'later', needs: '수리 자료를 아직 읽지 않습니다' },
-  { id: 'svc-install', section: 'service', title: '설치 대수', ask: '현장에 몇 대가 섰나', status: 'later', needs: '설치 장비 자료를 아직 읽지 않습니다' },
+  { id: 'svc-revenue', section: 'service', title: '수리 매출', ask: '수리로 얼마가 들어왔나', status: 'ready' },
+  { id: 'svc-count', section: 'service', title: '수리 건수', ask: '달마다 몇 건을 고쳤나', status: 'ready' },
+  { id: 'svc-type', section: 'service', title: '수리 유형', ask: '무엇이 자주 들어오나', status: 'ready' },
+  { id: 'svc-install', section: 'service', title: '설치 대수', ask: '그 기간에 몇 대가 섰나', status: 'ready' },
 ] as const
 
 /** 그 구역의 카드들 — 등록표의 **차례 그대로**다(화면이 다시 세우지 않는다). */
@@ -416,4 +416,122 @@ export function lostBlankRate(rows: readonly AnalyticsLost[]): { filled: number;
   const total = rows.length
   const filled = rows.filter(r => r.lost_reason_id != null).length
   return { filled, total, rate: total === 0 ? 0 : Math.round((filled / total) * 100) }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 서비스 · 장비 (2026-12-04, 야간 7부-2 [5]-3)
+//
+//   ⚠ 이 둘은 실적 화면이 **읽지 않던 표**다(repairs · devices). 그래서 조회가 는다 —
+//     「실적」 탭만 보는 사람에게까지 비용을 물리지 않도록, 화면은 **「분석」 탭을
+//     처음 누를 때 한 번** 읽는다(app/sales/page.tsx 의 loadService).
+//   ⚠ 기간을 거르는 일은 **화면이 넘긴 판정 함수**(inPeriod)가 한다. 여기서 날짜를
+//     다시 가르면 실적 탭과 어긋난다 — 위 구성·이익과 같은 약속이다.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type AnalyticsRepair = {
+  repair_id: number
+  /** 수리 유형(item_type) — 관리 화면에서 고르는 글자다. 여기에 목록을 적지 않는다. */
+  item_type?: string | null
+  received_date?: string | null
+  repair_done_at?: string | null
+  /** 이어진 견적 — 금액은 그 견적에서 온다(수리 표에는 금액 칸이 없다). */
+  quote_id?: number | null
+}
+
+export type AnalyticsDevice = {
+  device_id: number
+  install_date?: string | null
+  category?: string | null
+  /** 지운 줄·폐기한 줄은 「현장에 선 대수」가 아니다. */
+  deleted_at?: string | null
+  disposed_at?: string | null
+}
+
+/** 그 기간에 **고친** 수리 — 입고일이 아니라 **완료일**이 기준이다. */
+export const repairsDone = (
+  rows: readonly AnalyticsRepair[],
+  inPeriod: (d: string) => boolean,
+): AnalyticsRepair[] =>
+  rows.filter(r => !!r.repair_done_at && inPeriod(String(r.repair_done_at).slice(0, 10)))
+
+/**
+ * 수리 매출 — **이어진 견적의 금액**을 더한다.
+ *
+ * ⚠ 수리 표에는 금액 칸이 없다. 견적이 안 붙은 건은 **0 이 아니라 「모름」**이다 —
+ *   0 으로 더하면 「공짜로 고쳤다」가 되고, 매출이 조용히 줄어든다. 그래서 금액과 함께
+ *   **금액을 모르는 건수**를 돌려주고 화면이 그 수를 적는다.
+ */
+export function repairRevenue(
+  rows: readonly AnalyticsRepair[],
+  supplyOf: (quoteId: number) => number | null,
+): { amount: number; withQuote: number; noQuote: number } {
+  let amount = 0
+  let withQuote = 0
+  let noQuote = 0
+  for (const r of rows) {
+    const v = r.quote_id == null ? null : supplyOf(r.quote_id)
+    if (v == null) { noQuote += 1; continue }
+    amount += v
+    withQuote += 1
+  }
+  return { amount, withQuote, noQuote }
+}
+
+/** 수리 유형별 건수 — 값 큰 차례, 빈 칸은 맨 뒤(다른 카드와 같은 규칙이다). */
+export function repairsByType(rows: readonly AnalyticsRepair[]): Slice[] {
+  const map = new Map<string, Slice>()
+  for (const r of rows) {
+    const key = String(r.item_type ?? '').trim()
+    const hit = map.get(key) ?? { key, label: key === '' ? BLANK_LABEL : key, value: 0, count: 0 }
+    hit.value += 1
+    hit.count += 1
+    map.set(key, hit)
+  }
+  const list = [...map.values()].sort(byValueDesc)
+  const blanks = list.filter(s => s.key === '')
+  return [...list.filter(s => s.key !== ''), ...blanks]
+}
+
+/** 달별 수리 건수 — 「YYYY-MM」. 기간 안의 달은 **건수가 0 이어도** 자리를 남긴다. */
+export function repairsByMonth(
+  rows: readonly AnalyticsRepair[],
+  months: readonly string[],
+): Slice[] {
+  const counts = new Map<string, number>()
+  for (const r of rows) {
+    const key = String(r.repair_done_at ?? '').slice(0, 7)
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  // ⚠ 달을 받아서 그린다. 자료에 있는 달만 그리면 **비어 있는 달이 사라져** 추세가 거짓이 된다.
+  return months.map(m => ({ key: m, label: m.slice(5) + '월', value: counts.get(m) ?? 0, count: counts.get(m) ?? 0 }))
+}
+
+/** 현장에 선 장비 — 지운 줄·폐기한 줄은 뺀다. */
+export const liveDevices = (rows: readonly AnalyticsDevice[]): AnalyticsDevice[] =>
+  rows.filter(d => !d.deleted_at && !d.disposed_at)
+
+/**
+ * 그 기간에 **설치한** 대수 — 분류별.
+ *
+ * ⚠ 설치일이 **빈 줄은 세지 않는다**(기간을 물을 수 없는 줄이다). 몇 줄이 그런지는
+ *   함께 돌려준다 — 조용히 빼면 합이 안 맞는 까닭을 아무도 모른다.
+ */
+export function devicesInstalled(
+  rows: readonly AnalyticsDevice[],
+  inPeriod: (d: string) => boolean,
+): { total: number; noDate: number; byCategory: Slice[] } {
+  const live = liveDevices(rows)
+  const noDate = live.filter(d => !d.install_date).length
+  const hit = live.filter(d => !!d.install_date && inPeriod(String(d.install_date).slice(0, 10)))
+  const map = new Map<string, Slice>()
+  for (const d of hit) {
+    const key = String(d.category ?? '').trim()
+    const d0 = map.get(key) ?? { key, label: key === '' ? BLANK_LABEL : key, value: 0, count: 0 }
+    d0.value += 1
+    d0.count += 1
+    map.set(key, d0)
+  }
+  const list = [...map.values()].sort(byValueDesc)
+  const blanks = list.filter(s => s.key === '')
+  return { total: hit.length, noDate, byCategory: [...list.filter(s => s.key !== ''), ...blanks] }
 }

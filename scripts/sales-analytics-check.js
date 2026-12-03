@@ -55,6 +55,7 @@ const PAGE = code('app/sales/page.tsx')
 const PANEL = code('components/sales/analytics/AnalyticsPanel.tsx')
 const CARD = code('components/sales/analytics/AnalyticsCard.tsx')
 const BARS = code('components/sales/analytics/RankBars.tsx')
+const LOAD = code('lib/salesAnalyticsLoad.ts')
 
 const label = c => ({ EQ: '장비', SV: '서비스' }[c] ?? c)
 const q = (o) => ({ quote_id: o.id, quote_number: `Q-${o.id}`, total_supply: o.s, ...o })
@@ -77,7 +78,7 @@ ok('화면 글자에 마크다운 별표가 없다', faces.every(t => !t.include
 ok('화면 글자에 절 번호가 없다', faces.every(t => !/\[\d\]-\d/.test(t)),
   '「[5]-2」는 우리끼리의 말이다')
 // 「다 됐다」고 적어 두고 빈 카드를 내보내지 않는다 — 수를 센다.
-eq('지금 그려지는 장수', A.analyticsReadyCount(), { ready: 10, total: 22 })
+eq('지금 그려지는 장수', A.analyticsReadyCount(), { ready: 14, total: 22 })
 
 console.log('\n── ② 「자료 쌓이는 중」 — 숫자를 지어내지 않는다 ──')
 eq('기준일', A.ANALYTICS_BASELINE, '2026-12-04')
@@ -253,6 +254,90 @@ ok('matchPeriod 를 쓰지 않는다', !/scopedOpps[\s\S]{0,200}matchPeriod/.tes
 // 사유 이름도 **등록표**에서 온다 — 화면에 사유 글자를 적지 않는다.
 ok('사유 이름은 등록표에서', /reasonLabel=\{id => lostReasons\.find/.test(PAGE))
 ok('그 목록은 공용 함수가 읽는다', /loadLostReasons\(\)/.test(PAGE))
+
+
+console.log('\n── ⑫ 서비스 · 장비 ──')
+const INP = d => d >= '2026-10-01' && d <= '2026-12-31'
+const REPS = [
+  { repair_id: 1, item_type: '하드웨어', received_date: '2026-10-01', repair_done_at: '2026-10-20', quote_id: 101 },
+  { repair_id: 2, item_type: '하드웨어', received_date: '2026-11-01', repair_done_at: '2026-11-05', quote_id: 102 },
+  { repair_id: 3, item_type: '소프트웨어', received_date: '2026-11-02', repair_done_at: '2026-11-09', quote_id: null },
+  { repair_id: 4, item_type: '', received_date: '2026-11-03', repair_done_at: '2026-12-01', quote_id: 999 },
+  // 아직 안 끝난 건 — 「고쳤나」를 묻는 카드에 서지 않는다.
+  { repair_id: 5, item_type: '하드웨어', received_date: '2026-11-04', repair_done_at: null, quote_id: 103 },
+  // 기간 밖(완료일 기준) — 입고일은 기간 안이어도 서지 않는다.
+  { repair_id: 6, item_type: '하드웨어', received_date: '2026-12-20', repair_done_at: '2027-01-05', quote_id: 104 },
+]
+const done = A.repairsDone(REPS, INP)
+// ⚠ **완료일**이 기준이다. 입고일로 세면 「이번 달에 들어온 건」이 되어 뜻이 달라진다.
+eq('그 기간에 고친 건만', done.map(r => r.repair_id), [1, 2, 3, 4])
+eq('아직 안 끝난 건은 빠진다', done.some(r => r.repair_id === 5), false)
+eq('완료가 기간 밖이면 빠진다', done.some(r => r.repair_id === 6), false)
+
+// ⚠⚠ 견적이 안 붙은 건은 **0 이 아니라 「모름」**이다. 0 으로 더하면 「공짜로 고쳤다」가
+//    되고 매출이 조용히 줄어든다 — 그 건수를 따로 돌려준다.
+const supplyOf = id => ({ 101: 300, 102: 200 })[id] ?? null
+eq('수리 매출 — 아는 것만 더한다', A.repairRevenue(done, supplyOf), { amount: 500, withQuote: 2, noQuote: 2 })
+eq('고친 건이 없으면 0/0/0', A.repairRevenue([], supplyOf), { amount: 0, withQuote: 0, noQuote: 0 })
+
+eq('유형별 — 값 큰 차례, 빈 칸은 맨 뒤', A.repairsByType(done).map(s => [s.label, s.count]),
+  [['하드웨어', 2], ['소프트웨어', 1], ['(미입력)', 1]])
+
+// ⚠ 달은 **받아서** 그린다. 자료에 있는 달만 그리면 비어 있는 달이 사라져 추세가 거짓이 된다.
+eq('달별 — 0 건인 달도 자리를 남긴다',
+  A.repairsByMonth(done, ['2026-10', '2026-11', '2026-12']).map(s => [s.label, s.count]),
+  [['10월', 1], ['11월', 2], ['12월', 1]])
+eq('자료에 없는 달도 0 으로 선다',
+  A.repairsByMonth([], ['2026-10', '2026-11']).map(s => s.count), [0, 0])
+
+const DEVS = [
+  { device_id: 1, install_date: '2026-10-11', category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 2, install_date: '2026-11-11', category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 3, install_date: '2026-11-12', category: '', deleted_at: null, disposed_at: null },
+  // 지운 줄·폐기한 줄은 「현장에 선 대수」가 아니다.
+  { device_id: 4, install_date: '2026-11-13', category: 'CMM', deleted_at: '2026-11-20', disposed_at: null },
+  { device_id: 5, install_date: '2026-11-14', category: 'CMM', deleted_at: null, disposed_at: '2026-11-21' },
+  // 설치일이 비었다 — 기간을 물을 수 없다. 조용히 빼지 않고 **몇 대인지 함께 돌려준다**.
+  { device_id: 6, install_date: null, category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 7, install_date: '2026-09-01', category: 'CMM', deleted_at: null, disposed_at: null },
+]
+const inst = A.devicesInstalled(DEVS, INP)
+eq('그 기간에 설치한 대수', inst.total, 3)
+eq('지운 줄·폐기한 줄은 빠진다', A.liveDevices(DEVS).length, 5)
+eq('설치일이 빈 대수를 함께 돌려준다', inst.noDate, 1)
+eq('분류별 — 빈 칸은 맨 뒤', inst.byCategory.map(s => [s.label, s.count]), [['CMM', 2], ['(미입력)', 1]])
+
+console.log('\n── ⑬ ⚠ 서비스 자료는 **「분석」을 처음 누를 때** 읽는다 ──')
+// 실적 탭만 보는 사람에게까지 두 벌의 조회를 물리지 않는다.
+//
+// ⚠ 조회를 **화면에 적었더니 불변 규칙 1 이 막았다**(arch-check: 272 → 274).
+//   막히는 쪽이 맞다 — 자료를 읽는 자리는 lib 이고 클라이언트는 받아서 쓴다.
+//   그래서 묻는 것이 둘이다: ① 화면에는 그 조회가 **없다** ② lib 에 **있다**.
+ok('화면은 수리·장비를 직접 읽지 않는다',
+  !/from\('repairs'\)/.test(PAGE) && !/from\('devices'\)/.test(PAGE))
+ok('조회는 lib 에 있다', /export async function loadAnalyticsService/.test(LOAD))
+ok('클라이언트를 **받아서** 쓴다(제가 만들지 않는다)',
+  /sb: SupabaseClient/.test(LOAD) && !/from '@\/lib\/supabase'/.test(LOAD))
+ok('화면이 그 함수를 부른다', /setService\(await loadAnalyticsService\(supabase\)\)/.test(PAGE))
+ok('탭 단추가 부른다', /if \(t === '분석'\) void loadService\(\)/.test(PAGE))
+// ⚠ 효과로 두면 「탭이 바뀔 때마다」가 된다. 깃발 하나로 **한 번만** 돈다.
+ok('두 번째부터는 막는다', /if \(serviceOnceRef\.current\) return/.test(PAGE))
+ok('효과를 더 만들지 않았다', !/useEffect\([^)]*\[tab\]/.test(PAGE))
+// ⚠ PostgREST 기본 상한(1,000줄)을 넘기려면 범위를 적어야 한다 — 넘치면 **덜 센다**.
+ok('수리는 범위를 적어 읽는다', /from\('repairs'\)[\s\S]{0,200}\.range\(0, 5000\)/.test(LOAD))
+ok('장비도 범위를 적어 읽는다', /from\('devices'\)[\s\S]{0,200}\.range\(0, 9999\)/.test(LOAD))
+// 읽는 칸은 세는 데 필요한 것만 — select '*' 가 아니다.
+ok('별표로 읽지 않는다', !/\.select\('\*'/.test(LOAD))
+
+console.log('\n── ⑭ ⚠ **아직 모름**과 **0 건**은 다르다 ──')
+// 안 읽었는데 0 을 그리면 「수리가 없다」로 읽힌다. 그 둘을 글자로 가른다.
+ok('안 읽었으면 「불러오는 중」', /svc \? <RepairRevenueBody[\s\S]{0,40}: <LoadingBody \/>/.test(PANEL))
+ok('그 글자가 있다', /불러오는 중/.test(PANEL))
+ok('견적 없는 건수를 적는다', /견적이 없는 \{noQuote\}건은 금액을 모릅니다/.test(PANEL))
+ok('설치일 빈 대수도 적는다', /설치일이 빈 \{noDate\}대는 세지 않았습니다/.test(PANEL))
+// 기간 판정은 **실적 탭과 같은 함수**를 받는다 — 분석이 날짜를 다시 가르지 않는다.
+ok('기간 판정을 받아서 쓴다', /inPeriod=\{d => matchPeriod\(d, fy\)\}/.test(PAGE))
+ok('달 목록도 화면이 넘긴다', /months=\{monthKeysOf\(span\)\}/.test(PAGE))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
