@@ -142,5 +142,15 @@ lib 파일이 여럿이었다(업체·담당자를 만드는 쓰기 여섯 자�
 - **브라우저가 부르는 RPC 여섯은 누가 막나** — 규칙 1 은 `.rpc(` 를 **세지 않는다**.
   그중 `create_opportunity_full`·`create_quote` 는 쓰기이고, 한 번에 표 넷을 만든다.
   함수 안에서 권한을 보는지는 SQL 을 읽어야 안다.
+- **금액 축약의 말투를 어느 쪽으로 통일하나** — 다섯 자리가 서로 다른 글자를 낸다.
+  1,300,000,000원을 넣으면 `13억`(`lib/forecastBoard.ts`) · `₩13.0억`
+  (`components/sales/salesChart.tsx`) · `₩13억`(`components/customer/opportunity.ts`) ·
+  `13억원`(`app/repair/dashboard/page.tsx`) · `130,000만`
+  (`components/dashboard/LostGateModal.tsx`) 이다.
+  고르는 것은 숫자가 아니라 **말투**이고, 고르면 **다섯 화면의 글자가 한꺼번에 바뀐다** —
+  소수 한 자리 쪽(`₩13.0억`)은 짧지만 **1억 3,000만과 1억 2,500만을 같게 보이게 한다**.
+  억·만 둘 다 쪽(`1억 2,600만`)은 정확하지만 좁은 칸에서 길어진다.
+  `scripts/logic-dup-check.js` 가 **늘지 않게만** 막고 다섯 벌의 수를 적어 둔다.
+
 - **마이그레이션을 Supabase CLI 로 옮길 것인가** — 손으로 적는 방식이라 이번에 기록이
   **네 건** 어긋났다(지난번 일곱). `db push` 는 적용 기록을 DB 안에 남긴다.
