@@ -15,14 +15,15 @@ import { errText, errBorder, FieldError } from '@/components/common/fieldErrors'
 import AddressField from '@/components/customer/modals/AddressField'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BLUE_HOVER, SUB, TEXT } from '@/components/common/ui'
 
-const ACCENT = '#234ea2'
+const ACCENT = BLUE
 // 필수 표시(*)에 쓰는 색. 에러 문구·테두리는 공용 errText / errBorder 를 그대로 쓴다.
 const DANGER = errText.color as string
 const BORDER = '#ebebeb'
-const MUTED = '#4b5563'
+const MUTED = SUB
 const FAINT = '#6b7280'
-const INK = '#111827'
+const INK = TEXT
 const PAGE_BG = '#fafafa'
 
 type Form = {
@@ -90,7 +91,7 @@ const introParaStyle: CSSProperties = { fontSize: 12, color: MUTED, lineHeight: 
 const INTRO_TEXT_MAX = 640
 
 // 주버튼 hover 색 — 프로젝트 전역에서 쓰는 액센트의 진한 값.
-const ACCENT_HOVER = '#1c3e87'
+const ACCENT_HOVER = BLUE_HOVER
 // 보조버튼 hover 배경 — 기존 중립 배경 토큰.
 const NEUTRAL_BG = '#f3f4f6'
 

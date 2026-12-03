@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
+import { BLUE, DANGER, MUTED, SUB } from '@/components/common/ui'
 
 export const PAGE_BG = '#f4f5f7'
 export const PANEL_BG = '#ffffff'
@@ -9,11 +10,11 @@ export const INNER_CARD_BG = '#f1f3f5'
 export const INPUT_BG = '#ffffff'
 export const INPUT_BORDER = '#e2e4e9'
 export const TEXT_PRIMARY = '#111113'
-export const TEXT_SECONDARY = '#4b5563'
-export const TEXT_MUTED = '#6b7280'
-export const WHITE_BUTTON_BG = '#234ea2'
+export const TEXT_SECONDARY = SUB
+export const TEXT_MUTED = MUTED
+export const WHITE_BUTTON_BG = BLUE
 export const WHITE_BUTTON_TEXT = '#ffffff'
-export const DANGER_BG = '#dc2626'
+export const DANGER_BG = DANGER
 
 export const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 

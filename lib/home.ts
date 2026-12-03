@@ -1,6 +1,7 @@
 import { deviceNameLine, deviceNames } from '@/lib/deviceName'
 import type { CSSProperties } from 'react'
 import { R } from '@/lib/radius'
+import { MUTED, SKELETON } from '@/components/common/ui'
 
 export type Customer = {
   customer_id: number
@@ -76,10 +77,10 @@ export const PAGE_BG = '#ffffff'
 export const PANEL_BG = '#ffffff'
 export const CARD_BG = '#ffffff'
 export const INPUT_BG = '#ffffff'
-export const INPUT_BORDER = '#e5e7eb'
+export const INPUT_BORDER = SKELETON
 export const TEXT_PRIMARY = '#111111'
 export const TEXT_SECONDARY = '#555555'
-export const TEXT_MUTED = '#6b7280'
+export const TEXT_MUTED = MUTED
 export const WHITE_BUTTON_BG = '#f4f4f5'
 export const WHITE_BUTTON_TEXT = '#111113'
 export const RADIUS = R.card

@@ -148,8 +148,12 @@ ok('단위를 따로 담지 않는다', !/setUnit\(/.test(PAGE_CODE) && !/setUni
 
 console.log('\n── ⑤ 고른 칸의 표시 ──')
 ok('막대를 진하게 칠한다', /isPicked\(b\) \? pickedColor : color/.test(CHART))
+// ⚠ 2026-12-04 (3-3) — **보는 글자만 바뀌었다.** 값이 토큰과 같은 hex 를 토큰
+//   이름으로 바꾸었으므로(값은 그대로다) 소스에 적힌 글자가 달라졌다.
+//   지키는 규칙은 그대로다 — 「그 색이어야 한다」이지 「hex 로 적어야 한다」가 아니다.
+//   ⚠ 초록의 짙은 단('#15803d')은 **토큰에 없는 값**이라 그대로다.
 ok('그 진한 색은 새 색이 아니다(액센트 hover·그 초록의 짙은 단)',
-  new RegExp(`CHART_BLUE_DARK = '${HEX('1c3e87')}'`).test(CHART)
+  /CHART_BLUE_DARK = BLUE_HOVER/.test(CHART)
   && new RegExp(`CHART_GREEN_DARK = '${HEX('15803d')}'`).test(CHART))
 ok('라벨 아래 2px 밑줄', /<rect x=\{cx - 18\} y=\{BASE_Y \+ 19\} width=\{36\} height=\{2\} fill=\{CHART_BLUE\}/.test(CHART))
 ok('배경 띠·테두리는 없다', !/NOW_BAND/.test(code('components/sales/salesChart.tsx')))

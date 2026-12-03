@@ -34,6 +34,7 @@ import { useOverlayEsc } from '@/components/common/overlayStack'
 import { PDF_VIEW_PARAMS, VIEWER_BG, VIEWER_HEADER_H, pdfViewerBox } from '@/lib/pdfViewer'
 import type { PdfDoc } from '@/lib/pdfViewer'
 import { R } from '@/lib/radius'
+import { BLUE, TEXT } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const MUTED = '#6b7280'
@@ -142,7 +143,7 @@ export default function PdfViewerModal({ doc, onClose }: PdfViewerModalProps) {
   const motion = reduced ? 'none' : undefined
   const linkStyle: React.CSSProperties = {
     padding: '4px 9px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
-    fontSize: 11, fontWeight: 700, color: '#234ea2', textDecoration: 'none',
+    fontSize: 11, fontWeight: 700, color: BLUE, textDecoration: 'none',
     background: '#fff', cursor: 'pointer',
   }
 
@@ -176,7 +177,7 @@ export default function PdfViewerModal({ doc, onClose }: PdfViewerModalProps) {
           display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px',
           background: '#fff', borderBottom: `1px solid ${BORDER}`,
         }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span style={{ fontSize: 13, fontWeight: 800, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {doc.name}
           </span>
           <span style={{ flex: 1 }} />

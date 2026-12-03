@@ -22,6 +22,7 @@ import CustomerList from './CustomerList'
 import { TEXT_PRIMARY, type Customer, type Device } from '@/lib/home'
 import { R } from '@/lib/radius'
 import { COMPANY_SEARCH_PLACEHOLDER } from '@/lib/companySearch'
+import { BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 type Props = {
   query: string
@@ -59,7 +60,7 @@ export default function Sidebar({
           pointerEvents: 'none', display: 'flex', alignItems: 'center',
         }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-            stroke={searchFocused ? '#234ea2' : '#9ca3af'}
+            stroke={searchFocused ? BLUE : FAINT}
             strokeWidth="2.2"
             style={{ transition: 'stroke 0.15s ease' }}>
             <circle cx="11" cy="11" r="8" />
@@ -75,9 +76,9 @@ export default function Sidebar({
           style={{
             width: '100%',
             padding: '11px 56px 11px 34px',
-            border: `1px solid ${searchFocused ? '#234ea2' : '#ebebeb'}`,
+            border: `1px solid ${searchFocused ? BLUE : BORDER}`,
             borderRadius: R.icon,
-            background: '#ffffff',
+            background: CARD_BG,
             color: TEXT_PRIMARY,
             fontSize: 13,
             boxSizing: 'border-box',
@@ -95,7 +96,7 @@ export default function Sidebar({
               aria-label="검색어 지우기"
               style={{
                 width: 20, height: 20, borderRadius: '50%', border: 'none',
-                background: '#f3f4f6', color: '#4b5563',
+                background: NEUTRAL_BG, color: SUB,
                 fontSize: 10, fontWeight: 800, cursor: 'pointer', flexShrink: 0,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
@@ -103,7 +104,7 @@ export default function Sidebar({
               ✕
             </button>
           ) : (
-            <span style={{ fontSize: 12, color: '#6b7280', fontWeight: 600, pointerEvents: 'none', whiteSpace: 'nowrap', paddingRight: 6 }}>
+            <span style={{ fontSize: 12, color: MUTED, fontWeight: 600, pointerEvents: 'none', whiteSpace: 'nowrap', paddingRight: 6 }}>
               {isLoading ? '-' : `${customers.length}개`}
             </span>
           )}

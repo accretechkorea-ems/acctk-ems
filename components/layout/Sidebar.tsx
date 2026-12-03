@@ -30,6 +30,8 @@ import Tooltip from '@/components/common/Tooltip'
 import { useOverlayEsc } from '@/components/common/overlayStack'
 import { R } from '@/lib/radius'
 import { logout } from '@/lib/session/logout'
+import { CARD_BG, DANGER, SUB } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 /** 사이드바 폭. 본문 margin-left 와 같아야 한다(HeaderWrapper 가 같은 값을 쓴다). */
 export const SIDEBAR_WIDTH = 232
@@ -57,8 +59,8 @@ const MOTION_EASE = COLLAPSE_EASE
 const BORDER = '#ebebeb'
 const BG = '#f5f6f8'
 const TEXT = '#111827'
-const ITEM = '#374151'
-const MUTED = '#4b5563'
+const ITEM = TEXT_LABEL
+const MUTED = SUB
 const BLUE = '#234ea2'
 const ACTIVE_BG = '#e6ecf8'
 
@@ -421,7 +423,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
         </button>
         <Popover anchorRef={anchor} open={open} onClose={() => setDivisionOpen(null)} width={160}
           style={{
-            background: '#ffffff', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 6,
+            background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 6,
             boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
           }}>
           <div role="menu" aria-label="사업부">
@@ -534,7 +536,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
             : (
               <span style={{
                 marginLeft: 'auto', minWidth: big ? 20 : 18, height: big ? 20 : 18, padding: '0 6px', boxSizing: 'border-box',
-                borderRadius: R.pill, background: BLUE, color: '#ffffff', fontSize: 11, fontWeight: 700,
+                borderRadius: R.pill, background: BLUE, color: CARD_BG, fontSize: 11, fontWeight: 700,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
                 {badge > 99 ? '99+' : badge}
@@ -613,7 +615,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
   const profile = (big: boolean) => (
     <>
       <span style={{
-        width: big ? 32 : 30, height: big ? 32 : 30, borderRadius: R.pill, background: BLUE, color: '#ffffff',
+        width: big ? 32 : 30, height: big ? 32 : 30, borderRadius: R.pill, background: BLUE, color: CARD_BG,
         fontSize: big ? 13 : 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
       }}>{initial}</span>
       <span style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
@@ -648,7 +650,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
         alignItems: 'center', gap: 8,
         // 위 여백만 안전 영역이다 — 뒤에 오는 padding 단축 속성이 이것을 지우지 않게 함께 적는다.
         padding: 'env(safe-area-inset-top) 8px 0',
-        background: '#ffffff', borderBottom: `1px solid ${BORDER}`, boxSizing: 'border-box',
+        background: CARD_BG, borderBottom: `1px solid ${BORDER}`, boxSizing: 'border-box',
       }}>
         <button type="button" aria-label="메뉴 열기" onClick={() => setDrawerOpen(true)}
           style={{ width: 44, height: 44, border: 0, background: 'transparent', color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
@@ -711,7 +713,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
           style={{
             display: 'flex', alignItems: 'center', gap: 8, height: 32,
             padding: collapsed ? 0 : '0 10px', justifyContent: collapsed ? 'center' : 'flex-start',
-            borderRadius: R.icon, border: '1px solid #e3e5e9', background: '#ffffff', color: MUTED,
+            borderRadius: R.icon, border: '1px solid #e3e5e9', background: CARD_BG, color: MUTED,
             fontSize: 13, fontFamily: 'inherit', cursor: 'default', width: '100%', boxSizing: 'border-box',
             whiteSpace: 'nowrap', flexShrink: 0,
           }}>
@@ -770,7 +772,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
             }}>
             {collapsed ? (
               <span style={{
-                width: 30, height: 30, borderRadius: R.pill, background: BLUE, color: '#ffffff',
+                width: 30, height: 30, borderRadius: R.pill, background: BLUE, color: CARD_BG,
                 fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               }}>{initial}</span>
             ) : (
@@ -791,7 +793,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
           <Popover anchorRef={meRef} open={meOpen} onClose={() => setMeOpen(false)}
             align="start" prefer="top" width={160} gap={6}
             style={{
-              background: '#ffffff', border: `1px solid ${BORDER}`, borderRadius: R.control,
+              background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control,
               padding: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.12)', zIndex: Z.sidebarPanel,
             }}>
             <button type="button" onClick={() => { setMeOpen(false); router.push('/account') }}
@@ -799,7 +801,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
               정보 수정
             </button>
             <button type="button" onClick={handleLogout}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 10px', border: 'none', background: 'transparent', color: '#dc2626', fontWeight: 600, fontSize: 13, borderRadius: R.icon, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 10px', border: 'none', background: 'transparent', color: DANGER, fontWeight: 600, fontSize: 13, borderRadius: R.icon, cursor: 'pointer', fontFamily: 'inherit' }}>
               로그아웃
             </button>
           </Popover>
@@ -811,7 +813,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
         <div role="tooltip" style={{
           position: 'fixed', left: SIDEBAR_COLLAPSED_WIDTH + 6, top: tip.top, transform: 'translateY(-50%)',
           zIndex: Z.sidebarPanel, pointerEvents: 'none',
-          background: '#111827', color: '#ffffff', borderRadius: R.icon, padding: '5px 9px',
+          background: '#111827', color: CARD_BG, borderRadius: R.icon, padding: '5px 9px',
           fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
         }}>
           {tip.label}
@@ -858,7 +860,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
           <button type="button" aria-label="검색" disabled
             style={{
               display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px',
-              borderRadius: R.control, border: '1px solid #e3e5e9', background: '#ffffff', color: MUTED,
+              borderRadius: R.control, border: '1px solid #e3e5e9', background: CARD_BG, color: MUTED,
               fontSize: 14, fontFamily: 'inherit', cursor: 'default', width: '100%', boxSizing: 'border-box', textAlign: 'left',
             }}>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -880,11 +882,11 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
           </div>
           <div style={{ display: 'flex', gap: 6, padding: '6px 2px 2px' }}>
             <button type="button" onClick={() => { setDrawerOpen(false); router.push('/account') }}
-              style={{ flex: 1, height: 40, border: `1px solid ${BORDER}`, background: '#ffffff', color: TEXT, fontWeight: 600, fontSize: 13, borderRadius: R.control, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ flex: 1, height: 40, border: `1px solid ${BORDER}`, background: CARD_BG, color: TEXT, fontWeight: 600, fontSize: 13, borderRadius: R.control, cursor: 'pointer', fontFamily: 'inherit' }}>
               정보 수정
             </button>
             <button type="button" onClick={handleLogout}
-              style={{ flex: 1, height: 40, border: `1px solid ${BORDER}`, background: '#ffffff', color: '#dc2626', fontWeight: 600, fontSize: 13, borderRadius: R.control, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ flex: 1, height: 40, border: `1px solid ${BORDER}`, background: CARD_BG, color: DANGER, fontWeight: 600, fontSize: 13, borderRadius: R.control, cursor: 'pointer', fontFamily: 'inherit' }}>
               로그아웃
             </button>
           </div>

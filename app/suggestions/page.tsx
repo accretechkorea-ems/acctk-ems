@@ -15,13 +15,14 @@ import { isSuperAdmin } from '@/lib/permissions'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
+import { BAND_BG, DANGER, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
 const BORDER = '#ebebeb'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 
 const STATUSES = ['접수', '검토중', '완료', '보류'] as const
@@ -447,14 +448,14 @@ export default function SuggestionsPage() {
   // 상태·분류 공용 뱃지. 배경은 회색 pill 하나로 통일하고, 상태만 글자색을 달리 한다
   // (분류는 STATUS_TEXT 에 없으므로 기본 GRAY 로 떨어진다).
   const badge = (label: string) => (
-    <span style={{ padding: '3px 9px', borderRadius: R.pill, fontSize: 11, fontWeight: 700, background: '#f3f4f6', color: STATUS_TEXT[label] ?? GRAY, whiteSpace: 'nowrap' }}>{label}</span>
+    <span style={{ padding: '3px 9px', borderRadius: R.pill, fontSize: 11, fontWeight: 700, background: NEUTRAL_BG, color: STATUS_TEXT[label] ?? GRAY, whiteSpace: 'nowrap' }}>{label}</span>
   )
 
   const filterLabel: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap' }
   const tabBtn = (active: boolean): React.CSSProperties => ({
     padding: '5px 12px', borderRadius: R.control, border: 'none', cursor: 'pointer',
     fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap',
-    background: active ? BLUE : '#f3f4f6', color: active ? '#fff' : TEXT,
+    background: active ? BLUE : NEUTRAL_BG, color: active ? '#fff' : TEXT,
   })
 
   if (!authorized) return <AccessGate loading={guardLoading} />
@@ -514,7 +515,7 @@ export default function SuggestionsPage() {
               <thead>
                 <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
                   {['제목', '분류', '작성자', '상태', '답변', '작성일'].map(h => (
-                    <th key={h} style={{ padding: '9px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: '#f8fafc' }}>{h}</th>
+                    <th key={h} style={{ padding: '9px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: BAND_BG }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -582,7 +583,7 @@ export default function SuggestionsPage() {
             title={<div style={{ fontSize: 16, fontWeight: 800, color: TEXT }}>{editing ? '건의사항 수정' : '건의사항 작성'}</div>}
             footer={<>
               <button onClick={() => setFormOpen(false)}
-                style={{ padding: '9px 16px', background: '#f3f4f6', color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>취소</button>
+                style={{ padding: '9px 16px', background: NEUTRAL_BG, color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>취소</button>
               <button onClick={handleSave} disabled={saving}
                 style={{ padding: '9px 18px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.icon, cursor: saving ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, opacity: saving ? 0.7 : 1 }}>
                 {saving ? '저장 중...' : (editing ? '수정' : '등록')}
@@ -639,7 +640,7 @@ export default function SuggestionsPage() {
                       aria-label="스크린샷"
                       style={{
                         width: '100%', aspectRatio: '4 / 3', borderRadius: R.icon, border: `1px solid ${BORDER}`,
-                        background: '#f8fafc', backgroundSize: 'cover', backgroundPosition: 'center',
+                        background: BAND_BG, backgroundSize: 'cover', backgroundPosition: 'center',
                         backgroundImage: shotUrls[name] ? `url("${shotUrls[name]}")` : undefined,
                       }}
                     />
@@ -648,7 +649,7 @@ export default function SuggestionsPage() {
                       style={{
                         width: '100%', marginTop: 4, padding: '4px 0', borderRadius: R.icon, border: 'none',
                         cursor: shotRemoving === name ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 11,
-                        background: (shotConfirm === name || shotRemoving === name) ? '#dc2626' : '#f3f4f6',
+                        background: (shotConfirm === name || shotRemoving === name) ? DANGER : NEUTRAL_BG,
                         color: (shotConfirm === name || shotRemoving === name) ? '#fff' : GRAY,
                       }}>
                       {shotRemoving === name ? '삭제 중...' : shotConfirm === name ? '삭제 확인' : '삭제'}
@@ -663,14 +664,14 @@ export default function SuggestionsPage() {
                       title={img.name}
                       style={{
                         width: '100%', aspectRatio: '4 / 3', borderRadius: R.icon, border: `1px solid ${BORDER}`,
-                        background: '#f8fafc', backgroundSize: 'cover', backgroundPosition: 'center',
+                        background: BAND_BG, backgroundSize: 'cover', backgroundPosition: 'center',
                         backgroundImage: `url("${img.dataUrl}")`,
                       }}
                     />
                     <button type="button" onClick={() => setFormImages(prev => prev.filter((_, idx) => idx !== i))}
                       style={{
                         width: '100%', marginTop: 4, padding: '4px 0', borderRadius: R.icon, border: 'none',
-                        cursor: 'pointer', fontWeight: 700, fontSize: 11, background: '#f3f4f6', color: GRAY,
+                        cursor: 'pointer', fontWeight: 700, fontSize: 11, background: NEUTRAL_BG, color: GRAY,
                       }}>
                       제거
                     </button>
@@ -727,16 +728,16 @@ export default function SuggestionsPage() {
             footer={(canEdit(detail) || canDelete(detail)) ? <>
               {canEdit(detail) && (
                 <button onClick={() => { const d = detail; setDetail(null); openEdit(d) }}
-                  style={{ padding: '8px 14px', background: '#f3f4f6', color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>수정</button>
+                  style={{ padding: '8px 14px', background: NEUTRAL_BG, color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>수정</button>
               )}
               {canDelete(detail) && (
                 <button onClick={() => handleDelete(detail)}
-                  style={{ padding: '8px 14px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>삭제</button>
+                  style={{ padding: '8px 14px', background: DANGER, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>삭제</button>
               )}
             </> : undefined}
           >
             <>
-              <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, whiteSpace: 'pre-wrap', padding: '14px 16px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control }}>
+              <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, whiteSpace: 'pre-wrap', padding: '14px 16px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control }}>
                 {detail.content}
               </div>
 
@@ -753,7 +754,7 @@ export default function SuggestionsPage() {
                       onClick={() => { const u = shotUrls[name]; if (u) window.open(u, '_blank', 'noopener') }}
                       style={{
                         width: 132, aspectRatio: '4 / 3', padding: 0, borderRadius: R.icon,
-                        border: `1px solid ${BORDER}`, background: '#f8fafc',
+                        border: `1px solid ${BORDER}`, background: BAND_BG,
                         backgroundSize: 'cover', backgroundPosition: 'center',
                         backgroundImage: shotUrls[name] ? `url("${shotUrls[name]}")` : undefined,
                         cursor: shotUrls[name] ? 'pointer' : 'default',
@@ -777,7 +778,7 @@ export default function SuggestionsPage() {
                       <span style={{ fontSize: 12, color: GRAY, fontWeight: 700 }}>상태</span>
                       {ADMIN_STATUSES.map(s => (
                         <button key={s} onClick={() => setReplyStatus(s)}
-                          style={{ padding: '4px 10px', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 11, background: replyStatus === s ? BLUE : '#f3f4f6', color: replyStatus === s ? '#fff' : TEXT }}>
+                          style={{ padding: '4px 10px', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 11, background: replyStatus === s ? BLUE : NEUTRAL_BG, color: replyStatus === s ? '#fff' : TEXT }}>
                           {s}
                         </button>
                       ))}
@@ -798,7 +799,7 @@ export default function SuggestionsPage() {
                     {detail.admin_reply}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 12, color: MUTED, padding: '14px 16px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control }}>
+                  <div style={{ fontSize: 12, color: MUTED, padding: '14px 16px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control }}>
                     아직 답변이 등록되지 않았습니다
                   </div>
                 )}

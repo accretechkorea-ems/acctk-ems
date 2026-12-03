@@ -17,12 +17,13 @@ import { TEAM_COLORS, getCategoryColor } from '@/lib/categoryColors'
 import type { EngineerStat } from '@/lib/salesStats'
 import { R } from '@/lib/radius'
 import { krwFull, krwShort } from '@/lib/forecastBoard'
+import { BAND_BG, BLUE_BORDER, BLUE_TINT, SKELETON, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const CARD_BG = '#ffffff'
 const BORDER = '#ebebeb'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 const achieveColorOf = (v: number | null): string => v === null ? GRAY : v >= 100 ? '#16a34a' : '#111827'
 
@@ -38,7 +39,7 @@ export function AnimatedGauge({ pct, color, height = 12, delay = 0 }: { pct: num
     return () => clearTimeout(t)
   }, [pct, delay])
   return (
-    <div style={{ background: '#e5e7eb', borderRadius: height, height, overflow: 'hidden' }}>
+    <div style={{ background: SKELETON, borderRadius: height, height, overflow: 'hidden' }}>
       {/* 값이 아주 작아도(1~2%) 보이도록 0 초과면 최소 폭 확보 */}
       <div style={{ width: `${width}%`, minWidth: pct > 0 ? 4 : 0, height: '100%', background: color, borderRadius: height, transition: 'width 1s cubic-bezier(0.4,0,0.2,1)' }} />
     </div>
@@ -90,14 +91,14 @@ export default function EngineerStatCard({
         transition: 'transform 0.15s ease, border-color 0.15s ease',
         ...(compact ? { height: '100%', boxSizing: 'border-box' as const, display: 'flex', flexDirection: 'column' as const } : null),
       }}
-      onMouseEnter={onClick ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = 'translateY(-2px)'; el.style.borderColor = '#c7d7f8' }) : undefined}
+      onMouseEnter={onClick ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = 'translateY(-2px)'; el.style.borderColor = BLUE_BORDER }) : undefined}
       onMouseLeave={onClick ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = ''; el.style.borderColor = BORDER }) : undefined}
     >
       {onChart && (
         <button onClick={e => { e.stopPropagation(); onChart() }} title="월별 실적 차트"
-          style={{ position: 'absolute', top: 14, right: 14, width: 28, height: 28, borderRadius: '50%', background: '#f8fafc', border: `1px solid ${BORDER}`, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: BLUE, transition: 'all 0.15s ease' }}
-          onMouseEnter={e => { const el = e.currentTarget as HTMLButtonElement; el.style.background = '#eff4ff'; el.style.borderColor = '#c7d7f8' }}
-          onMouseLeave={e => { const el = e.currentTarget as HTMLButtonElement; el.style.background = '#f8fafc'; el.style.borderColor = BORDER }}>
+          style={{ position: 'absolute', top: 14, right: 14, width: 28, height: 28, borderRadius: '50%', background: BAND_BG, border: `1px solid ${BORDER}`, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: BLUE, transition: 'all 0.15s ease' }}
+          onMouseEnter={e => { const el = e.currentTarget as HTMLButtonElement; el.style.background = BLUE_TINT; el.style.borderColor = BLUE_BORDER }}
+          onMouseLeave={e => { const el = e.currentTarget as HTMLButtonElement; el.style.background = BAND_BG; el.style.borderColor = BORDER }}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         </button>
       )}
@@ -116,21 +117,21 @@ export default function EngineerStatCard({
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10, flexShrink: 0 }}>
-        <div style={{ background: '#f8fafc', borderRadius: R.control, padding: boxPad }}>
+        <div style={{ background: BAND_BG, borderRadius: R.control, padding: boxPad }}>
           <div style={{ fontSize: 10, color: MUTED, marginBottom: 2, fontWeight: 500 }}>견적 제출</div>
           <div className="num" title={krwFull(stat.quotedAmt)} style={{ fontSize: 13, fontWeight: 700, color: stat.quotedAmt > 0 ? TEXT : MUTED }}>{krwShort(stat.quotedAmt)}</div>
           <div style={{ fontSize: 10, color: MUTED }}>{stat.quotedCnt}건</div>
         </div>
-        <div style={{ background: '#f8fafc', borderRadius: R.control, padding: boxPad }}>
+        <div style={{ background: BAND_BG, borderRadius: R.control, padding: boxPad }}>
           <div style={{ fontSize: 10, color: MUTED, marginBottom: 2, fontWeight: 500 }}>수주</div>
           <div className="num" title={krwFull(stat.orderedAmt)} style={{ fontSize: 13, fontWeight: 700, color: stat.orderedAmt > 0 ? TEXT : MUTED }}>{krwShort(stat.orderedAmt)}</div>
           <div style={{ fontSize: 10, color: MUTED }}>{stat.orderedCnt}건</div>
         </div>
-        <div style={{ background: '#f8fafc', borderRadius: R.control, padding: boxPad }}>
+        <div style={{ background: BAND_BG, borderRadius: R.control, padding: boxPad }}>
           <div style={{ fontSize: 10, color: MUTED, marginBottom: 2, fontWeight: 500 }}>매출 완료</div>
           <div className="num" title={krwFull(stat.revenueAmt)} style={{ fontSize: 13, fontWeight: 700, color: stat.revenueAmt > 0 ? TEXT : MUTED }}>{krwShort(stat.revenueAmt)}</div>
         </div>
-        <div style={{ background: '#f8fafc', borderRadius: R.control, padding: boxPad }}>
+        <div style={{ background: BAND_BG, borderRadius: R.control, padding: boxPad }}>
           <div style={{ fontSize: 10, color: MUTED, marginBottom: 2, fontWeight: 500 }}>순이익</div>
           <div className="num" title={krwFull(stat.profitAmt)} style={{ fontSize: 13, fontWeight: 700, color: stat.profitAmt > 0 ? '#16a34a' : MUTED }}>{stat.profitAmt > 0 ? krwShort(stat.profitAmt) : '-'}</div>
           {stat.profitRate !== null && stat.profitAmt > 0 && <div className="num" style={{ fontSize: 10, color: '#16a34a', fontWeight: 700 }}>{stat.profitRate.toFixed(1)}%</div>}

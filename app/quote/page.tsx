@@ -77,6 +77,7 @@ import { type RecipientSource, recipientCustomerIds } from '@/lib/quoteCustomerP
 import {
   compactYmd, differsInMonth, displayYmd, isBackdated, monthOf, safeQuoteDate,
 } from '@/lib/quoteDate'
+import { BLUE, BLUE_TINT, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 function QuotePageInner() {
   const supabase = createClient()
@@ -805,7 +806,7 @@ function QuotePageInner() {
   if (!authorized) return <AccessGate loading={guardLoading} />
 
   return (
-    <div className="quote-page" style={{ background: '#fafafa', minHeight: '100vh' }}>
+    <div className="quote-page" style={{ background: PAGE_BG, minHeight: '100vh' }}>
       <style>{`
         /* .q-input 의 포커스 규칙은 2026-11-26(묶음2 D)에 **공용 링**으로 옮겼다 —
            app/globals.css 의 「고르는 자리의 링」이 모든 input·select·textarea 를 덮는다.
@@ -1025,10 +1026,10 @@ function QuotePageInner() {
             {/* 워터마크 — 농도·크기·간격은 컴포넌트 한 곳에 있다(components/quote/Watermark.tsx). */}
             <Watermark name={engineerName} rows={14} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{ width: 3, height: 16, background: '#234ea2', borderRadius: R.icon, flexShrink: 0 }} />
-              <span style={{ fontWeight: 800, fontSize: 14, color: '#111827' }}>품목</span>
+              <div style={{ width: 3, height: 16, background: BLUE, borderRadius: R.icon, flexShrink: 0 }} />
+              <span style={{ fontWeight: 800, fontSize: 14, color: TEXT }}>품목</span>
               {itemCount > 0 && (
-                <span style={{ fontSize: 12, color: '#6b7280' }}>총 {itemCount}개</span>
+                <span style={{ fontSize: 12, color: MUTED }}>총 {itemCount}개</span>
               )}
               {/* 장비 구성 선택 — 장비 양식에서만 나온다(그 밖의 양식에서는 아무것도 그리지 않는다) */}
               <EquipConfigLauncher
@@ -1121,26 +1122,26 @@ function QuotePageInner() {
             closeX={false}
             {...keepPads({ x: 32, top: 32, bottom: 32 }, 0, 0)}
             title={<>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#111827', marginBottom: 4, letterSpacing: '-0.3px' }}>작성 중이던 내용이 있습니다</div>
-              <div style={{ fontSize: 13, color: '#4b5563', marginBottom: 20, fontWeight: 500 }}>
+              <div style={{ fontSize: 20, fontWeight: 800, color: TEXT, marginBottom: 4, letterSpacing: '-0.3px' }}>작성 중이던 내용이 있습니다</div>
+              <div style={{ fontSize: 13, color: SUB, marginBottom: 20, fontWeight: 500 }}>
                 {draftSavedLabel(draftAsk.savedAt)} 까지 쓴 내용{draftAsk.company.trim() ? ` · ${draftAsk.company.trim()}` : ''}
               </div>
             </>}
             footer={<>
               <button
                 onClick={() => { clearDraft(engineer.engineer_id); setDraftAsk(null); setDraftReady(true) }}
-                style={{ padding: '11px 20px', background: '#fff', color: '#4b5563', border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ padding: '11px 20px', background: '#fff', color: SUB, border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 새로 쓰기
               </button>
               <button
                 onClick={() => { applyDraft(draftAsk) }}
-                style={{ padding: '11px 24px', background: '#234ea2', color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ padding: '11px 24px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 이어쓰기
               </button>
             </>}
           >
-            <div style={{ background: '#eff4ff', border: '1px solid #c7d7f8', borderRadius: R.control, padding: '12px 14px', marginBottom: 24 }}>
-              <div style={{ fontSize: 12, color: '#234ea2', lineHeight: 1.8 }}>
+            <div style={{ background: BLUE_TINT, border: '1px solid #c7d7f8', borderRadius: R.control, padding: '12px 14px', marginBottom: 24 }}>
+              <div style={{ fontSize: 12, color: BLUE, lineHeight: 1.8 }}>
                 이어서 쓰거나, 새로 시작할 수 있습니다. <b>새로 쓰기를 고르면 저장분은 사라집니다.</b>
               </div>
             </div>

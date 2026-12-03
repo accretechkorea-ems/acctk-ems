@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { R } from '@/lib/radius'
 import { PICK_CLASS } from '@/lib/focusRing'
+import { CARD_BG, FAINT, MUTED, NEUTRAL_BG, TEXT } from '@/components/common/ui'
 
 /**
  * 슬라이딩 인디케이터 세그먼트 컨트롤 (단일 선택).
@@ -73,7 +74,7 @@ export default function SegmentedControl({ options, value, onChange, equal = fal
   //   고른 쪽이 흰색이었는데, 흰 칸들 사이에 회색 덩어리가 끼면 그 토글이 입력 칸이
   //   아니라 **꺼진 버튼**처럼 보였다(견적 줄의 「이익률 | 판매가」가 그랬다).
   const containerStyle: React.CSSProperties = {
-    position: 'relative', background: '#ffffff', border: '1px solid #d1d5db',
+    position: 'relative', background: CARD_BG, border: '1px solid #d1d5db',
     boxSizing: 'border-box', borderRadius: R.control, padding: 3, gap: 0,
     ...(equal
       ? { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(${minItemWidth != null ? `${minItemWidth}px` : 0}, 1fr))` }
@@ -90,7 +91,7 @@ export default function SegmentedControl({ options, value, onChange, equal = fal
         <div style={{
           position: 'absolute', top: 3, bottom: 3, left: 0, width: ind.width,
           transform: `translateX(${ind.left}px)`,
-          background: '#f3f4f6', borderRadius: R.icon,
+          background: NEUTRAL_BG, borderRadius: R.icon,
           pointerEvents: 'none',
           transition: animate
             ? 'transform 200ms cubic-bezier(0.4, 0, 0.2, 1), width 200ms cubic-bezier(0.4, 0, 0.2, 1)'
@@ -107,13 +108,13 @@ export default function SegmentedControl({ options, value, onChange, equal = fal
               padding: equal ? 0 : '0 12px', textAlign: 'center', borderRadius: R.icon,
               fontSize: 13, background: 'transparent', border: 'none', whiteSpace: 'nowrap',
               cursor: o.disabled ? 'not-allowed' : 'pointer',
-              color: o.disabled ? '#9ca3af' : active ? '#111827' : '#6b7280',
+              color: o.disabled ? FAINT : active ? TEXT : MUTED,
               // 고른 쪽은 **굵게** — 바탕 차이(흰색 ↔ 연회색)만으로는 약하다.
               fontWeight: active ? 700 : 500,
               transition: 'color 200ms',
             }}>
             {o.label}
-            {o.suffix != null && <span style={{ marginLeft: 4, fontSize: 11, color: '#6b7280' }}>{o.suffix}</span>}
+            {o.suffix != null && <span style={{ marginLeft: 4, fontSize: 11, color: MUTED }}>{o.suffix}</span>}
           </button>
         )
       })}

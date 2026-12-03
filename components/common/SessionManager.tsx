@@ -44,6 +44,7 @@ import {
   countsAsActivity, idleMinutes, idleVerdict, warnBody, warnTitle,
 } from '@/lib/session/idle'
 import { idleHolders, isIdleHeld, onIdleHoldChange } from '@/lib/session/pause'
+import { BLUE, BLUE_HOVER, SUB, TEXT } from '@/components/common/ui'
 
 /** 한도(ms). 0 이면 무활동 로그아웃이 없다. 빌드 때 정해진다(NEXT_PUBLIC_). */
 const LIMIT_MS = idleMinutes(process.env.NEXT_PUBLIC_IDLE_LOGOUT_MINUTES) * 60 * 1000
@@ -291,7 +292,7 @@ export default function SessionManager() {
         closeX={false}
         {...keepPads({ x: 24, top: 24, bottom: 24 }, 10, 0)}
         title={<>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '-0.2px' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: TEXT, letterSpacing: '-0.2px' }}>
             {warnTitle(leftMs)}
           </div>
         </>}
@@ -299,10 +300,10 @@ export default function SessionManager() {
           <button
             autoFocus
             onClick={touch}
-            onMouseEnter={e => { e.currentTarget.style.background = '#1c3e87' }}
-            onMouseLeave={e => { e.currentTarget.style.background = '#234ea2' }}
+            onMouseEnter={e => { e.currentTarget.style.background = BLUE_HOVER }}
+            onMouseLeave={e => { e.currentTarget.style.background = BLUE }}
             style={{
-              padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon,
+              padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon,
               border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13,
               fontFamily: 'inherit', transition: 'background 0.15s ease',
             }}
@@ -311,7 +312,7 @@ export default function SessionManager() {
           </button>
         </>}
       >
-        <div style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.6, marginBottom: 22 }}>
+        <div style={{ fontSize: 13, color: SUB, lineHeight: 1.6, marginBottom: 22 }}>
           {warnBody(LIMIT_MS)}
         </div>
       </ModalCard>

@@ -32,14 +32,15 @@ import { INDUSTRIES } from '@/lib/leadOptions'
 import { addCustomerEntry, type NewContactInput, type NewSiteInput } from '@/lib/addCustomer'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE_TINT, NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
 const SUB = '#4b5563'
 const MUTED = '#6b7280'
-const LABEL = '#374151'
+const LABEL = TEXT_LABEL
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 
 /** 칸 이름 — 읽히라고 있는 글자다. 회색이 너무 옅어 안 보이던 것을 진하게 바꿨다(2026-11-20). */
 const labelStyle: React.CSSProperties = { fontSize: 11, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 4 }
@@ -251,7 +252,7 @@ export default function AddCustomerModal({ presetCompanyId, onClose, onSaved, on
         <section style={sectionStyle}>
           <div style={sectionTitle}>{isAgency ? '대리점 정보' : '업체 정보'}</div>
           {existing && (
-            <div style={{ fontSize: 11, color: BLUE, background: '#eff4ff', border: '1px solid #c7d7f8', borderRadius: R.icon, padding: '7px 10px', marginBottom: 10 }}>
+            <div style={{ fontSize: 11, color: BLUE, background: BLUE_TINT, border: '1px solid #c7d7f8', borderRadius: R.icon, padding: '7px 10px', marginBottom: 10 }}>
               이미 있는 회사입니다 — 아래 사업장만 이 회사에 더합니다.
             </div>
           )}

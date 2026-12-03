@@ -6,6 +6,7 @@ import type { ExpensePreset, ExpenseRow, QuoteRow } from './types'
 import { numKR } from './format'
 import { inp } from './styles'
 import { R } from '@/lib/radius'
+import { BLUE, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 일수는 반일(0.5) 단위까지 받는다. 0.5 단위로 맞춰 두면 DB 의 CHECK(days * 2 = floor(days * 2))와
@@ -37,10 +38,10 @@ export default function ExpenseSection({
 }: ExpenseSectionProps) {
   // 부대비용 내역 — 서비스비 행의 원가. 한 단계 들여써서 소속을 드러낸다.
   return (
-    <div style={{ marginTop: 12, marginLeft: 44, padding: '12px 14px', background: '#fafafa', border: '1px solid #ebebeb', borderRadius: R.control }}>
+    <div style={{ marginTop: 12, marginLeft: 44, padding: '12px 14px', background: PAGE_BG, border: '1px solid #ebebeb', borderRadius: R.control }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#111827' }}>부대비용 내역</span>
-        <span style={{ fontSize: 11, fontWeight: 600, color: '#dc2626' }}>내부 관리용 · PDF에는 표시되지 않습니다</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: TEXT }}>부대비용 내역</span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: DANGER }}>내부 관리용 · PDF에는 표시되지 않습니다</span>
       </div>
 
       {presetError && (
@@ -63,17 +64,17 @@ export default function ExpenseSection({
             </select>
             <button onClick={() => removeExpense(exp.id)}
               title="삭제"
-              style={{ width: 24, height: 24, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
-              onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
-              onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+              style={{ width: 24, height: 24, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
+              onMouseEnter={e => (e.currentTarget.style.color = DANGER)}
+              onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginBottom: 4 }}>
-            <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'center' }}>단가</div>
-            <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'center' }}>인원</div>
-            <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'center' }}>일수</div>
+            <div style={{ fontSize: 11, color: MUTED, textAlign: 'center' }}>단가</div>
+            <div style={{ fontSize: 11, color: MUTED, textAlign: 'center' }}>인원</div>
+            <div style={{ fontSize: 11, color: MUTED, textAlign: 'center' }}>일수</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
             {/* 단가만 쉼표를 넣는다 — 인원·일수는 한두 자리라 넣을 것이 없다.
@@ -93,7 +94,7 @@ export default function ExpenseSection({
               placeholder="0" style={{ ...inp, width: '100%', minWidth: 0, textAlign: 'center' }} />
           </div>
 
-          <div style={{ marginTop: 8, fontSize: 12, color: '#4b5563' }}>
+          <div style={{ marginTop: 8, fontSize: 12, color: SUB }}>
             금액 <b>₩{numKR(exp.amount)}</b>
           </div>
           {errors.expenses && invalidExpenseIds.has(exp.id) && (
@@ -105,8 +106,8 @@ export default function ExpenseSection({
       <button
         onClick={addExpense}
         disabled={presetError}
-        style={{ width: '100%', padding: '9px', background: '#fff', color: presetError ? '#9ca3af' : '#234ea2', border: '1px solid #ebebeb', borderRadius: R.icon, fontWeight: 700, fontSize: 12, cursor: presetError ? 'not-allowed' : 'pointer', transition: 'background 0.15s ease' }}
-        onMouseEnter={e => { if (!presetError) (e.currentTarget as HTMLButtonElement).style.background = '#f3f4f6' }}
+        style={{ width: '100%', padding: '9px', background: '#fff', color: presetError ? FAINT : BLUE, border: '1px solid #ebebeb', borderRadius: R.icon, fontWeight: 700, fontSize: 12, cursor: presetError ? 'not-allowed' : 'pointer', transition: 'background 0.15s ease' }}
+        onMouseEnter={e => { if (!presetError) (e.currentTarget as HTMLButtonElement).style.background = NEUTRAL_BG }}
         onMouseLeave={e => { if (!presetError) (e.currentTarget as HTMLButtonElement).style.background = '#fff' }}
       >
         + 부대비용 추가
@@ -114,16 +115,16 @@ export default function ExpenseSection({
 
       <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #ebebeb' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-          <span style={{ fontSize: 12, color: '#4b5563' }}>원가 합계</span>
-          <span className="num" style={{ fontSize: 12, color: '#111827', fontWeight: 600 }}>₩{numKR(totalExpense)}</span>
+          <span style={{ fontSize: 12, color: SUB }}>원가 합계</span>
+          <span className="num" style={{ fontSize: 12, color: TEXT, fontWeight: 600 }}>₩{numKR(totalExpense)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-          <span style={{ fontSize: 12, color: '#4b5563' }}>이익</span>
-          <span className="num" style={{ fontSize: 12, color: row.profit >= 0 ? '#16a34a' : '#dc2626', fontWeight: 600 }}>₩{numKR(row.profit)}</span>
+          <span style={{ fontSize: 12, color: SUB }}>이익</span>
+          <span className="num" style={{ fontSize: 12, color: row.profit >= 0 ? '#16a34a' : DANGER, fontWeight: 600 }}>₩{numKR(row.profit)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
-          <span style={{ fontSize: 12, color: '#4b5563' }}>이익률</span>
-          <span className="num" style={{ fontSize: 12, color: row.profit_rate >= 40 ? '#16a34a' : '#dc2626', fontWeight: 600 }}>{row.profit_rate.toFixed(1)}%</span>
+          <span style={{ fontSize: 12, color: SUB }}>이익률</span>
+          <span className="num" style={{ fontSize: 12, color: row.profit_rate >= 40 ? '#16a34a' : DANGER, fontWeight: 600 }}>{row.profit_rate.toFixed(1)}%</span>
         </div>
       </div>
     </div>

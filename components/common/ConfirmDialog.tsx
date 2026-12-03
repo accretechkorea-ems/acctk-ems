@@ -6,6 +6,7 @@ import ModalCard, { keepPads } from './ModalCard'
 import { ConfirmContext, useConfirm, type ConfirmFn, type ConfirmOptions } from './confirmContext'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
+import { BLUE, BLUE_HOVER, DANGER, SUB, TEXT } from '@/components/common/ui'
 
 // 문맥·훅은 components/common/confirmContext.tsx 에 있다(순환 import 를 피한다 — 그 파일
 // 머리말 참고). 부르는 곳이 바뀌지 않게 여기서 그대로 다시 내보낸다.
@@ -61,8 +62,8 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
   const isDanger = options.variant === 'danger'
-  const confirmBg = isDanger ? '#ef4444' : '#234ea2'
-  const confirmHover = isDanger ? '#dc2626' : '#1c3e87'
+  const confirmBg = isDanger ? '#ef4444' : BLUE
+  const confirmHover = isDanger ? DANGER : BLUE_HOVER
 
   // 열리면 확인 버튼 포커스 — focus: 'cancel' 이면 **취소 쪽**이다(2026-11-30).
   useEffect(() => { (options.focus === 'cancel' ? cancelBtnRef : confirmBtnRef).current?.focus() }, [options.focus])
@@ -78,11 +79,11 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
         closeX={false}
         {...keepPads({ x: 24, top: 24, bottom: 24 }, 10, 0)}
         title={<>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '-0.2px' }}>{options.title}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: TEXT, letterSpacing: '-0.2px' }}>{options.title}</div>
         </>}
         footer={<>
           <button ref={cancelBtnRef} onClick={() => onClose(false)}
-            style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
             {options.cancelText ?? '취소'}
           </button>
           <button ref={confirmBtnRef} onClick={() => onClose(true)}
@@ -93,7 +94,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           </button>
         </>}
       >
-        <div style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.6, whiteSpace: 'pre-line', marginBottom: 22 }}>{options.message}</div>
+        <div style={{ fontSize: 13, color: SUB, lineHeight: 1.6, whiteSpace: 'pre-line', marginBottom: 22 }}>{options.message}</div>
       </ModalCard>
     </ModalOverlay>
   )

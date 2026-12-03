@@ -10,7 +10,7 @@
 //    상태를 바꾸게 된다).
 
 import { useRef, useState } from 'react'
-import { BLUE, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_TINT, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { HEADER_NAMES, REQUIRED_HEADERS } from '@/lib/priceListParse'
 import { R } from '@/lib/radius'
 
@@ -33,7 +33,7 @@ const OPEN_MAX = 260
 //   기본   #eff4ff — 연한 파랑. 영역이 여기부터라는 것만 알려 준다.
 //   끌어 올림 #dce9ff — 한 단계 진하게. 파일이 들어오면 다시 기본 톤이다.
 // 테두리는 두 상태 모두 점선으로 둔다 — 「여기에 놓으라」는 표시다.
-const BG = '#eff4ff'
+const BG = BLUE_TINT
 const BG_OVER = '#dce9ff'
 
 const kb = (n: number) => `${Math.max(1, Math.round(n / 1024)).toLocaleString('ko-KR')}KB`
@@ -75,7 +75,7 @@ export default function PriceListDropZone(props: PriceListDropZoneProps) {
           onClick={() => { if (!disabled) inputRef.current?.click() }}
           style={{
             marginTop: 10,
-            border: `1px dashed ${over ? BLUE : '#c7d7f8'}`,
+            border: `1px dashed ${over ? BLUE : BLUE_BORDER}`,
             borderRadius: R.control,
             background: over ? BG_OVER : BG,
             padding: '14px 16px',
@@ -132,7 +132,7 @@ export default function PriceListDropZone(props: PriceListDropZoneProps) {
           </div>
 
           {reject && (
-            <div style={{ fontSize: 11, fontWeight: 600, color: '#dc2626', marginTop: 6 }}>{reject}</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: DANGER, marginTop: 6 }}>{reject}</div>
           )}
         </div>
       </div>

@@ -29,11 +29,7 @@ import PeriodNav from '@/components/showroom/PeriodNav'
 import { periodRange, type Period } from '@/lib/showroom'
 import { todayKST } from '@/lib/date'
 import { canViewMenu, isSuperAdmin } from '@/lib/permissions'
-import {
-  BLUE, BORDER, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT,
-  PULSE_KEYFRAMES, cardStyle, cardHeader, cardTitle, countBadge,
-  btnGhost, inputStyle, rowStyle, skeletonBlock,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, PULSE_KEYFRAMES, SUB, TEXT, btnGhost, cardHeader, cardStyle, cardTitle, countBadge, inputStyle, rowStyle, skeletonBlock } from '@/components/common/ui'
 import DocDetail, { type ApprovalDoc } from '@/components/approval/DocDetail'
 import { prefetchPanel } from '@/components/approval/panels'
 import DelegationModal from '@/components/approval/DelegationModal'
@@ -73,7 +69,7 @@ const STATUS_DOT: Record<string, string> = {
   '진행중': '#234ea2',
   '완료': '#16a34a',
   '반려': '#ef4444',
-  '회수': '#9ca3af',
+  '회수': FAINT,
   '임시저장': '#d1d5db',
   // 폐기 — 더 볼 일이 없는 문서라 가장 흐린 회색(임시저장과 같은 층위).
   '폐기': '#d1d5db',
@@ -795,7 +791,7 @@ function ApprovalPageInner() {
                                 border: 'none', borderRadius: R.icon, padding: '5px 10px', fontSize: 12,
                                 fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
                                 background: pg === pageNo ? BLUE : NEUTRAL_BG,
-                                color: pg === pageNo ? '#ffffff' : SUB,
+                                color: pg === pageNo ? CARD_BG : SUB,
                               }}
                             >
                               {pg}

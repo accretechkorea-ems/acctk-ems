@@ -21,6 +21,7 @@ import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
 import { registerQuoteFocus } from '@/lib/quoteFocus'
 import { PICK_CLASS } from '@/lib/focusRing'
+import { BAND_BG, BLUE, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 // 후보가 없을 때 쓰는 고정 빈 배열 — 렌더마다 새 배열을 만들지 않기 위해 모듈 상수로 둔다.
 const EMPTY_ITEMS: PriceItem[] = []
@@ -63,7 +64,7 @@ const boxBase: React.CSSProperties = {
 }
 /** 칸 안 접두 글자 — 「품번」「품명」「¥」. 바깥 라벨을 대신한다. */
 const prefix: React.CSSProperties = {
-  fontSize: 11, fontWeight: 700, color: '#6b7280', flexShrink: 0, whiteSpace: 'nowrap',
+  fontSize: 11, fontWeight: 700, color: MUTED, flexShrink: 0, whiteSpace: 'nowrap',
 }
 /**
  * 테두리를 상자에 넘긴 입력 — **사람이 넣은 값**이라 가장 진하다(#111827 · 500).
@@ -72,17 +73,17 @@ const prefix: React.CSSProperties = {
  */
 const bare: React.CSSProperties = {
   flex: 1, minWidth: 0, width: '100%', border: 'none', outline: 'none', background: 'transparent',
-  fontSize: 12, fontWeight: 500, color: '#111827', padding: 0, boxSizing: 'border-box',
+  fontSize: 12, fontWeight: 500, color: TEXT, padding: 0, boxSizing: 'border-box',
 }
 /** 스테퍼의 −/+ 단추. */
 const stepBtn: React.CSSProperties = {
   width: 18, height: 18, border: 'none', background: 'none', cursor: 'pointer', fontSize: 13,
-  color: '#4b5563', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0,
+  color: SUB, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: 0,
 }
 /** 스테퍼 가운데 값. */
 const stepVal: React.CSSProperties = {
   flex: 1, minWidth: 0, textAlign: 'center', fontSize: 12, fontWeight: 500,
-  whiteSpace: 'nowrap', color: '#111827',
+  whiteSpace: 'nowrap', color: TEXT,
 }
 /**
  * 머리줄 배지 — 종류·통화·분류가 **같은 옷**을 입는다. 셋 다 「이 줄이 무엇인가」를
@@ -99,12 +100,12 @@ const stepVal: React.CSSProperties = {
  * 같은 꼬리표가 두 가지 색으로 보인다.
  */
 const badge: React.CSSProperties = {
-  fontSize: 11, fontWeight: 700, color: '#234ea2', background: '#f3f4f6',
+  fontSize: 11, fontWeight: 700, color: BLUE, background: NEUTRAL_BG,
   borderRadius: R.pill, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0,
   border: '1px solid transparent', boxSizing: 'border-box',
 }
 /** 결과 줄의 숫자 — 그 줄에서 사람이 가장 자주 보는 값이라 한 급 크다. */
-const resultNum: React.CSSProperties = { marginLeft: 2, fontSize: 13, fontWeight: 700, color: '#111827' }
+const resultNum: React.CSSProperties = { marginLeft: 2, fontSize: 13, fontWeight: 700, color: TEXT }
 
 // 품목 행 카드 1개(일반 품목 / 서비스비 공용).
 //
@@ -250,7 +251,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
     // 품목도 금액도 없는 **아직 아무것도 아닌 줄**에만 줄을 내지 않는다(그때는 어느
     // 모드에서도 안 내므로 모드를 오가도 높이가 같다).
     if (row.supply_price <= 0) {
-      return hasContent ? <>판매단가 <span style={{ ...resultNum, color: '#6b7280' }}>—</span></> : null
+      return hasContent ? <>판매단가 <span style={{ ...resultNum, color: MUTED }}>—</span></> : null
     }
     return (
       <>
@@ -261,15 +262,15 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
         {priceInputMode && (
           // 이익이 나는 것이 보통이라 **평소 초록**이고, 원가 아래로 내려갈 때만 빨강이다
           // (늘 회색이면 좋은지 나쁜지 읽으려 멈춰야 한다). 소수 한 자리로 끊는다.
-          <span style={{ color: belowCost ? '#dc2626' : '#16a34a', fontWeight: 700, whiteSpace: 'nowrap' }}>
+          <span style={{ color: belowCost ? DANGER : '#16a34a', fontWeight: 700, whiteSpace: 'nowrap' }}>
             {' '}({row.realized_profit_rate.toFixed(1)}%)
           </span>
         )}
         {row.quantity > 1 && (
           <>
-            <span style={{ color: '#6b7280' }}> · </span>
+            <span style={{ color: MUTED }}> · </span>
             공급가 <b style={resultNum}>₩{numKR(row.supply_price)}</b>
-            <span style={{ color: '#6b7280' }}> (× {row.quantity})</span>
+            <span style={{ color: MUTED }}> (× {row.quantity})</span>
           </>
         )}
       </>
@@ -322,7 +323,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
   }) => (
     <label title={opts.title} style={{
       ...boxBase, height: H_CELL, flex: `1 1 ${opts.basis}`, cursor: 'text',
-      background: opts.muted ? '#f8fafc' : '#fff',
+      background: opts.muted ? BAND_BG : '#fff',
     }}>
       <span style={prefix}>{opts.label}</span>
       <input className="q-bare" value={opts.value}
@@ -331,7 +332,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
         onFocus={opts.onFocus}
         onKeyDown={opts.onKeyDown}
         placeholder={opts.placeholder}
-        style={{ ...bare, color: opts.muted ? '#4b5563' : '#111827' }} />
+        style={{ ...bare, color: opts.muted ? SUB : TEXT }} />
       {opts.extra}
     </label>
   )
@@ -415,7 +416,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
           ) : (
             <span
               onClick={() => { setEditingProfitRate(p => ({ ...p, [row.id]: true })); setProfitRateInput(p => ({ ...p, [row.id]: String(row.profit_rate) })) }}
-              style={{ ...stepVal, color: row.profit_rate >= 40 ? '#16a34a' : '#dc2626', cursor: 'text' }}
+              style={{ ...stepVal, color: row.profit_rate >= 40 ? '#16a34a' : DANGER, cursor: 'text' }}
             >{row.profit_rate}%</span>
           )}
           <button onClick={() => updateRow(row.id, 'profit_rate', Math.min(95, row.profit_rate + 5))} style={stepBtn}>+</button>
@@ -435,16 +436,16 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
     return (
       // 칸 하나에라도 커서가 들어오면 테두리가 테마 파랑이 된다(.q-item-card:focus-within).
     <div className="q-item-card"
-      style={{ background: '#f8fafc', borderRadius: R.control, padding: '4px 8px', marginBottom: 6 }}>
+      style={{ background: BAND_BG, borderRadius: R.control, padding: '4px 8px', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: GAP, height: 17 }}>
           <span style={badge}>{ROW_KIND_LABEL[row.row_kind]}</span>
           <span style={{ flex: 1 }} />
           {rowCount > 1 && (
             <button onClick={() => removeRow(row.id)}
               title="줄 삭제"
-              style={{ width: 20, height: 20, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
-              onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
-              onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+              style={{ width: 20, height: 20, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
+              onMouseEnter={e => (e.currentTarget.style.color = DANGER)}
+              onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
           )}
@@ -463,11 +464,11 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
   return (
     // 칸 하나에라도 커서가 들어오면 테두리가 테마 파랑이 된다(.q-item-card:focus-within).
     <div className="q-item-card"
-      style={{ background: '#f8fafc', borderRadius: R.control, padding: '4px 8px', marginBottom: 6 }}>
+      style={{ background: BAND_BG, borderRadius: R.control, padding: '4px 8px', marginBottom: 6 }}>
       {/* ── 머리줄 — 번호 · 종류 · 통화 · 줄 추가 · 삭제 ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: GAP, height: 17 }}>
         {rowCount > 1 && itemNo !== null && (
-          <span style={{ width: 17, height: 17, borderRadius: R.pill, background: '#234ea2', color: '#fff', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, flexShrink: 0 }}>{itemNo}</span>
+          <span style={{ width: 17, height: 17, borderRadius: R.pill, background: BLUE, color: '#fff', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, flexShrink: 0 }}>{itemNo}</span>
         )}
         <span style={badge}>{ROW_KIND_LABEL[row.row_kind]}</span>
 
@@ -505,7 +506,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
                 ...badge, cursor: 'pointer', height: 17, padding: '0 4px',
                 appearance: 'none', textAlign: 'center',
                 // 상단 분류와 다른 줄만 테두리로 가른다(색은 같다).
-                borderColor: differs ? '#234ea2' : 'transparent',
+                borderColor: differs ? BLUE : 'transparent',
               }}
             >
               {/* 상단 분류를 아직 안 골랐으면 빈 값도 고를 수 있다(그때는 견적 분류를 따른다). */}
@@ -524,18 +525,18 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
         {canAddSubLine && (
           <button onClick={() => addSubLine(row.id)}
             title="품명 아래에 상세 설명 줄을 하나 더합니다"
-            style={{ height: 18, padding: '0 5px', background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0, transition: 'color 0.15s ease' }}
-            onMouseEnter={e => (e.currentTarget.style.color = '#234ea2')}
-            onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+            style={{ height: 18, padding: '0 5px', background: 'none', border: 'none', cursor: 'pointer', color: MUTED, fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0, transition: 'color 0.15s ease' }}
+            onMouseEnter={e => (e.currentTarget.style.color = BLUE)}
+            onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
             + 줄 추가
           </button>
         )}
         {rowCount > 1 && (
           <button onClick={() => removeRow(row.id)}
             title="줄 삭제"
-            style={{ width: 20, height: 20, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
-            onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
-            onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+            style={{ width: 20, height: 20, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
+            onMouseEnter={e => (e.currentTarget.style.color = DANGER)}
+            onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         )}
@@ -563,9 +564,9 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
               extra: row.selectedItem ? (
                 <button onClick={() => clearItem(row.id)}
                   title="품목 해제"
-                  style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                  onMouseEnter={e => (e.currentTarget.style.color = '#dc2626')}
-                  onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+                  style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  onMouseEnter={e => (e.currentTarget.style.color = DANGER)}
+                  onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                 </button>
               ) : null,
@@ -590,25 +591,25 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
                   onMouseEnter={() => itemKeys.setActive(i)}>
                   {/* 1줄 — 무엇인가. 넘치면 품명부터 줄어든다(품번·모델은 끝까지 남는다). */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                    <span style={{ fontWeight: 700, color: '#234ea2', flexShrink: 0 }}>{item.item_code}</span>
+                    <span style={{ fontWeight: 700, color: BLUE, flexShrink: 0 }}>{item.item_code}</span>
                     {/* 종류 배지 — 같은 품번이 SFG/CMM 양쪽에 있거나 묶음 제목으로 나뉠 때 어느 줄인지 보인다. */}
-                    <span style={{ fontSize: 10, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '0 5px', flexShrink: 0 }}>{item.sheet_name}</span>
-                    <span style={{ color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.item_name_jp}</span>
-                    {item.model_jp && <span style={{ color: '#6b7280', flexShrink: 0 }}>({item.model_jp})</span>}
+                    <span style={{ fontSize: 10, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '0 5px', flexShrink: 0 }}>{item.sheet_name}</span>
+                    <span style={{ color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.item_name_jp}</span>
+                    {item.model_jp && <span style={{ color: MUTED, flexShrink: 0 }}>({item.model_jp})</span>}
                   </div>
                   {/* 2줄 — 왼쪽 금액, 오른쪽 끝 뱃지. 금액은 **그 가격표 줄의 통화**로 적는다
                       (달러 가격표가 섞여 있어, 기호 없이 숫자만 보면 150배를 잘못 읽는다). */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 1, fontSize: 10, color: '#6b7280', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 1, fontSize: 10, color: MUTED, whiteSpace: 'nowrap' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       정가 {item.price_jpy == null ? '-' : `${isym}${item.price_jpy.toLocaleString()}`}
-                      <span style={{ color: '#6b7280' }}> · </span>
+                      <span style={{ color: MUTED }}> · </span>
                       구입가 {item.cost_jpy == null ? '-' : `${isym}${item.cost_jpy.toLocaleString()}`}
                     </span>
                     <span style={{ flex: 1 }} />
                     {/* 최근 판매 — 같은 고객사에 마지막으로 판 단가. 없으면 내지 않는다. */}
                     {sale && (
                       <span title={`${sale.quoteNumber} · ${sale.quoteDate}`}
-                        style={{ fontSize: 10, fontWeight: 700, padding: '0 5px', borderRadius: R.icon, background: '#e6ecf8', color: '#234ea2', flexShrink: 0 }}>
+                        style={{ fontSize: 10, fontWeight: 700, padding: '0 5px', borderRadius: R.icon, background: '#e6ecf8', color: BLUE, flexShrink: 0 }}>
                         최근 ₩{numKR(sale.unitPrice)}
                       </span>
                     )}
@@ -684,9 +685,9 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
               <button onClick={() => removeSubLine(row.id, li)}
                 title="이 설명 줄 지우기"
                 // 누르는 자리는 24px 로 넉넉히 두고, 보이는 아이콘만 작다.
-                style={{ width: 24, height: 24, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
-                onMouseEnter={e => (e.currentTarget.style.color = '#6b7280')}
-                onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+                style={{ width: 24, height: 24, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'color 0.15s ease' }}
+                onMouseEnter={e => (e.currentTarget.style.color = MUTED)}
+                onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
               </button>
             </label>
@@ -703,7 +704,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
             value={row.group_kind ?? ''}
             onChange={e => setRowGroupKind(row.id, e.target.value)}
             title="장비 구성 묶음"
-            style={{ ...inp, height: H_CELL, padding: '0 8px', flex: 1, minWidth: 0, cursor: 'pointer', color: row.group_kind ? '#111827' : '#6b7280' }}
+            style={{ ...inp, height: H_CELL, padding: '0 8px', flex: 1, minWidth: 0, cursor: 'pointer', color: row.group_kind ? TEXT : MUTED }}
           >
             <option value="">묶음 없음</option>
             {GROUP_KINDS.map(k => (
@@ -740,9 +741,9 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
             extra: costEdited ? (
               <button onClick={() => updateRow(row.id, 'cost_jpy_override', null)}
                 title={`가격표 값(${sym}${listCostJpy == null ? '-' : numKR(listCostJpy)})으로 되돌리기`}
-                style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                onMouseEnter={e => (e.currentTarget.style.color = '#234ea2')}
-                onMouseLeave={e => (e.currentTarget.style.color = '#9ca3af')}>
+                style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                onMouseEnter={e => (e.currentTarget.style.color = BLUE)}
+                onMouseLeave={e => (e.currentTarget.style.color = FAINT)}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="1 4 1 10 7 10" />
                   <path d="M3.51 15a9 9 0 102.13-9.36L1 10" />
@@ -763,14 +764,14 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
 
           <div title="수량" style={{ ...boxBase, height: H_CELL, padding: '0 5px' }}>
             <button onClick={() => updateRow(row.id, 'quantity', Math.max(1, row.quantity - 1))} style={stepBtn}>−</button>
-            <span style={stepVal}>{row.quantity}<span style={{ color: '#6b7280', fontWeight: 400 }}>개</span></span>
+            <span style={stepVal}>{row.quantity}<span style={{ color: MUTED, fontWeight: 400 }}>개</span></span>
             <button onClick={() => updateRow(row.id, 'quantity', row.quantity + 1)} style={stepBtn}>+</button>
           </div>
 
           {!isDomestic && (
             <div title="관세율" style={{ ...boxBase, height: H_CELL, padding: '0 5px' }}>
               <button onClick={() => updateRow(row.id, 'tariff_rate', parseFloat((row.tariff_rate - 0.01).toFixed(2)))} style={stepBtn}>−</button>
-              <span style={stepVal}><span style={{ color: '#6b7280', fontWeight: 400 }}>×</span>{row.tariff_rate.toFixed(2)}</span>
+              <span style={stepVal}><span style={{ color: MUTED, fontWeight: 400 }}>×</span>{row.tariff_rate.toFixed(2)}</span>
               <button onClick={() => updateRow(row.id, 'tariff_rate', parseFloat((row.tariff_rate + 0.01).toFixed(2)))} style={stepBtn}>+</button>
             </div>
           )}
@@ -807,13 +808,13 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
                 title="더블클릭하면 이름을 직접 쓸 수 있습니다"
                 style={{ ...boxBase, height: H_CELL, cursor: 'default' }}
               >
-                <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {row.itemText || DISCOUNT_LABELS[0]}
                 </span>
                 <button
                   onClick={() => setDiscountMenu(v => !v)}
                   title="자주 쓰는 이름"
-                  style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', fontSize: 10, lineHeight: 1, flexShrink: 0 }}
+                  style={{ width: 16, height: 16, padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, fontSize: 10, lineHeight: 1, flexShrink: 0 }}
                 >▾</button>
               </div>
             )}
@@ -824,12 +825,12 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
                   <button
                     key={label}
                     onClick={() => { updateRow(row.id, 'itemText', label); setDiscountMenu(false) }}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', border: 'none', background: row.itemText === label ? '#f0f4ff' : '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', border: 'none', background: row.itemText === label ? '#f0f4ff' : '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}
                   >{label}</button>
                 ))}
                 <button
                   onClick={() => { setDiscountMenu(false); setEditingDiscountName(true) }}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', border: 'none', borderTop: '1px solid #ebebeb', background: '#fff', cursor: 'pointer', fontSize: 11, color: '#4b5563', whiteSpace: 'nowrap' }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', border: 'none', borderTop: '1px solid #ebebeb', background: '#fff', cursor: 'pointer', fontSize: 11, color: SUB, whiteSpace: 'nowrap' }}
                 >직접 쓰기…</button>
               </div>
             )}
@@ -839,7 +840,7 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
             onChange: v => updateRow(row.id, 'manual_unit_price', v ?? 0),
             unit: '원',
             placeholder: '할인 금액',
-            color: '#dc2626',
+            color: DANGER,
           })}
         </div>
       )}
@@ -880,19 +881,19 @@ export default function QuoteItemRow({ row, itemNo, errors, ctx, actions, recent
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2, minWidth: 0, lineHeight: 1.25 }}>
           {/* 원가 아래로 판 줄 — 오른쪽 %만 붉히면 작아서 지나친다. 왼쪽에 말로 적는다. */}
           {belowCost && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, whiteSpace: 'nowrap', flexShrink: 0 }}>
               원가보다 낮음
             </span>
           )}
           {mySale && (
             <span title={`${mySale.quoteNumber} · ${mySale.quoteDate}`}
-              style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
-              최근 판매 <span style={{ color: '#234ea2', fontWeight: 600 }}>₩{numKR(mySale.unitPrice)}</span>
+              style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+              최근 판매 <span style={{ color: BLUE, fontWeight: 600 }}>₩{numKR(mySale.unitPrice)}</span>
             </span>
           )}
           <span style={{ flex: 1 }} />
           {result && (
-            <span className="num" style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <span className="num" style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', flexShrink: 0 }}>
               {result}
             </span>
           )}

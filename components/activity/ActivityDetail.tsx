@@ -13,6 +13,7 @@ import { canViewMenu } from '@/lib/permissions'
 import { activityTypeOrder, activityHref, byDateDesc, entryKey, type ActivityEntry } from '@/lib/activity'
 import { remoteActivityTypes, useActivityTypes } from '@/lib/activityTypes'
 import { R } from '@/lib/radius'
+import { BLUE_HOVER, FAINT, NEUTRAL_BG, PAGE_BG, SKELETON, SUB } from '@/components/common/ui'
 
 // 활동 서비스 기록 상세 '본문'(헤더 + 타입 필터 + 목록 + 동선 지도). 상세 조회를 스스로 관리한다.
 // 두 곳에서 공유한다 — **둘 다 모달**이다(ActivityDetailModal 이 오버레이/카드로 감싼다):
@@ -29,10 +30,10 @@ import { R } from '@/lib/radius'
 const BLUE = '#234ea2'
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 /** 목록 행 hover 배경 — 고객사 타임라인 행과 같은 값. */
-const ROW_HOVER = '#fafafa'
+const ROW_HOVER = PAGE_BG
 
 type MouseEvent2 = React.MouseEvent<HTMLDivElement>
 type KeyboardEvent2 = React.KeyboardEvent<HTMLDivElement>
@@ -220,7 +221,7 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
               <span style={{ fontSize: 20, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>{engineer.name}</span>
               <span style={{ fontSize: 12, color: GRAY, fontWeight: 500 }}>{engineer.position}</span>
               {engineer.teams && (
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: R.pill, background: '#f3f4f6', color: '#4b5563' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: R.pill, background: NEUTRAL_BG, color: SUB }}>
                   {engineer.teams}
                 </span>
               )}
@@ -232,7 +233,7 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
               </svg>
               <span>{startDate.replace(/-/g, '.')} ~ {endDate.replace(/-/g, '.')}</span>
               {!detailLoading && (
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: R.pill, background: '#f3f4f6', color: BLUE }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '1px 8px', borderRadius: R.pill, background: NEUTRAL_BG, color: BLUE }}>
                   총 {details.length}건
                 </span>
               )}
@@ -253,12 +254,12 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
                     display: 'inline-flex', alignItems: 'center', gap: 6,
                     padding: '6px 12px', borderRadius: R.icon, border: 'none',
                     fontSize: 13, fontWeight: 700,
-                    background: noStops ? '#f3f4f6' : BLUE,
-                    color: noStops ? '#9ca3af' : '#fff',
+                    background: noStops ? NEUTRAL_BG : BLUE,
+                    color: noStops ? FAINT : '#fff',
                     cursor: noStops ? 'not-allowed' : 'pointer',
                     transition: 'background 0.15s ease',
                   }}
-                  onMouseEnter={e => { if (!noStops) (e.currentTarget as HTMLButtonElement).style.background = '#1c3e87' }}
+                  onMouseEnter={e => { if (!noStops) (e.currentTarget as HTMLButtonElement).style.background = BLUE_HOVER }}
                   onMouseLeave={e => { if (!noStops) (e.currentTarget as HTMLButtonElement).style.background = BLUE }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" />
@@ -270,12 +271,12 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
             {isModal && onClose && (
               <button onClick={onClose}
                 style={{
-                  width: 30, height: 30, borderRadius: '50%', background: '#f3f4f6', border: 'none',
+                  width: 30, height: 30, borderRadius: '50%', background: NEUTRAL_BG, border: 'none',
                   cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
                   color: GRAY, flexShrink: 0, transition: 'background 0.15s ease',
                 }}
-                onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = '#e5e7eb'}
-                onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = '#f3f4f6'}>
+                onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = SKELETON}
+                onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = NEUTRAL_BG}>
                 ✕
               </button>
             )}
@@ -320,12 +321,12 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: `1px solid ${BORDER}` }}>
                 <div>
-                  <div style={{ width: 130, height: 14, background: '#e5e7eb', borderRadius: R.icon, marginBottom: 8, animation: 'pulse 1.5s ease-in-out infinite' }} />
-                  <div style={{ width: 200, height: 11, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+                  <div style={{ width: 130, height: 14, background: SKELETON, borderRadius: R.icon, marginBottom: 8, animation: 'pulse 1.5s ease-in-out infinite' }} />
+                  <div style={{ width: 200, height: 11, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7 }}>
-                  <div style={{ width: 58, height: 20, background: '#e5e7eb', borderRadius: R.pill, animation: 'pulse 1.5s ease-in-out infinite' }} />
-                  <div style={{ width: 72, height: 11, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+                  <div style={{ width: 58, height: 20, background: SKELETON, borderRadius: R.pill, animation: 'pulse 1.5s ease-in-out infinite' }} />
+                  <div style={{ width: 72, height: 11, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
                 </div>
               </div>
             ))}
@@ -384,7 +385,7 @@ export default function ActivityDetail({ engineer, startDate, endDate, variant, 
                     {/* 유·무상은 서비스 기록에만 있다. 영업 활동이면 이 자리가 비고 날짜만 남는다. */}
                     {d.isPaid !== null && (
                       <>
-                        <span style={{ color: '#4b5563' }}>{d.isPaid ? '유상' : '무상'}</span>
+                        <span style={{ color: SUB }}>{d.isPaid ? '유상' : '무상'}</span>
                         <span style={{ color: '#6b7280' }}> · </span>
                       </>
                     )}

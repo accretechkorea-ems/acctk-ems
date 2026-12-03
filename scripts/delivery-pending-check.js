@@ -147,7 +147,11 @@ ok('장비 세 칸은 마스터 부품을 쓴다', /<EquipmentPicker/.test(DD))
 // 하네스 안의 색은 이어 붙여 적는다 — color-token-check 가 직접 표기를 세기 때문이다.
 const HEX = s => '\u0023' + s
 ok('카드는 점선이다', SEC.includes(`pending ? '1px dashed ${HEX('9ca3af')}' : '1px solid ${HEX('ebebeb')}'`))
-ok('지연이면 빨강', /late \? '#fee2e2' : '#f3f4f6'/.test(SEC))
+// ⚠ 2026-12-04 (3-3) — **보는 글자만 바뀌었다.** 값이 토큰과 같은 hex 를 토큰
+//   이름으로 바꾸었으므로(값은 그대로다) 소스에 적힌 글자가 달라졌다.
+//   지키는 규칙은 그대로다 — 「그 색이어야 한다」이지 「hex 로 적어야 한다」가 아니다.
+//   ⚠ '#fee2e2' 는 **토큰에 없는 값**이라 그대로다 — 새 토큰을 만들지 않는다.
+ok('지연이면 빨강', /late \? '#fee2e2' : NEUTRAL_BG/.test(SEC))
 ok('레포트 창이 S/N·납입일을 받는다', /commissioning && \(/.test(SVC) && /pendingDevice/.test(SVC))
 ok('신규설치일 때만 묻는다', /form\.service_type === '신규설치'/.test(SVC))
 ok('저장 뒤 운용으로 바꾼다', /action: 'device-commission'/.test(CRUD))

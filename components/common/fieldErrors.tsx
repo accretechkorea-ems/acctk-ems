@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type CSSProperties } from 'react'
+import { DANGER } from '@/components/common/ui'
 
 /**
  * 폼 필드 검증 에러 공용 모듈.
@@ -13,7 +14,7 @@ import { useState, type CSSProperties } from 'react'
  */
 
 // ── 스타일 토큰 ──
-export const errText: CSSProperties = { marginTop: 6, fontSize: 12, color: '#dc2626' }
+export const errText: CSSProperties = { marginTop: 6, fontSize: 12, color: DANGER }
 export const errBorder = '1px solid #dc2626'
 
 // ── 에러 메시지 컴포넌트 ──

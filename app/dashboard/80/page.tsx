@@ -26,6 +26,7 @@ import { STAGES, compactKRW } from '@/components/customer/opportunity'
 import { numKR } from '@/components/customer/constants'
 import type { SalesOpportunity } from '@/components/customer/types'
 import { R } from '@/lib/radius'
+import { BLUE, BLUE_BORDER, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 const PAGE_BG = '#f4f5f7'
 // 고객사 상세의 가운데 열과 같은 상한. 넓은 화면에서 한 줄이 끝없이 길어지지 않게 한다.
@@ -46,7 +47,7 @@ const DANGER = '#ef4444' // 기존 상태 표시에서 쓰던 빨강
 const BOARD_STAGES = STAGES.filter(s => s !== '실주')
 
 const cardStyle: React.CSSProperties = {
-  background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control,
+  background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control,
   padding: '14px 16px', display: 'flex', flexDirection: 'column',
 }
 
@@ -59,11 +60,11 @@ const clickableCard = (onClick: () => void) => ({
   style: { ...cardStyle, cursor: 'pointer', transition: 'transform 0.15s ease, border-color 0.15s ease' },
   onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => {
     e.currentTarget.style.transform = 'translateY(-2px)'
-    e.currentTarget.style.borderColor = '#c7d7f8'
+    e.currentTarget.style.borderColor = BLUE_BORDER
   },
   onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => {
     e.currentTarget.style.transform = ''
-    e.currentTarget.style.borderColor = '#ebebeb'
+    e.currentTarget.style.borderColor = BORDER
   },
 })
 
@@ -83,7 +84,7 @@ function byDueDate(a: SalesOpportunity, b: SalesOpportunity): number {
 // 홀딩 아이콘(일시정지) — 이모지 대신 lucide 스타일 선 아이콘
 function HoldIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2"
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={FAINT} strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
       <circle cx="12" cy="12" r="10" /><line x1="10" y1="9" x2="10" y2="15" /><line x1="14" y1="9" x2="14" y2="15" />
     </svg>
@@ -93,7 +94,7 @@ function HoldIcon() {
 // 달력 아이콘 — 활동 현황 헤더에서 쓰는 것과 같은 path. 홀딩의 HoldIcon 자리에 들어간다.
 function CalendarIcon() {
   return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2"
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={FAINT} strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
       <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
@@ -111,7 +112,7 @@ function CalendarIcon() {
 function CardHead({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>{title}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>{title}</span>
       {right}
     </div>
   )
@@ -119,7 +120,7 @@ function CardHead({ title, right }: { title: string; right?: React.ReactNode }) 
 
 function Count({ children }: { children: React.ReactNode }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', whiteSpace: 'nowrap' }}>
+    <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', whiteSpace: 'nowrap' }}>
       {children}
     </span>
   )
@@ -127,7 +128,7 @@ function Count({ children }: { children: React.ReactNode }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 12, color: '#6b7280' }}>{text}</div>
+    <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 12, color: MUTED }}>{text}</div>
   )
 }
 
@@ -146,10 +147,10 @@ const rowHover = {
 // 전월 대비 증감. 같으면 아무것도 내지 않는다.
 function Delta({ now, before, suffix }: { now: number; before: number; suffix: string }) {
   const diff = now - before
-  if (diff === 0) return <span style={{ fontSize: 11, color: '#6b7280' }}>전월과 같음</span>
+  if (diff === 0) return <span style={{ fontSize: 11, color: MUTED }}>전월과 같음</span>
   const sign = diff > 0 ? '▲' : '▼'
   const label = suffix === '원' ? compactKRW(Math.abs(diff)) : `${numKR(Math.abs(diff))}${suffix}`
-  return <span style={{ fontSize: 11, color: '#6b7280' }}>전월 대비 {sign} {label}</span>
+  return <span style={{ fontSize: 11, color: MUTED }}>전월 대비 {sign} {label}</span>
 }
 
 export function Dashboard80Body() {
@@ -270,10 +271,10 @@ export function Dashboard80Body() {
                 { label: 'C/S 활동', value: `${numKR(serviceActivity.total)}건`, sub: null },
               ].map(m => (
                 <div key={m.label} style={{ padding: '14px 16px' }}>
-                  <div style={{ fontSize: 12, color: '#4b5563', whiteSpace: 'nowrap' }}>{m.label}</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: '#111827', marginTop: 4, letterSpacing: '-0.5px', whiteSpace: 'nowrap' }}>{m.value}</div>
+                  <div style={{ fontSize: 12, color: SUB, whiteSpace: 'nowrap' }}>{m.label}</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: TEXT, marginTop: 4, letterSpacing: '-0.5px', whiteSpace: 'nowrap' }}>{m.value}</div>
                   {/* 보조 줄 — 넣을 것이 없어도 자리를 비워 다섯 칸의 높이를 맞춘다 */}
-                  <div style={{ marginTop: 2, fontSize: 11, color: '#6b7280' }}>{m.sub ?? '\u00a0'}</div>
+                  <div style={{ marginTop: 2, fontSize: 11, color: MUTED }}>{m.sub ?? '\u00a0'}</div>
                 </div>
               ))}
             </div>
@@ -289,8 +290,8 @@ export function Dashboard80Body() {
               right={
                 <>
                   <Count>{opportunities.length}건</Count>
-                  {staleIds.size > 0 && <span style={{ fontSize: 11, color: '#6b7280' }}>정체 {staleIds.size}</span>}
-                  {dueIds.size > 0 && <span style={{ fontSize: 11, color: '#6b7280' }}>마감 임박 {dueIds.size}</span>}
+                  {staleIds.size > 0 && <span style={{ fontSize: 11, color: MUTED }}>정체 {staleIds.size}</span>}
+                  {dueIds.size > 0 && <span style={{ fontSize: 11, color: MUTED }}>마감 임박 {dueIds.size}</span>}
                 </>
               }
             />
@@ -306,14 +307,14 @@ export function Dashboard80Body() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
                     {stageCounts.map((s, i) => (
                       <span key={s.stage} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        {i > 0 && <span style={{ color: '#6b7280' }}>·</span>}
-                        <span style={{ fontSize: 13, color: '#111827', whiteSpace: 'nowrap' }}>
+                        {i > 0 && <span style={{ color: MUTED }}>·</span>}
+                        <span style={{ fontSize: 13, color: TEXT, whiteSpace: 'nowrap' }}>
                           {s.stage} <span style={{ fontWeight: 700 }}>{s.count}</span>
                         </span>
                       </span>
                     ))}
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#234ea2', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap', flexShrink: 0 }}>
                     {oppTotal > 0 ? compactKRW(oppTotal) : '-'}
                   </span>
                 </div>
@@ -328,27 +329,27 @@ export function Dashboard80Body() {
                       <button key={o.opportunity_id} onClick={() => openOpportunity(o)} style={rowStyle} {...rowHover}>
                         {/* 업체명·건명이 남는 폭을 나눠 갖는다(고정 폭을 주면 오른쪽이 비어도 잘린다).
                             둘 다 줄어들 수 있고, 정말 넘칠 때만 말줄임된다. */}
-                        <span style={{ fontSize: 13, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                           {o.customers?.company_name ?? '-'}
                         </span>
-                        <span style={{ fontSize: 12, color: '#234ea2', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
+                        <span style={{ fontSize: 12, color: BLUE, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
                           {o.title}
                         </span>
                         {flagged && <Count>{statusOf.get(o.opportunity_id)}</Count>}
                         {/* 담당자 — 단계 앞에 흐린 글씨로. 카드 아래 집계 줄을 대신한다 */}
-                        <span style={{ fontSize: 11, color: '#6b7280', flexShrink: 0, whiteSpace: 'nowrap', maxWidth: 72, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <span style={{ fontSize: 11, color: MUTED, flexShrink: 0, whiteSpace: 'nowrap', maxWidth: 72, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {o.engineers?.name ?? '-'}
                         </span>
-                        <span style={{ fontSize: 12, color: '#4b5563', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 12, color: SUB, flexShrink: 0, whiteSpace: 'nowrap' }}>
                           {o.stage}
                         </span>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#111827', flexShrink: 0, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: TEXT, flexShrink: 0, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right' }}>
                           {o.expected_amount ? compactKRW(o.expected_amount) : '-'}
                         </span>
                         {/* 마감은 월 단위로 잡으므로 연월까지만 보여준다 */}
                         <span style={{
                           fontSize: 12, flexShrink: 0, whiteSpace: 'nowrap', minWidth: 76, textAlign: 'right',
-                          color: o.expected_close ? DANGER : '#6b7280',
+                          color: o.expected_close ? DANGER : MUTED,
                           fontWeight: o.expected_close ? 700 : 400,
                         }}>
                           {o.expected_close ? o.expected_close.slice(0, 7) : '마감일 없음'}
@@ -357,7 +358,7 @@ export function Dashboard80Body() {
                     )
                   })}
                   {oppRows.length > TOP_OPPS && (
-                    <div style={{ padding: '6px 8px', fontSize: 11, color: '#6b7280' }}>
+                    <div style={{ padding: '6px 8px', fontSize: 11, color: MUTED }}>
                       외 {oppRows.length - TOP_OPPS}건
                     </div>
                   )}
@@ -394,34 +395,34 @@ export function Dashboard80Body() {
                         onClick={() => u.holding && holding.openHolding(u.holding)}
                         style={{
                           display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, overflow: 'hidden',
-                          textAlign: 'left', padding: '8px 10px', background: '#ffffff',
+                          textAlign: 'left', padding: '8px 10px', background: CARD_BG,
                           border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer',
                           transition: 'border-color 0.15s ease',
                         }}
-                        onMouseEnter={e => { e.currentTarget.style.borderColor = '#c7d7f8' }}
-                        onMouseLeave={e => { e.currentTarget.style.borderColor = '#ebebeb' }}
+                        onMouseEnter={e => { e.currentTarget.style.borderColor = BLUE_BORDER }}
+                        onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER }}
                       >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                           <HoldIcon />
-                          <span style={{ fontSize: 13, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                             {u.company}
                           </span>
                         </span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                          <span style={{ fontSize: 12, color: '#234ea2', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                          <span style={{ fontSize: 12, color: BLUE, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                             {u.title}
                           </span>
                           {/* 폐기된 장비를 가리키는 홀딩 — 장비 목록에는 없는 이름이라 알려 둔다. */}
                           {u.titleBadge && (
-                            <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', background: '#f3f4f6', borderRadius: R.pill, padding: '1px 7px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: NEUTRAL_BG, borderRadius: R.pill, padding: '1px 7px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                               {u.titleBadge}
                             </span>
                           )}
                         </span>
-                        <span style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <span style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {u.owner}
-                          <span style={{ color: '#6b7280' }}> · </span>
-                          <span style={{ color: '#4b5563', fontWeight: 700 }}>{u.status}</span>
+                          <span style={{ color: MUTED }}> · </span>
+                          <span style={{ color: SUB, fontWeight: 700 }}>{u.status}</span>
                         </span>
                       </button>
                     )
@@ -450,30 +451,30 @@ export function Dashboard80Body() {
                       <div key={v.serviceId}
                         style={{
                           display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, overflow: 'hidden',
-                          textAlign: 'left', padding: '8px 10px', background: '#ffffff',
+                          textAlign: 'left', padding: '8px 10px', background: CARD_BG,
                           border: '1px solid #ebebeb', borderRadius: R.icon,
                         }}
                       >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                           <CalendarIcon />
-                          <span style={{ fontSize: 13, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                             {v.company}
                           </span>
                         </span>
-                        <span style={{ fontSize: 12, color: '#234ea2', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <span style={{ fontSize: 12, color: BLUE, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {v.device}
                         </span>
                         {/* 칸이 좁아 세 조각이 다 들어가지 않을 때가 있다(폭 123px, 긴 조합은 158px 필요).
                             한 줄로 두면 맨 뒤의 D-N 부터 잘려서, 정작 급한 정보가 먼저 사라진다.
                             유형과 D-N 은 폭을 지키게 하고 담당자만 줄여 ... 로 접는다. */}
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#6b7280', minWidth: 0 }}>
-                          <span style={{ color: '#4b5563', fontWeight: 700, flexShrink: 0 }}>{v.serviceType}</span>
-                          <span style={{ color: '#6b7280', flexShrink: 0 }}>·</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: MUTED, minWidth: 0 }}>
+                          <span style={{ color: SUB, fontWeight: 700, flexShrink: 0 }}>{v.serviceType}</span>
+                          <span style={{ color: MUTED, flexShrink: 0 }}>·</span>
                           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.owner}</span>
-                          <span style={{ color: '#6b7280', flexShrink: 0 }}>·</span>
+                          <span style={{ color: MUTED, flexShrink: 0 }}>·</span>
                           {/* 오늘 건은 D-0 대신 「오늘」. 오늘 가야 하는 일이라 흐린 회색에 묻히지 않게
                               액센트로 낸다(만료 경고의 빨강과는 성격이 달라 DANGER 는 쓰지 않는다). */}
-                          <span style={{ flexShrink: 0, ...(v.daysLeft === 0 ? { color: '#234ea2', fontWeight: 700 } : null) }}>
+                          <span style={{ flexShrink: 0, ...(v.daysLeft === 0 ? { color: BLUE, fontWeight: 700 } : null) }}>
                             {v.daysLeft === 0 ? '오늘' : `D-${v.daysLeft}`}
                           </span>
                         </span>
@@ -482,12 +483,12 @@ export function Dashboard80Body() {
                             항목 이름만 줄여 ... 로 접고 「준비 n/4」는 폭을 지키게 한다
                             — 위의 담당자 줄과 같은 규칙이다. 색은 dot 에만 준다. */}
                         {v.prep && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#6b7280', minWidth: 0 }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: MUTED, minWidth: 0 }}>
                             <span style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: v.prep.allDone ? '#16a34a' : '#d1d5db' }} />
                             <span style={{ flexShrink: 0 }}>{prepSummaryShort(v.prep)}</span>
                             {!v.prep.allDone && v.prep.firstPending && (
                               <>
-                                <span style={{ color: '#6b7280', flexShrink: 0 }}>·</span>
+                                <span style={{ color: MUTED, flexShrink: 0 }}>·</span>
                                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.prep.firstPending}</span>
                               </>
                             )}
@@ -516,14 +517,14 @@ export function Dashboard80Body() {
                     const over = q.daysLeft < 0
                     return (
                       <div key={q.quoteId} style={{ ...rowStyle, cursor: 'default' }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
                           {q.companyName}
                         </span>
-                        <span style={{ fontSize: 12, color: '#4b5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
+                        <span style={{ fontSize: 12, color: SUB, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
                           {q.quoteNumber}
                         </span>
                         {/* 며칠까지인지 날짜로도 보여준다 — D-day 만으로는 언제까지인지 알 수 없다 */}
-                        <span style={{ fontSize: 12, color: '#6b7280', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 12, color: MUTED, flexShrink: 0, whiteSpace: 'nowrap' }}>
                           {q.expiry}
                         </span>
                         {/* 유효기간은 지나면 다시 뽑아야 하므로 여유가 있어도 눈에 띄게 둔다 */}
@@ -539,7 +540,7 @@ export function Dashboard80Body() {
                     )
                   })}
                   {expiringQuotes.length > TOP_EXPIRING && (
-                    <div style={{ padding: '6px 8px', fontSize: 11, color: '#6b7280' }}>
+                    <div style={{ padding: '6px 8px', fontSize: 11, color: MUTED }}>
                       외 {expiringQuotes.length - TOP_EXPIRING}건
                     </div>
                   )}

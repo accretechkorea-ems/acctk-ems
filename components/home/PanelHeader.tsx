@@ -17,6 +17,8 @@ import { useState } from 'react'
 import { R } from '@/lib/radius'
 import { COMPANY_SEARCH_PLACEHOLDER } from '@/lib/companySearch'
 import type { CustomerChip } from '@/lib/customerFilterChips'
+import { BLUE_TINT, CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -79,13 +81,13 @@ export default function PanelHeader({
           159px 까지 좁아졌다(390 실측). 토글을 빼면 검색이 한 줄을 다 쓴다. */}
       <style>{'@media (max-width: 768px) { .ph-toggle { display: none !important } }'}</style>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 12px 10px' }}>
-        <div className="ph-toggle" style={{ display: 'inline-flex', background: '#f3f4f6', borderRadius: R.control, padding: 3, gap: 2, flexShrink: 0 }}>
+        <div className="ph-toggle" style={{ display: 'inline-flex', background: NEUTRAL_BG, borderRadius: R.control, padding: 3, gap: 2, flexShrink: 0 }}>
           {([['map', '지도', <MapGlyph key="m" />], ['list', '목록', <ListGlyph key="l" />]] as const).map(([v, label, glyph]) => (
             <button key={v} type="button" onClick={() => setView(v)} aria-label={label} title={label}
               aria-pressed={view === v}
               style={{
                 height: 28, width: 34, border: 'none', borderRadius: R.icon, cursor: 'pointer',
-                background: view === v ? '#ffffff' : 'transparent',
+                background: view === v ? CARD_BG : 'transparent',
                 color: view === v ? TEXT : MUTED,
                 boxShadow: view === v ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -98,7 +100,7 @@ export default function PanelHeader({
         <label style={{
           flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, height: 34,
           border: `1px solid ${focused ? BLUE : BORDER}`, borderRadius: R.control, padding: '0 10px',
-          background: '#ffffff', transition: 'border-color 0.15s ease',
+          background: CARD_BG, transition: 'border-color 0.15s ease',
         }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={focused ? BLUE : MUTED} strokeWidth="2.2" style={{ flexShrink: 0 }} aria-hidden>
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -128,15 +130,15 @@ export default function PanelHeader({
           onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER }}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 8px',
-            border: `1px solid ${BORDER}`, borderRadius: R.control, background: '#ffffff',
-            color: '#374151', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+            border: `1px solid ${BORDER}`, borderRadius: R.control, background: CARD_BG,
+            color: TEXT_LABEL, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
             transition: 'border-color 0.15s ease', flexShrink: 0,
           }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M3 5h18l-7 8v6l-4-2v-4z" />
           </svg>
           {filterCount > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: BLUE, background: '#eff4ff', borderRadius: R.pill, padding: '1px 7px' }}>{filterCount}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: BLUE, background: BLUE_TINT, borderRadius: R.pill, padding: '1px 7px' }}>{filterCount}</span>
           )}
         </button>
 
@@ -144,7 +146,7 @@ export default function PanelHeader({
           <button key={c.key} type="button" onClick={() => onDropChip(c)} title={`${c.label} 해제`}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 9px',
-              borderRadius: R.pill, border: '1px solid #c7d7f8', background: '#eff4ff', color: BLUE,
+              borderRadius: R.pill, border: '1px solid #c7d7f8', background: BLUE_TINT, color: BLUE,
               fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
             }}>
             {c.label}

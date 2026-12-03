@@ -4,6 +4,7 @@ import { type ReactNode } from 'react'
 import { CARD_BODY_STYLE, CARD_HEAD_STYLE, CountList, CountTotal, type CountRow } from '@/components/common/CountList'
 import { activityTypeColor } from '@/lib/categoryColors'
 import { R } from '@/lib/radius'
+import { BLUE_BORDER, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 // 서비스 유형(단일 소스). 영업 4종까지 합친 전체 목록은 lib/activity.ts 의 ACTIVITY_TYPES.
 // (여기 두는 이유: 상세 모달의 유형 필터가 서비스 유형만 쓴다)
@@ -56,7 +57,7 @@ export default function ActivityCard({ engineer, counts, total, onClick, headerR
           ? { height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' as const }
           : { padding: '14px 16px' }),
       }}
-      onMouseEnter={clickable ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = 'translateY(-2px)'; el.style.borderColor = '#c7d7f8' }) : undefined}
+      onMouseEnter={clickable ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = 'translateY(-2px)'; el.style.borderColor = BLUE_BORDER }) : undefined}
       onMouseLeave={clickable ? (e => { const el = e.currentTarget as HTMLDivElement; el.style.transform = ''; el.style.borderColor = BORDER }) : undefined}
     >
       {/* 머리 — 홈(fitHeight)에서는 **DashCard 와 같은 한 줄**이다(치수도 같은 상수다).
@@ -82,8 +83,8 @@ export default function ActivityCard({ engineer, counts, total, onClick, headerR
           {headerRight ?? (engineer.teams && (
             <span style={{
               fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: R.pill, flexShrink: 0,
-              background: '#f3f4f6',
-              color: '#4b5563',
+              background: NEUTRAL_BG,
+              color: SUB,
             }}>
               {engineer.teams}
             </span>

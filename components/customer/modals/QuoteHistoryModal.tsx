@@ -9,6 +9,7 @@ import { SALES_STATUS_COLORS, getCategoryColor, salesStatusLabel } from '@/lib/c
 import { isOrdered, PENDING_STATUS, REVENUE_STATUS } from '@/lib/quoteStatus'
 import BackdatedMark from '@/components/quote/BackdatedMark'
 import { R } from '@/lib/radius'
+import { MUTED, NEUTRAL_BG } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -118,7 +119,7 @@ export default function QuoteHistoryModal({ isOpen, customer, quotes, onClose, f
                       </td>
                       {!family && (
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
-                          <span style={{ padding: '3px 10px', borderRadius: R.modal, fontSize: 12, fontWeight: 700, background: '#f3f4f6', color: TEXT_SECONDARY }}>
+                          <span style={{ padding: '3px 10px', borderRadius: R.modal, fontSize: 12, fontWeight: 700, background: NEUTRAL_BG, color: TEXT_SECONDARY }}>
                             {isDealerQuote(q, customer?.customer_id ?? -1) ? '대리점' : '직판'}
                           </span>
                         </td>
@@ -130,12 +131,12 @@ export default function QuoteHistoryModal({ isOpen, customer, quotes, onClose, f
                       <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                         {q.status === '매출완료' && q.total_profit
                           ? <span style={{ fontWeight: 700, color: '#16a34a' }}>₩{numKR(q.total_profit)}</span>
-                          : <span style={{ color: '#6b7280' }}>-</span>}
+                          : <span style={{ color: MUTED }}>-</span>}
                       </td>
                       <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                         {q.status === '매출완료' && q.profit_rate
                           ? <span style={{ fontWeight: 700, color: q.profit_rate >= 40 ? '#16a34a' : '#f59e0b' }}>{q.profit_rate.toFixed(1)}%</span>
-                          : <span style={{ color: '#6b7280' }}>-</span>}
+                          : <span style={{ color: MUTED }}>-</span>}
                       </td>
                       <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                         <span style={{ padding: '3px 10px', borderRadius: R.modal, fontSize: 12, fontWeight: 700, background: getCategoryColor(SALES_STATUS_COLORS, q.status).bg, color: getCategoryColor(SALES_STATUS_COLORS, q.status).text }}>

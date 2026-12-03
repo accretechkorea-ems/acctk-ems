@@ -1,5 +1,7 @@
 'use client'
 
+import { BLUE, MUTED } from '@/components/common/ui'
+
 // 견적 작성 화면의 **비고 상자** — 기본 문구가 채워져 있고 접혀서 시작한다.
 //
 // app/quote/page.tsx → CustomerCard 를 거쳐 **그대로 옮겨 온 것**이다(분리 리팩터 3a).
@@ -41,16 +43,16 @@ export default function RemarksEditor({
       <span className="q-box-label">비고</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '8px 11px' }}>
         {remarksEdited && (
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#234ea2', flexShrink: 0 }}>수정됨</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: BLUE, flexShrink: 0 }}>수정됨</span>
         )}
         {!remarksOpen && (
-          <span style={{ fontSize: 11, color: '#6b7280', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 11, color: MUTED, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {remarksPreview}
           </span>
         )}
       </span>
       <span className="q-box-tail">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="3"
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="3"
           style={{ transition: 'transform 0.15s ease', transform: remarksOpen ? 'rotate(90deg)' : 'none' }}>
           <polyline points="9 18 15 12 9 6" />
         </svg>
@@ -62,7 +64,7 @@ export default function RemarksEditor({
         <textarea className="q-box-area ems-ring-off" value={remarks} onChange={e => setRemarks(e.target.value)} rows={3} />
         {/* 길이 안내 — 막지 않는다. PDF 하단 블록이 품목 표와 같은 칸을 나눠 쓰기 때문이다. */}
         {remarksLineCount > REMARKS_HINT_LINES && (
-          <div style={{ padding: '0 11px 8px', fontSize: 11, color: '#6b7280', lineHeight: 1.6 }}>
+          <div style={{ padding: '0 11px 8px', fontSize: 11, color: MUTED, lineHeight: 1.6 }}>
             비고가 {remarksLineCount}줄입니다. 비고가 길면 표가 줄어듭니다
           </div>
         )}

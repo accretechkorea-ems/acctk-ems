@@ -21,10 +21,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
 import { createClient } from '@/lib/supabase/client'
-import {
-  CARD_BG, BORDER, TEXT, SUB, MUTED, NEUTRAL_BG, BLUE, FAINT,
-  cardTitle, btnPrimary, btnGhost,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT, btnGhost, btnPrimary, cardTitle } from '@/components/common/ui'
 import { engineerLabel, isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
 import {
@@ -504,7 +501,7 @@ export default function BulkImportModal({
           <>
             {error && (
               <div style={{
-                fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+                fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
                 border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
               }}>{error}</div>
             )}
@@ -546,7 +543,7 @@ export default function BulkImportModal({
                     const st = run[r.id]
                     const edited = touched(r)
                     return (
-                      <tr key={r.id} style={{ background: r.error ? '#fef2f2' : undefined }}>
+                      <tr key={r.id} style={{ background: r.error ? DANGER_TINT : undefined }}>
                         <td style={td}>
                           <input type="checkbox" checked={r.include} disabled={running}
                             onChange={e => patch(r.id, { include: e.target.checked })} />

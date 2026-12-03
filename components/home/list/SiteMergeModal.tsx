@@ -18,13 +18,14 @@ import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { MERGE_ADVICE, mergeSummary } from '@/lib/customerList'
 import type { SiteRow } from '@/lib/customerList'
 import { R } from '@/lib/radius'
+import { BLUE_TINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
 const SUB = '#4b5563'
 const MUTED = '#6b7280'
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 const DANGER = '#ef4444'
 
 /** 표 이름을 사람 말로. 모르는 표는 그대로 보여 준다(새 표가 생겨도 숫자는 보인다). */
@@ -131,7 +132,7 @@ export default function SiteMergeModal({ rows, busy, onDryRun, onRun, onClose }:
           </div>
 
           <div style={{ marginTop: 14, border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#fafafa', borderBottom: `1px solid ${BORDER}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: PAGE_BG, borderBottom: `1px solid ${BORDER}` }}>
               <b style={{ fontSize: 12, fontWeight: 700, color: TEXT }}>옮겨 갈 기록</b>
               <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL, borderRadius: R.pill, padding: '1px 7px' }}>{report.total}건</span>
             </div>
@@ -204,7 +205,7 @@ export default function SiteMergeModal({ rows, busy, onDryRun, onRun, onClose }:
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
                   borderBottom: `1px solid ${BORDER}`, cursor: 'pointer',
-                  background: on ? '#eff4ff' : '#fff',
+                  background: on ? BLUE_TINT : '#fff',
                 }}>
                 <input type="radio" name="keep-site" checked={on} onChange={() => setKeepId(id)} />
                 <div style={{ minWidth: 0 }}>

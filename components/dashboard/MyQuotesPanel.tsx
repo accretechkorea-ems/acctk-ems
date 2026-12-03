@@ -59,6 +59,7 @@ import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 import StatTile from '@/components/sales/StatTile'
 import { myQuotesSummary } from '@/lib/myQuotesSummary'
 import { krwShort, krwFull } from '@/lib/forecastBoard'
+import { BAND_BG, DANGER, FAINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
 
 // 대시보드 '내 견적' 패널. 실적 현황 EngineerQuoteModal 의 표시 + 관리 기능을 동일하게 구현한다.
 // mutation 은 lib/quoteMutations.ts 공용 함수 사용(직접 supabase.update/fetch 안 씀).
@@ -81,7 +82,7 @@ const TABLE_COLS = 7
 // 상태 목록은 lib/quoteStatus.ts 한 곳에서 온다. 「전체」만 화면이 앞에 붙인다.
 const STATUS_TABS: string[] = ['전체', ...STATUS_FILTER_TABS]
 
-const BLUE = '#234ea2', TEXT = '#111827', GRAY = '#6b7280', MUTED = '#9ca3af', BORDER = '#ebebeb'
+const BLUE = '#234ea2', TEXT = '#111827', GRAY = '#6b7280', MUTED = FAINT, BORDER = '#ebebeb'
 // 대필 견적 — 쓴 사람(created_by)과 실적 담당자(engineer_id)가 다른 건.
 // created_by 가 비어 있는 옛 데이터는 대필이 아니다.
 const isOnBehalf = (q: { engineer_id: number; created_by: number | null }) =>
@@ -965,12 +966,12 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead ref={headRef}>
               <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
-                <th style={{ width: 36, padding: '8px 6px', textAlign: 'center', background: '#f8fafc' }}>
+                <th style={{ width: 36, padding: '8px 6px', textAlign: 'center', background: BAND_BG }}>
                   <input type="checkbox" checked={allPagedSelected} onChange={() => quoteSel.toggleAll(pagedIds)}
                     title="이 페이지 전체 선택/해제" style={{ cursor: 'pointer' }} />
                 </th>
                 {['견적번호', '고객사', '품목', '매출액', '상태', '관리'].map(h => (
-                  <th key={h} style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: '#f8fafc' }}>{h}</th>
+                  <th key={h} style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: BAND_BG }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -1223,7 +1224,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                           <button
                             onClick={() => setMenuQuoteId(prev => prev === q.quote_id ? null : q.quote_id)}
                             title="행 동작"
-                            style={{ width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: menuQuoteId === q.quote_id ? '#f3f4f6' : 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED, lineHeight: 1, flexShrink: 0 }}
+                            style={{ width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: menuQuoteId === q.quote_id ? NEUTRAL_BG : 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED, lineHeight: 1, flexShrink: 0 }}
                           >⋮</button>
                           {/* 목록이 표 안이라 메뉴가 잘린다 — 메모 팝오버와 같은 포털(Popover)로 띄운다. */}
                           <Popover
@@ -1306,7 +1307,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
             </>}
             footer={<>
               <button onClick={() => { setPoQuote(null); setPoFile(null) }} disabled={poUploading}
-                style={{ flex: 1, padding: 9, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
+                style={{ flex: 1, padding: 9, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
               <button onClick={handlePoUpload} disabled={poUploading || !poFile || !!poBlocked}
                 style={{ flex: 1, padding: 9, background: '#7c3aed', color: '#fff', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, opacity: (poUploading || !poFile || !!poBlocked) ? 0.6 : 1 }}>
                 {poUploading ? '업로드 중...' : '등록'}
@@ -1391,7 +1392,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                 onDragLeave={() => setPoIsDragging(false)}
                 onDrop={e => { e.preventDefault(); setPoIsDragging(false); const f = e.dataTransfer.files[0]; if (f && f.type === 'application/pdf') setPoFile(f) }}
                 onClick={() => poFileRef.current?.click()}
-                style={{ border: `2px dashed ${poIsDragging ? '#7c3aed' : poFile ? '#7c3aed' : BORDER}`, borderRadius: R.tile, padding: '18px 12px', textAlign: 'center', cursor: 'pointer', background: poIsDragging ? '#f5f3ff' : poFile ? '#faf5ff' : '#fafafa', transition: 'all 0.15s' }}>
+                style={{ border: `2px dashed ${poIsDragging ? '#7c3aed' : poFile ? '#7c3aed' : BORDER}`, borderRadius: R.tile, padding: '18px 12px', textAlign: 'center', cursor: 'pointer', background: poIsDragging ? '#f5f3ff' : poFile ? '#faf5ff' : PAGE_BG, transition: 'all 0.15s' }}>
                 {poFile ? (
                   <>
                     <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'center', color: '#7c3aed' }}><Icon name="file" size="lg" /></div>
@@ -1431,7 +1432,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
             </>}
             footer={<>
               <button onClick={() => { setTaxQuote(null); setTaxDate('') }} disabled={taxSending}
-                style={{ flex: 1, padding: 9, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
+                style={{ flex: 1, padding: 9, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
               <button onClick={handleTaxRequest} disabled={taxSending || !taxDate}
                 style={{ flex: 1, padding: 9, background: '#b45309', color: '#fff', border: 'none', borderRadius: R.control, cursor: taxDate ? 'pointer' : 'not-allowed', fontWeight: 700, opacity: (taxSending || !taxDate) ? 0.45 : 1 }}>
                 {taxSending ? '요청 중...' : '발행 요청'}
@@ -1439,7 +1440,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
             </>}
           >
             <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>요청 발행일 <span style={{ color: '#dc2626' }}>*</span></div>
+              <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>요청 발행일 <span style={{ color: DANGER }}>*</span></div>
               <input type="date" className="date-fit" value={taxDate} onChange={e => { setTaxDate(e.target.value); clearError('taxDate') }}
                 style={{ width: '100%', padding: '7px 10px', border: errors.taxDate ? errBorder : `1px solid ${taxDate ? BORDER : '#fca5a5'}`, borderRadius: R.control, fontSize: 13, outline: 'none', colorScheme: 'light', boxSizing: 'border-box' }} />
               <FieldError message={errors.taxDate} />
@@ -1461,7 +1462,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
               <div style={{ fontSize: 12, color: GRAY, marginBottom: 16 }}>{editQuote.quote_number} · {editQuote.company_name || ''}</div>
             </>}
             footer={<>
-              <button onClick={() => setEditQuote(null)} style={{ flex: 1, padding: '9px', background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>닫기</button>
+              <button onClick={() => setEditQuote(null)} style={{ flex: 1, padding: '9px', background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>닫기</button>
               <button onClick={handleSave} disabled={saving || reasonMissing || deleteWaiting || requestBlocked}
                 style={{ flex: 1, padding: '9px', background: getCategoryColor(SALES_STATUS_COLORS, editStatus).text, color: '#fff', border: 'none', borderRadius: R.control, cursor: (saving || reasonMissing || deleteWaiting || requestBlocked) ? 'not-allowed' : 'pointer', fontWeight: 700, opacity: (saving || reasonMissing || deleteWaiting || requestBlocked) ? 0.7 : 1 }}>
                 {saving ? '처리 중...'
@@ -1492,13 +1493,13 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
             </div>
             {/* 삭제 선택지가 왜 없는지 알려준다 */}
             {!canRequestDelete(editQuote) && (
-              <div style={{ padding: '10px 12px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+              <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
                 대신 작성된 견적입니다. 삭제 요청은 작성한 사람이 할 수 있습니다.
               </div>
             )}
             {/* 되돌릴 수 없는 건이면 왜 선택지가 없는지 알려준다 */}
             {isAutoFailed(editQuote.status, editQuote.fail_reason) && (
-              <div style={{ padding: '10px 12px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+              <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
                 {AUTO_FAIL_NOTICE}
               </div>
             )}
@@ -1518,7 +1519,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
 
             <div style={{ marginBottom: 6 }}>
               {editStatus === '견적중' ? (
-                <div style={{ padding: '10px 12px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6 }}>
+                <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6 }}>
                   {REVERT_NOTICE}
                 </div>
               ) : (
@@ -1560,7 +1561,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
             {reasonRequired && (
               <div style={{ fontSize: 12, lineHeight: 1.6, borderRadius: R.control, padding: '8px 10px', marginTop: 10,
                 border: `1px solid ${BORDER}`,
-                background: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').bg : '#f8fafc',
+                background: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').bg : BAND_BG,
                 color: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').text : GRAY }}>
                 {requestBlocked
                   ? requestVerdict!.message

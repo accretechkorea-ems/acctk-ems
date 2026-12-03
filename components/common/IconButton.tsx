@@ -31,11 +31,12 @@ import type { CSSProperties, ReactNode } from 'react'
 import Tooltip from '@/components/common/Tooltip'
 import { R } from '@/lib/radius'
 import { PICK_CLASS } from '@/lib/focusRing'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 /** 테두리 — 흰 바탕에서 보이는 회색. 카드 테두리(#ebebeb)보다 한 단 진하다. */
 const BORDER = '#d1d5db'
 /** 아이콘 색 — 라벨색. */
-const FG = '#374151'
+const FG = TEXT_LABEL
 /** 위험한 일(삭제)만 다른 색을 쓴다. */
 const DANGER = '#ef4444'
 const CARD_BG = '#ffffff'

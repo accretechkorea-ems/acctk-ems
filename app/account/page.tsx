@@ -16,6 +16,7 @@ import { geocodeAddress } from '@/lib/geocode'
 import { R } from '@/lib/radius'
 import { PASSWORD_MIN, PASSWORD_SHORT_MESSAGE, isPasswordLongEnough } from '@/lib/accountRules'
 import MySnippets, { AccountTab } from '@/components/account/MySnippets'
+import { BLUE, CARD_BG, DANGER, DANGER_TINT, MUTED, SUB } from '@/components/common/ui'
 
 /**
  * 갈아 끼운 뒤 남은 **옛 프로필 사진**을 버킷에서 지운다.
@@ -45,13 +46,13 @@ async function cleanupOldProfileImage(
 }
 
 const PAGE_BG = '#f4f5f7'
-const PANEL_BG = '#ffffff'
+const PANEL_BG = CARD_BG
 const INPUT_BORDER = '#e2e4e9'
 const TEXT_PRIMARY = '#111113'
-const TEXT_SECONDARY = '#4b5563'
-const BLUE_BG = '#234ea2'
-const BLUE_TEXT = '#ffffff'
-const DANGER_BG = '#dc2626'
+const TEXT_SECONDARY = SUB
+const BLUE_BG = BLUE
+const BLUE_TEXT = CARD_BG
+const DANGER_BG = DANGER
 /** 프로필 사진 지름. 받아 올 변환 폭을 이 값으로 정한다(lib/profileImage.ts). */
 const AVATAR_SIZE = 72
 
@@ -75,7 +76,7 @@ const MessageBox = ({ message }: { message: Msg }) => {
   return (
     <div style={{
       marginTop: 16, padding: '12px 16px', borderRadius: R.tile,
-      background: message.type === 'success' ? '#f0fdf4' : '#fef2f2',
+      background: message.type === 'success' ? '#f0fdf4' : DANGER_TINT,
       color: message.type === 'success' ? '#166534' : DANGER_BG,
       fontSize: 14, fontWeight: 600,
     }}>
@@ -395,7 +396,7 @@ export default function AccountPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
             <div style={{
               width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: '50%',
-              background: '#234ea2', overflow: 'hidden',
+              background: BLUE, overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexShrink: 0,
             }}>
@@ -468,7 +469,7 @@ export default function AccountPage() {
               고객사 지도의 「자택 출발」에만 쓰이고 다른 사람에게는 보이지 않는다. */}
           <div style={{ marginBottom: 12 }}>
             <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginBottom: 6 }}>
-              자택 주소 <span style={{ color: '#6b7280' }}>(선택 · 고객사 지도의 「자택 출발」에 쓰입니다)</span>
+              자택 주소 <span style={{ color: MUTED }}>(선택 · 고객사 지도의 「자택 출발」에 쓰입니다)</span>
             </div>
             <AddressField
               value={homeAddress}

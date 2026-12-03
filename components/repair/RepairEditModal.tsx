@@ -11,6 +11,7 @@ import { useFieldErrors, FieldError, errBorder } from '@/components/common/field
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BLUE_HOVER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 수리품 수정 모달.
@@ -55,7 +56,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 // 레이아웃 헬퍼: 2열 그리드 / 섹션 제목(작은 회색) / 섹션 구분선(얇은 상단선).
 const twoCol: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }
@@ -241,13 +242,13 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
         bodyStyle={{ padding: '0 24px', display: 'grid', gap: 18 }}
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
         title={<>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>수리품 수정</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>수리품 수정</div>
           <button
             onClick={onClose}
             title="닫기"
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#111827')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#6b7280')}
-            style={{ width: 28, height: 28, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563', transition: 'color 0.15s ease' }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = TEXT)}
+            onMouseLeave={(e) => (e.currentTarget.style.color = MUTED)}
+            style={{ width: 28, height: 28, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: SUB, transition: 'color 0.15s ease' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -264,14 +265,14 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >취소</button>
             <button
               onClick={handleSave}
               disabled={isSaving}
-              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-              style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
+              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+              style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
             >
               {isSaving ? '저장 중...' : '저장'}
             </button>
@@ -288,7 +289,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
                   <div style={{ display: 'flex', border: '1px solid #ebebeb', borderRadius: R.icon, overflow: 'hidden' }}>
                     {CATEGORIES.map(c => (
                       <button key={c} type="button" onClick={() => setItemType(c)}
-                        style={{ flex: 1, padding: '10px 0', border: 'none', background: itemType === c ? '#234ea2' : '#fff', color: itemType === c ? '#fff' : '#4b5563', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                        style={{ flex: 1, padding: '10px 0', border: 'none', background: itemType === c ? BLUE : '#fff', color: itemType === c ? '#fff' : SUB, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
                         {c}
                       </button>
                     ))}
@@ -340,7 +341,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
                   <input type="date" className="date-fit" disabled={!isShipped}
                     value={isShipped ? shippedDate : ''}
                     onChange={e => setShippedDate(e.target.value)}
-                    style={{ ...fieldStyle, colorScheme: 'light', background: !isShipped ? '#f3f4f6' : '#fff', color: !isShipped ? '#6b7280' : '#111827', cursor: !isShipped ? 'not-allowed' : 'auto' }} />
+                    style={{ ...fieldStyle, colorScheme: 'light', background: !isShipped ? NEUTRAL_BG : '#fff', color: !isShipped ? MUTED : TEXT, cursor: !isShipped ? 'not-allowed' : 'auto' }} />
                 </div>
               </div>
             </div>
@@ -384,23 +385,23 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
               {linkedSummary ? (
                 <>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#234ea2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {linkedSummary.quote_number}
-                      {linkedSummary.company_name && <span style={{ fontSize: 12, fontWeight: 500, color: '#4b5563', marginLeft: 6 }}>{linkedSummary.company_name}</span>}
+                      {linkedSummary.company_name && <span style={{ fontSize: 12, fontWeight: 500, color: SUB, marginLeft: 6 }}>{linkedSummary.company_name}</span>}
                     </div>
-                    <div style={{ fontSize: 13, color: '#111827', marginTop: 2 }}>청구 금액 <b>₩{numKR(linkedSummary.total_supply ?? 0)}</b></div>
+                    <div style={{ fontSize: 13, color: TEXT, marginTop: 2 }}>청구 금액 <b>₩{numKR(linkedSummary.total_supply ?? 0)}</b></div>
                   </div>
                   <button type="button" onClick={openQuotePdf} disabled={pdfBusy}
-                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: '#4b5563', fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
+                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
                   <button type="button" onClick={unlinkQuote}
                     style={{ padding: '7px 12px', border: '1px solid #fecdd3', borderRadius: R.icon, background: '#fff', color: '#be123c', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>연결 해제</button>
                 </>
               ) : quoteId != null ? (
                 // 연결은 돼 있으나 요약을 못 읽음(권한/네트워크). PDF·해제는 가능.
                 <>
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: '#6b7280' }}>견적 #{quoteId} · 요약을 불러올 수 없습니다</div>
+                  <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: MUTED }}>견적 #{quoteId} · 요약을 불러올 수 없습니다</div>
                   <button type="button" onClick={openQuotePdf} disabled={pdfBusy}
-                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: '#4b5563', fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
+                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
                   <button type="button" onClick={unlinkQuote}
                     style={{ padding: '7px 12px', border: '1px solid #fecdd3', borderRadius: R.icon, background: '#fff', color: '#be123c', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>연결 해제</button>
                 </>

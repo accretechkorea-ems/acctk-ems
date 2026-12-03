@@ -42,13 +42,14 @@ import { todayKST, nowKSTParts } from '@/lib/date'
 import { R } from '@/lib/radius'
 import ResetPasswordButton from '@/components/admin/ResetPasswordButton'
 import TempPasswordModal from '@/components/admin/TempPasswordModal'
+import { BAND_BG, FAINT, MUTED, NEUTRAL_BG, SKELETON, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
-const BORDER = '#e5e7eb'
+const BORDER = SKELETON
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const DANGER = '#dc2626'
 
 type Engineer = {
@@ -954,7 +955,7 @@ function AdminPageInner() {
           return (
             <div key={g.group}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>{g.title}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>{g.title}</span>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', fontSize: 11, fontWeight: 700, color: GRAY }}>
                   <input type="checkbox" checked={allOn}
                     onChange={e => toggleGroup(keys, e.target.checked)}
@@ -970,7 +971,7 @@ function AdminPageInner() {
                       style={{
                         display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer',
                         padding: '8px 10px', borderRadius: R.icon, border: `1px solid ${BORDER}`,
-                        background: checked ? '#f3f4f6' : CARD_BG,
+                        background: checked ? NEUTRAL_BG : CARD_BG,
                       }}>
                       <input type="checkbox" checked={checked}
                         onChange={e => toggle(m.key, e.target.checked)}
@@ -986,7 +987,7 @@ function AdminPageInner() {
             </div>
           )
         })}
-        <div style={{ fontSize: 11, color: '#6b7280', lineHeight: 1.7 }}>
+        <div style={{ fontSize: 11, color: MUTED, lineHeight: 1.7 }}>
           * {MENU_PERMS.filter(m => m.public).map(m => m.label).join(' · ')}은(는) 전원 공개라 체크 대상이 아닙니다
         </div>
       </div>
@@ -1532,7 +1533,7 @@ function AdminPageInner() {
             <button
               onClick={() => { setShowEngineerModal(true); fetchEngineers(); fetchTeams(); fetchOffices() }}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1546,7 +1547,7 @@ function AdminPageInner() {
             <button
               onClick={() => { setShowOfficeModal(true); fetchOffices() }}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1560,7 +1561,7 @@ function AdminPageInner() {
             <button
               onClick={() => { setShowTeamModal(true); fetchTeams() }}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1574,7 +1575,7 @@ function AdminPageInner() {
             <button
               onClick={() => { setShowNoticeModal(true); setNoticeTab('active'); setNoticeEditing(null); fetchNotices() }}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1592,7 +1593,7 @@ function AdminPageInner() {
             <button
               onClick={() => { setShowPresetModal(true); setEditingPreset(null); setNewPreset({ itemName: '', unitPrice: '' }); fetchPresets() }}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1612,7 +1613,7 @@ function AdminPageInner() {
             <button
               onClick={() => setShowCategoryModal(true)}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1632,7 +1633,7 @@ function AdminPageInner() {
             <button
               onClick={() => setShowActivityTypeModal(true)}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               관리하기
             </button>
           </div>
@@ -1646,7 +1647,7 @@ function AdminPageInner() {
             <button
               onClick={() => setShowPriceListModal(true)}
               disabled={!isSuper}
-              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : '#9ca3af', color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
+              style={{ width: '100%', padding: '10px', background: isSuper ? BLUE : FAINT, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, fontSize: 13, cursor: isSuper ? 'pointer' : 'not-allowed' }}>
               등록하기
             </button>
           </div>
@@ -1726,7 +1727,7 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="target" size="lg" />목표 금액 관리</span></div>
-              <button onClick={() => setShowTargetModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={() => setShowTargetModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
               <span style={{ fontSize: 13, color: GRAY, fontWeight: 600 }}>연도</span>
@@ -1782,7 +1783,7 @@ function AdminPageInner() {
                                 {savingTarget ? '...' : '저장'}
                               </button>
                               <button onClick={() => setEditingTarget(null)}
-                                style={{ padding: '6px 10px', background: '#f3f4f6', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>취소</button>
+                                style={{ padding: '6px 10px', background: NEUTRAL_BG, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>취소</button>
                               <FieldError message={targetErr.errors.amount} style={{ position: 'absolute', top: '100%', left: 0, marginTop: 2, whiteSpace: 'nowrap' }} />
                             </div>
                           ) : (
@@ -1794,19 +1795,19 @@ function AdminPageInner() {
                                       <span style={{ fontSize: 11, color: GRAY, marginRight: 6 }}>수주</span>
                                       {target.order_target_amount != null
                                         ? <span style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>₩{numKR(target.order_target_amount)}</span>
-                                        : <span style={{ fontSize: 12, color: '#6b7280' }}>미설정</span>}
+                                        : <span style={{ fontSize: 12, color: MUTED }}>미설정</span>}
                                     </div>
                                     <div>
                                       <span style={{ fontSize: 11, color: GRAY, marginRight: 6 }}>매출</span>
                                       {target.target_amount != null
                                         ? <><span style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>₩{numKR(target.target_amount)}</span><span style={{ fontSize: 11, color: GRAY, marginLeft: 8 }}>월 ₩{numKR(Math.round(target.target_amount / 12))}</span></>
-                                        : <span style={{ fontSize: 12, color: '#6b7280' }}>미설정</span>}
+                                        : <span style={{ fontSize: 12, color: MUTED }}>미설정</span>}
                                     </div>
                                   </div>
-                                ) : <span style={{ fontSize: 13, color: '#6b7280' }}>미설정</span>}
+                                ) : <span style={{ fontSize: 13, color: MUTED }}>미설정</span>}
                               </div>
                               <button onClick={() => setEditingTarget({ engineerId: eng.engineer_id, amount: target?.target_amount != null ? String(target.target_amount) : '', orderAmount: target?.order_target_amount != null ? String(target.order_target_amount) : '' })}
-                                style={{ padding: '5px 12px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.control, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap' }}>
+                                style={{ padding: '5px 12px', background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: TEXT, whiteSpace: 'nowrap' }}>
                                 {target ? '수정' : '설정'}
                               </button>
                             </>
@@ -1825,7 +1826,7 @@ function AdminPageInner() {
                   <button onClick={() => setShowExcluded(v => !v)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '8px 10px',
-                      background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer',
+                      background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer',
                       fontSize: 12, fontWeight: 700, color: GRAY,
                     }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -1845,7 +1846,7 @@ function AdminPageInner() {
                         disabled: savingScope === eng.engineer_id,
                         hint: scopeHint(eng),
                       })}
-                      <span style={{ flex: 1, fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span style={{ flex: 1, fontSize: 12, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {eng.teams ?? '팀 미배정'} · 목표를 넣어도 실적 현황에 잡히지 않습니다
                       </span>
                     </div>
@@ -1873,9 +1874,9 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="trash" size="lg" />견적서 삭제</span></div>
-              <button onClick={closeQuoteModal} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={closeQuoteModal} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
-            <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.tile, padding: '14px 16px' }}>
+            <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.tile, padding: '14px 16px' }}>
               견적서 삭제는 <b>결재함에서 처리합니다.</b><br />
               삭제 요청이 올라오면 결재선을 따라 진행되고, 결재가 완료된 시점에 견적이 지워집니다.
               반려·회수하면 요청 직전 상태로 돌아갑니다.
@@ -1886,7 +1887,7 @@ function AdminPageInner() {
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
               <button onClick={closeQuoteModal}
-                style={{ flex: 1, padding: '10px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>닫기</button>
+                style={{ flex: 1, padding: '10px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tile, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>닫기</button>
               <button type="button" onClick={() => { closeQuoteModal(); router.push(APPROVAL_PATH) }}
                 style={{ flex: 1, padding: '10px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.tile, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>결재함 열기</button>
             </div>
@@ -1909,7 +1910,7 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="clipboard" size="lg" />다운로드 로그</span></div>
-              <button onClick={() => setShowLogModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={() => setShowLogModal(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
             <div style={{ overflowY: 'auto', flex: 1 }}>
               {logLoading ? <div style={{ textAlign: 'center', padding: 40, color: GRAY }}>불러오는 중...</div> : logs.length === 0 ? (
@@ -1926,7 +1927,7 @@ function AdminPageInner() {
                   <tbody>
                     {logs.map(log => (
                       <tr key={log.log_id} style={{ borderBottom: `1px solid ${BORDER}` }}
-                        onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                        onMouseEnter={e => (e.currentTarget.style.background = BAND_BG)}
                         onMouseLeave={e => (e.currentTarget.style.background = '')}>
                         <td style={{ padding: '10px 12px', color: GRAY, whiteSpace: 'nowrap' }}>
                           {new Date(log.downloaded_at).toLocaleString('ko-KR')}
@@ -1975,7 +1976,7 @@ function AdminPageInner() {
                 <button onClick={() => setShowAddEngineer(true)}
                   style={{ padding: '7px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>+ 직원 등록</button>
                 <button onClick={() => setShowEngineerModal(false)}
-                  style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+                  style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
               </div>
             </div>
             {/* 사업부 탭과 검색 — 사람이 백 명을 넘기면 눈으로 찾을 수 없다(2026-12-01). */}
@@ -2028,7 +2029,7 @@ function AdminPageInner() {
                         빠져 「왜 안 보이지」가 됐다. 고치는 길은 그대로 막혀 있다. */}
                     {shownEngineers.map(eng => (
                       <tr key={eng.engineer_id} className="site-row" style={{ borderBottom: `1px solid ${BORDER}` }}
-                        onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                        onMouseEnter={e => (e.currentTarget.style.background = BAND_BG)}
                         onMouseLeave={e => (e.currentTarget.style.background = '')}>
                         <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                           {/* 퇴사자는 **취소선 + 「퇴사」 칩**이다(2026-12-02) — 목록에 섰을 때
@@ -2039,7 +2040,7 @@ function AdminPageInner() {
                               textDecoration: eng.resigned_date ? 'line-through' : 'none',
                             }}>{`${eng.name} ${eng.position ?? ''}`.trim()}</span>
                             {eng.resigned_date && (
-                              <span style={{ padding: '1px 7px', borderRadius: R.pill, background: '#f3f4f6', fontSize: 11, fontWeight: 700, color: GRAY }}>퇴사</span>
+                              <span style={{ padding: '1px 7px', borderRadius: R.pill, background: NEUTRAL_BG, fontSize: 11, fontWeight: 700, color: GRAY }}>퇴사</span>
                             )}
                           </div>
                           <div style={{ fontSize: 11, color: GRAY }}>{eng.email || '이메일 없음'}</div>
@@ -2068,7 +2069,7 @@ function AdminPageInner() {
                           <button className="row-act"
                             onClick={() => { setEditEngineer(eng); setEditForm(editFormOf(eng)); setEditRole(roleOf(eng)) }}
                             title="고칩니다"
-                            style={{ padding: '4px 10px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit' }}>
+                            style={{ padding: '4px 10px', background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit' }}>
                             ✎
                           </button>
                         </td>
@@ -2152,7 +2153,7 @@ function AdminPageInner() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
               <button onClick={() => { setShowAddEngineer(false); setAddForm({ name: '', position: '사원', teams: '', email: '', initials: '', password: '', office: '', scope: 'team' }) }}
-                style={{ flex: 1, padding: '11px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
+                style={{ flex: 1, padding: '11px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
               <button onClick={handleAddEngineer} disabled={addLoading}
                 style={{ flex: 1, padding: '11px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer', opacity: addLoading ? 0.7 : 1 }}>
                 {addLoading ? '등록 중...' : '등록'}
@@ -2282,7 +2283,7 @@ function AdminPageInner() {
                   engineerId={editEngineer.engineer_id}
                   name={editEngineer.name}
                   canReveal={isSuper || roleOf(currentEngineer) === 'admin'}
-                  style={{ padding: '8px 14px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', color: TEXT }}
+                  style={{ padding: '8px 14px', background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', color: TEXT }}
                 />
               </div>
             </div>
@@ -2300,7 +2301,7 @@ function AdminPageInner() {
               )}
               <span style={{ flex: 1 }} />
               <button onClick={() => setEditEngineer(null)}
-                style={{ padding: '11px 20px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
+                style={{ padding: '11px 20px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
               <button onClick={handleUpdateEngineer} disabled={editLoading}
                 style={{ padding: '11px 20px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer', opacity: editLoading ? 0.7 : 1 }}>
                 {editLoading ? '저장 중...' : '저장'}
@@ -2349,11 +2350,11 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="receipt" size="lg" />부대비용 단가</span></div>
-              <button onClick={() => { setShowPresetModal(false); setEditingPreset(null) }} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={() => { setShowPresetModal(false); setEditingPreset(null) }} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
             {/* 항목 추가 폼 */}
-            <div style={{ background: '#f8fafc', borderRadius: R.card, padding: '14px 16px', marginBottom: 16, border: `1px solid ${BORDER}` }}>
+            <div style={{ background: BAND_BG, borderRadius: R.card, padding: '14px 16px', marginBottom: 16, border: `1px solid ${BORDER}` }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: TEXT, marginBottom: 10 }}>새 항목 추가</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                 <input value={newPreset.itemName}
@@ -2397,7 +2398,7 @@ function AdminPageInner() {
                           {savingPreset ? '...' : '저장'}
                         </button>
                         <button onClick={() => setEditingPreset(null)}
-                          style={{ padding: '6px 10px', background: '#f3f4f6', border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>취소</button>
+                          style={{ padding: '6px 10px', background: NEUTRAL_BG, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>취소</button>
                         <FieldError message={presetEditErr.errors.itemName} style={{ position: 'absolute', top: '100%', left: 0, marginTop: 2, whiteSpace: 'nowrap' }} />
                       </div>
                     ) : (
@@ -2445,21 +2446,21 @@ function AdminPageInner() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="megaphone" size="lg" />공지 관리</span></div>
               <button onClick={() => { setShowNoticeModal(false); setNoticeEditing(null) }}
-                style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+                style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
             {noticeEditing === null ? (
               <>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
                   {/* 기간이 지나도 지우지 않는다 — 탭으로만 나눈다. 시작 전 건은 손볼 대상이라 따로 뺀다. */}
-                  <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: R.control, padding: 3, gap: 1 }}>
+                  <div style={{ display: 'flex', background: NEUTRAL_BG, borderRadius: R.control, padding: 3, gap: 1 }}>
                     {([
                       { key: 'active' as const, label: '게시중' },
                       { key: 'upcoming' as const, label: '시작 전' },
                       { key: 'ended' as const, label: '종료됨' },
                     ]).map(t => (
                       <button key={t.key} onClick={() => setNoticeTab(t.key)}
-                        style={{ padding: '5px 12px', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 12, background: noticeTab === t.key ? '#fff' : 'transparent', color: noticeTab === t.key ? TEXT : '#6b7280' }}>
+                        style={{ padding: '5px 12px', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 12, background: noticeTab === t.key ? '#fff' : 'transparent', color: noticeTab === t.key ? TEXT : MUTED }}>
                         {t.label} {notices.filter(n => noticePhase(n) === t.key).length}
                       </button>
                     ))}
@@ -2494,7 +2495,7 @@ function AdminPageInner() {
                             <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'flex', gap: 6 }}>
                                 <button onClick={() => openNoticeForm(n)}
-                                  style={{ padding: '4px 10px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>수정</button>
+                                  style={{ padding: '4px 10px', background: NEUTRAL_BG, color: GRAY, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>수정</button>
                                 <button onClick={() => deleteNotice(n)}
                                   style={{ padding: '4px 10px', background: DANGER, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>삭제</button>
                               </div>
@@ -2528,11 +2529,11 @@ function AdminPageInner() {
                         <img src={src} alt={`이미지 ${i + 1}`} style={{ width: '100%', height: 70, objectFit: 'cover', borderRadius: R.tag, display: 'block' }} />
                         <div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
                           <button onClick={() => moveNoticeImage(i, i - 1)} disabled={i === 0} title="앞으로"
-                            style={{ padding: '2px 6px', background: '#f3f4f6', border: 'none', borderRadius: R.tag, cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: 11, color: GRAY }}>←</button>
+                            style={{ padding: '2px 6px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tag, cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: 11, color: GRAY }}>←</button>
                           <button onClick={() => moveNoticeImage(i, i + 1)} disabled={i === noticeImages.length - 1} title="뒤로"
-                            style={{ padding: '2px 6px', background: '#f3f4f6', border: 'none', borderRadius: R.tag, cursor: i === noticeImages.length - 1 ? 'not-allowed' : 'pointer', fontSize: 11, color: GRAY }}>→</button>
+                            style={{ padding: '2px 6px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tag, cursor: i === noticeImages.length - 1 ? 'not-allowed' : 'pointer', fontSize: 11, color: GRAY }}>→</button>
                           <button onClick={() => setNoticeImages(prev => prev.filter((_, k) => k !== i))} title="삭제"
-                            style={{ padding: '2px 6px', background: '#f3f4f6', border: 'none', borderRadius: R.tag, cursor: 'pointer', fontSize: 11, color: DANGER }}>✕</button>
+                            style={{ padding: '2px 6px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tag, cursor: 'pointer', fontSize: 11, color: DANGER }}>✕</button>
                         </div>
                       </div>
                     ))}
@@ -2570,7 +2571,7 @@ function AdminPageInner() {
 
                 <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                   <button onClick={() => setNoticeEditing(null)} disabled={noticeSaving}
-                    style={{ flex: 1, padding: 10, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13, color: GRAY }}>취소</button>
+                    style={{ flex: 1, padding: 10, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13, color: GRAY }}>취소</button>
                   <button onClick={saveNotice} disabled={noticeSaving}
                     style={{ flex: 1, padding: 10, background: BLUE, color: '#fff', border: 'none', borderRadius: R.control, cursor: noticeSaving ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, opacity: noticeSaving ? 0.7 : 1 }}>
                     {noticeSaving ? '저장 중...' : noticeEditing ? '수정' : '등록'}
@@ -2599,13 +2600,13 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="building" size="lg" />사무실 관리</span></div>
-              <button onClick={() => { setShowOfficeModal(false); closeOfficeForm() }} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={() => { setShowOfficeModal(false); closeOfficeForm() }} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
             {/* 추가·수정 폼 — 어쩌다 한 번 쓰므로 접어 둔다. */}
             {!officeAddOpen ? (
               <button onClick={openOfficeAdd} disabled={!isSuper}
-                style={{ padding: '9px 16px', background: '#f3f4f6', color: TEXT, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer', marginBottom: 16, alignSelf: 'flex-start' }}>
+                style={{ padding: '9px 16px', background: NEUTRAL_BG, color: TEXT, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: 'pointer', marginBottom: 16, alignSelf: 'flex-start' }}>
                 + 새 사무실 추가
               </button>
             ) : (
@@ -2619,7 +2620,7 @@ function AdminPageInner() {
                     <input value={officeForm.code} disabled={!!officeEditing}
                       onChange={e => setOfficeForm(f => ({ ...f, code: e.target.value }))}
                       placeholder="예: busan"
-                      style={{ ...inp, background: officeEditing ? '#f3f4f6' : '#fff', color: officeEditing ? GRAY : TEXT }} />
+                      style={{ ...inp, background: officeEditing ? NEUTRAL_BG : '#fff', color: officeEditing ? GRAY : TEXT }} />
                     <div style={{ fontSize: 11, color: GRAY, marginTop: 4, lineHeight: 1.6 }}>
                       {officeEditing
                         ? '코드는 직원 소속(engineers.office)이 참조하는 값이라 수정할 수 없습니다.'
@@ -2642,7 +2643,7 @@ function AdminPageInner() {
                     <input value={officeForm.address} onChange={e => setOfficeForm(f => ({ ...f, address: e.target.value }))}
                       placeholder="도로명 또는 지번 주소" style={{ ...inp, flex: 1 }} />
                     <button onClick={runGeocode} disabled={geoState.busy}
-                      style={{ padding: '9px 14px', background: geoState.busy ? '#9ca3af' : '#f3f4f6', color: geoState.busy ? '#fff' : TEXT, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: geoState.busy ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+                      style={{ padding: '9px 14px', background: geoState.busy ? FAINT : NEUTRAL_BG, color: geoState.busy ? '#fff' : TEXT, border: 'none', borderRadius: R.control, fontWeight: 700, fontSize: 13, cursor: geoState.busy ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
                       {geoState.busy ? '변환 중...' : '좌표 찾기'}
                     </button>
                   </div>
@@ -2667,7 +2668,7 @@ function AdminPageInner() {
                   <button onClick={closeOfficeForm} disabled={officeSaving}
                     style={{ padding: '9px 16px', background: '#fff', color: GRAY, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
                   <button onClick={saveOffice} disabled={officeSaving}
-                    style={{ padding: '9px 18px', background: officeSaving ? '#9ca3af' : BLUE, color: '#fff', borderRadius: R.control, border: 'none', cursor: officeSaving ? 'default' : 'pointer', fontWeight: 700, fontSize: 13 }}>
+                    style={{ padding: '9px 18px', background: officeSaving ? FAINT : BLUE, color: '#fff', borderRadius: R.control, border: 'none', cursor: officeSaving ? 'default' : 'pointer', fontWeight: 700, fontSize: 13 }}>
                     {officeSaving ? '저장 중...' : '저장'}</button>
                 </div>
               </div>
@@ -2675,7 +2676,7 @@ function AdminPageInner() {
 
             {/* 목록 */}
             <div style={{ overflowY: 'auto', border: `1px solid ${BORDER}`, borderRadius: R.card }}>
-              <div style={{ display: 'grid', gridTemplateColumns: OFFICE_GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: '#f8fafc', borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: GRAY }}>
+              <div style={{ display: 'grid', gridTemplateColumns: OFFICE_GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: BAND_BG, borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: GRAY }}>
                 <div>코드</div><div>이름</div><div>주소</div><div>좌표</div><div>순서</div><div>사용</div><div />
               </div>
               {officesLoading && officeList.length === 0 ? (
@@ -2687,16 +2688,16 @@ function AdminPageInner() {
                   <div style={{ fontWeight: 700 }}>{o.code}</div>
                   <div>{o.label}</div>
                   <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={o.address}>{o.address}</div>
-                  <div style={{ color: o.latitude == null ? '#6b7280' : undefined }}>
+                  <div style={{ color: o.latitude == null ? MUTED : undefined }}>
                     {o.latitude == null || o.longitude == null ? '좌표 없음' : `${o.latitude}, ${o.longitude}`}
                   </div>
                   <div>{o.sort_order}</div>
                   <div>{o.is_active ? '사용' : '중지'}</div>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                     <button onClick={() => openOfficeEdit(o)} disabled={officeSaving}
-                      style={{ padding: '5px 10px', background: '#f3f4f6', color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>수정</button>
+                      style={{ padding: '5px 10px', background: NEUTRAL_BG, color: TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>수정</button>
                     <button onClick={() => toggleOfficeActive(o)} disabled={officeSaving}
-                      style={{ padding: '5px 10px', background: o.is_active ? DANGER : '#f3f4f6', color: o.is_active ? '#fff' : TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      style={{ padding: '5px 10px', background: o.is_active ? DANGER : NEUTRAL_BG, color: o.is_active ? '#fff' : TEXT, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
                       {o.is_active ? '비활성화' : '다시 사용'}</button>
                   </div>
                 </div>
@@ -2721,7 +2722,7 @@ function AdminPageInner() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="tag" size="lg" />팀 관리</span></div>
-              <button onClick={closeTeamModal} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
+              <button onClick={closeTeamModal} style={{ width: 32, height: 32, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
 
             {/* 사업부 탭 — 팀은 **사업부에 속한다**(2026-12-01). 섞어 보면 어느 쪽 팀인지
@@ -2749,14 +2750,14 @@ function AdminPageInner() {
               <button onClick={() => setAddTeamOpen(true)} disabled={!isSuper}
                 style={{
                   alignSelf: 'flex-start', marginBottom: 14, padding: '7px 14px',
-                  background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon,
+                  background: NEUTRAL_BG, color: GRAY, border: 'none', borderRadius: R.icon,
                   cursor: isSuper ? 'pointer' : 'not-allowed',
                   fontSize: 12, fontWeight: 700, opacity: isSuper ? 1 : 0.6,
                 }}>
                 + 새 팀 추가
               </button>
             ) : (
-            <div style={{ background: '#f8fafc', borderRadius: R.card, padding: '14px 16px', marginBottom: 16, border: `1px solid ${BORDER}` }}>
+            <div style={{ background: BAND_BG, borderRadius: R.card, padding: '14px 16px', marginBottom: 16, border: `1px solid ${BORDER}` }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: TEXT, marginBottom: 10 }}>새 팀 추가</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                 <input value={newTeamName} onChange={e => { setNewTeamName(e.target.value); teamErr.clearError('teamName') }}
@@ -2786,7 +2787,7 @@ function AdminPageInner() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
                 <button onClick={() => { setAddTeamOpen(false); setNewTeamName(''); setNewTeamPerm([]); teamErr.clearError('teamName') }}
-                  style={{ padding: '6px 14px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                  style={{ padding: '6px 14px', background: NEUTRAL_BG, color: GRAY, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
                   취소
                 </button>
               </div>
@@ -2808,11 +2809,11 @@ function AdminPageInner() {
                     padding: '0 4px 8px', borderBottom: `1px solid ${BORDER}`,
                     position: 'sticky', top: 0, background: CARD_BG, zIndex: Z.thead,
                   }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>팀</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>사업부</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textAlign: 'center' }}>인원</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textAlign: 'center' }} title="실적·활동 집계에 넣는 팀">집계</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>보이는 메뉴</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>팀</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>사업부</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, textAlign: 'center' }}>인원</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, textAlign: 'center' }} title="실적·활동 집계에 넣는 팀">집계</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>보이는 메뉴</span>
                     <span />
                   </div>
 
@@ -2839,24 +2840,24 @@ function AdminPageInner() {
                           {headcount}
                         </span>
                         {/* 집계 대상 — 켜져 있으면 ○, 아니면 —. 개인 값으로 덮인 사람은 목표 관리창에서 본다. */}
-                        <span style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: team.in_sales_stats ? BLUE : '#6b7280' }}
+                        <span style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: team.in_sales_stats ? BLUE : MUTED }}
                           title={team.in_sales_stats ? '실적 집계 대상' : '집계에서 제외'}>
                           {team.in_sales_stats ? '○' : '—'}
                         </span>
                         <span style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', overflow: 'hidden' }}>
                           {labels.length === 0
-                            ? <span style={{ fontSize: 12, color: '#6b7280' }}>권한 없음</span>
+                            ? <span style={{ fontSize: 12, color: MUTED }}>권한 없음</span>
                             : (
                               <>
                                 {labels.slice(0, TEAM_CHIP_MAX).map(l => (
                                   <span key={l} style={{
-                                    background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px',
+                                    background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px',
                                     fontSize: 11, fontWeight: 700, color: GRAY, whiteSpace: 'nowrap',
                                   }}>{l}</span>
                                 ))}
                                 {labels.length > TEAM_CHIP_MAX && (
                                   <span title={labels.slice(TEAM_CHIP_MAX).join(' · ')} style={{
-                                    background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px',
+                                    background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px',
                                     fontSize: 11, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap',
                                   }}>{`+${labels.length - TEAM_CHIP_MAX}`}</span>
                                 )}
@@ -2866,7 +2867,7 @@ function AdminPageInner() {
                         <span style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
                           <button onClick={() => openPermEdit(team)} disabled={!isSuper || savingTeamId === team.id}
                             style={{
-                              padding: '4px 12px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.icon,
+                              padding: '4px 12px', background: NEUTRAL_BG, color: GRAY, border: 'none', borderRadius: R.icon,
                               cursor: isSuper ? 'pointer' : 'not-allowed', fontSize: 12, fontWeight: 700,
                               opacity: isSuper ? 1 : 0.6, whiteSpace: 'nowrap',
                             }}>
@@ -2876,7 +2877,7 @@ function AdminPageInner() {
                               메뉴가 통째로 사라진다(라우트도 한 번 더 센다). */}
                           <button onClick={() => handleDeleteTeam(team)} disabled={deletingTeam === team.id || headcount > 0}
                             title={headcount > 0 ? `재직 중인 직원이 ${headcount}명 있습니다` : '이 팀을 지웁니다'}
-                            style={{ padding: '4px 12px', background: headcount > 0 ? '#f3f4f6' : DANGER, color: headcount > 0 ? GRAY : '#fff', border: 'none', borderRadius: R.icon, cursor: headcount > 0 ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, opacity: deletingTeam === team.id ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                            style={{ padding: '4px 12px', background: headcount > 0 ? NEUTRAL_BG : DANGER, color: headcount > 0 ? GRAY : '#fff', border: 'none', borderRadius: R.icon, cursor: headcount > 0 ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, opacity: deletingTeam === team.id ? 0.6 : 1, whiteSpace: 'nowrap' }}>
                             {deletingTeam === team.id ? '삭제 중...' : '삭제'}
                           </button>
                         </span>
@@ -2945,15 +2946,15 @@ function AdminPageInner() {
                 두면 「왜 못 끄지」가 되므로 회색 한 줄로 따로 적는다. */}
             <div style={{
               display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14,
-              background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 12px',
+              background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 12px',
             }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>항상</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>항상</span>
               <span style={{ fontSize: 12, color: GRAY }}>홈 · 명함첩 · 내 설정은 체크와 상관없이 늘 보입니다</span>
             </div>
             {/* 집계 대상 — **메뉴와 무관한 값**이다. 메뉴를 켜고 끄는 것이 실적 집계를 바꾸지 않는다. */}
             <label style={{
               display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 14,
-              background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '10px 12px',
+              background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '10px 12px',
             }}>
               <input type="checkbox" checked={permEditStats} onChange={e => setPermEditStats(e.target.checked)}
                 style={{ width: 14, height: 14, accentColor: BLUE, cursor: 'pointer' }} />
@@ -2965,7 +2966,7 @@ function AdminPageInner() {
             {/* 사업부 전환 — 권한과도, 집계와도 다른 자료다. 사람이 아니라 **팀**이 가진다(2026-11-23). */}
             <label style={{
               display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 14,
-              background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '10px 12px',
+              background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '10px 12px',
             }}>
               <input type="checkbox" checked={permEditSwitch} onChange={e => setPermEditSwitch(e.target.checked)}
                 style={{ width: 14, height: 14, accentColor: BLUE, cursor: 'pointer' }} />
@@ -2993,7 +2994,7 @@ function AdminPageInner() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button onClick={() => setPermEditTeam(null)} disabled={savingTeamId === permEditTeam.id}
-                style={{ padding: '8px 18px', background: '#f3f4f6', color: GRAY, border: 'none', borderRadius: R.control, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
+                style={{ padding: '8px 18px', background: NEUTRAL_BG, color: GRAY, border: 'none', borderRadius: R.control, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
                 취소
               </button>
               <button onClick={handleSaveTeamPerm} disabled={savingTeamId === permEditTeam.id || !isSuper}
@@ -3038,7 +3039,7 @@ function AdminPageInner() {
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setDeleteEngineer(null)}
-                style={{ flex: 1, padding: '11px', background: '#f3f4f6', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
+                style={{ flex: 1, padding: '11px', background: NEUTRAL_BG, border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer' }}>취소</button>
               <button onClick={handleDeleteEngineer} disabled={deleteLoading}
                 style={{ flex: 1, padding: '11px', background: DANGER, color: '#fff', border: 'none', borderRadius: R.tile, fontWeight: 700, cursor: 'pointer', opacity: deleteLoading ? 0.7 : 1 }}>
                 {deleteLoading ? '처리 중...' : '삭제'}

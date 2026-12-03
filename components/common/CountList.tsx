@@ -15,6 +15,7 @@
 
 import { type CSSProperties } from 'react'
 import { R } from '@/lib/radius'
+import { NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -68,7 +69,7 @@ function RowInner({ row }: { row: CountRow }) {
       <span style={{
         fontSize: 12, fontWeight: 600, flexShrink: 0,
         color: row.color,
-        background: '#f3f4f6', borderRadius: R.icon, padding: '2px 8px',
+        background: NEUTRAL_BG, borderRadius: R.icon, padding: '2px 8px',
       }}>
         {row.count}<span style={{ color: MUTED }}>건</span>
       </span>

@@ -15,9 +15,7 @@ import { nowKSTParts, daysBetween } from '@/lib/date'
 import {
   PERIOD_MODES, MAX_PERIOD_DAYS, periodRange, isValidYmd, type Period, type PeriodMode,
 } from '@/lib/showroom'
-import {
-  BLUE, BORDER, CARD_BG, TEXT, MUTED, SUB, DANGER, ROW_HOVER_BG, btnPrimary, inputStyle,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, MUTED, ROW_HOVER_BG, SUB, TEXT, btnPrimary, inputStyle } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 const RECENT_YEARS = 5
@@ -38,13 +36,13 @@ const cell = (selected: boolean, dim: boolean): CSSProperties => ({
   height: 44, borderRadius: R.icon, fontFamily: 'inherit', cursor: 'pointer',
   border: selected ? `1px solid ${BLUE}` : `1px solid ${BORDER}`,
   background: selected ? BLUE : CARD_BG,
-  color: selected ? '#ffffff' : dim ? MUTED : TEXT,
+  color: selected ? CARD_BG : dim ? MUTED : TEXT,
   fontSize: 13, fontWeight: selected ? 700 : 600,
   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
 })
 
 const cellSub = (selected: boolean): CSSProperties => ({
-  fontSize: 11, fontWeight: 500, color: selected ? '#ffffff' : MUTED, opacity: selected ? 0.8 : 1,
+  fontSize: 11, fontWeight: 500, color: selected ? CARD_BG : MUTED, opacity: selected ? 0.8 : 1,
 })
 
 const navBtn: CSSProperties = {

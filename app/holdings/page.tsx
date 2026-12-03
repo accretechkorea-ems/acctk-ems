@@ -15,6 +15,7 @@ import { deviceLabel, elapsedDays, elapsedLabel, isHoldingDeviceDisposed } from 
 import type { Holding } from '@/components/customer/types'
 import { R } from '@/lib/radius'
 import { matchesCompany } from '@/lib/companySearch'
+import { BLUE, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 const PAGE_BG = '#f4f5f7'
 const STALE_DAYS = 30
@@ -39,57 +40,57 @@ function HoldingCard({ h, onOpen, onResolve }: { h: Holding; onOpen: () => void;
     <div
       /* 연파랑 테두리던 호버를 **공용 링**으로 올렸다(2026-11-26 묶음2 D). */
       className="ems-pick"
-      style={{ background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control, padding: '12px 14px' }}
+      style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '12px 14px' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         <button onClick={onOpen}
           style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, textAlign: 'left', padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 180 }}>
             {h.customers?.company_name ?? '-'}
           </span>
-          <span style={{ fontSize: 12, color: '#234ea2', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+          <span style={{ fontSize: 12, color: BLUE, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
             {deviceLabel(h)}
           </span>
           {/* 폐기된 장비를 가리키는 홀딩 — 줄은 그대로 두고 이름 옆에 알린다(그 장비는
               장비 목록에서 숨겨져 있어 찾아도 안 나온다). 타임라인과 같은 뱃지다. */}
           {isHoldingDeviceDisposed(h) && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>폐기</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>폐기</span>
           )}
         </button>
         {stale && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }} title={`시작 ${h.started_at}`}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={FAINT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
             </svg>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280' }}>30일 초과</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: MUTED }}>30일 초과</span>
           </span>
         )}
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#4b5563', flexShrink: 0, whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: SUB, flexShrink: 0, whiteSpace: 'nowrap' }}>
           {elapsedLabel(h)}
         </span>
       </div>
 
       <button onClick={onOpen}
         style={{ display: 'block', width: '100%', textAlign: 'left', padding: 0, marginTop: 5, background: 'none', border: 'none', cursor: 'pointer' }}>
-        <div style={{ fontSize: 13, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 13, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {h.title}
         </div>
         {note && (
-          <div style={{ fontSize: 12, color: '#4b5563', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 12, color: SUB, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             최근 메모: {note.content}
-            <span style={{ color: '#6b7280' }}> ({fmtDate(note.created_at)})</span>
+            <span style={{ color: MUTED }}> ({fmtDate(note.created_at)})</span>
           </div>
         )}
       </button>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-        <span style={{ fontSize: 11, color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+        <span style={{ fontSize: 11, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
           {h.engineers?.name ?? '-'}
-          <span style={{ color: '#6b7280' }}> · </span>
+          <span style={{ color: MUTED }}> · </span>
           시작 {h.started_at}
           {h.resolved_at && (
             <>
-              <span style={{ color: '#6b7280' }}> · </span>
+              <span style={{ color: MUTED }}> · </span>
               해제 {h.resolved_at}
             </>
           )}
@@ -97,12 +98,12 @@ function HoldingCard({ h, onOpen, onResolve }: { h: Holding; onOpen: () => void;
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0 }}>
           {!h.resolved_at && (
             <button onClick={onResolve}
-              style={{ padding: '4px 10px', background: '#fff', color: '#4b5563', border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+              style={{ padding: '4px 10px', background: '#fff', color: SUB, border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
               해제
             </button>
           )}
           <button onClick={onOpen}
-            style={{ padding: '4px 10px', background: '#f3f4f6', color: '#4b5563', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+            style={{ padding: '4px 10px', background: NEUTRAL_BG, color: SUB, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
             상세
           </button>
         </div>
@@ -147,20 +148,20 @@ export default function HoldingsPage() {
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
 
         <div style={{ marginBottom: 16 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.3px' }}>홀딩 현황</h1>
-          <p style={{ fontSize: 13, color: '#4b5563', marginTop: 6 }}>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: TEXT, margin: 0, letterSpacing: '-0.3px' }}>홀딩 현황</h1>
+          <p style={{ fontSize: 13, color: SUB, marginTop: 6 }}>
             현장에서 바로 해결되지 않은 건을 모아 봅니다. 새 홀딩은 업체 상세의 장비 카드에서 겁니다.
           </p>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginBottom: 12 }}>
+        <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {TABS.map(t => (
               <button key={t} onClick={() => setTab(t)}
                 style={{
                   padding: '5px 12px', borderRadius: R.icon, border: 'none', cursor: 'pointer',
                   fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
-                  background: tab === t ? '#234ea2' : '#f3f4f6', color: tab === t ? '#ffffff' : '#6b7280',
+                  background: tab === t ? BLUE : NEUTRAL_BG, color: tab === t ? CARD_BG : MUTED,
                 }}>
                 {t}
               </button>
@@ -171,7 +172,7 @@ export default function HoldingsPage() {
               placeholder="업체 / 장비 / 제목 검색"
               style={{
                 flex: 1, minWidth: 180, padding: '8px 11px', border: '1px solid #ebebeb',
-                borderRadius: R.icon, background: '#fff', color: '#111827', fontSize: 13,
+                borderRadius: R.icon, background: '#fff', color: TEXT, fontSize: 13,
                 outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
               }}
             />
@@ -179,21 +180,21 @@ export default function HoldingsPage() {
         </div>
 
         {loading ? (
-          <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+          <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
             불러오는 중...
           </div>
         ) : (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>{tab}</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{rows.length}건</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>{tab}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{rows.length}건</span>
               {tab !== '진행 중' && openCount > 0 && (
-                <span style={{ fontSize: 11, color: '#6b7280' }}>진행 중 {openCount}건</span>
+                <span style={{ fontSize: 11, color: MUTED }}>진행 중 {openCount}건</span>
               )}
             </div>
 
             {rows.length === 0 ? (
-              <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+              <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
                 조건에 맞는 홀딩이 없습니다
               </div>
             ) : (

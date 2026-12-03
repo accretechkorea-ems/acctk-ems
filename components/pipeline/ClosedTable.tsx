@@ -15,11 +15,12 @@ import { summarizeStageHistory, type StageHistoryRow } from '@/lib/opportunitySt
 import { PICK_CLASS } from '@/lib/focusRing'
 import { R } from '@/lib/radius'
 import type { SalesOpportunity } from '@/components/customer/types'
+import { BAND_BG, FAINT } from '@/components/common/ui'
 
 const TEXT = '#111827'
 const SUB = '#4b5563'
 const MUTED = '#6b7280'
-const DIM = '#9ca3af'
+const DIM = FAINT
 const BORDER = '#ebebeb'
 const BLUE = '#234ea2'
 const LOST = '#ef4444'
@@ -27,7 +28,7 @@ const LOST = '#ef4444'
 /** 표 머리 한 칸. */
 const th = (align: 'left' | 'right' | 'center' = 'left') => ({
   padding: '8px 10px', textAlign: align, fontSize: 11, fontWeight: 700,
-  color: DIM, whiteSpace: 'nowrap' as const, background: '#f8fafc',
+  color: DIM, whiteSpace: 'nowrap' as const, background: BAND_BG,
 })
 /** 표 한 칸 — 줄 높이는 42px 로 고정한다(내 견적 표와 같은 값이다). */
 const td = (align: 'left' | 'right' | 'center' = 'left') => ({

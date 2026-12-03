@@ -21,6 +21,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { CARD_BG } from '@/components/common/ui'
 
 /** 칸의 몇 %까지 쓸 것인가 — 가장자리에 숨 쉴 자리를 조금 남긴다. */
 const FIT = 0.92
@@ -114,7 +115,7 @@ export default function PdfPageCanvas({ blob, rotate, big }: Props) {
       alignItems: 'center', justifyContent: 'center', overflow: 'auto',
     }}>
       {failed
-        ? <span style={{ fontSize: 13, color: '#ffffff', opacity: 0.8 }}>이 쪽을 그리지 못했습니다</span>
+        ? <span style={{ fontSize: 13, color: CARD_BG, opacity: 0.8 }}>이 쪽을 그리지 못했습니다</span>
         : <canvas ref={canvasRef} />}
     </div>
   )

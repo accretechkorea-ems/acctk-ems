@@ -9,6 +9,7 @@
 // - 스크롤할 것이 없으면 두 버튼 다 감춘다
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   children: ReactNode
@@ -83,10 +84,10 @@ export default function HorizontalScroller({ children, step = 312 }: Props) {
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'rgba(255,255,255,0.95)', border: '1px solid #ebebeb',
         boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
-        cursor: 'pointer', color: '#4b5563', padding: 0,
+        cursor: 'pointer', color: SUB, padding: 0,
       }}
-      onMouseEnter={e => { e.currentTarget.style.color = '#111827' }}
-      onMouseLeave={e => { e.currentTarget.style.color = '#6b7280' }}
+      onMouseEnter={e => { e.currentTarget.style.color = TEXT }}
+      onMouseLeave={e => { e.currentTarget.style.color = MUTED }}
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         {dir === -1 ? <polyline points="15 18 9 12 15 6" /> : <polyline points="9 18 15 12 9 6" />}

@@ -17,7 +17,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import SitePicker, { type PickedDevice, type PickedSite } from '@/components/inquiry/SitePicker'
-import { BLUE, BORDER, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, MUTED, SKELETON, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { FORM_KINDS, FORM_LABELS } from '@/lib/quoteForms'
 import {
@@ -95,7 +95,7 @@ export default function BackfillModal({ engineers, busy, onSave, onClose }: {
           </button>
           <button type="button" onClick={() => { if (!blocked && pdf) onSave(full, pdf) }} disabled={blocked != null || busy}
             style={{
-              padding: '9px 17px', background: blocked || busy ? '#e5e7eb' : BLUE, color: blocked || busy ? MUTED : '#fff',
+              padding: '9px 17px', background: blocked || busy ? SKELETON : BLUE, color: blocked || busy ? MUTED : '#fff',
               borderRadius: R.icon, border: 'none', cursor: blocked || busy ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13,
             }}>
             {busy ? '담는 중…' : '실적 담기'}

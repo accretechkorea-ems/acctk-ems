@@ -15,15 +15,16 @@ import { loadEngineers } from '@/lib/appData/engineers'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
+import { BAND_BG, BLUE_BORDER, BLUE_TINT, DANGER, DANGER_TINT, NEUTRAL_BG, SKELETON, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const ORANGE = '#d97706'
-const RED = '#dc2626'
+const RED = DANGER
 const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
 const BORDER = '#e2e4e9'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 
 type InventoryItem = {
@@ -103,11 +104,11 @@ type Engineer = {
 const STATUS_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   '대기중': { bg: '#fffbeb', color: '#d97706', border: '#fde68a' },
   '승인':   { bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' },
-  '반려':   { bg: '#fef2f2', color: '#dc2626', border: '#fecaca' },
+  '반려':   { bg: DANGER_TINT, color: DANGER, border: '#fecaca' },
 }
 
 const LOC_STYLE: Record<string, { bg: string; color: string }> = {
-  '1층': { bg: '#eff4ff', color: BLUE },
+  '1층': { bg: BLUE_TINT, color: BLUE },
   '2층': { bg: '#f0fdf4', color: '#15803d' },
 }
 
@@ -489,7 +490,7 @@ function InventoryPage() {
   // ── 공용 닫기 버튼 ──
   const CloseBtn = ({ onClick }: { onClick: () => void }) => (
     <button onClick={onClick} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f4f5f7', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: GRAY, flexShrink: 0, transition: 'background 0.15s ease' }}
-      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#e5e7eb' }}
+      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = SKELETON }}
       onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f4f5f7' }}>
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/>
@@ -511,7 +512,7 @@ function InventoryPage() {
   // ── 부품코드 태그 ──
   const PartTag = ({ code }: { code: string | null }) =>
     code
-      ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: R.tag, background: '#eff4ff', color: BLUE, letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>{code}</span>
+      ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: R.tag, background: BLUE_TINT, color: BLUE, letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>{code}</span>
       : <span style={{ color: MUTED }}>-</span>
 
   if (!authorized) return <AccessGate loading={guardLoading} />
@@ -549,7 +550,7 @@ function InventoryPage() {
           <div className="sum-card" style={{ background: CARD_BG, borderRadius: R.modal, padding: '18px 20px', border: `1px solid ${BORDER}`, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', transition: 'box-shadow 0.15s ease, transform 0.15s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, letterSpacing: '0.3px' }}>총 품목 수</span>
-              <div style={{ width: 30, height: 30, borderRadius: R.control, background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 30, height: 30, borderRadius: R.control, background: NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={GRAY} strokeWidth="2" strokeLinecap="round">
                   <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                   <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
@@ -563,7 +564,7 @@ function InventoryPage() {
           </div>
 
           {/* 총 재고 수량 */}
-          <div className="sum-card" style={{ background: '#eff4ff', borderRadius: R.modal, padding: '18px 20px', border: `1px solid #c7d7f8`, boxShadow: '0 2px 8px rgba(35,78,162,0.07)', transition: 'box-shadow 0.15s ease, transform 0.15s ease' }}>
+          <div className="sum-card" style={{ background: BLUE_TINT, borderRadius: R.modal, padding: '18px 20px', border: `1px solid #c7d7f8`, boxShadow: '0 2px 8px rgba(35,78,162,0.07)', transition: 'box-shadow 0.15s ease, transform 0.15s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: '#6b8fce', letterSpacing: '0.3px' }}>총 재고 수량</span>
               <div style={{ width: 30, height: 30, borderRadius: R.control, background: '#dce9ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -588,7 +589,7 @@ function InventoryPage() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: pendingRequests.length > 0 ? ORANGE : MUTED, letterSpacing: '0.3px' }}>대기 중 요청</span>
-              <div style={{ width: 30, height: 30, borderRadius: R.control, background: pendingRequests.length > 0 ? '#fef3c7' : '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 30, height: 30, borderRadius: R.control, background: pendingRequests.length > 0 ? '#fef3c7' : NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={pendingRequests.length > 0 ? ORANGE : GRAY} strokeWidth="2" strokeLinecap="round">
                   <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                 </svg>
@@ -610,7 +611,7 @@ function InventoryPage() {
           <div className="sum-card" style={{ background: CARD_BG, borderRadius: R.modal, padding: '18px 20px', border: `1px solid ${BORDER}`, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', transition: 'box-shadow 0.15s ease, transform 0.15s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, letterSpacing: '0.3px' }}>1층 보관</span>
-              <div style={{ width: 30, height: 30, borderRadius: R.control, background: '#eff4ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 30, height: 30, borderRadius: R.control, background: BLUE_TINT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
                   <polyline points="9 22 9 12 15 12 15 22"/>
@@ -674,7 +675,7 @@ function InventoryPage() {
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 7, padding: '0 6px 12px' }}>
               <span style={{ fontSize: 13, color: GRAY, fontWeight: 600 }}>{currentEngineer.name}</span>
               {isManager && (
-                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: R.pill, background: '#eff4ff', color: BLUE, fontWeight: 700, border: `1px solid #c7d7f8` }}>
+                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: R.pill, background: BLUE_TINT, color: BLUE, fontWeight: 700, border: `1px solid #c7d7f8` }}>
                   관리자
                 </span>
               )}
@@ -701,7 +702,7 @@ function InventoryPage() {
                 </div>
 
                 {/* 보관장소 필터 */}
-                <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: R.tile, padding: 3, gap: 1 }}>
+                <div style={{ display: 'flex', background: NEUTRAL_BG, borderRadius: R.tile, padding: 3, gap: 1 }}>
                   {['전체', '1층', '2층'].map(loc => (
                     <button key={loc} onClick={() => setLocationFilter(loc)}
                       style={{
@@ -725,11 +726,11 @@ function InventoryPage() {
                   <button onClick={() => { setShowExcelModal(true); setExcelRows([]); setExcelResults(null); setExcelFileName('') }}
                     style={{
                       padding: '7px 14px', borderRadius: R.control, border: `1px solid #c7d7f8`, cursor: 'pointer',
-                      fontWeight: 700, fontSize: 12, background: '#eff4ff', color: BLUE, whiteSpace: 'nowrap',
+                      fontWeight: 700, fontSize: 12, background: BLUE_TINT, color: BLUE, whiteSpace: 'nowrap',
                       display: 'flex', alignItems: 'center', gap: 6, transition: 'all 0.15s ease',
                     }}
                     onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = '#dce9ff'; b.style.borderColor = BLUE }}
-                    onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = '#eff4ff'; b.style.borderColor = '#c7d7f8' }}>
+                    onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = BLUE_TINT; b.style.borderColor = BLUE_BORDER }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                       <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
                     </svg>
@@ -742,7 +743,7 @@ function InventoryPage() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: '#f8fafc' }}>
+                    <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: BAND_BG }}>
                       {['재고번호', '부품코드', '품명', 'PO번호', '제번', '수량', '보관장소', '매입일자', ''].map(h => (
                         <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: MUTED, fontWeight: 700, whiteSpace: 'nowrap', fontSize: 11, letterSpacing: '0.4px', textTransform: 'uppercase' }}>{h}</th>
                       ))}
@@ -752,7 +753,7 @@ function InventoryPage() {
                     {filteredItems.length === 0 ? (
                       <tr><td colSpan={9}>
                         <div style={{ padding: '56px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                          <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <div style={{ width: 48, height: 48, borderRadius: '50%', background: NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="1.8">
                               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                             </svg>
@@ -792,7 +793,7 @@ function InventoryPage() {
                               style={{
                                 padding: '5px 13px', border: `1px solid #c7d7f8`, borderRadius: R.control,
                                 fontWeight: 700, fontSize: 12, cursor: 'pointer',
-                                background: '#eff4ff', color: BLUE, transition: 'all 0.15s ease',
+                                background: BLUE_TINT, color: BLUE, transition: 'all 0.15s ease',
                               }}>
                               출고 요청
                             </button>
@@ -811,7 +812,7 @@ function InventoryPage() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: '#f8fafc' }}>
+                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: BAND_BG }}>
                     {['일시', '구분', '품명', '부품코드', '신청자', '승인자', '수량', '출고 업체', '사유', ''].map(h => (
                       <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: MUTED, fontWeight: 700, whiteSpace: 'nowrap', fontSize: 11, letterSpacing: '0.4px', textTransform: 'uppercase' }}>{h}</th>
                     ))}
@@ -821,7 +822,7 @@ function InventoryPage() {
                   {logs.length === 0 ? (
                     <tr><td colSpan={10}>
                       <div style={{ padding: '56px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                        <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ width: 48, height: 48, borderRadius: '50%', background: NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="1.8">
                             <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
                             <polyline points="14 2 14 8 20 8"/>
@@ -843,7 +844,7 @@ function InventoryPage() {
                         <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
                           <span style={{
                             padding: '3px 10px', borderRadius: R.modal, fontSize: 11, fontWeight: 700,
-                            background: isIn ? '#f0fdf4' : '#fef2f2',
+                            background: isIn ? '#f0fdf4' : DANGER_TINT,
                             color: isIn ? '#15803d' : RED,
                             border: `1px solid ${isIn ? '#bbf7d0' : '#fecaca'}`,
                           }}>
@@ -871,7 +872,7 @@ function InventoryPage() {
                         <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
                           {!isIn && (
                             log.is_restocked
-                              ? <span style={{ fontSize: 11, color: MUTED, fontWeight: 600, padding: '3px 10px', borderRadius: R.modal, background: '#f3f4f6' }}>재입고 완료</span>
+                              ? <span style={{ fontSize: 11, color: MUTED, fontWeight: 600, padding: '3px 10px', borderRadius: R.modal, background: NEUTRAL_BG }}>재입고 완료</span>
                               : <button className="restock-btn"
                                   onClick={() => { setSelectedLog(log); setRestockQty(log.quantity_out); setRestockReason('') }}
                                   style={{
@@ -898,7 +899,7 @@ function InventoryPage() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: '#f8fafc' }}>
+                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: BAND_BG }}>
                     {['요청일시', '품명', '부품코드', ...(isSuper ? ['요청자'] : []), '요청 수량', '사유', '상태', '반려 사유'].map(h => (
                       <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: MUTED, fontWeight: 700, whiteSpace: 'nowrap', fontSize: 11, letterSpacing: '0.4px', textTransform: 'uppercase' }}>{h}</th>
                     ))}
@@ -908,7 +909,7 @@ function InventoryPage() {
                   {myRequests.length === 0 ? (
                     <tr><td colSpan={8}>
                       <div style={{ padding: '56px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                        <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ width: 48, height: 48, borderRadius: '50%', background: NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={MUTED} strokeWidth="1.8">
                             <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
                           </svg>
@@ -918,7 +919,7 @@ function InventoryPage() {
                       </div>
                     </td></tr>
                   ) : myRequests.map(req => {
-                    const st = STATUS_STYLE[req.status] ?? { bg: '#f3f4f6', color: GRAY, border: BORDER }
+                    const st = STATUS_STYLE[req.status] ?? { bg: NEUTRAL_BG, color: GRAY, border: BORDER }
                     return (
                       <tr key={req.request_id} className="inv-tr" style={{ borderBottom: `1px solid ${BORDER}` }}>
                         <td style={{ padding: '11px 14px', color: MUTED, fontSize: 12, whiteSpace: 'nowrap' }}>
@@ -952,7 +953,7 @@ function InventoryPage() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: '#f8fafc' }}>
+                  <tr style={{ borderBottom: `1.5px solid ${BORDER}`, background: BAND_BG }}>
                     {['요청일시', '품명', '부품코드', '보관장소', '현재 재고', '요청자', '요청 수량', '사유', ''].map(h => (
                       <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: MUTED, fontWeight: 700, whiteSpace: 'nowrap', fontSize: 11, letterSpacing: '0.4px', textTransform: 'uppercase' }}>{h}</th>
                     ))}
@@ -991,7 +992,7 @@ function InventoryPage() {
                         </td>
                         <td style={{ padding: '11px 14px', whiteSpace: 'nowrap' }}>
                           {stockShort ? (
-                            <span style={{ fontWeight: 800, color: RED, fontSize: 13, background: '#fef2f2', padding: '3px 9px', borderRadius: R.icon, border: '1px solid #fecaca' }}>
+                            <span style={{ fontWeight: 800, color: RED, fontSize: 13, background: DANGER_TINT, padding: '3px 9px', borderRadius: R.icon, border: '1px solid #fecaca' }}>
                               {item?.quantity ?? 0}개 ⚠
                             </span>
                           ) : (
@@ -1018,11 +1019,11 @@ function InventoryPage() {
                               style={{
                                 padding: '6px 16px', border: `1px solid #fecaca`, borderRadius: R.control,
                                 fontWeight: 700, fontSize: 12, cursor: isProcessing ? 'wait' : 'pointer',
-                                background: '#fef2f2', color: RED, opacity: isProcessing ? 0.6 : 1,
+                                background: DANGER_TINT, color: RED, opacity: isProcessing ? 0.6 : 1,
                                 transition: 'all 0.15s ease',
                               }}
                               onMouseEnter={e => { if (!isProcessing) { const b = e.currentTarget as HTMLButtonElement; b.style.background = RED; b.style.color = '#fff'; b.style.borderColor = RED } }}
-                              onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = '#fef2f2'; b.style.color = RED; b.style.borderColor = '#fecaca' }}>
+                              onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = DANGER_TINT; b.style.color = RED; b.style.borderColor = '#fecaca' }}>
                               반려
                             </button>
                           </div>
@@ -1063,7 +1064,7 @@ function InventoryPage() {
           >
             <>
               {/* 품목 정보 카드 */}
-              <div style={{ background: '#f8fafc', borderRadius: R.modal, padding: '16px 18px', marginBottom: 22, border: `1px solid ${BORDER}` }}>
+              <div style={{ background: BAND_BG, borderRadius: R.modal, padding: '16px 18px', marginBottom: 22, border: `1px solid ${BORDER}` }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: MUTED, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 8 }}>품목 정보</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: TEXT, marginBottom: 14, letterSpacing: '-0.3px' }}>{requestItem.item_name ?? '-'}</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -1100,7 +1101,7 @@ function InventoryPage() {
                 <div style={{ fontSize: 12, fontWeight: 700, color: TEXT, marginBottom: 12 }}>요청 수량</div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
                   <button className="qty-btn" onClick={() => setRequestQty(q => Math.max(1, q - 1))}
-                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: '#f8fafc', cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
+                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: BAND_BG, cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
                     −
                   </button>
                   <div style={{ textAlign: 'center', minWidth: 72 }}>
@@ -1108,7 +1109,7 @@ function InventoryPage() {
                     <div style={{ fontSize: 11, color: MUTED, marginTop: 3, fontWeight: 600 }}>개</div>
                   </div>
                   <button className="qty-btn" onClick={() => setRequestQty(q => q + 1)}
-                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: '#f8fafc', cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
+                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: BAND_BG, cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
                     +
                   </button>
                 </div>
@@ -1199,7 +1200,7 @@ function InventoryPage() {
                 <div style={{ fontSize: 12, fontWeight: 700, color: TEXT, marginBottom: 12 }}>재입고 수량</div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
                   <button className="qty-btn" onClick={() => setRestockQty(q => Math.max(1, q - 1))}
-                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: '#f8fafc', cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
+                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: BAND_BG, cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
                     −
                   </button>
                   <div style={{ textAlign: 'center', minWidth: 72 }}>
@@ -1207,7 +1208,7 @@ function InventoryPage() {
                     <div style={{ fontSize: 11, color: MUTED, marginTop: 3, fontWeight: 600 }}>개</div>
                   </div>
                   <button className="qty-btn" onClick={() => setRestockQty(q => q + 1)}
-                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: '#f8fafc', cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
+                    style={{ width: 40, height: 40, borderRadius: '50%', border: `1.5px solid ${BORDER}`, background: BAND_BG, cursor: 'pointer', fontSize: 20, fontWeight: 700, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s ease' }}>
                     +
                   </button>
                 </div>
@@ -1254,7 +1255,7 @@ function InventoryPage() {
           >
             <>
               {/* 요청 정보 카드 */}
-              <div style={{ background: '#fef2f2', borderRadius: R.modal, padding: '16px 18px', marginBottom: 22, border: '1px solid #fecaca' }}>
+              <div style={{ background: DANGER_TINT, borderRadius: R.modal, padding: '16px 18px', marginBottom: 22, border: '1px solid #fecaca' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: RED, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 8 }}>요청 정보</div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, marginBottom: 10, letterSpacing: '-0.3px' }}>{rejectingRequest.inventory_items?.item_name ?? '-'}</div>
                 <div style={{ display: 'flex', gap: 16, fontSize: 12, flexWrap: 'wrap' }}>
@@ -1339,7 +1340,7 @@ function InventoryPage() {
               {/* 처리 유형 */}
               <div style={{ marginBottom: 22 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: TEXT, marginBottom: 10 }}>처리 유형</div>
-                <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: R.tile, padding: 4, gap: 2, width: 'fit-content' }}>
+                <div style={{ display: 'flex', background: NEUTRAL_BG, borderRadius: R.tile, padding: 4, gap: 2, width: 'fit-content' }}>
                   {(['out', 'in'] as const).map(t => (
                     <button key={t} onClick={() => { setExcelType(t); setExcelRows([]); setExcelResults(null); setExcelFileName('') }}
                       style={{
@@ -1371,11 +1372,11 @@ function InventoryPage() {
                     padding: '36px 20px',
                     border: `2px dashed ${excelFileName ? BLUE : '#d1d5db'}`,
                     borderRadius: R.modal,
-                    background: excelFileName ? '#eff4ff' : '#fafafa',
+                    background: excelFileName ? BLUE_TINT : '#fafafa',
                     cursor: 'pointer', gap: 12,
                     transition: 'border-color 0.15s ease, background 0.15s ease',
                   }}>
-                  <div style={{ width: 52, height: 52, borderRadius: R.modal, background: excelFileName ? '#dce9ff' : '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s ease' }}>
+                  <div style={{ width: 52, height: 52, borderRadius: R.modal, background: excelFileName ? '#dce9ff' : NEUTRAL_BG, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s ease' }}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={excelFileName ? BLUE : MUTED} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
                       <polyline points="14 2 14 8 20 8"/>
@@ -1397,7 +1398,7 @@ function InventoryPage() {
               </div>
 
               {/* 필드 안내 */}
-              <div style={{ marginBottom: 18, padding: '12px 16px', background: '#f8fafc', borderRadius: R.tile, border: `1px solid ${BORDER}` }}>
+              <div style={{ marginBottom: 18, padding: '12px 16px', background: BAND_BG, borderRadius: R.tile, border: `1px solid ${BORDER}` }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: TEXT, marginBottom: 6 }}>
                   {excelType === 'out' ? '출고 엑셀 컬럼' : '입고 엑셀 컬럼'}
                 </div>
@@ -1421,7 +1422,7 @@ function InventoryPage() {
                   <div style={{ overflowX: 'auto', borderRadius: R.tile, border: `1px solid ${BORDER}` }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: `1px solid ${BORDER}` }}>
+                        <tr style={{ background: BAND_BG, borderBottom: `1px solid ${BORDER}` }}>
                           {(excelType === 'out'
                             ? ['부품코드', '출고수량', '출고업체', '사유', '부서명']
                             : ['부품코드', '수량', '보관장소', 'PO No.', '제번', '매입일자', '부서명']
@@ -1434,7 +1435,7 @@ function InventoryPage() {
                         {excelRows.slice(0, 10).map((row, i) => (
                           <tr key={i} style={{ borderBottom: `1px solid #f3f4f6` }}>
                             <td style={{ padding: '8px 12px' }}>
-                              <span style={{ fontWeight: 700, padding: '2px 7px', borderRadius: R.tag, background: '#eff4ff', color: BLUE, fontSize: 11 }}>{String(row['부품코드'] ?? '-')}</span>
+                              <span style={{ fontWeight: 700, padding: '2px 7px', borderRadius: R.tag, background: BLUE_TINT, color: BLUE, fontSize: 11 }}>{String(row['부품코드'] ?? '-')}</span>
                             </td>
                             {excelType === 'out' ? (
                               <>
@@ -1474,7 +1475,7 @@ function InventoryPage() {
                       <div style={{ fontSize: 36, fontWeight: 800, color: '#15803d', lineHeight: 1, letterSpacing: '-1px' }}>{excelResults.filter(r => r.success).length}</div>
                       <div style={{ fontSize: 12, color: '#15803d', marginTop: 4, fontWeight: 600 }}>건 처리 완료</div>
                     </div>
-                    <div style={{ padding: '20px 24px', background: '#fef2f2', borderRadius: R.modal, border: '1px solid #fecaca', textAlign: 'center' }}>
+                    <div style={{ padding: '20px 24px', background: DANGER_TINT, borderRadius: R.modal, border: '1px solid #fecaca', textAlign: 'center' }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: RED, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 8 }}>실패</div>
                       <div style={{ fontSize: 36, fontWeight: 800, color: RED, lineHeight: 1, letterSpacing: '-1px' }}>{excelResults.filter(r => !r.success).length}</div>
                       <div style={{ fontSize: 12, color: RED, marginTop: 4, fontWeight: 600 }}>건 처리 실패</div>
@@ -1485,7 +1486,7 @@ function InventoryPage() {
                   <div style={{ overflowX: 'auto', borderRadius: R.tile, border: `1px solid ${BORDER}` }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: `1px solid ${BORDER}` }}>
+                        <tr style={{ background: BAND_BG, borderBottom: `1px solid ${BORDER}` }}>
                           {['부품코드', '품명', '수량', '결과'].map(h => (
                             <th key={h} style={{ padding: '9px 12px', textAlign: 'left', color: MUTED, fontWeight: 700, fontSize: 11, letterSpacing: '0.3px' }}>{h}</th>
                           ))}
@@ -1495,7 +1496,7 @@ function InventoryPage() {
                         {excelResults.map((r, i) => (
                           <tr key={i} style={{ borderBottom: `1px solid #f3f4f6`, background: r.success ? '#f8fffe' : '#fff' }}>
                             <td style={{ padding: '9px 12px' }}>
-                              <span style={{ fontWeight: 700, padding: '2px 7px', borderRadius: R.tag, background: '#eff4ff', color: BLUE, fontSize: 11 }}>{r.partCode}</span>
+                              <span style={{ fontWeight: 700, padding: '2px 7px', borderRadius: R.tag, background: BLUE_TINT, color: BLUE, fontSize: 11 }}>{r.partCode}</span>
                             </td>
                             <td style={{ padding: '9px 12px', color: TEXT, fontWeight: 500 }}>{r.itemName ?? '-'}</td>
                             <td style={{ padding: '9px 12px', fontWeight: 700, color: TEXT }}>{r.qty}</td>

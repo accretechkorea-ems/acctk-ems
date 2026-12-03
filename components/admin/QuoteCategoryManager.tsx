@@ -20,7 +20,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
-import { inputStyle, BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT, inputStyle } from '@/components/common/ui'
 import {
   addQuoteCategory, moveQuoteCategory, nextSortOrder, renameQuoteCategory,
   setQuoteCategoryActive, useQuoteCategories, validateNewCode, type QuoteCategory,
@@ -167,7 +167,7 @@ export default function QuoteCategoryManager({ onClose, canEdit }: QuoteCategory
               <button onClick={() => { setAddOpen(false); setNewCode(''); setNewLabel('') }} disabled={busy}
                 style={{ padding: '9px 16px', background: CARD_BG, color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
               <button onClick={() => void handleAdd()} disabled={locked} title={lockMsg}
-                style={{ padding: '9px 18px', background: locked ? MUTED : BLUE, color: '#ffffff', borderRadius: R.control, border: 'none', cursor: locked ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ padding: '9px 18px', background: locked ? MUTED : BLUE, color: CARD_BG, borderRadius: R.control, border: 'none', cursor: locked ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13 }}>
                 {busy ? '저장 중...' : '추가'}</button>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function QuoteCategoryManager({ onClose, canEdit }: QuoteCategory
 
         {/* 목록 */}
         <div style={{ overflowY: 'auto', border: `1px solid ${BORDER}`, borderRadius: R.card }}>
-          <div style={{ display: 'grid', gridTemplateColumns: GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: '#fafafa', borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: SUB }}>
+          <div style={{ display: 'grid', gridTemplateColumns: GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: PAGE_BG, borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: SUB }}>
             <div>코드</div><div>표기</div><div>순서</div><div>활성</div><div />
           </div>
           {loading && categories.length === 0 ? (
@@ -204,7 +204,7 @@ export default function QuoteCategoryManager({ onClose, canEdit }: QuoteCategory
                     <button onClick={() => setEditCode(null)} disabled={busy}
                       style={{ padding: '5px 10px', background: CARD_BG, color: SUB, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>취소</button>
                     <button onClick={() => void handleRename(c)} disabled={locked} title={lockMsg}
-                      style={{ padding: '5px 10px', background: locked ? MUTED : BLUE, color: '#ffffff', border: 'none', borderRadius: R.icon, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700 }}>저장</button>
+                      style={{ padding: '5px 10px', background: locked ? MUTED : BLUE, color: CARD_BG, border: 'none', borderRadius: R.icon, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700 }}>저장</button>
                   </>
                 ) : (
                   <>
@@ -220,7 +220,7 @@ export default function QuoteCategoryManager({ onClose, canEdit }: QuoteCategory
                     <button onClick={() => { setEditCode(c.code); setEditLabel(c.label) }} disabled={locked} title={lockMsg}
                       style={{ padding: '5px 10px', background: NEUTRAL_BG, color: locked ? MUTED : TEXT, border: 'none', borderRadius: R.icon, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>이름 변경</button>
                     <button onClick={() => void handleToggle(c)} disabled={locked} title={lockMsg}
-                      style={{ padding: '5px 10px', background: c.is_active ? DANGER : NEUTRAL_BG, color: c.is_active ? '#ffffff' : (locked ? MUTED : TEXT), border: 'none', borderRadius: R.icon, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', opacity: locked ? 0.6 : 1 }}>
+                      style={{ padding: '5px 10px', background: c.is_active ? DANGER : NEUTRAL_BG, color: c.is_active ? CARD_BG : (locked ? MUTED : TEXT), border: 'none', borderRadius: R.icon, cursor: locked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', opacity: locked ? 0.6 : 1 }}>
                       {c.is_active ? '비활성화' : '다시 사용'}</button>
                   </>
                 )}

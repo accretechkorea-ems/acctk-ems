@@ -17,6 +17,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { dismissNotice, isDismissed, noticePhase, type DismissKind, type Notice } from '@/lib/notices'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
+import { BLUE, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 /** 팝업을 이미 띄운 로그인 세션의 id. 화면 이동 때 저장소를 다시 읽지 않으려는 캐시다. */
 let shownFor: string | null = null
@@ -99,11 +100,11 @@ export default function NoticePopup() {
         footStyle={{ borderTop: '1px solid #ebebeb', padding: '12px 18px', flexWrap: 'wrap', justifyContent: 'flex-start' }}
         title={<>
           {list.length > 1 && (
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4 }}>
               {index + 1} / {list.length}
             </div>
           )}
-          <div style={{ fontSize: 16, fontWeight: 800, color: '#111827', lineHeight: 1.4, wordBreak: 'break-word' }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: TEXT, lineHeight: 1.4, wordBreak: 'break-word' }}>
             {notice.title}
           </div>
         </>}
@@ -114,12 +115,12 @@ export default function NoticePopup() {
             { kind: 'forever' as const, label: '다시 보지 않기' },
           ]).map(o => (
             <button key={o.kind} onClick={() => dismiss(o.kind)}
-              style={{ padding: '7px 10px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: '#4b5563', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+              style={{ padding: '7px 10px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, color: SUB, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
               {o.label}
             </button>
           ))}
           <button onClick={close}
-            style={{ marginLeft: 'auto', padding: '8px 16px', background: '#234ea2', color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+            style={{ marginLeft: 'auto', padding: '8px 16px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
             {index < list.length - 1 ? '다음' : '확인'}
           </button>
         </>}
@@ -134,7 +135,7 @@ export default function NoticePopup() {
               style={{ maxWidth: '100%', height: 'auto', alignSelf: 'center', display: 'block', borderRadius: R.control, border: '1px solid #ebebeb' }} />
           ))}
           {notice.body?.trim() && (
-            <div style={{ fontSize: 13, color: '#111827', lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
               {notice.body}
             </div>
           )}

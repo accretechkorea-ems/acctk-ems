@@ -54,6 +54,7 @@ import { R } from '@/lib/radius'
 import type { KakaoWindow } from '@/lib/loadKakaoMap'
 import LostGateModal from '@/components/dashboard/LostGateModal'
 import { useLostGate } from '@/hooks/dashboard/useLostGate'
+import { BLUE, CARD_BG } from '@/components/common/ui'
 
 
 
@@ -1042,8 +1043,8 @@ useEffect(() => {
             fontSize: 14,
             border: 'none',
             cursor: 'pointer',
-            background: mobileTab === 'list' ? '#234ea2' : '#ffffff',
-            color: mobileTab === 'list' ? '#ffffff' : '#111111',
+            background: mobileTab === 'list' ? BLUE : CARD_BG,
+            color: mobileTab === 'list' ? CARD_BG : '#111111',
           }}
         >
           업체 목록
@@ -1072,8 +1073,8 @@ useEffect(() => {
             fontSize: 14,
             border: 'none',
             cursor: 'pointer',
-            background: mobileTab === 'map' ? '#234ea2' : '#ffffff',
-            color: mobileTab === 'map' ? '#ffffff' : '#111111',
+            background: mobileTab === 'map' ? BLUE : CARD_BG,
+            color: mobileTab === 'map' ? CARD_BG : '#111111',
           }}
         >
           지도

@@ -5,6 +5,7 @@ import { getDeviceLines, type Customer, type Device } from '@/lib/home'
 import { DIRECT_SALE_LABEL } from '@/lib/customerAgency'
 import { R } from '@/lib/radius'
 import { companyHref, popupTitle, siteHref } from '@/lib/mapPopup'
+import { BLUE, BLUE_HOVER, CARD_BG, FAINT, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 const STATUS_COLOR: Record<string, string> = {
   '활성': '#22c55e',
@@ -34,7 +35,7 @@ const CARD_CSS = `
 export default function CustomerCard({ customer, devices, onMove, onDetailClick }: Props) {
   const [hovered, setHovered] = useState(false)
   const deviceLines = getDeviceLines(devices)
-  const statusColor = STATUS_COLOR[customer.status ?? ''] ?? '#9ca3af'
+  const statusColor = STATUS_COLOR[customer.status ?? ''] ?? FAINT
   const hasNoDevice = deviceLines.length === 1 && deviceLines[0] === '-'
   /** 제목 두 토막과 회사로 가는 길 — 지도 팝업과 **같은 규칙**이다(lib/mapPopup.ts). */
   const title = popupTitle(customer)
@@ -53,7 +54,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
         // 테두리는 **공용 링**이 올린다(2026-11-26 묶음2 D) — hovered 는 카드 안의
         // 다른 것(단추 띄우기)에도 쓰이므로 상태는 그대로 둔다.
         border: '1px solid #ebebeb',
-        background: '#ffffff',
+        background: CARD_BG,
         // 지도 위에 떠 있는 카드라 그림자로 띄운다(2026-11-20).
         // 호버에 **움직임을 주지 않는다** — 구르는 칸이 위를 잘라 맨 위 카드만 잘려 보였다.
         // 떠오르는 느낌은 그림자를 키워 낸다.
@@ -79,7 +80,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
                 onClick={e => { e.stopPropagation() }}
                 title={`${title.company} 회사 화면으로`}
                 style={{
-                  fontWeight: 800, color: '#111827', fontSize: 17, letterSpacing: '-0.3px',
+                  fontWeight: 800, color: TEXT, fontSize: 17, letterSpacing: '-0.3px',
                   textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 3,
                   minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}
@@ -89,7 +90,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
             )
             : (
               <span style={{
-                fontWeight: 800, color: '#111827', fontSize: 17, letterSpacing: '-0.3px',
+                fontWeight: 800, color: TEXT, fontSize: 17, letterSpacing: '-0.3px',
                 minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>{title.company || '-'}</span>
             )}
@@ -105,14 +106,14 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
                 flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}
             >
-              <span style={{ color: '#6b7280', fontWeight: 800 }}>{' » '}</span>
-              <span style={{ color: '#111827', fontWeight: 800 }}>{title.site}</span>
+              <span style={{ color: MUTED, fontWeight: 800 }}>{' » '}</span>
+              <span style={{ color: TEXT, fontWeight: 800 }}>{title.site}</span>
             </span>
           )}
         </div>
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,
-          fontSize: 11, fontWeight: 600, color: '#4b5563',
+          fontSize: 11, fontWeight: 600, color: SUB,
           flexShrink: 0, whiteSpace: 'nowrap',
         }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: statusColor, flexShrink: 0 }} />
@@ -123,7 +124,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
       {/* 주소 */}
       <div style={{
         fontSize: 12,
-        color: customer.address ? '#4b5563' : '#ef4444',
+        color: customer.address ? SUB : '#ef4444',
         fontWeight: customer.address ? 400 : 600,
         lineHeight: 1.45, marginBottom: 4,
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
@@ -133,7 +134,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
 
       {/* 대리점 — 없으면 「직판」(lib/customerAgency.ts). 전에는 '-' 였는데, 빈칸과
           「대리점을 안 거친 건」이 구별되지 않아 '-' 가 두 뜻으로 읽혔다. */}
-      <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 8 }}>
+      <div style={{ fontSize: 11, color: MUTED, marginBottom: 8 }}>
         대리점 {customer.agency_name ?? DIRECT_SALE_LABEL}
       </div>
 
@@ -146,12 +147,12 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
         flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3,
       }}>
         {hasNoDevice ? (
-          <span style={{ fontSize: 11, color: '#6b7280', fontStyle: 'italic' }}>장비 없음</span>
+          <span style={{ fontSize: 11, color: MUTED, fontStyle: 'italic' }}>장비 없음</span>
         ) : (
           <>
             {deviceLines.slice(0, 4).map((line, i) => (
               <span key={i} className={i >= 2 ? 'cc-dev-extra' : undefined} style={{
-                fontSize: 11, color: '#234ea2', fontWeight: 600,
+                fontSize: 11, color: BLUE, fontWeight: 600,
                 whiteSpace: 'nowrap', maxWidth: '100%',
                 overflow: 'hidden', textOverflow: 'ellipsis',
               }}>
@@ -160,12 +161,12 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
             ))}
             {/* 꼬리말 둘 — 넓은 화면은 넷, 폰은 둘을 뺀 수다. 보이는 것은 하나뿐이다. */}
             {deviceLines.length > 4 && (
-              <span className="cc-more-wide" style={{ fontSize: 11, fontWeight: 500, color: '#6b7280' }}>
+              <span className="cc-more-wide" style={{ fontSize: 11, fontWeight: 500, color: MUTED }}>
                 외 {deviceLines.length - 4}대 더
               </span>
             )}
             {deviceLines.length > 2 && (
-              <span className="cc-more-narrow" style={{ fontSize: 11, fontWeight: 500, color: '#6b7280' }}>
+              <span className="cc-more-narrow" style={{ fontSize: 11, fontWeight: 500, color: MUTED }}>
                 외 {deviceLines.length - 2}대 더
               </span>
             )}
@@ -178,11 +179,11 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
         <a
           href={siteHref(customer)}
           onClick={(e) => { e.stopPropagation(); onDetailClick() }}
-          onMouseEnter={(e) => { const el = e.currentTarget; el.style.color = '#1c3e87'; el.style.transform = 'scale(1.06)' }}
-          onMouseLeave={(e) => { const el = e.currentTarget; el.style.color = '#234ea2'; el.style.transform = 'scale(1)' }}
+          onMouseEnter={(e) => { const el = e.currentTarget; el.style.color = BLUE_HOVER; el.style.transform = 'scale(1.06)' }}
+          onMouseLeave={(e) => { const el = e.currentTarget; el.style.color = BLUE; el.style.transform = 'scale(1)' }}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 3,
-            fontSize: 12, fontWeight: 600, color: '#234ea2',
+            fontSize: 12, fontWeight: 600, color: BLUE,
             whiteSpace: 'nowrap', flexShrink: 0,
             padding: '2px 4px',
             transformOrigin: 'right center',

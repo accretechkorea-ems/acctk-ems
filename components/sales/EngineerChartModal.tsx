@@ -29,11 +29,12 @@ import { SpanChart, SpanPicker } from '@/components/sales/SpanChart'
 import { currentSpan, spanRangeLabel, spanTarget, spanTitle, type PeriodSpan } from '@/lib/salesWindow'
 import type { ForecastRow } from '@/lib/forecast'
 import { R } from '@/lib/radius'
+import { SUB } from '@/components/common/ui'
 
 const CARD_BG = '#ffffff'
 const BORDER = '#ebebeb'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 
 /** 포캐스트를 주지 않은 화면의 빈 지도 — 새 Map 을 매 그림마다 만들지 않는다. */

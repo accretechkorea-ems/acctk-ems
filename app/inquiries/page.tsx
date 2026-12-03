@@ -33,11 +33,7 @@ import { useToast } from '@/components/common/Toast'
 import SitePicker, { type PickedDevice, type PickedSite } from '@/components/inquiry/SitePicker'
 import { SITE_PICK_NOTE, SITE_REQUIRED_MESSAGE } from '@/lib/inquirySite'
 import { useConfirm } from '@/components/common/ConfirmDialog'
-import {
-  PAGE_BG, CARD_BG, BORDER, TEXT, MUTED, SUB, NEUTRAL_BG, BLUE, ROW_HOVER_BG,
-  cardStyle, cardHeader, cardTitle, countBadge, rowStyle, inputStyle, FAINT,
-  btnPrimary, btnGhost,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, ROW_HOVER_BG, SUB, TEXT, btnGhost, btnPrimary, cardHeader, cardStyle, cardTitle, countBadge, inputStyle, rowStyle } from '@/components/common/ui'
 import {
   INQUIRY_DIRECTION_COLOR, INQUIRY_TYPE_ITEMS, INQUIRY_TYPE_LABEL, inquiryStatusLabel,
   INQUIRY_STATUS_DOT, INQUIRY_STATUSES, REQ80_SERIES, previewInquiryNo, buildInquiryNo, BULK_IMPORT_ENABLED,
@@ -485,7 +481,7 @@ function RegisterModal({
 
         {error && (
           <div style={{
-            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
             border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
           }}>
             {error}
@@ -660,7 +656,7 @@ function CreateModal({
 
             {error && (
               <div style={{
-                fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+                fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
                 border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
               }}>
                 {error}
@@ -1346,7 +1342,7 @@ function InquiriesPageInner() {
                               // 라벨 바로 뒤다(오른쪽 끝으로 밀지 않는다) — 눈이 '작성 중' 을 읽은 자리에서
                               // 바로 누를 수 있다. 칸 안 gap(6) 에 2 를 더해 8 로 띄운다.
                               marginLeft: 2, flexShrink: 0, cursor: 'pointer',
-                              background: BLUE, color: '#ffffff', borderRadius: R.icon,
+                              background: BLUE, color: CARD_BG, borderRadius: R.icon,
                               padding: '3px 8px', fontSize: 11, fontWeight: 700, lineHeight: '16px',
                             }}
                           >
@@ -1431,7 +1427,7 @@ function InquiriesPageInner() {
                                 border: 'none', borderRadius: R.icon, padding: '5px 10px', fontSize: 12,
                                 fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
                                 background: p === page ? BLUE : NEUTRAL_BG,
-                                color: p === page ? '#ffffff' : SUB,
+                                color: p === page ? CARD_BG : SUB,
                               }}
                             >
                               {p}

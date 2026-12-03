@@ -31,6 +31,7 @@ import {
   type RepairBrief, type RepairInfoFields, type RepairInfoState, type RepairPhoto,
 } from '@/lib/quoteRepairInfo'
 import { R } from '@/lib/radius'
+import { BLUE, SUB, TEXT } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const MUTED = '#6b7280'
@@ -185,8 +186,8 @@ export default function RepairInfoModal({ quoteId, quoteNumber, onClose, onSaved
       >
         {/* 머리줄 — 고정 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: `1px solid ${BORDER}`, flexShrink: 0 }}>
-          <div style={{ width: 3, height: 14, background: '#234ea2', borderRadius: R.icon, flexShrink: 0 }} />
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#111827' }}>수리 정보</span>
+          <div style={{ width: 3, height: 14, background: BLUE, borderRadius: R.icon, flexShrink: 0 }} />
+          <span style={{ fontSize: 13, fontWeight: 800, color: TEXT }}>수리 정보</span>
           <span style={{ fontSize: 12, color: MUTED }}>{quoteNumber}</span>
           <span style={{ flex: 1 }} />
           <button onClick={() => closeRef.current()} title="닫기" aria-label="닫기"
@@ -225,12 +226,12 @@ export default function RepairInfoModal({ quoteId, quoteNumber, onClose, onSaved
           </span>
           <span style={{ flex: 1 }} />
           <button onClick={() => closeRef.current()}
-            style={{ height: 30, padding: '0 14px', borderRadius: R.icon, border: `1px solid ${BORDER}`, background: '#fff', color: '#4b5563', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            style={{ height: 30, padding: '0 14px', borderRadius: R.icon, border: `1px solid ${BORDER}`, background: '#fff', color: SUB, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
             닫기
           </button>
           {canEdit && (
             <button onClick={() => void save()} disabled={loading}
-              style={{ height: 30, padding: '0 16px', borderRadius: R.icon, border: 'none', background: '#234ea2', color: '#fff', fontSize: 12, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+              style={{ height: 30, padding: '0 16px', borderRadius: R.icon, border: 'none', background: BLUE, color: '#fff', fontSize: 12, fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
               저장
             </button>
           )}

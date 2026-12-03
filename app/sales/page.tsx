@@ -81,7 +81,7 @@ import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
 import { todayKST, daysBetween } from '@/lib/date'
-import { WIDE_MAX, WIDE_PAD } from '@/components/common/ui'
+import { BAND_BG, BLUE_BORDER, DANGER, DANGER_TINT, NEUTRAL_BG, SUB, WIDE_MAX, WIDE_PAD } from '@/components/common/ui'
 import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import { liveQuotes } from '@/lib/quoteSoftDelete'
 import { R } from '@/lib/radius'
@@ -96,7 +96,7 @@ const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
 const BORDER = '#ebebeb'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 // 달성률 색 — 달성 여부만 구분(100%+ 초록 / 미만 검정). 기간 중 대부분 100% 미만이라 중간 경고색(앰버·빨강) 제거.
 const achieveColorOf = (v: number | null): string => v === null ? GRAY : v >= 100 ? '#16a34a' : '#111827'
@@ -370,13 +370,13 @@ function TeamCard({ teamId, engineers, filteredQuotes, orderQuotes, revenueQuote
       border: `1px solid ${isSelected ? BLUE : BORDER}`,
       cursor: 'pointer', transition: 'transform 0.15s ease, border-color 0.15s ease',
     }}
-      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-2px)'; if (!isSelected) (e.currentTarget as HTMLDivElement).style.borderColor = '#c7d7f8' }}
+      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-2px)'; if (!isSelected) (e.currentTarget as HTMLDivElement).style.borderColor = BLUE_BORDER }}
       onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = 'none'; (e.currentTarget as HTMLDivElement).style.borderColor = isSelected ? BLUE : BORDER }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>{teamId}</span>
-          <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: R.pill, background: '#f3f4f6', color: GRAY, fontWeight: 700 }}>{teamEngIds.length}명</span>
+          <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: R.pill, background: NEUTRAL_BG, color: GRAY, fontWeight: 700 }}>{teamEngIds.length}명</span>
         </div>
         {achieve !== null && (
           <span className="num" style={{ fontSize: 13, fontWeight: 800, color: achieveColor }}>
@@ -393,7 +393,7 @@ function TeamCard({ teamId, engineers, filteredQuotes, orderQuotes, revenueQuote
           { label: '매출완료', value: krwShort(revenueAmt), full: krwFull(revenueAmt), color: revenueAmt > 0 ? TEXT : MUTED },
           { label: '순이익', value: profitAmt > 0 ? krwShort(profitAmt) : '-', full: profitAmt > 0 ? krwFull(profitAmt) : undefined, color: profitAmt > 0 ? '#15803d' : MUTED, sub: profitRate !== null && profitAmt > 0 ? `${profitRate.toFixed(1)}%` : undefined },
         ].map(({ label, value, full, color, sub }) => (
-          <div key={label} style={{ background: '#f8fafc', borderRadius: R.control, padding: '9px 11px' }}>
+          <div key={label} style={{ background: BAND_BG, borderRadius: R.control, padding: '9px 11px' }}>
             <div style={{ fontSize: 10, color: MUTED, marginBottom: 3, fontWeight: 500 }}>{label}</div>
             <div className="num" title={full} style={{ fontSize: 13, fontWeight: 700, color }}>{value}</div>
             {sub && <div className="num" style={{ fontSize: 10, color: '#15803d', fontWeight: 700, marginTop: 1 }}>{sub}</div>}
@@ -868,7 +868,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
             {/* 상태 목록은 lib/quoteStatus.ts 한 곳에서 온다. 「전체」만 여기서 앞에 붙인다. */}
             {['전체', ...STATUS_FILTER_TABS].map(s => (
               <button key={s} onClick={() => { setStatusFilter(s); setPage(1) }}
-                style={{ padding: '5px 10px', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap', background: statusFilter === s ? (s === '전체' ? BLUE : getCategoryColor(SALES_STATUS_COLORS, s).text) : '#f3f4f6', color: statusFilter === s ? '#fff' : TEXT }}>
+                style={{ padding: '5px 10px', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap', background: statusFilter === s ? (s === '전체' ? BLUE : getCategoryColor(SALES_STATUS_COLORS, s).text) : NEUTRAL_BG, color: statusFilter === s ? '#fff' : TEXT }}>
                 {salesStatusLabel(s)}
               </button>
             ))}
@@ -886,7 +886,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
             <div style={{ padding: '12px 24px', borderTop: `1px solid ${BORDER}`, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
               <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} style={{ padding: '6px 12px', borderRadius: R.control, border: `1px solid ${BORDER}`, background: '#fff', cursor: page === 1 ? 'not-allowed' : 'pointer', opacity: page === 1 ? 0.4 : 1, fontWeight: 700 }}>‹</button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} onClick={() => setPage(p)} style={{ width: 32, height: 32, borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: page === p ? BLUE : '#f3f4f6', color: page === p ? '#fff' : TEXT }}>{p}</button>
+                <button key={p} onClick={() => setPage(p)} style={{ width: 32, height: 32, borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, background: page === p ? BLUE : NEUTRAL_BG, color: page === p ? '#fff' : TEXT }}>{p}</button>
               ))}
               <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} style={{ padding: '6px 12px', borderRadius: R.control, border: `1px solid ${BORDER}`, background: '#fff', cursor: page === totalPages ? 'not-allowed' : 'pointer', opacity: page === totalPages ? 0.4 : 1, fontWeight: 700 }}>›</button>
               <span style={{ fontSize: 12, color: GRAY, marginLeft: 8 }}>{filtered.length}건 중 {(page - 1) * PAGE_SIZE + 1}~{Math.min(page * PAGE_SIZE, filtered.length)}건</span>
@@ -902,12 +902,12 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead style={{ position: 'sticky', top: 0, background: CARD_BG, zIndex: Z.thead }}>
                 <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
-                  <th style={{ width: 36, padding: '8px 6px', textAlign: 'center', background: '#f8fafc' }}>
+                  <th style={{ width: 36, padding: '8px 6px', textAlign: 'center', background: BAND_BG }}>
                     <input type="checkbox" checked={allPagedSelected} onChange={() => sel.toggleAll(pagedIds)}
                       title="이 페이지 전체 선택/해제" style={{ cursor: 'pointer' }} />
                   </th>
                   {['견적번호', '날짜', '대리점', '고객사', '품목', '매출액', '순이익', '상태', '관리'].map(h => (
-                    <th key={h} style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: '#f8fafc' }}>{h}</th>
+                    <th key={h} style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap', background: BAND_BG }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -968,7 +968,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                           {isBackfilled(q) && (
                             <span style={{
                               marginLeft: 4, fontSize: 10, padding: '1px 5px', borderRadius: R.tag,
-                              background: '#f3f4f6', color: GRAY, fontWeight: 700, whiteSpace: 'nowrap',
+                              background: NEUTRAL_BG, color: GRAY, fontWeight: 700, whiteSpace: 'nowrap',
                             }}>
                               {BACKFILL_BADGE}
                             </span>
@@ -1128,7 +1128,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                             <button
                               onClick={() => { setEditQuote(q); setEditStatus('취소요청'); setEditFailReason(q.fail_reason || '') }}
                               style={{ width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED, lineHeight: 1, flexShrink: 0 }}
-                              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#fef2f2'; (e.currentTarget as HTMLButtonElement).style.borderColor = '#fecdd3'; (e.currentTarget as HTMLButtonElement).style.color = '#be123c' }}
+                              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = DANGER_TINT; (e.currentTarget as HTMLButtonElement).style.borderColor = '#fecdd3'; (e.currentTarget as HTMLButtonElement).style.color = '#be123c' }}
                               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.borderColor = BORDER; (e.currentTarget as HTMLButtonElement).style.color = MUTED }}
                             >⋮</button>
                           )}
@@ -1271,7 +1271,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => { setPoQuote(null); setPoFile(null); setPoMemo('') }} disabled={poUploading}
-                  style={{ flex: 1, padding: 9, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
+                  style={{ flex: 1, padding: 9, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
                 <button onClick={handlePoUpload} disabled={poUploading || !poFile}
                   style={{ flex: 1, padding: 9, background: '#7c3aed', color: '#fff', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, opacity: (poUploading || !poFile) ? 0.6 : 1 }}>
                   {poUploading ? '업로드 중...' : '등록'}
@@ -1301,14 +1301,14 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
             >
               <>
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>요청 발행일 <span style={{ color: '#dc2626' }}>*</span></div>
+                <div style={{ fontSize: 11, color: GRAY, marginBottom: 6, fontWeight: 600 }}>요청 발행일 <span style={{ color: DANGER }}>*</span></div>
                 <input type="date" className="date-fit" value={taxDate} onChange={e => { setTaxDate(e.target.value); clearError('taxDate') }}
                   style={{ width: '100%', padding: '7px 10px', border: errors.taxDate ? errBorder : `1px solid ${taxDate ? BORDER : '#fca5a5'}`, borderRadius: R.control, fontSize: 13, outline: 'none', colorScheme: 'light', boxSizing: 'border-box' }} />
                 <FieldError message={errors.taxDate} />
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => { setTaxQuote(null); setTaxDate('') }} disabled={taxSending}
-                  style={{ flex: 1, padding: 9, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
+                  style={{ flex: 1, padding: 9, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>취소</button>
                 <button onClick={handleTaxRequest} disabled={taxSending || !taxDate}
                   style={{ flex: 1, padding: 9, background: '#b45309', color: '#fff', border: 'none', borderRadius: R.control, cursor: taxDate ? 'pointer' : 'not-allowed', fontWeight: 700, opacity: (taxSending || !taxDate) ? 0.45 : 1 }}>
                   {taxSending ? '요청 중...' : '발행 요청'}
@@ -1352,14 +1352,14 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
 
               {/* 되돌릴 수 없는 건이면 왜 선택지가 없는지 알려준다 */}
               {isAutoFailed(editQuote.status, editQuote.fail_reason) && (
-                <div style={{ padding: '10px 12px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
+                <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6, marginBottom: 12 }}>
                   {AUTO_FAIL_NOTICE}
                 </div>
               )}
 
               <div style={{ marginBottom: 6 }}>
                 {editStatus === '견적중' ? (
-                  <div style={{ padding: '10px 12px', background: '#f8fafc', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6 }}>
+                  <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 12, color: GRAY, lineHeight: 1.6 }}>
                     {REVERT_NOTICE}
                   </div>
                 ) : (
@@ -1381,7 +1381,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                 <div style={{
                   fontSize: 12, lineHeight: 1.6, borderRadius: R.control, padding: '8px 10px', marginTop: 10,
                   border: `1px solid ${BORDER}`,
-                  background: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').bg : '#f3f4f6',
+                  background: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').bg : NEUTRAL_BG,
                   color: selfDelete ? getCategoryColor(SALES_STATUS_COLORS, '취소요청').text : GRAY,
                 }}>
                   {requestBlocked
@@ -1409,7 +1409,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                 </button>
               )}
               <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <button onClick={() => setEditQuote(null)} style={{ flex: 1, padding: '9px', background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>닫기</button>
+                <button onClick={() => setEditQuote(null)} style={{ flex: 1, padding: '9px', background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700 }}>닫기</button>
                 <button onClick={handleSave} disabled={saving || reasonMissing || deleteWaiting || requestBlocked}
                   style={{ flex: 1, padding: '9px', background: getCategoryColor(SALES_STATUS_COLORS, editStatus).text, color: '#fff', border: 'none', borderRadius: R.control, cursor: (saving || reasonMissing || deleteWaiting || requestBlocked) ? 'not-allowed' : 'pointer', fontWeight: 700, opacity: (saving || reasonMissing || deleteWaiting || requestBlocked) ? 0.7 : 1 }}>
                   {saving ? '처리 중...'
@@ -1832,7 +1832,7 @@ const visibleEngineers = sortedEngineers.filter(e => {
 
         {/* 조회 실패는 "실적 0" 과 구분해서 알린다 — 숫자가 0 으로 보이면 장애를 알아챌 수 없다. */}
         {loadError && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fecdd3', borderRadius: R.control, padding: '12px 16px', marginBottom: 16, color: '#be123c', fontSize: 13, fontWeight: 700 }}>
+          <div style={{ background: DANGER_TINT, border: '1px solid #fecdd3', borderRadius: R.control, padding: '12px 16px', marginBottom: 16, color: '#be123c', fontSize: 13, fontWeight: 700 }}>
             데이터를 불러오지 못했습니다
           </div>
         )}

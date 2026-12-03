@@ -15,12 +15,13 @@
 
 import { AnimatedGauge } from '@/components/sales/EngineerStatCard'
 import { R } from '@/lib/radius'
+import { BAND_BG, FAINT } from '@/components/common/ui'
 
 const TEXT = '#111827'
-const MUTED = '#9ca3af'
+const MUTED = FAINT
 const BLUE = '#234ea2'
 /** 타일 바탕 — 중립 회색. 카드(흰 바탕) 위에서 한 줄로 묶어 보이게 하는 몫이다. */
-export const TILE_BG = '#f8fafc'
+export const TILE_BG = BAND_BG
 
 export type StatTileProps = {
   label: string

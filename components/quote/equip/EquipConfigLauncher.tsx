@@ -21,6 +21,7 @@ import { isEquipReplaceable } from './equipLines'
 import type { EquipAddMode } from './equipLines'
 import EquipConfigModal from './EquipConfigModal'
 import { R } from '@/lib/radius'
+import { BLUE, NEUTRAL_BG } from '@/components/common/ui'
 
 export type EquipConfigLauncherProps = {
   formKind: string
@@ -62,11 +63,11 @@ export default function EquipConfigLauncher(props: EquipConfigLauncherProps) {
         onClick={() => setOpen(true)}
         title="기종 구성을 골라 품목을 한 번에 넣습니다"
         style={{
-          marginLeft: 'auto', padding: '6px 12px', background: '#fff', color: '#234ea2',
+          marginLeft: 'auto', padding: '6px 12px', background: '#fff', color: BLUE,
           border: '1px solid #ebebeb', borderRadius: R.icon, fontWeight: 700, fontSize: 12,
           cursor: 'pointer', whiteSpace: 'nowrap', transition: 'background 0.15s ease',
         }}
-        onMouseEnter={e => (e.currentTarget.style.background = '#f3f4f6')}
+        onMouseEnter={e => (e.currentTarget.style.background = NEUTRAL_BG)}
         onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
       >
         장비 구성 선택

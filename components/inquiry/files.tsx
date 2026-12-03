@@ -7,7 +7,7 @@
 // (compact 만 더했다 — 좁은 자리에 넣을 때 높이를 낮춘다).
 
 import { useRef, useState } from 'react'
-import { BORDER, CARD_BG, TEXT, MUTED, NEUTRAL_BG, BLUE, FAINT } from '@/components/common/ui'
+import { BLUE, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, TEXT } from '@/components/common/ui'
 import { errorInfo } from '@/lib/errorInfo'
 import { R } from '@/lib/radius'
 
@@ -150,7 +150,7 @@ export default function FilePicker({
           display: 'block', width: '100%',
           border: `1px dashed ${over ? BLUE : BORDER}`, borderRadius: R.control,
           padding: compact ? '10px 12px' : '14px 16px',
-          background: over ? '#eff4ff' : CARD_BG, textAlign: 'center',
+          background: over ? BLUE_TINT : CARD_BG, textAlign: 'center',
           fontSize: 12, color: MUTED, lineHeight: compact ? 1.5 : 1.7, fontFamily: 'inherit',
           cursor: disabled ? 'not-allowed' : 'pointer',
         }}

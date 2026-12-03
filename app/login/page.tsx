@@ -13,6 +13,7 @@ import { R } from '@/lib/radius'
 import StandaloneNote from '@/components/auth/StandaloneNote'
 import LastLogoutNote from '@/components/auth/LastLogoutNote'
 import { LOGIN_FAIL_MESSAGE } from '@/lib/loginGate'
+import { MUTED } from '@/components/common/ui'
 
 function LoginPageInner() {
   const router = useRouter()
@@ -177,7 +178,7 @@ function LoginPageInner() {
             style={{
               marginBottom: 16, padding: '10px 12px', background: '#111',
               border: '0.5px solid #2a2a2a', borderRadius: R.tile,
-              fontSize: 12, lineHeight: 1.6, color: '#6b7280', textAlign: 'center',
+              fontSize: 12, lineHeight: 1.6, color: MUTED, textAlign: 'center',
             }}
           >
             30분 동안 활동이 없어 자동 로그아웃되었습니다.
@@ -189,7 +190,7 @@ function LoginPageInner() {
             style={{
               marginBottom: 16, padding: '10px 12px', background: '#111',
               border: '0.5px solid #2a2a2a', borderRadius: R.tile,
-              fontSize: 12, lineHeight: 1.6, color: '#6b7280', textAlign: 'center',
+              fontSize: 12, lineHeight: 1.6, color: MUTED, textAlign: 'center',
             }}
           >
             퇴사 처리된 계정입니다. 관리자에게 문의해 주세요.

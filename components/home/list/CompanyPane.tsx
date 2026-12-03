@@ -48,6 +48,7 @@ import { R } from '@/lib/radius'
 import { TOP_CARD_FIXED_MIN_WIDTH, TOP_CARD_HEIGHT } from '@/components/home/SidePanel'
 import BackIconButton from '@/components/common/BackIconButton'
 import ConvertAgencyModal, { type ConvertReport } from '@/components/home/list/ConvertAgencyModal'
+import { CARD_BG, DANGER_TINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
 
 /** /api/parent-company 한 번. 결과를 한글 메시지로 바꿔 돌려준다. */
 async function callRoute(body: Record<string, unknown>): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
@@ -65,22 +66,22 @@ const SUB = '#4b5563'
 const MUTED = '#6b7280'
 const FAINT = '#9ca3af'
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 const DANGER = '#ef4444'
 
 const STATUS_DOT: Record<string, string> = { '활성': '#16a34a', '잠재': '#f59e0b', '이탈': '#ef4444' }
 const STATUSES = ['활성', '잠재', '이탈']
 
 // 카드·패널은 역할대로 R.card 다(이 화면은 역할까지 맞췄다 — 전체 치환은 값만 옮겼다).
-const card: CSSProperties = { background: '#ffffff', border: `1px solid ${BORDER}`, borderRadius: R.card }
+const card: CSSProperties = { background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.card }
 const th: CSSProperties = {
   fontSize: 11, fontWeight: 700, color: SUB, textAlign: 'left', height: 36, padding: '0 10px',
-  borderBottom: `1px solid ${BORDER}`, background: '#fafafa', whiteSpace: 'nowrap',
+  borderBottom: `1px solid ${BORDER}`, background: PAGE_BG, whiteSpace: 'nowrap',
 }
 const td: CSSProperties = { height: 44, padding: '0 10px', borderBottom: `1px solid ${BORDER}`, whiteSpace: 'nowrap', fontSize: 13, color: TEXT }
 
 /** 수치 타일·포캐스트 블록의 바탕. 카드 안의 한 단 들어간 면이다. */
-const TILE_BG = '#fafafa'
+const TILE_BG = PAGE_BG
 
 /**
  * 수치 타일 하나 — 라벨은 위 가운데 작게, 값은 정중앙 크게. 네 칸의 높이가 같다.
@@ -671,7 +672,7 @@ export default function CompanyPane({
                 <th style={th}>최근 활동</th>
                 {/* 오른쪽 끝 — 줄의 ✎ 가 서는 칸이자 **＋ 사업장 추가**가 서는 자리다
                     (2026-11-27, 묶음6 5-1). 늘 보인다(묶음5 1-2). */}
-                <th className="site-edit-cell" style={{ ...th, width: 52, background: "#fafafa", textAlign: 'right', paddingRight: 8 }}>
+                <th className="site-edit-cell" style={{ ...th, width: 52, background: PAGE_BG, textAlign: 'right', paddingRight: 8 }}>
                   <AddIconButton size={24} label="사업장 추가" onClick={onAddSite} />
                 </th>
               </tr>
@@ -699,7 +700,7 @@ export default function CompanyPane({
                     </td>
                     <td style={{ ...td, fontWeight: 600 }}>
                       {s.needsName
-                        ? <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: '#fef2f2', borderRadius: R.tag, padding: '2px 7px' }}>입력 필요</span>
+                        ? <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: DANGER_TINT, borderRadius: R.tag, padding: '2px 7px' }}>입력 필요</span>
                         : <div style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.siteName}</div>}
                     </td>
                     <td style={{ ...td, color: SUB }}>{regionTextOf(s.customer) || '-'}</td>

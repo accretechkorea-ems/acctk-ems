@@ -19,6 +19,7 @@ import { R } from '@/lib/radius'
 import { RECENT_KEYS, RECENT_LABEL, DIRECT_SALE, type ListFilter, type RecentKey } from '@/lib/customerList'
 import { defaultFilter, type FilterOptions } from '@/lib/customerFilterChips'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE_TINT, CARD_BG, PAGE_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -47,7 +48,7 @@ function Pick({ on, children, onClick }: { on: boolean; children: React.ReactNod
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px',
         border: `1px solid ${on ? BLUE : BORDER}`, borderRadius: R.control,
-        background: on ? '#eff4ff' : '#ffffff', color: on ? BLUE : '#374151',
+        background: on ? BLUE_TINT : CARD_BG, color: on ? BLUE : TEXT_LABEL,
         fontSize: 13, fontWeight: on ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit',
       }}>
       {children}
@@ -87,7 +88,7 @@ export default function CustomerFilterModal({ value, options, matchCount, onAppl
         ariaLabel="고객사 필터"
         headStyle={{ alignItems: 'center', padding: '16px 20px', borderBottom: `1px solid ${BORDER}` }}
         bodyStyle={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 18 }}
-        footStyle={{ padding: '14px 20px', borderTop: `1px solid ${BORDER}`, background: '#fafafa' }}
+        footStyle={{ padding: '14px 20px', borderTop: `1px solid ${BORDER}`, background: PAGE_BG }}
         title={<>
           <b style={{ fontSize: 15, fontWeight: 700, color: TEXT }}>필터</b>
         </>}
@@ -100,11 +101,11 @@ export default function CustomerFilterModal({ value, options, matchCount, onAppl
             조건 일치 <b className="num" style={{ color: TEXT, fontWeight: 700 }}>{match.toLocaleString('ko-KR')}</b>곳
           </span>
           <button type="button" onClick={onClose}
-            style={{ height: 34, padding: '0 14px', background: '#ffffff', color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
+            style={{ height: 34, padding: '0 14px', background: CARD_BG, color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
             취소
           </button>
           <button type="button" onClick={() => onApply(draft)}
-            style={{ height: 34, padding: '0 16px', background: BLUE, color: '#ffffff', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
+            style={{ height: 34, padding: '0 16px', background: BLUE, color: CARD_BG, borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
             적용
           </button>
         </>}

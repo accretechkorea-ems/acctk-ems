@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from 'react'
 import { formatTime, type Notification } from '@/hooks/useNotifications'
+import { BLUE, MUTED, SUB } from '@/components/common/ui'
 
 // 한 줄로 자르기(말줄임). compact 에서만 쓴다.
 const ONE_LINE: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
@@ -19,7 +20,7 @@ type Props = {
 
 export default function NotificationList({ notifications, onItemClick, emptyText = '알림이 없습니다', compact = false }: Props) {
   if (notifications.length === 0) {
-    return <div style={{ padding: '32px 0', textAlign: 'center', color: '#6b7280', fontSize: 13 }}>{emptyText}</div>
+    return <div style={{ padding: '32px 0', textAlign: 'center', color: MUTED, fontSize: 13 }}>{emptyText}</div>
   }
   return (
     <>
@@ -37,14 +38,14 @@ export default function NotificationList({ notifications, onItemClick, emptyText
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: notif.is_read ? 600 : 800, fontSize: 13, color: '#111', marginBottom: 3, display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                {!notif.is_read && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#234ea2', flexShrink: 0, display: 'inline-block' }} />}
+                {!notif.is_read && <span style={{ width: 6, height: 6, borderRadius: '50%', background: BLUE, flexShrink: 0, display: 'inline-block' }} />}
                 <span style={compact ? ONE_LINE : undefined}>{notif.title}</span>
               </div>
-              <div style={{ fontSize: 12, color: '#4b5563', lineHeight: 1.4, ...(compact ? ONE_LINE : null) }}>
+              <div style={{ fontSize: 12, color: SUB, lineHeight: 1.4, ...(compact ? ONE_LINE : null) }}>
                 {notif.message}
               </div>
             </div>
-            <div style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', flexShrink: 0, marginTop: 1 }}>
+            <div style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', flexShrink: 0, marginTop: 1 }}>
               {formatTime(notif.created_at)}
             </div>
           </div>

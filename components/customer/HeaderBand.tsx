@@ -30,9 +30,11 @@ import MemoHoverText from '@/components/common/MemoHoverText'
 import { TOP_CARD_HEIGHT, TOP_CARD_FIXED_MIN_WIDTH } from '@/components/home/SidePanel'
 import { R } from '@/lib/radius'
 import type { Contact } from './types'
+import { CARD_BG } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
-const LABEL = '#374151'
+const LABEL = TEXT_LABEL
 const SUB = '#4b5563'
 const MUTED = '#6b7280'
 
@@ -132,7 +134,7 @@ export default function HeaderBand({
   return (
     <section className={className ? `pane-band ${className}` : 'pane-band'}
       style={{
-        background: '#ffffff', border: `1px solid ${BORDER}`, borderRadius: R.card,
+        background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.card,
         padding: '14px 18px 12px', position: 'relative', boxSizing: 'border-box',
       }}>
       <style>{`

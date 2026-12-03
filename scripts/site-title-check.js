@@ -23,6 +23,18 @@ const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8').split('\r\n').join
 const HEX = v => '#' + v
 const INK = HEX('111827')     // 회사명·사업장명
 const GREY = HEX('6b7280')    // » 만
+/**
+ * ⚠ 2026-12-04 (3-3) — **같은 색을 두 꼴로 적는다.**
+ *
+ *   값이 토큰과 같은 hex 를 토큰 이름으로 바꾸었다(값은 그대로다). 다만 **템플릿
+ *   문자열 안**(지도 팝업의 `style="color:${...}"`)은 식별자로 바꿀 수 없어 hex 로
+ *   남았다 — 바꾸면 색이 사라진다. 그래서 자리에 따라 둘 중 하나가 적혀 있다:
+ *     JSX·객체 자리 → `TEXT` · `MUTED`      템플릿 문자열 자리 → `#111827` · `#6b7280`
+ *
+ *   지키는 규칙은 하나도 바뀌지 않았다 — 「» 만 회색」이다.
+ */
+const INK_T = 'TEXT'
+const GREY_T = 'MUTED'
 
 const fails = []
 let total = 0
@@ -43,11 +55,11 @@ ok('회색 span 이 사업장명을 함께 감싸지 않는다', new RegExp(`col
 console.log('── ② 좌 카드 (CustomerCard) ──')
 const CARD = read('components/home/CustomerCard.tsx')
 const siteBlock = CARD.slice(CARD.indexOf('{title.site && ('), CARD.indexOf('{title.site && (') + 700)
-ok('» 만 회색이다', siteBlock.includes(`<span style={{ color: '${GREY}', fontWeight: 800 }}>{' » '}</span>`))
-ok('사업장명은 회사명과 같은 색·굵기', siteBlock.includes(`<span style={{ color: '${INK}', fontWeight: 800 }}>{title.site}</span>`))
+ok('» 만 회색이다', siteBlock.includes(`<span style={{ color: ${GREY_T}, fontWeight: 800 }}>{' » '}</span>`))
+ok('사업장명은 회사명과 같은 색·굵기', siteBlock.includes(`<span style={{ color: ${INK_T}, fontWeight: 800 }}>{title.site}</span>`))
 ok('바깥 span 이 말줄임을 맡는다', /flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis'/.test(siteBlock))
 ok('옛 모양(한 span 에 회색 600)이 남아 있지 않다',
-  new RegExp(`color: '${GREY}', fontWeight: 600, fontSize: 17`).test(CARD), false)
+  new RegExp(`color: (?:'${GREY}'|${GREY_T}), fontWeight: 600, fontSize: 17`).test(CARD), false)
 
 console.log('── ③ 분할 보기 ──')
 // 이 둘은 **처음부터 맞게** 적혀 있었다(야간4 7). 되돌아가지 않게 못 박는다.

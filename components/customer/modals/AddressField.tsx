@@ -44,6 +44,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 카카오 우편번호 서비스. 키 발급·신청이 필요 없고 무료다.
@@ -241,7 +242,7 @@ export default function AddressField({
       disabled={btnOff}
       style={{
         flexShrink: 0, padding: '0 14px', height: 'auto', alignSelf: 'stretch',
-        background: '#f3f4f6', color: btnOff ? '#6b7280' : '#4b5563',
+        background: NEUTRAL_BG, color: btnOff ? MUTED : SUB,
         border: 'none', borderRadius: R.icon, fontSize: 13, fontWeight: 700,
         cursor: btnOff ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
       }}
@@ -267,12 +268,12 @@ export default function AddressField({
       disabled={disabled}
       title="지우기"
       aria-label="주소 지우기"
-      onMouseEnter={e => { if (!disabled) e.currentTarget.style.color = '#6b7280' }}
-      onMouseLeave={e => { if (!disabled) e.currentTarget.style.color = '#9ca3af' }}
+      onMouseEnter={e => { if (!disabled) e.currentTarget.style.color = MUTED }}
+      onMouseLeave={e => { if (!disabled) e.currentTarget.style.color = FAINT }}
       style={{
         flexShrink: 0, width: 36, alignSelf: 'stretch',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: '#ffffff', color: '#6b7280',
+        background: CARD_BG, color: MUTED,
         border: '1px solid #ebebeb', borderRadius: R.icon,
         cursor: disabled ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
         transition: 'color 0.15s ease',
@@ -302,7 +303,7 @@ export default function AddressField({
           onKeyDown={btnOff ? undefined : e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); search() } }}
           placeholder="주소 검색을 눌러 입력"
           title="주소 검색으로만 입력할 수 있습니다"
-          style={{ ...style, background: '#fafafa', cursor: btnOff ? 'not-allowed' : 'pointer' }}
+          style={{ ...style, background: PAGE_BG, cursor: btnOff ? 'not-allowed' : 'pointer' }}
         />
         {searchBtn}
         {/* 값이 없으면 지울 것이 없다 — 단추를 내지 않는다(빈 칸 옆의 × 는 고장처럼 보인다). */}
@@ -338,14 +339,14 @@ export default function AddressField({
             headStyle={{ alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid #ebebeb' }}
             bodyStyle={{ padding: 0, display: 'flex', overflow: 'hidden' }}
             title={<>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '-0.2px' }}>주소 검색</div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: TEXT, letterSpacing: '-0.2px' }}>주소 검색</div>
             </>}
             titleExtra={
               <button
                 type="button"
                 onClick={() => setBoxOpen(false)}
                 style={{
-                  padding: '4px 10px', background: '#f3f4f6', color: '#4b5563',
+                  padding: '4px 10px', background: NEUTRAL_BG, color: SUB,
                   border: 'none', borderRadius: R.icon, fontSize: 12, fontWeight: 700,
                   cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0,
                 }}
@@ -376,7 +377,7 @@ export default function AddressField({
       )}
 
       {loadError && (
-        <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600, color: '#dc2626' }}>{loadError}</div>
+        <div style={{ marginTop: 4, fontSize: 12, fontWeight: 600, color: DANGER }}>{loadError}</div>
       )}
     </div>
   )

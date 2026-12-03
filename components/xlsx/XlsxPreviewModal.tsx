@@ -25,6 +25,7 @@ import { Z } from '@/lib/zIndex'
 import { useOverlayEsc } from '@/components/common/overlayStack'
 import { pdfViewerBox } from '@/lib/pdfViewer'
 import { R } from '@/lib/radius'
+import { BLUE, CARD_BG } from '@/components/common/ui'
 
 /** 미리보기로 열 수 있는 형식. 그 밖(.xls·.csv·.eml …)은 받아서 봐야 한다. */
 const PREVIEWABLE = /\.(xlsx|xlsm)$/i
@@ -99,7 +100,7 @@ function cellText(value: any): string {
 function argbToHex(argb: string | undefined): string | null {
   if (!argb || argb.length < 6) return null
   const hex = `#${argb.slice(-6).toLowerCase()}`
-  return hex === '#ffffff' ? null : hex
+  return hex === CARD_BG ? null : hex
 }
 
 export default function XlsxPreviewModal({ doc, onClose }: { doc: XlsxDoc; onClose: () => void }) {
@@ -232,7 +233,7 @@ export default function XlsxPreviewModal({ doc, onClose }: { doc: XlsxDoc; onClo
   const sheet = sheets?.[active] ?? null
   const linkStyle: React.CSSProperties = {
     padding: '4px 9px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
-    fontSize: 11, fontWeight: 700, color: '#234ea2', textDecoration: 'none', background: '#fff', cursor: 'pointer',
+    fontSize: 11, fontWeight: 700, color: BLUE, textDecoration: 'none', background: '#fff', cursor: 'pointer',
   }
 
   // **body 끝에 붙인다**(포털) — 모달 안에서 열려도 그 모달의 스택 컨텍스트·overflow 에
@@ -276,7 +277,7 @@ export default function XlsxPreviewModal({ doc, onClose }: { doc: XlsxDoc; onClo
         {/* 안내문 — 미리보기는 사본이라는 것을 늘 적어 둔다. */}
         <div style={{ padding: '8px 14px', borderBottom: `1px solid ${BORDER}`, fontSize: 11, color: MUTED, lineHeight: 1.6, flexShrink: 0 }}>
           미리보기입니다. 실제 파일과 내용은 같으나 서식·차트·이미지는 다르거나 빠질 수 있습니다.
-          {big && <span style={{ color: '#234ea2', fontWeight: 700 }}>{' '}큰 파일이라 앞부분만 보여 줍니다 — 전체는 다운로드하세요.</span>}
+          {big && <span style={{ color: BLUE, fontWeight: 700 }}>{' '}큰 파일이라 앞부분만 보여 줍니다 — 전체는 다운로드하세요.</span>}
         </div>
 
         {/* 시트 탭 */}
@@ -285,9 +286,9 @@ export default function XlsxPreviewModal({ doc, onClose }: { doc: XlsxDoc; onClo
             {sheets.map((s, i) => (
               <button key={s.name + i} onClick={() => setActive(i)}
                 style={{
-                  padding: '5px 10px', border: 'none', borderBottom: `2px solid ${i === active ? '#234ea2' : 'transparent'}`,
+                  padding: '5px 10px', border: 'none', borderBottom: `2px solid ${i === active ? BLUE : 'transparent'}`,
                   background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
-                  fontSize: 12, fontWeight: 700, color: i === active ? '#234ea2' : MUTED,
+                  fontSize: 12, fontWeight: 700, color: i === active ? BLUE : MUTED,
                 }}>
                 {s.name}
               </button>

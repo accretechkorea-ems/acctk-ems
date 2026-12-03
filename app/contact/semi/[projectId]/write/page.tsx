@@ -38,10 +38,7 @@ import { useConfirm } from '@/components/common/ConfirmDialog'
 import { FieldError, errBorder } from '@/components/common/fieldErrors'
 import SnippetPicker from '@/components/common/SnippetPicker'
 import { insertAtCursor } from '@/lib/snippets'
-import {
-  PAGE_BG, CARD_BG, BORDER, TEXT, MUTED, SUB, BLUE, NEUTRAL_BG,
-  cardStyle, cardHeader, cardTitle, countBadge, btnPrimary, btnGhost, btnDanger,
-} from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BORDER, CARD_BG, DANGER, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT, btnDanger, btnGhost, btnPrimary, cardHeader, cardStyle, cardTitle, countBadge } from '@/components/common/ui'
 import { kstStamp, nowHmKST, todayKST } from '@/lib/date'
 import { errorInfo } from '@/lib/errorInfo'
 import { loadTeamPerms } from '@/lib/teamPerms'
@@ -95,7 +92,7 @@ const boxStyle: CSSProperties = { ...cardStyle, marginBottom: 12 }
 /** 칸 래퍼 배경. */
 const CHANGED_WRAP_BG = '#e6ecf8'
 /** 칸 래퍼·입력칸 테두리. */
-const CHANGED_LINE = '#c7d7f8'
+const CHANGED_LINE = BLUE_BORDER
 /** 입력칸 배경(상세 화면의 변경 행 배경과 같은 값). */
 const CHANGED_INPUT_BG = '#f4f7fd'
 /** 칸 래퍼 — 바뀐 칸은 왼쪽 4px 파란 막대 + 연한 배경·테두리, 안 바뀐 칸은 같은 자리를 투명하게 비워 정렬을 맞춘다. */
@@ -107,7 +104,7 @@ const wrapStyle = (changed: boolean): CSSProperties => ({
 })
 const pillStyle = (filled: boolean): CSSProperties => ({
   fontSize: 11, fontWeight: 700, borderRadius: R.pill, padding: '1px 8px', whiteSpace: 'nowrap',
-  background: filled ? BLUE : NEUTRAL_BG, color: filled ? '#ffffff' : SUB,
+  background: filled ? BLUE : NEUTRAL_BG, color: filled ? CARD_BG : SUB,
 })
 
 /**
@@ -911,7 +908,7 @@ function FieldControl({ def, value, onChange, error, changed, prevValue, rows, m
       {/* 본문에는 라벨 오른쪽에 「문구 ▾」 — 라벨 **밖**에 둔다(라벨 안의 단추는 칸을 눌러 버린다). */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <label htmlFor={id} style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span style={{ flexShrink: 0 }}>{def.label}{def.required && <span style={{ color: '#dc2626' }}> *</span>}</span>
+        <span style={{ flexShrink: 0 }}>{def.label}{def.required && <span style={{ color: DANGER }}> *</span>}</span>
         {changed && (
           <>
             <span style={{ ...pillStyle(true), flexShrink: 0 }}>변경</span>

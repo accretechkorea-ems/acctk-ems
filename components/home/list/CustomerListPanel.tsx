@@ -22,6 +22,8 @@ import { R } from '@/lib/radius'
 import BulkBar from '@/components/home/list/BulkBar'
 import BulkApplyModal from '@/components/home/list/BulkApplyModal'
 import { currentValueCounts } from '@/lib/bulkActions'
+import { BLUE_TINT, DANGER_TINT, PAGE_BG } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -165,8 +167,8 @@ export default function CustomerListPanel({
             <div key={a.customer_id} role="button" tabIndex={0} aria-current={on ? 'true' : undefined}
               onClick={() => onPickAgency(a.customer_id)}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPickAgency(a.customer_id) } }}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 38, padding: '0 10px', borderRadius: R.icon, cursor: 'pointer', fontSize: 13, background: on ? '#eff4ff' : 'transparent' }}
-              onMouseEnter={e => { if (!on) e.currentTarget.style.background = '#fafafa' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 38, padding: '0 10px', borderRadius: R.icon, cursor: 'pointer', fontSize: 13, background: on ? BLUE_TINT : 'transparent' }}
+              onMouseEnter={e => { if (!on) e.currentTarget.style.background = PAGE_BG }}
               onMouseLeave={e => { if (!on) e.currentTarget.style.background = 'transparent' }}>
               <b style={{ fontWeight: 700, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.company_name}</b>
               <span style={{ fontSize: 11, color: MUTED }}>{a.address ? a.address.split(/\s+/).slice(0, 2).join(' ') : ''}</span>
@@ -200,9 +202,9 @@ export default function CustomerListPanel({
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCompany(g.companyId, open) } }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, height: 38, padding: '0 10px 0 6px',
-                  borderRadius: R.icon, cursor: 'pointer', background: sel ? '#eff4ff' : 'transparent',
+                  borderRadius: R.icon, cursor: 'pointer', background: sel ? BLUE_TINT : 'transparent',
                 }}
-                onMouseEnter={e => { if (!sel) e.currentTarget.style.background = '#fafafa' }}
+                onMouseEnter={e => { if (!sel) e.currentTarget.style.background = PAGE_BG }}
                 onMouseLeave={e => { if (!sel) e.currentTarget.style.background = 'transparent' }}
               >
                 {/* 체크 — 분류를 여러 회사에 한 번에 지정할 때 쓴다(3a). */}
@@ -255,15 +257,15 @@ export default function CustomerListPanel({
                     style={{
                       display: 'flex', alignItems: 'center', gap: 8, height: 32, padding: '0 10px 0 30px',
                       borderRadius: R.icon, cursor: 'pointer', fontSize: 13,
-                      background: on ? BLUE : 'transparent', color: on ? '#fff' : '#374151',
+                      background: on ? BLUE : 'transparent', color: on ? '#fff' : TEXT_LABEL,
                     }}
-                    onMouseEnter={e => { if (!on) e.currentTarget.style.background = '#fafafa' }}
+                    onMouseEnter={e => { if (!on) e.currentTarget.style.background = PAGE_BG }}
                     onMouseLeave={e => { if (!on) e.currentTarget.style.background = 'transparent' }}
                   >
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: STATUS_DOT[s.customer.status ?? ''] ?? MUTED, flexShrink: 0 }} />
                     {/* 이름이 비면 빨간 「입력 필요」 — 「본사」로 채워 두면 적은 것과 구별되지 않는다. */}
                     {s.needsName ? (
-                      <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: '#fef2f2', borderRadius: R.icon, padding: '1px 6px', flexShrink: 0 }}>입력 필요</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: DANGER_TINT, borderRadius: R.icon, padding: '1px 6px', flexShrink: 0 }}>입력 필요</span>
                     ) : (
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.siteName}</span>
                     )}

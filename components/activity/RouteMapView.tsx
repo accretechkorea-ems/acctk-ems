@@ -9,6 +9,8 @@ import { NOT_AGENCY_ONLY } from '@/lib/customerAgency'
 import { Z } from '@/lib/zIndex'
 import { useOverlayEsc } from '@/components/common/overlayStack'
 import { R as RAD, R } from '@/lib/radius'
+import { BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 // 엔지니어 동선 지도(전체 화면 오버레이). 방문지 마커 + 연결선 + 사무실 마커.
 // 연결선 모드는 지도 안 토글로 전환한다(기본 visits, 열 때마다 초기화):
@@ -283,7 +285,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
               const line = document.createElementNS(NS, 'line')
               line.setAttribute('x1', '0'); line.setAttribute('y1', '0')
               line.setAttribute('x2', String(dx)); line.setAttribute('y2', String(dy))
-              line.setAttribute('stroke', '#9ca3af'); line.setAttribute('stroke-width', '1')
+              line.setAttribute('stroke', FAINT); line.setAttribute('stroke-width', '1')
               svg.appendChild(line)
               container.appendChild(makeDot(mmdd(s.date), dx, dy, () => openInfo(base, s)))
             })
@@ -321,17 +323,17 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
       // 방문지↔방문지 실선: 배경 분리용 흰 테두리(weight 7) 위에 파란 선(weight 4).
       const drawSolid = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
         const path = [new kakao.maps.LatLng(a.lat, a.lng), new kakao.maps.LatLng(b.lat, b.lng)]
-        const halo = new kakao.maps.Polyline({ path, strokeWeight: 7, strokeColor: '#ffffff', strokeOpacity: 0.7, strokeStyle: 'solid' })
+        const halo = new kakao.maps.Polyline({ path, strokeWeight: 7, strokeColor: CARD_BG, strokeOpacity: 0.7, strokeStyle: 'solid' })
         halo.setMap(map)
         polylinesRef.current.push(halo)
-        const line = new kakao.maps.Polyline({ path, strokeWeight: 4, strokeColor: '#234ea2', strokeOpacity: 0.9, strokeStyle: 'solid' })
+        const line = new kakao.maps.Polyline({ path, strokeWeight: 4, strokeColor: BLUE, strokeOpacity: 0.9, strokeStyle: 'solid' })
         line.setMap(map)
         polylinesRef.current.push(line)
       }
       // 사무실↔방문지 점선(office 모드 전용): 실제 출발 여부를 모르는 '가정' 구간이라 style·투명도로 구분.
       const drawDashed = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
         const path = [new kakao.maps.LatLng(a.lat, a.lng), new kakao.maps.LatLng(b.lat, b.lng)]
-        const line = new kakao.maps.Polyline({ path, strokeWeight: 3, strokeColor: '#234ea2', strokeOpacity: 0.65, strokeStyle: 'shortdash' })
+        const line = new kakao.maps.Polyline({ path, strokeWeight: 3, strokeColor: BLUE, strokeOpacity: 0.65, strokeStyle: 'shortdash' })
         line.setMap(map)
         polylinesRef.current.push(line)
       }
@@ -485,9 +487,9 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
   const pillStyle = (active: boolean, disabled: boolean): CSSProperties => ({
     display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: RAD.pill,
     fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
-    border: `1px solid ${disabled ? '#ebebeb' : active ? '#234ea2' : '#d1d5db'}`,
-    background: disabled ? '#f3f4f6' : active ? '#234ea2' : '#fff',
-    color: disabled ? '#9ca3af' : active ? '#fff' : '#374151',
+    border: `1px solid ${disabled ? BORDER : active ? BLUE : '#d1d5db'}`,
+    background: disabled ? NEUTRAL_BG : active ? BLUE : '#fff',
+    color: disabled ? FAINT : active ? '#fff' : TEXT_LABEL,
     cursor: disabled ? 'not-allowed' : 'pointer',
     boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
     transition: 'all 0.12s ease',
@@ -517,10 +519,10 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
           background: 'rgba(255,255,255,0.95)', border: '1px solid #ebebeb',
           borderRadius: RAD.control, padding: '7px 12px',
         }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>
             {engineerName ? `${engineerName} 동선` : '동선'}
           </span>
-          {period && <span style={{ fontSize: 12, fontWeight: 600, color: '#111827' }}>{period}</span>}
+          {period && <span style={{ fontSize: 12, fontWeight: 600, color: TEXT }}>{period}</span>}
         </div>
 
         {/* office 모드 가정 안내 (상단 중앙) — 데이터에 없는 가정임을 회색 작은 글씨로 명확히. */}
@@ -528,7 +530,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
           <div style={{
             position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
             background: 'rgba(255,255,255,0.95)', border: '1px solid #ebebeb', borderRadius: RAD.control,
-            padding: '7px 12px', fontSize: 12, fontWeight: 600, color: '#6b7280', whiteSpace: 'nowrap',
+            padding: '7px 12px', fontSize: 12, fontWeight: 600, color: MUTED, whiteSpace: 'nowrap',
             boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
           }}>
             사무실에서 출발·복귀했다고 가정한 경로입니다
@@ -543,7 +545,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
             position: 'absolute', top: 12, right: 16, zIndex: 2,
             width: 32, height: 32, borderRadius: '50%',
             background: '#fff', border: '1px solid #ebebeb', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: SUB,
             boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
           }}
         >
@@ -553,7 +555,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
         </button>
 
         {stops.length === 0 ? (
-          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 14, fontWeight: 600 }}>
+          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: MUTED, fontSize: 14, fontWeight: 600 }}>
             표시할 방문 기록이 없습니다
           </div>
         ) : (
@@ -580,7 +582,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
               </button>
             </div>
             {officeHint && (
-              <span style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', background: 'rgba(255,255,255,0.92)', border: '1px solid #ebebeb', borderRadius: RAD.icon, padding: '2px 7px' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: MUTED, background: 'rgba(255,255,255,0.92)', border: '1px solid #ebebeb', borderRadius: RAD.icon, padding: '2px 7px' }}>
                 {officeHint}
               </span>
             )}
@@ -598,11 +600,11 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ display: 'inline-block', width: 22, borderTop: '3px solid #234ea2', opacity: 0.9 }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: '#4b5563' }}>방문지 간 이동</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: SUB }}>방문지 간 이동</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ display: 'inline-block', width: 22, borderTop: '2px dashed #234ea2', opacity: 0.65 }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: '#4b5563' }}>사무실 출발·복귀 (가정)</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: SUB }}>사무실 출발·복귀 (가정)</span>
               </div>
             </div>
           )
@@ -615,7 +617,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
               padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8,
             }}>
               <span style={{ display: 'inline-block', width: 22, borderTop: '3px solid #234ea2', opacity: 0.7 }} />
-              <span style={{ fontSize: 11, fontWeight: 600, color: '#4b5563' }}>같은 날 이동</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: SUB }}>같은 날 이동</span>
             </div>
           )
         )}
@@ -625,7 +627,7 @@ export default function RouteMapView({ stops, onClose, engineerName, startDate, 
           <div style={{
             position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
             background: '#fff', border: '1px solid #ebebeb', borderRadius: RAD.control, padding: '6px 12px',
-            fontSize: 11, fontWeight: 600, color: '#6b7280', boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+            fontSize: 11, fontWeight: 600, color: MUTED, boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
           }}>
             비방문 {excludedCount}건 제외
           </div>

@@ -9,7 +9,7 @@
 // 아홉 시트의 경고를 한꺼번에 펼쳐 두면 정작 숫자가 안 보인다.
 
 import { useState } from 'react'
-import { BORDER, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { kindOf } from '@/lib/priceListKinds'
 import { CURRENCY_LABEL, CURRENCY_SYMBOL } from '@/lib/quoteCurrency'
 import type { SheetPlan } from './priceListImport'
@@ -50,7 +50,7 @@ export default function PriceListSheetTable({ sheets, outcomes }: PriceListSheet
 
         // 상태 — 등록 전에는 예정/건너뜀, 등록 뒤에는 그 시트의 결과.
         let status: React.ReactNode = s.willImport
-          ? <span style={{ color: '#234ea2', fontWeight: 600 }}>등록 예정</span>
+          ? <span style={{ color: BLUE, fontWeight: 600 }}>등록 예정</span>
           : <span style={{ color: MUTED }}>{`건너뜀: ${s.skipReason}`}</span>
         if (out?.ok && out.result) {
           status = (
@@ -77,7 +77,7 @@ export default function PriceListSheetTable({ sheets, outcomes }: PriceListSheet
                 {/* 달러 시트 — 금액의 뜻이 다른 시트라 한 번 더 알린다. 통화는 **시트 이름**이
                     정한다(lib/priceListKinds.ts) — 파일 안에 통화를 적는 칸은 없다. */}
                 {p.currency !== 'JPY' && (
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#234ea2', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: BLUE, marginTop: 2 }}>
                     {CURRENCY_SYMBOL[p.currency]} {CURRENCY_LABEL[p.currency]} 가격표 — 정가·구입가를 달러로 읽습니다
                   </div>
                 )}
@@ -89,7 +89,7 @@ export default function PriceListSheetTable({ sheets, outcomes }: PriceListSheet
                 )}
               </div>
               <div style={{ ...cell, color: dim ? MUTED : TEXT }}>{num(c.itemRows)}</div>
-              <div style={{ ...cell, color: dim ? MUTED : '#234ea2', fontWeight: 600 }}>{num(c.registered)}</div>
+              <div style={{ ...cell, color: dim ? MUTED : BLUE, fontWeight: 600 }}>{num(c.registered)}</div>
               <div style={{ ...cell, color: c.noCost > 0 ? SUB : FAINT }}>{num(c.noCost)}</div>
               <div style={{ ...cell, color: c.sections > 0 ? SUB : FAINT }}>{num(c.sections)}</div>
               <div style={{ fontSize: 12, minWidth: 0 }}>

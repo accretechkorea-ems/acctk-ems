@@ -145,5 +145,23 @@ const main = async () => {
   await browser.close()
   fs.writeFileSync(path.join(OUT, '_errors.txt'), errors.join('\n'))
   console.log(`캡처 ${done}장 · 화면 오류 ${errors.length}건 → ${OUT}`)
+  /**
+   * ⚠ **화면 오류가 쏟아지면 그 캡처는 못 쓴다 — 크게 말한다**(2026-12-04).
+   *
+   *   3-3 에서 이 함정에 빠졌다. 앞 절의 서버가 **같은 포트에 그대로 떠 있었고**,
+   *   새 `next start` 는 EADDRINUSE 로 조용히 죽었다. 그 사이 `npm run build` 가
+   *   `.next` 를 덮어써서, 살아 있던 옛 서버가 **없는 청크를 가리켰다** —
+   *   30장 중 28장이 70~84% 달라졌다. 코드가 아니라 **포트** 때문이었다.
+   *
+   *   그때 「화면 오류 29건」이 조용한 한 줄로 지나갔다. 이제 눈에 띄게 적는다 —
+   *   **비교하기 전에** 포트와 서버를 먼저 의심하라는 표다.
+   */
+  if (errors.length > 3) {
+    console.log('')
+    console.log(`⚠⚠ 화면 오류가 ${errors.length}건이다 — **이 캡처는 비교에 쓸 수 없다.**`)
+    console.log('   흔한 까닭: 그 포트에 **앞 절의 서버가 아직 떠 있다**(새 next start 가')
+    console.log('   EADDRINUSE 로 죽고, 옛 서버가 덮어쓰인 .next 의 없는 청크를 가리킨다).')
+    console.log('   포트를 비우고 새로 띄운 뒤 다시 떠라. _errors.txt 에 자세한 것이 있다.')
+  }
 }
 main().catch(e => { console.error('실패:', e?.message ?? e); process.exit(1) })

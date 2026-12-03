@@ -13,6 +13,7 @@ import {
 } from '@/lib/quoteProfit'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BORDER, DANGER, FAINT, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 export type ProfitPanelProps = {
   rows: QuoteRow[]
@@ -56,13 +57,13 @@ const labelCell: React.CSSProperties = { fontSize: 12, color: TEXT_LABEL, fontWe
  * 줄마다 좌우로 움직인다. 접지 않는다(넘치면 식만 말줄임으로 끊는다).
  */
 const itemLine: React.CSSProperties = {
-  fontSize: 12, color: '#6b7280', lineHeight: 1.6, paddingLeft: 22,
+  fontSize: 12, color: MUTED, lineHeight: 1.6, paddingLeft: 22,
   // **두 토막**이다 — 넘칠 때 왼쪽(식)만 줄어든다.
   display: 'flex', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden',
 }
 /** 품목 번호 뱃지 — 품목 패널의 줄 번호와 같은 수다. 폭 16 + 여백 6 = 식 줄 들여쓰기. */
 const numBadge: React.CSSProperties = {
-  width: 16, height: 16, borderRadius: '50%', background: '#234ea2', color: '#fff',
+  width: 16, height: 16, borderRadius: '50%', background: BLUE, color: '#fff',
   fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center',
   justifyContent: 'center', flexShrink: 0,
 }
@@ -70,15 +71,15 @@ const numBadge: React.CSSProperties = {
  * 환율 묶음 — 「¥ 10.0000원」. **숫자만 크고**(17/700) 통화 기호와 「원」은 회색 곁글이다.
  * 점선 밑줄은 걷었다 — 링크처럼 보여 한 번 눌러 보게 만들었는데, 고치는 길은 더블클릭이다.
  */
-const ratePrefix: React.CSSProperties = { fontSize: 11, color: '#4b5563', fontWeight: 600 }
+const ratePrefix: React.CSSProperties = { fontSize: 11, color: SUB, fontWeight: 600 }
 const rateNum: React.CSSProperties = {
-  fontSize: 17, color: '#111827', fontWeight: 700, cursor: 'text', lineHeight: 1.2,
+  fontSize: 17, color: TEXT, fontWeight: 700, cursor: 'text', lineHeight: 1.2,
   whiteSpace: 'nowrap', letterSpacing: '-0.3px',
 }
-const rateUnit: React.CSSProperties = { fontSize: 12, color: '#4b5563', fontWeight: 600, letterSpacing: 0 }
+const rateUnit: React.CSSProperties = { fontSize: 12, color: SUB, fontWeight: 600, letterSpacing: 0 }
 /** 환율을 손으로 고치는 칸. */
 const rateEditBox: React.CSSProperties = {
-  fontSize: 15, fontWeight: 700, color: '#234ea2', border: '1px solid #234ea2',
+  fontSize: 15, fontWeight: 700, color: BLUE, border: '1px solid #234ea2',
   borderRadius: R.icon, padding: '1px 5px', outline: 'none',
 }
 
@@ -179,14 +180,14 @@ export default function ProfitPanel({
         return (
           <>
             {CURRENCY_SYMBOL[r.currency]}{r.cost_price_jpy.toLocaleString()}
-            <span style={{ color: '#6b7280' }}> × </span>{r.tariff_rate}
-            <span style={{ color: '#6b7280' }}> × </span>{r.exchange_rate.toFixed(2)}
+            <span style={{ color: MUTED }}> × </span>{r.tariff_rate}
+            <span style={{ color: MUTED }}> × </span>{r.exchange_rate.toFixed(2)}
           </>
         )
       case 'service':
         return <>부대비용 {r.expenses.length}건</>
       case 'domestic':
-        return <>₩{numKR(r.cost_price_jpy)}<span style={{ color: '#6b7280' }}> × </span>{r.quantity}</>
+        return <>₩{numKR(r.cost_price_jpy)}<span style={{ color: MUTED }}> × </span>{r.quantity}</>
       default:
         return null
     }
@@ -233,8 +234,8 @@ export default function ProfitPanel({
           줄이는 것은 출처 글자 하나뿐이다 — 제목·환율·이익률은 flexShrink 0 으로 묶는다. */}
       <div style={{ background: '#fff', padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #ebebeb' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <div style={{ width: 3, height: 14, background: '#234ea2', borderRadius: R.icon, flexShrink: 0 }} />
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#111827', whiteSpace: 'nowrap' }}>수익 분석</span>
+          <div style={{ width: 3, height: 14, background: BLUE, borderRadius: R.icon, flexShrink: 0 }} />
+          <span style={{ fontSize: 13, fontWeight: 800, color: TEXT, whiteSpace: 'nowrap' }}>수익 분석</span>
         </div>
         {/* 환율 묶음 + 출처 — 이 묶음만 줄어든다(minWidth 0 이 없으면 flex 항목은 내용 밑으로 줄지 않는다). */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 auto' }}>
@@ -254,7 +255,7 @@ export default function ProfitPanel({
               <span onDoubleClick={() => startEdit('JPY')} title="더블클릭하여 수동 입력" style={rateNum}>
                 {rates.JPY
                   ? <>{rates.JPY.toFixed(4)}<span style={rateUnit}>원</span></>
-                  : <span style={{ fontSize: 11, fontWeight: 500, color: '#4b5563' }}>환율 로딩중...</span>}
+                  : <span style={{ fontSize: 11, fontWeight: 500, color: SUB }}>환율 로딩중...</span>}
               </span>
             )}
             {/* 새로고침 — **환율 묶음 안**이다(위 주석). 동작은 종전 그대로: 저장값을 보지 않고
@@ -266,7 +267,7 @@ export default function ProfitPanel({
               disabled={rateLoading}
               style={{ background: 'none', border: 'none', padding: 0, marginLeft: 1, alignSelf: 'center', display: 'flex', alignItems: 'center', flexShrink: 0, cursor: rateLoading ? 'not-allowed' : 'pointer' }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={rateLoading ? '#d1d5db' : '#9ca3af'} strokeWidth="2" strokeLinecap="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={rateLoading ? '#d1d5db' : FAINT} strokeWidth="2" strokeLinecap="round">
                 <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
                 <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
               </svg>
@@ -300,7 +301,7 @@ export default function ProfitPanel({
                 <button
                   onClick={() => onUseUsdReference?.()}
                   title={`${RATE_SOURCE} 매매기준율로 바꿉니다`}
-                  style={{ fontSize: 11, color: '#234ea2', background: 'none', border: 'none', padding: 0, cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline dotted', alignSelf: 'center' }}
+                  style={{ fontSize: 11, color: BLUE, background: 'none', border: 'none', padding: 0, cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'underline dotted', alignSelf: 'center' }}
                 >
                   {RATE_SOURCE} {numKR(usdReference.rate)}
                 </button>
@@ -311,7 +312,7 @@ export default function ProfitPanel({
           {/* 출처 — 「한국수출입은행 · 11-03」 한 줄(위 rateNote). 숫자를 고치는 중에는 내지
               않는다(그 순간의 출처는 아직 모른다). 손으로 넣은 환율에는 출처가 없어 빈 글이다. */}
           {editing !== 'JPY' && note && (
-            <span style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+            <span style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
               {note}
             </span>
           )}
@@ -321,7 +322,7 @@ export default function ProfitPanel({
           {savedDefaultsApplied && (
             <span
               title="이 분류로 마지막에 확정할 때 쓴 환율·관세·이익률을 들여왔습니다"
-              style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap', borderLeft: '1px solid #ebebeb', paddingLeft: 6, flexShrink: 0 }}
+              style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', borderLeft: '1px solid #ebebeb', paddingLeft: 6, flexShrink: 0 }}
             >
               내 설정 불러옴
             </span>
@@ -349,7 +350,7 @@ export default function ProfitPanel({
             && (r.row_kind === 'price_list' || r.row_kind === 'manual_jpy' || r.row_kind === 'service')
           const expr = costExpr(r)
           // 국내조달품은 마진이 없는 자사 부담 항목이라 이익 색상 규칙에서 제외한다(중립색).
-          const profitColor = r.row_kind === 'domestic' ? '#6b7280' : (r.profit >= 0 ? '#16a34a' : '#dc2626')
+          const profitColor = r.row_kind === 'domestic' ? MUTED : (r.profit >= 0 ? '#16a34a' : DANGER)
           return (
           // 품목 사이에는 구분선을 두지 않는다 — 품목 다섯이면 선이 다섯이고, 그 선들이
           // 합계 위 굵은 선보다 먼저 눈에 들어온다. 대신 **홀수 블록에만 아주 연한 띠**를
@@ -364,36 +365,36 @@ export default function ProfitPanel({
             {/* 제목 줄 — 번호 · 품명 · ×수량 ……… 공급가(단가 × 수량). */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={numBadge}>{no}</span>
-              <span style={{ fontSize: 11, color: '#111827', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemLabel(r)}</span>
+              <span style={{ fontSize: 11, color: TEXT, fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{itemLabel(r)}</span>
               {/* 수량 — 할인 줄에는 수량이 없다(0 이다). */}
               {r.quantity > 0 && (
-                <span className="num" style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap', flexShrink: 0 }}>×{r.quantity}</span>
+                <span className="num" style={{ fontSize: 12, color: MUTED, whiteSpace: 'nowrap', flexShrink: 0 }}>×{r.quantity}</span>
               )}
               <span style={{ flex: 1 }} />
               {!waiting && (
                 // 할인은 **빼는 금액**이라 빨강에 음수 부호다(합계의 할인 줄과 같은 꼴).
-                <span className="num" style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0, color: isDiscount ? '#dc2626' : '#111827' }}>
+                <span className="num" style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0, color: isDiscount ? DANGER : TEXT }}>
                   {isDiscount ? <>−₩{numKR(Math.abs(r.supply_price))}</> : <>₩{numKR(r.supply_price)}</>}
                 </span>
               )}
             </div>
             {/* 식 줄 — 할인에는 없다(제목 줄의 금액이 그 줄의 전부다). */}
             {!isDiscount && (waiting ? (
-              <div style={itemLine}><span style={{ color: '#6b7280' }}>판매가 미입력</span></div>
+              <div style={itemLine}><span style={{ color: MUTED }}>판매가 미입력</span></div>
             ) : (
               // 넘치면 **식만** 줄인다. 매출이익은 이 줄에서 가장 중요한 값이라 끝까지
               // 남겨야 한다(원가보다 싸게 판 줄의 「(-24364.8%)」가 잘리면 그 줄이 멀쩡해 보인다).
               <div className="num" style={itemLine}>
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {expr}
-                  <span style={{ color: '#6b7280' }}> = </span>
+                  <span style={{ color: MUTED }}> = </span>
                   {/* 원가 — 「(원가)」라는 글자는 떼었다. 식이 「구입가 × 관세 × 환율 =」로
                       끝나므로 그 결과가 원가라는 것은 식 자체가 말하고, 그 네 글자가
                       좁은 폭(실측 412px)에서 앞의 **원가 숫자를 말줄임으로 먹었다**. */}
-                  <span style={{ color: '#374151', fontWeight: 500 }}>₩{numKR(r.product_price)}</span>
+                  <span style={{ color: TEXT_LABEL, fontWeight: 500 }}>₩{numKR(r.product_price)}</span>
                 </span>
                 <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                  <span style={{ color: '#6b7280' }}> · </span>
+                  <span style={{ color: MUTED }}> · </span>
                   매출이익{' '}
                   <span style={{ color: profitColor, fontWeight: 500 }}>₩{numKR(r.profit)}</span>
                   {/* **실현** 이익률(매출이익 ÷ 공급가)이다 — 이익률 칸의 목표가 아니다. */}
@@ -410,16 +411,16 @@ export default function ProfitPanel({
           display: 'grid', gridTemplateColumns: ROW_GRID, columnGap: 8, rowGap: 5, alignItems: 'baseline',
         }}>
           <span style={{ ...labelCell, gridColumn: '1 / 3' }}>공급가 합계</span>
-          <span className="num" style={{ ...amountCell, fontSize: 13, color: '#111827', fontWeight: 600 }}>₩{numKR(totalSupply)}</span>
+          <span className="num" style={{ ...amountCell, fontSize: 13, color: TEXT, fontWeight: 600 }}>₩{numKR(totalSupply)}</span>
 
           <span style={{ ...labelCell, gridColumn: '1 / 3' }}>원가 합계</span>
-          <span className="num" style={{ ...amountCell, fontSize: 13, color: '#dc2626', fontWeight: 600 }}>−₩{numKR(totalProduct)}</span>
+          <span className="num" style={{ ...amountCell, fontSize: 13, color: DANGER, fontWeight: 600 }}>−₩{numKR(totalProduct)}</span>
 
           {/* 할인 — 총액에서 빠진 금액. 행 목록에는 공급가가 음수라 나오지 않으므로 여기서 알린다. */}
           {discountAmt < 0 && (
             <>
               <span style={{ ...labelCell, gridColumn: '1 / 3' }}>할인</span>
-              <span className="num" style={{ ...amountCell, fontSize: 13, color: '#dc2626', fontWeight: 500 }}>−₩{numKR(Math.abs(discountAmt))}</span>
+              <span className="num" style={{ ...amountCell, fontSize: 13, color: DANGER, fontWeight: 500 }}>−₩{numKR(Math.abs(discountAmt))}</span>
             </>
           )}
 
@@ -427,28 +428,28 @@ export default function ProfitPanel({
           {domesticCost > 0 && (
             <>
               <span style={{ ...labelCell, gridColumn: '1 / 3' }}>{ROW_KIND_LABEL.domestic}</span>
-              <span className="num" style={{ ...amountCell, fontSize: 13, color: '#4b5563', fontWeight: 600 }}>₩{numKR(domesticCost)}</span>
+              <span className="num" style={{ ...amountCell, fontSize: 13, color: SUB, fontWeight: 600 }}>₩{numKR(domesticCost)}</span>
             </>
           )}
 
           <span style={{ ...labelCell, gridColumn: '1 / 3' }}>
-            매출이익 합계 <span style={{ color: '#6b7280' }}>({profitPct.toFixed(1)}%)</span>
+            매출이익 합계 <span style={{ color: MUTED }}>({profitPct.toFixed(1)}%)</span>
           </span>
           {/* 매출이익이 **음수면 빨강**이다 — 원가가 매출을 넘은 견적을 초록으로 적으면
               가장 큰 사고를 가장 안심되는 색으로 알리는 꼴이 된다(품목 줄과 같은 규칙). */}
-          <span className="num" style={{ ...amountCell, fontSize: 13, color: totalProfit >= 0 ? '#16a34a' : '#dc2626', fontWeight: 600 }}>₩{numKR(totalProfit)}</span>
+          <span className="num" style={{ ...amountCell, fontSize: 13, color: totalProfit >= 0 ? '#16a34a' : DANGER, fontWeight: 600 }}>₩{numKR(totalProfit)}</span>
 
           {breakdown.hasSga && (
             <>
               <span style={{ ...labelCell, gridColumn: '1 / 3' }}>
-                판관비 <span style={{ color: '#6b7280' }}>({sgaNote})</span>
+                판관비 <span style={{ color: MUTED }}>({sgaNote})</span>
               </span>
-              <span className="num" style={{ ...amountCell, fontSize: 13, color: '#dc2626', fontWeight: 500 }}>−₩{numKR(breakdown.sga)}</span>
+              <span className="num" style={{ ...amountCell, fontSize: 13, color: DANGER, fontWeight: 500 }}>−₩{numKR(breakdown.sga)}</span>
 
-              <span style={{ ...labelCell, gridColumn: '1 / 3', color: '#111827', fontWeight: 700, borderTop: '1px solid #ebebeb', paddingTop: 6, marginTop: 1 }}>
-                영업이익 <span style={{ color: '#6b7280', fontWeight: 500 }}>({breakdown.operatingRate.toFixed(1)}%)</span>
+              <span style={{ ...labelCell, gridColumn: '1 / 3', color: TEXT, fontWeight: 700, borderTop: '1px solid #ebebeb', paddingTop: 6, marginTop: 1 }}>
+                영업이익 <span style={{ color: MUTED, fontWeight: 500 }}>({breakdown.operatingRate.toFixed(1)}%)</span>
               </span>
-              <span className="num" style={{ ...amountCell, fontSize: 13, fontWeight: 700, color: breakdown.operatingProfit >= 0 ? '#16a34a' : '#dc2626', borderTop: '1px solid #ebebeb', paddingTop: 6, marginTop: 1 }}>
+              <span className="num" style={{ ...amountCell, fontSize: 13, fontWeight: 700, color: breakdown.operatingProfit >= 0 ? '#16a34a' : DANGER, borderTop: '1px solid #ebebeb', paddingTop: 6, marginTop: 1 }}>
                 ₩{numKR(breakdown.operatingProfit)}
               </span>
               {/* 하한 미만 — 빨간 경고와 사유 칸. 사유가 없어도 확정은 막지 않는다.
@@ -457,13 +458,13 @@ export default function ProfitPanel({
               {belowMin && minOperating !== null && (
                 <div style={{ gridColumn: '1 / -1', marginTop: 4, paddingTop: 8, borderTop: '1px solid #ebebeb' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#dc2626"
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={DANGER}
                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                       <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
                       <line x1="12" y1="9" x2="12" y2="13" />
                       <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
-                    <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 700 }}>
+                    <span style={{ fontSize: 12, color: DANGER, fontWeight: 700 }}>
                       {belowMinOperatingMessage(breakdown.operatingRate, minOperating)}
                     </span>
                   </div>
@@ -474,11 +475,11 @@ export default function ProfitPanel({
                     rows={2}
                     style={{
                       width: '100%', boxSizing: 'border-box', resize: 'vertical',
-                      padding: '7px 9px', borderRadius: R.icon, border: `1px solid ${operatingReason.trim() ? '#ebebeb' : '#dc2626'}`,
-                      fontSize: 12, lineHeight: 1.5, color: '#111827', outline: 'none', fontFamily: 'inherit',
+                      padding: '7px 9px', borderRadius: R.icon, border: `1px solid ${operatingReason.trim() ? BORDER : DANGER}`,
+                      fontSize: 12, lineHeight: 1.5, color: TEXT, outline: 'none', fontFamily: 'inherit',
                     }}
                   />
-                  <div style={{ fontSize: 11, color: '#6b7280', marginTop: 3 }}>
+                  <div style={{ fontSize: 11, color: MUTED, marginTop: 3 }}>
                     고객 견적서에는 나가지 않습니다. 사유가 없어도 확정은 됩니다.
                   </div>
                 </div>

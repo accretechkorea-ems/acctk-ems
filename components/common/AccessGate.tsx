@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { R } from '@/lib/radius'
+import { BLUE, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 페이지 진입 가드 공용 화면.
@@ -21,19 +22,19 @@ export default function AccessGate({
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh', fontSize: 16, color: '#4b5563' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh', fontSize: 16, color: SUB }}>
         확인 중...
       </div>
     )
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', alignItems: 'center', height: '60vh', color: '#4b5563' }}>
-      <div style={{ fontSize: 18, fontWeight: 800, color: '#111827' }}>{title}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', alignItems: 'center', height: '60vh', color: SUB }}>
+      <div style={{ fontSize: 18, fontWeight: 800, color: TEXT }}>{title}</div>
       <div style={{ fontSize: 14 }}>{message}</div>
       <button
         onClick={() => router.back()}
-        style={{ marginTop: 8, padding: '8px 18px', border: 'none', borderRadius: R.control, background: '#234ea2', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+        style={{ marginTop: 8, padding: '8px 18px', border: 'none', borderRadius: R.control, background: BLUE, color: '#fff', fontWeight: 700, cursor: 'pointer' }}
       >
         이전으로
       </button>

@@ -44,6 +44,8 @@ import { R } from '@/lib/radius'
 import type { LastTouch } from '@/lib/customerLastTouch'
 import type { Customer } from '@/lib/home'
 import type { Quote } from '@/components/customer/types'
+import { CARD_BG, DANGER_TINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -51,14 +53,14 @@ const SUB = '#4b5563'
 const MUTED = '#6b7280'
 const DANGER = '#ef4444'
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 
 const STATUS_DOT: Record<string, string> = { '활성': '#16a34a', '잠재': '#f59e0b', '이탈': '#ef4444' }
 
-const card = { background: '#ffffff', border: `1px solid ${BORDER}`, borderRadius: R.card } as const
+const card = { background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.card } as const
 const th = {
   fontSize: 11, fontWeight: 700, color: SUB, textAlign: 'left' as const, height: 36, padding: '0 10px',
-  borderBottom: `1px solid ${BORDER}`, background: '#fafafa', whiteSpace: 'nowrap' as const,
+  borderBottom: `1px solid ${BORDER}`, background: PAGE_BG, whiteSpace: 'nowrap' as const,
 }
 const td = {
   height: 44, padding: '0 10px', borderBottom: `1px solid ${BORDER}`,
@@ -185,7 +187,7 @@ export default function AgencyPane({
               style={{
                 alignSelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 6, height: 26,
                 padding: '0 9px', borderRadius: R.control, border: `1px solid ${BORDER}`,
-                background: '#fafafa', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+                background: PAGE_BG, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: counts.pending > 0 ? BLUE : MUTED }}>
                 {`진행 견적 ${counts.pending}건`}
@@ -196,9 +198,9 @@ export default function AgencyPane({
 
           {/* 2줄 — 주소. 「담당 영역」 줄은 두지 않는다: 그 칸이 DB 에 없다
               (2026-11-21 확인 — territory·coverage·sales_area 모두 없다). */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 10, fontSize: 13, color: '#374151', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 10, fontSize: 13, color: TEXT_LABEL, minWidth: 0 }}>
             <span style={{ color: MUTED, flexShrink: 0 }}>주소</span>
-            <span style={{ color: agency.address ? '#374151' : MUTED, wordBreak: 'break-all', minWidth: 0 }}>
+            <span style={{ color: agency.address ? TEXT_LABEL : MUTED, wordBreak: 'break-all', minWidth: 0 }}>
               {agency.address ?? '주소 없음'}
             </span>
           </div>
@@ -272,7 +274,7 @@ export default function AgencyPane({
                           {r.companyName && <span style={{ fontWeight: 600 }}>{r.companyName}</span>}
                           {r.companyName && <span aria-hidden style={{ color: MUTED, margin: '0 5px' }}>»</span>}
                           {r.needsName
-                            ? <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: '#fef2f2', borderRadius: R.tag, padding: '2px 7px' }}>입력 필요</span>
+                            ? <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: DANGER_TINT, borderRadius: R.tag, padding: '2px 7px' }}>입력 필요</span>
                             : <b style={{ fontWeight: 600 }}>{r.siteName}</b>}
                         </div>
                       </td>

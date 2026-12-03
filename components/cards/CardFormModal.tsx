@@ -25,7 +25,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
-import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, DANGER_TINT, MUTED, SKELETON, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { DIVISIONS, type Division } from '@/lib/division'
 import { personLabel } from '@/lib/businessCard'
@@ -445,7 +445,7 @@ export default function CardFormModal({
             </div>
           )}
           {ocr.phase === 'error' && (
-            <div style={{ marginTop: 8, padding: '7px 10px', background: '#fef2f2', borderRadius: R.control, fontSize: 12, color: '#b91c1c' }}>
+            <div style={{ marginTop: 8, padding: '7px 10px', background: DANGER_TINT, borderRadius: R.control, fontSize: 12, color: '#b91c1c' }}>
               {ocr.message}
             </div>
           )}
@@ -464,7 +464,7 @@ export default function CardFormModal({
           <button type="button" onClick={trySave} disabled={blocked != null || busy}
             style={{
               height: INPUT_H, flex: 2, border: 'none', borderRadius: R.control,
-              background: blocked || busy ? '#e5e7eb' : BLUE, color: blocked || busy ? MUTED : '#fff',
+              background: blocked || busy ? SKELETON : BLUE, color: blocked || busy ? MUTED : '#fff',
               fontWeight: 700, fontSize: 14, cursor: blocked || busy ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}>
             {busy ? '저장 중…' : '저장'}

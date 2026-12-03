@@ -31,6 +31,7 @@ import { STAGES } from '../opportunity'
 import { R } from '@/lib/radius'
 import type { Contact, Device, OpportunityForm, SalesActivityForm, SalesOpportunity } from '../types'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -74,7 +75,7 @@ const labelStyle = { fontSize: 12, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, 
 
 const fieldStyle = {
   width: '100%', height: 38, padding: '0 11px', border: `1px solid ${BORDER}`, borderRadius: R.control,
-  boxSizing: 'border-box' as const, color: TEXT, background: '#ffffff', outline: 'none',
+  boxSizing: 'border-box' as const, color: TEXT, background: CARD_BG, outline: 'none',
   fontSize: 13, fontFamily: 'inherit',
 }
 const areaStyle = {
@@ -187,23 +188,23 @@ export default function RecordAddModal({
         footer={<>
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose} disabled={isSaving}
-            style={{ height: 36, padding: '0 14px', background: '#ffffff', color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
+            style={{ height: 36, padding: '0 14px', background: CARD_BG, color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
             취소
           </button>
           <button type="button" onClick={submit} disabled={isSaving}
-            style={{ height: 36, padding: '0 16px', background: BLUE, color: '#ffffff', borderRadius: R.control, border: 'none', cursor: isSaving ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit', opacity: isSaving ? 0.6 : 1 }}>
+            style={{ height: 36, padding: '0 16px', background: BLUE, color: CARD_BG, borderRadius: R.control, border: 'none', cursor: isSaving ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit', opacity: isSaving ? 0.6 : 1 }}>
             {isSaving ? '저장 중…' : '저장'}
           </button>
         </>}
       >
         <>
           {/* 종류 — 고르면 아래 칸이 바뀐다. 공통 칸(사업장·날짜)은 그대로 남는다. */}
-          <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: R.control, padding: 3, gap: 2 }}>
+          <div style={{ display: 'flex', background: NEUTRAL_BG, borderRadius: R.control, padding: 3, gap: 2 }}>
             {KINDS.map(k => (
               <button key={k} type="button" onClick={() => { setKind(k); setErr(null) }}
                 style={{
                   flex: 1, height: 34, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontFamily: 'inherit',
-                  background: kind === k ? '#ffffff' : 'transparent',
+                  background: kind === k ? CARD_BG : 'transparent',
                   color: kind === k ? TEXT : MUTED,
                   fontSize: 13, fontWeight: kind === k ? 700 : 500,
                   boxShadow: kind === k ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',

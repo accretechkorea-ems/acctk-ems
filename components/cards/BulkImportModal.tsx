@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
-import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SKELETON, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { putSession } from '@/lib/cardImportSession'
@@ -174,7 +174,7 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
           <button type="button" onClick={() => void start()} disabled={picked.length === 0 || tooMany || busy}
             style={{
               height: BTN_H, flex: 2, border: 'none', borderRadius: R.control,
-              background: picked.length === 0 || tooMany || busy ? '#e5e7eb' : BLUE,
+              background: picked.length === 0 || tooMany || busy ? SKELETON : BLUE,
               color: picked.length === 0 || tooMany || busy ? MUTED : '#fff',
               fontWeight: 700, fontSize: 14, fontFamily: 'inherit',
               cursor: picked.length === 0 || tooMany || busy ? 'not-allowed' : 'pointer',

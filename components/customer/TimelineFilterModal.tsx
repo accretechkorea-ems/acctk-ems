@@ -21,6 +21,7 @@ import { R } from '@/lib/radius'
 import type { TimelineFilter, TimelineKind } from '@/lib/timelineFilter'
 import { BUSINESSES, BUSINESS_LABEL } from '@/lib/timelineBusiness'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE_TINT, CARD_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -48,7 +49,7 @@ const linkStyle = { border: 'none', background: 'none', padding: 0, fontSize: 12
 
 const inputStyle = {
   height: 34, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '0 10px',
-  fontSize: 13, color: TEXT, background: '#ffffff', width: '100%', boxSizing: 'border-box' as const,
+  fontSize: 13, color: TEXT, background: CARD_BG, width: '100%', boxSizing: 'border-box' as const,
   fontFamily: 'inherit',
 }
 
@@ -58,7 +59,7 @@ function Check({ on, name, count, onToggle }: { on: boolean; name: string; count
     <label style={{
       display: 'inline-flex', alignItems: 'center', gap: 8, height: 34, padding: '0 11px',
       border: `1px solid ${on ? BLUE : BORDER}`, borderRadius: R.control,
-      background: on ? '#eff4ff' : '#ffffff', color: on ? BLUE : TEXT,
+      background: on ? BLUE_TINT : CARD_BG, color: on ? BLUE : TEXT,
       fontSize: 13, fontWeight: on ? 700 : 500, cursor: 'pointer', minWidth: 0,
     }}>
       <input type="checkbox" checked={on} onChange={onToggle} />
@@ -112,11 +113,11 @@ export default function TimelineFilterModal({ value, available, kindCounts, site
           </button>
           <span style={{ flex: 1, fontSize: 12, color: SUB }}>조건 일치 <b className="num" style={{ color: TEXT, fontWeight: 700 }}>{match}</b>건</span>
           <button type="button" onClick={onClose}
-            style={{ height: 36, padding: '0 14px', background: '#ffffff', color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
+            style={{ height: 36, padding: '0 14px', background: CARD_BG, color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, fontFamily: 'inherit' }}>
             취소
           </button>
           <button type="button" onClick={() => onApply(draft)}
-            style={{ height: 36, padding: '0 16px', background: BLUE, color: '#ffffff', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
+            style={{ height: 36, padding: '0 16px', background: BLUE, color: CARD_BG, borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, fontFamily: 'inherit' }}>
             적용
           </button>
         </>}

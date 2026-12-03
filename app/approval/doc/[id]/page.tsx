@@ -23,9 +23,7 @@ import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
-import {
-  BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SKELETON, SUB, TEXT, btnGhost,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SKELETON, SUB, TEXT, btnGhost } from '@/components/common/ui'
 import ApprovalTable, { type ProgressPerson } from '@/components/approval/ApprovalTable'
 import DocActions from '@/components/approval/DocActions'
 import { FormRow, SCROLL_CLASS, formTable, formTd, formTh, scrollBox } from '@/components/approval/formStyles'
@@ -110,10 +108,10 @@ const PRINT_CSS = `
 
 /** 상태 dot 색 — 결재함 목록과 같은 값이다. */
 const STATUS_DOT: Record<string, string> = {
-  '진행중': '#234ea2',
+  '진행중': BLUE,
   '완료': '#16a34a',
   '반려': '#ef4444',
-  '회수': '#9ca3af',
+  '회수': FAINT,
   '임시저장': '#d1d5db',
   '폐기': '#d1d5db',
 }

@@ -19,13 +19,14 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { TABLE_LABEL } from '@/components/home/list/SiteMergeModal'
 import { R } from '@/lib/radius'
+import { DANGER_TINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
 const SUB = '#4b5563'
 const MUTED = '#6b7280'
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 const DANGER = '#ef4444'
 
 /** DB 함수가 돌려주는 값(db/convert_company_to_agency_20261121.sql 머리말). */
@@ -121,7 +122,7 @@ export default function ConvertAgencyModal({
         )}
 
         {error && (
-          <div style={{ marginTop: 14, fontSize: 12, lineHeight: 1.8, color: DANGER, background: '#fef2f2', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '9px 11px' }}>
+          <div style={{ marginTop: 14, fontSize: 12, lineHeight: 1.8, color: DANGER, background: DANGER_TINT, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '9px 11px' }}>
             {error}
           </div>
         )}
@@ -129,7 +130,7 @@ export default function ConvertAgencyModal({
         {/* 막는 것 — 회사 줄에 직접 붙은 참조. 하나라도 있으면 전환하지 않는다. */}
         {blockers.length > 0 && (
           <div style={{ marginTop: 14, border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#fef2f2', borderBottom: `1px solid ${BORDER}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: DANGER_TINT, borderBottom: `1px solid ${BORDER}` }}>
               <b style={{ fontSize: 12, fontWeight: 700, color: DANGER }}>회사 줄에 붙어 있어 먼저 옮겨야 하는 기록</b>
               <span style={{ flex: 1 }} />
               <span style={{ fontSize: 11, fontWeight: 700, color: DANGER }}>{report?.blocker_total ?? 0}건</span>
@@ -152,7 +153,7 @@ export default function ConvertAgencyModal({
         {/* 따라가는 것 — 사업장 줄에 붙어 있어 그대로 남는다. */}
         {can && (
           <div style={{ marginTop: 14, border: `1px solid ${BORDER}`, borderRadius: R.control, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#fafafa', borderBottom: `1px solid ${BORDER}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: PAGE_BG, borderBottom: `1px solid ${BORDER}` }}>
               <b style={{ fontSize: 12, fontWeight: 700, color: TEXT }}>그대로 따라가는 기록</b>
               <span style={{ flex: 1 }} />
               <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL, borderRadius: R.pill, padding: '1px 7px' }}>{report?.follows_total ?? 0}건</span>

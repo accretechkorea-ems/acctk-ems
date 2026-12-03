@@ -38,6 +38,7 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { useRequestClose } from '@/components/common/ModalOverlay'
 import { R } from '@/lib/radius'
+import { BLUE, CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -150,7 +151,7 @@ export default function ModalCard({
         // 인라인이라 `.ems-modal-overlay > * { overflow-y: auto }` 를 이긴다 —
         // 카드가 구르지 않아야 머리·바닥이 고정된다.
         overflow: 'hidden',
-        background: '#ffffff', borderRadius: R.modal, border: `1px solid ${BORDER}`,
+        background: CARD_BG, borderRadius: R.modal, border: `1px solid ${BORDER}`,
         boxShadow: '0 20px 60px rgba(0,0,0,0.22)',
         ...style,
       }}>
@@ -171,7 +172,7 @@ export default function ModalCard({
           {closeX && close && (
             <button type="button" onClick={close} title="닫기" aria-label="닫기"
               style={{
-                width: 28, height: 28, borderRadius: '50%', background: '#f3f4f6', border: 'none',
+                width: 28, height: 28, borderRadius: '50%', background: NEUTRAL_BG, border: 'none',
                 cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 color: SUB, flexShrink: 0,
               }}>
@@ -249,7 +250,7 @@ export const modalGhostButton = (busy = false): CSSProperties => ({
 
 /** 바닥줄의 파란 버튼. */
 export const modalPrimaryButton = (busy = false): CSSProperties => ({
-  height: MODAL_BTN_H, padding: '0 17px', background: '#234ea2', color: '#fff', borderRadius: R.icon,
+  height: MODAL_BTN_H, padding: '0 17px', background: BLUE, color: '#fff', borderRadius: R.icon,
   border: 'none', cursor: busy ? 'not-allowed' : 'pointer',
   fontWeight: 700, fontSize: 13, opacity: busy ? 0.6 : 1, fontFamily: 'inherit',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

@@ -19,10 +19,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
-import {
-  BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT,
-  btnGhost, btnPrimary,
-} from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT, btnGhost, btnPrimary } from '@/components/common/ui'
 import type { PriceLine } from '@/lib/priceListKinds'
 import PriceListSheetTable from './PriceListSheetTable'
 import PriceListHeaderGuide from './PriceListHeaderGuide'
@@ -114,7 +111,7 @@ export default function PriceListImportModal({ onClose, canEdit }: PriceListImpo
                   style={{
                     padding: '14px 16px', borderRadius: R.tile, textAlign: 'left',
                     cursor: locked ? 'not-allowed' : 'pointer',
-                    border: `1px solid ${on ? '#c7d7f8' : BORDER}`,
+                    border: `1px solid ${on ? BLUE_BORDER : BORDER}`,
                     background: on ? NEUTRAL_BG : CARD_BG,
                     boxShadow: on ? 'inset 0 1px 2px rgba(0,0,0,0.06)' : 'none',
                     transition: 'background 0.15s ease, border-color 0.15s ease',

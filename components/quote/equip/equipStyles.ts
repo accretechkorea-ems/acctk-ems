@@ -10,15 +10,16 @@
 import type { CSSProperties } from 'react'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
+import { BLUE, BORDER, DANGER, MUTED, NEUTRAL_BG, PAGE_BG, TEXT } from '@/components/common/ui'
 
 
-const LINE = '#ebebeb'
-const INK = '#111827'
-const MUT = '#6b7280'
-const DIM = '#6b7280'
-const PRI = '#234ea2'
+const LINE = BORDER
+const INK = TEXT
+const MUT = MUTED
+const DIM = MUTED
+const PRI = BLUE
 
-export const C = { LINE, INK, MUT, DIM, PRI, FAINT: '#d1d5db', NEUTRAL: '#f3f4f6', PAGE: '#fafafa', RED: '#dc2626', OK: '#16a34a' } as const
+export const C = { LINE, INK, MUT, DIM, PRI, FAINT: '#d1d5db', NEUTRAL: NEUTRAL_BG, PAGE: PAGE_BG, RED: DANGER, OK: '#16a34a' } as const
 
 export const S: Record<string, CSSProperties> = {
   // ── 껍데기 ──
@@ -38,14 +39,14 @@ export const S: Record<string, CSSProperties> = {
   title: { margin: 0, fontSize: 20, fontWeight: 800, color: INK, letterSpacing: '-0.5px' },
   headFields: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: MUT, fontWeight: 500 },
   closeBtn: {
-    width: 28, height: 28, borderRadius: '50%', border: 'none', background: '#f3f4f6',
+    width: 28, height: 28, borderRadius: '50%', border: 'none', background: NEUTRAL_BG,
     color: MUT, fontSize: 14, cursor: 'pointer', flexShrink: 0,
   },
   body: { flex: 1, display: 'grid', gridTemplateColumns: '225px minmax(0, 1fr) 255px', minHeight: 0 },
   col: { overflow: 'auto', minHeight: 0 },
-  left: { borderRight: `1px solid ${LINE}`, background: '#fafafa', padding: 12 },
+  left: { borderRight: `1px solid ${LINE}`, background: PAGE_BG, padding: 12 },
   mid: { padding: '0 0 12px' },
-  right: { borderLeft: `1px solid ${LINE}`, background: '#fafafa', padding: 14 },
+  right: { borderLeft: `1px solid ${LINE}`, background: PAGE_BG, padding: 14 },
   foot: {
     display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
     borderTop: `1px solid ${LINE}`, flexShrink: 0,
@@ -77,7 +78,7 @@ export const S: Record<string, CSSProperties> = {
   },
   tplOn: {
     padding: '8px 9px', borderRadius: R.icon, cursor: 'pointer', border: '1px solid #c7d7f8',
-    background: '#f3f4f6', width: '100%', textAlign: 'left', display: 'block',
+    background: NEUTRAL_BG, width: '100%', textAlign: 'left', display: 'block',
   },
   tplName: { display: 'block', fontSize: 13, fontWeight: 600, color: INK },
   tplMeta: { display: 'block', fontSize: 11, fontWeight: 500, color: DIM, marginTop: 3 },
@@ -86,7 +87,7 @@ export const S: Record<string, CSSProperties> = {
   sec: { margin: '12px 16px 0', border: `1px solid ${LINE}`, borderRadius: R.control, overflow: 'hidden' },
   secHead: {
     display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
-    background: '#f3f4f6', fontSize: 13, fontWeight: 700, color: INK,
+    background: NEUTRAL_BG, fontSize: 13, fontWeight: 700, color: INK,
   },
   secHint: { fontSize: 11, fontWeight: 500, color: MUT },
   miniBtn: {
@@ -107,7 +108,7 @@ export const S: Record<string, CSSProperties> = {
   //   잘려 나간다. 그래서 흐름 안에 그대로 쌓는다 — 가운데 칸이 스크롤되므로 길어져도 된다.
   addWrap: {
     display: 'flex', flexDirection: 'column', padding: '8px 12px',
-    background: '#fafafa', borderTop: `1px dashed ${LINE}`,
+    background: PAGE_BG, borderTop: `1px dashed ${LINE}`,
   },
   addRow: { display: 'flex', gap: 8, alignItems: 'center' },
   hint: { fontSize: 11, fontWeight: 500, color: DIM, whiteSpace: 'nowrap' },

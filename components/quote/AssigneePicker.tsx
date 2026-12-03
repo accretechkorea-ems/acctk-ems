@@ -7,6 +7,7 @@ import { withTeamPerms } from '@/lib/teamPerms'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
+import { FAINT, NEUTRAL_BG } from '@/components/common/ui'
 
 /**
  * 견적 대필 — 실적을 받을 담당자를 고르는 모달.
@@ -20,7 +21,7 @@ import { R } from '@/lib/radius'
 
 export type Assignee = { engineer_id: number; name: string; position: string | null; teams: string | null }
 
-const TEXT = '#111827', GRAY = '#6b7280', MUTED = '#9ca3af', BORDER = '#ebebeb'
+const TEXT = '#111827', GRAY = '#6b7280', MUTED = FAINT, BORDER = '#ebebeb'
 
 const inputStyle: CSSProperties = {
   width: '100%', padding: '10px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
@@ -89,7 +90,7 @@ function Panel({ onClose, onPick }: Omit<Props, 'open'>) {
         </>}
         footer={
           <button onClick={onClose}
-            style={{ width: '100%', padding: 10, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13, color: GRAY, fontFamily: 'inherit' }}>
+            style={{ width: '100%', padding: 10, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13, color: GRAY, fontFamily: 'inherit' }}>
             취소
           </button>
         }

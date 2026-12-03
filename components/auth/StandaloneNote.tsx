@@ -18,6 +18,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { R } from '@/lib/radius'
+import { MUTED } from '@/components/common/ui'
 
 const QUERY = '(display-mode: standalone)'
 
@@ -55,7 +56,7 @@ export default function StandaloneNote() {
       style={{
         marginTop: 16, padding: '10px 12px', background: '#111',
         border: '0.5px solid #2a2a2a', borderRadius: R.tile,
-        fontSize: 12, lineHeight: 1.6, color: '#6b7280', textAlign: 'center',
+        fontSize: 12, lineHeight: 1.6, color: MUTED, textAlign: 'center',
       }}
     >
       홈 화면 앱은 Safari 와 로그인이 따로입니다. 한 번만 더 로그인해 주세요.

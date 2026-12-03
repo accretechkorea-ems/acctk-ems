@@ -12,7 +12,7 @@ import type { Contact, SalesActivity, SalesActivityForm, SalesOpportunity } from
 import { todayKST } from '@/lib/date'
 import { selectableActivityTypes, useActivityTypes } from '@/lib/activityTypes'
 import { R } from '@/lib/radius'
-import { BORDER, DANGER } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, DANGER, MUTED, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 
 /**
@@ -45,7 +45,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = { ...fieldStyle, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }
@@ -117,7 +117,7 @@ export default function SalesActivityModal({ isOpen, activity, contacts, opportu
         width={480}
         footStyle={{ justifyContent: 'space-between' }}
         title={<>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>
             {activity ? '영업 활동 수정' : '영업 활동 기록'}
           </div>
         </>}
@@ -138,14 +138,14 @@ export default function SalesActivityModal({ isOpen, activity, contacts, opportu
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >취소</button>
             <button
               onClick={handleSave}
               disabled={isSaving}
-              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-              style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
+              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+              style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
             >
               {isSaving ? '저장 중...' : '저장'}
             </button>
@@ -196,7 +196,7 @@ export default function SalesActivityModal({ isOpen, activity, contacts, opportu
                 <option key={o.opportunity_id} value={o.opportunity_id}>{o.title}</option>
               ))}
             </select>
-            <div style={{ marginTop: 5, fontSize: 11, color: '#6b7280' }}>진행 중인 포캐스트만 고를 수 있습니다</div>
+            <div style={{ marginTop: 5, fontSize: 11, color: MUTED }}>진행 중인 포캐스트만 고를 수 있습니다</div>
           </div>
 
           <div>

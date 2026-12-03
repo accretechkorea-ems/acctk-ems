@@ -27,6 +27,7 @@ import { C, S, num, parseNum } from './equipStyles'
 import { isPriceless } from './equipLines'
 import type { EquipGroup } from './equipLines'
 import type { ManualInput } from './useEquipConfig'
+import { NEUTRAL_BG } from '@/components/common/ui'
 
 /** 장비 구성은 80 가격표만 쓴다. 한 번 만들어 두고 같은 배열을 넘긴다. */
 const EQUIP_SHEETS = sheetsForLine('80')
@@ -111,7 +112,7 @@ export default function EquipAddRow({ group, onAddPriceItem, onAddManual, full }
             onFocus={() => { if (found.length > 0) setOpen(true) }}
             disabled={full}
             placeholder={full ? '줄 수 상한에 닿았습니다' : '+ 가격표에서 검색해 이 묶음에 추가 (품번 · 품명 · 모델)'}
-            style={{ ...S.input, flex: 1, minWidth: 0, background: full ? '#f3f4f6' : '#fff' }}
+            style={{ ...S.input, flex: 1, minWidth: 0, background: full ? NEUTRAL_BG : '#fff' }}
           />
           <button type="button" onClick={() => setManual(true)} disabled={full} style={full ? S.btnOff : S.miniBtn}>
             직접 추가

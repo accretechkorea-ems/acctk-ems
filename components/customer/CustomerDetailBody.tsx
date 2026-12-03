@@ -47,6 +47,7 @@ import ServiceEditModal from '@/components/customer/modals/ServiceEditModal'
 import SignModal from '@/components/customer/modals/SignModal'
 import DevicePhotoModal from '@/components/customer/modals/DevicePhotoModal'
 import { R } from '@/lib/radius'
+import { CARD_BG, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 export type CustomerDetailBodyProps = {
   customerId: number
@@ -248,7 +249,7 @@ export default function CustomerDetailBody({
         <div className={wrapClass} style={wrapStyle}>
           {[{ h: 130, mb: 24 }, { h: 120, mb: 24 }, { h: 400, mb: 0 }].map(({ h, mb }, i) => (
             <div key={i} style={{
-              background: '#ffffff', borderRadius: R.modal, height: h, marginBottom: mb,
+              background: CARD_BG, borderRadius: R.modal, height: h, marginBottom: mb,
               border: '1px solid #e5e7eb',
               animation: 'sk-pulse 1.6s ease-in-out infinite',
               animationDelay: `${i * 0.15}s`,
@@ -267,24 +268,24 @@ export default function CustomerDetailBody({
         <style jsx global>{globalCss}</style>
         <div className={wrapClass} style={wrapStyle}>
           <div style={{ maxWidth: 720, margin: '0 auto' }}>
-            <div style={{ background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px' }}>
-              <div style={{ fontSize: 17, fontWeight: 800, color: '#111827', letterSpacing: '-0.3px', marginBottom: 6 }}>
+            <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px' }}>
+              <div style={{ fontSize: 17, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px', marginBottom: 6 }}>
                 {customer.company_name}
               </div>
-              <div style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.7 }}>
+              <div style={{ fontSize: 13, color: SUB, lineHeight: 1.7 }}>
                 사업장을 묶는 회사입니다.
               </div>
             </div>
 
-            <div style={{ background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginTop: 12 }}>
+            <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>사업장</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>사업장</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>
                   {childSites.length}곳
                 </span>
               </div>
               {childSites.length === 0 ? (
-                <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 12, color: '#6b7280' }}>
+                <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 12, color: MUTED }}>
                   묶인 사업장이 없습니다
                 </div>
               ) : (
@@ -296,7 +297,7 @@ export default function CustomerDetailBody({
                         textDecoration: 'none',
                         display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
                         padding: '9px 8px', background: 'none', border: 'none', borderBottom: '1px solid #ebebeb',
-                        cursor: 'pointer', fontSize: 13, color: '#111827', fontFamily: 'inherit',
+                        cursor: 'pointer', fontSize: 13, color: TEXT, fontFamily: 'inherit',
                       }}
                       onMouseEnter={e => { e.currentTarget.style.background = '#fafafa' }}
                       onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
@@ -304,7 +305,7 @@ export default function CustomerDetailBody({
                       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {c.company_name ?? '-'}
                       </span>
-                      <span style={{ color: '#6b7280', flexShrink: 0 }}>→</span>
+                      <span style={{ color: MUTED, flexShrink: 0 }}>→</span>
                     </a>
                   ))}
                 </div>

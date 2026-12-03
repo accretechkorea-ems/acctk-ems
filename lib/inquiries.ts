@@ -1,3 +1,4 @@
+import { BLUE, BLUE_TINT, FAINT } from '@/components/common/ui'
 // 의뢰서 — 종류·상태의 단 하나뿐인 기준.
 //
 // 코드값(inquiry_type · status)은 DB 의 CHECK 제약과 글자 하나까지 같아야 한다
@@ -106,7 +107,7 @@ export const INQUIRY_DIRECTION_LABEL: Record<InquiryDirection, string> = {
  * dot 색은 상세 카드의 왼쪽 세로 막대가 쓴다.
  */
 export const INQUIRY_DIRECTION_COLOR: Record<InquiryDirection, { text: string; bg: string; dot: string }> = {
-  sent: { text: '#234ea2', bg: '#eff4ff', dot: '#3b82f6' },
+  sent: { text: BLUE, bg: BLUE_TINT, dot: '#3b82f6' },
   received: { text: '#15803d', bg: '#f0fdf4', dot: '#22c55e' },
 }
 
@@ -273,9 +274,9 @@ function assembleNo(
 export const INQUIRY_STATUS_DOT: Record<string, string> = {
   drafting: '#d1d5db',   // 아직 아무 일도 일어나지 않은 상태(결재의 '임시저장'과 같은 층위)
   done: '#16a34a',
-  cancelled: '#9ca3af',
+  cancelled: FAINT,
   // 은퇴한 값 — 고를 수는 없지만 색은 남긴다.
-  sent: '#234ea2',
+  sent: BLUE,
   waiting: '#f59e0b',
 }
 

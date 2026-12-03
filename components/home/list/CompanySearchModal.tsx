@@ -11,6 +11,7 @@ import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { useParents } from '@/components/home/list/useParents'
 import { matchesCompanyPick } from '@/lib/companySearch'
 import { R } from '@/lib/radius'
+import { BLUE_TINT, SKELETON } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -71,7 +72,7 @@ export default function CompanySearchModal({
             <button
               disabled={!pickedRow}
               onClick={() => { if (pickedRow) onPick(pickedRow.customer_id, pickedRow.company_name) }}
-              style={{ padding: '9px 17px', background: pickedRow ? BLUE : '#e5e7eb', color: pickedRow ? '#fff' : MUTED, borderRadius: R.icon, border: 'none', cursor: pickedRow ? 'pointer' : 'not-allowed', fontWeight: 700, fontSize: 13 }}>
+              style={{ padding: '9px 17px', background: pickedRow ? BLUE : SKELETON, color: pickedRow ? '#fff' : MUTED, borderRadius: R.icon, border: 'none', cursor: pickedRow ? 'pointer' : 'not-allowed', fontWeight: 700, fontSize: 13 }}>
               {confirmText}
             </button>
           </>
@@ -91,7 +92,7 @@ export default function CompanySearchModal({
               <button key={c.customer_id} type="button" onClick={() => setPicked(c.customer_id)}
                 style={{
                   width: '100%', textAlign: 'left', border: 'none', borderBottom: `1px solid ${BORDER}`,
-                  background: on ? '#eff4ff' : '#fff', cursor: 'pointer', padding: '9px 11px',
+                  background: on ? BLUE_TINT : '#fff', cursor: 'pointer', padding: '9px 11px',
                   fontSize: 13, color: TEXT, fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 7,
                 }}>
                 <span style={{ fontWeight: on ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.company_name}</span>

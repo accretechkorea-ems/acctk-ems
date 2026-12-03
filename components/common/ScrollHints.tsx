@@ -14,6 +14,7 @@
 
 import { useEffect, useState, type RefObject } from 'react'
 import { R } from '@/lib/radius'
+import { CARD_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const SUB = '#4b5563'
@@ -64,7 +65,7 @@ export default function ScrollHints({ scrollRef, top = 8, bottom = 8 }: Props) {
         ...(dir === 'up' ? { top } : { bottom }),
         opacity: shown ? 1 : 0, transition: 'opacity 0.2s ease', pointerEvents: 'none',
         width: 24, height: 24, borderRadius: R.pill,
-        background: '#ffffff', border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+        background: CARD_BG, border: `1px solid ${BORDER}`, boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1,
       }}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={SUB} strokeWidth="2"

@@ -35,7 +35,10 @@ const SIDE = read('components/layout/Sidebar.tsx')
 
 console.log('── ① 툴팁 — 캔버스 E안 ──')
 ok('말풍선 바탕', TIP.includes(`const BG = '${HEX('1f2937')}'`))
-ok('흰 글자 12px', TIP.includes(`const FG = '${HEX('ffffff')}'`) && /fontSize: 12/.test(TIP))
+// ⚠ 2026-12-04 (3-3) — **보는 글자만 바뀌었다.** 값이 토큰과 같은 hex 를 토큰
+//   이름으로 바꾸었으므로(값은 그대로다) 소스에 적힌 글자가 달라졌다.
+//   지키는 규칙은 그대로다 — 「그 색이어야 한다」이지 「hex 로 적어야 한다」가 아니다.
+ok('흰 글자 12px', /const FG = CARD_BG/.test(TIP) && /fontSize: 12/.test(TIP))
 ok('**알약**이다(네모 상자가 아니다)', /borderRadius: R\.pill/.test(TIP))
 ok('패딩 7×12', /padding: '7px 12px'/.test(TIP))
 ok('꼬리가 있다', /transform: 'rotate\(45deg\)'/.test(TIP))
@@ -60,7 +63,7 @@ ok('읽어 주기와 이어진다(aria-describedby)', /aria-describedby=/.test(T
 console.log('\n── ② 아이콘 버튼 — 한 벌 ──')
 ok('30×30', /ICON_BUTTON_SIZE = 30/.test(BTN))
 ok('테두리는 흰 바탕에서 보이는 회색', BTN.includes(`const BORDER = '${HEX('d1d5db')}'`))
-ok('아이콘 16px · 라벨색', /const GLYPH = 16/.test(BTN) && BTN.includes(`const FG = '${HEX('374151')}'`))
+ok('아이콘 16px · 라벨색', /const GLYPH = 16/.test(BTN) && /const FG = TEXT_LABEL/.test(BTN))
 ok('radius 는 R 토큰', /borderRadius: R\.icon/.test(BTN))
 ok('호버·포커스는 **공용 링**', /className=\{PICK_CLASS\}/.test(BTN))
 ok('label 은 필수다(선택이 아니다)', /\n  label: string/.test(BTN))

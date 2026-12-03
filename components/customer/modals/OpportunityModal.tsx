@@ -19,6 +19,7 @@ import { salesStatusLabel } from '@/lib/categoryColors'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BAND_BG, BLUE, BLUE_HOVER, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -43,7 +44,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const monthFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = { ...fieldStyle, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }
@@ -144,10 +145,10 @@ export default function OpportunityModal({
         bodyStyle={{ padding: '0 24px' }}
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
         title={<>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>
             {opportunity ? (canEdit ? '포캐스트 수정' : '포캐스트') : '포캐스트 등록'}
             {opportunity && isClosed(opportunity) && (
-              <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '3px 9px', verticalAlign: 'middle' }}>
+              <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '3px 9px', verticalAlign: 'middle' }}>
                 {opportunity.stage === '실주' ? '실주' : '종료'}
                 {opportunity.closed_at ? ' · ' + opportunity.closed_at.slice(0, 10) : ''}
               </span>
@@ -162,11 +163,11 @@ export default function OpportunityModal({
             ? (
               <>
               <button onClick={onDelete} disabled={isSaving}
-                style={{ padding: '9px 14px', background: '#fff', color: '#dc2626', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                style={{ padding: '9px 14px', background: '#fff', color: DANGER, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
               >삭제</button>
               {onSetClosed && opportunity.stage !== '실주' && (
                 <button onClick={() => onSetClosed(opportunity, !opportunity.closed_at)} disabled={isSaving}
-                  style={{ marginLeft: 8, padding: '9px 14px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                  style={{ marginLeft: 8, padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                   {opportunity.closed_at ? '종료 해제' : '종료'}
                 </button>
               )}
@@ -175,13 +176,13 @@ export default function OpportunityModal({
             : <span />}
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >{canEdit ? '취소' : '닫기'}</button>
             {canEdit && (
               <button onClick={handleSave} disabled={isSaving}
-                onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-                onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-                style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}>
+                onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+                onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+                style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}>
                 {isSaving ? '저장 중...' : '저장'}
               </button>
             )}
@@ -193,7 +194,7 @@ export default function OpportunityModal({
           {(lockedCustomerName || opportunity) ? (
             <div>
               <label style={labelStyle}>업체</label>
-              <div style={{ ...fieldStyle, background: '#f9fafb', color: '#4b5563', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ ...fieldStyle, background: '#f9fafb', color: SUB, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {lockedCustomerName ?? opportunity?.customers?.company_name ?? '-'}
               </div>
             </div>
@@ -205,12 +206,12 @@ export default function OpportunityModal({
                   <div style={{ ...fieldStyle, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {pickedCustomer?.company_name ?? '-'}
                     {pickedCustomer?.address && (
-                      <span style={{ marginLeft: 6, fontSize: 12, color: '#6b7280' }}>{pickedCustomer.address}</span>
+                      <span style={{ marginLeft: 6, fontSize: 12, color: MUTED }}>{pickedCustomer.address}</span>
                     )}
                   </div>
                   <button
                     onClick={() => { setForm(p => ({ ...p, customer_id: null })); setCustQuery('') }}
-                    style={{ padding: '9px 12px', background: '#f3f4f6', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#4b5563', flexShrink: 0 }}
+                    style={{ padding: '9px 12px', background: NEUTRAL_BG, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: SUB, flexShrink: 0 }}
                   >변경</button>
                 </div>
               ) : (
@@ -277,7 +278,7 @@ export default function OpportunityModal({
               <input value={form.expected_amount} disabled={!canEdit} inputMode="numeric"
                 onChange={(e) => setForm(p => ({ ...p, expected_amount: e.target.value.replace(/[^\d]/g, '') }))}
                 placeholder="예: 150000000" style={fieldStyle} />
-              <div style={{ marginTop: 5, fontSize: 11, color: '#6b7280' }}>
+              <div style={{ marginTop: 5, fontSize: 11, color: MUTED }}>
                 {amountNum > 0 ? `₩${numKR(amountNum)} · ${compactKRW(amountNum)}` : '숫자만 입력'}
               </div>
             </div>
@@ -286,13 +287,13 @@ export default function OpportunityModal({
               <input type="month" value={form.expected_close} disabled={!canEdit}
                 onChange={(e) => setForm(p => ({ ...p, expected_close: e.target.value }))}
                 style={monthFieldStyle} />
-              <div style={{ marginTop: 5, fontSize: 11, color: '#6b7280' }}>월 단위로 기록합니다</div>
+              <div style={{ marginTop: 5, fontSize: 11, color: MUTED }}>월 단위로 기록합니다</div>
             </div>
           </div>
 
           {/* 실주로 바꿨을 때만 사유를 받는다 */}
           {form.stage === '실주' && (
-            <div style={{ display: 'grid', gap: 10, padding: '12px 14px', background: '#f8fafc', border: '1px solid #ebebeb', borderRadius: R.control }}>
+            <div style={{ display: 'grid', gap: 10, padding: '12px 14px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control }}>
               <div>
                 <label style={labelStyle}>실주 사유 *</label>
                 <select value={form.lost_reason} disabled={!canEdit}
@@ -316,11 +317,11 @@ export default function OpportunityModal({
           {opportunity && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>연결된 견적</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{linkedQuotes.length}건</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: SUB }}>연결된 견적</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{linkedQuotes.length}건</span>
               </div>
               {linkedQuotes.length === 0 ? (
-                <div style={{ fontSize: 12, color: '#6b7280' }}>연결된 견적이 없습니다. 견적서를 쓸 때 이 포캐스트를 고르면 여기 모입니다.</div>
+                <div style={{ fontSize: 12, color: MUTED }}>연결된 견적이 없습니다. 견적서를 쓸 때 이 포캐스트를 고르면 여기 모입니다.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {linkedQuotes.map(q => (
@@ -334,11 +335,11 @@ export default function OpportunityModal({
                       className="ems-pick"
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#234ea2' }}>{q.quote_number}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{salesStatusLabel(q.status)}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7280' }}>{q.quote_date}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: BLUE }}>{q.quote_number}</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{salesStatusLabel(q.status)}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED }}>{q.quote_date}</span>
                       </div>
-                      <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2 }}>₩{numKR(q.total_supply || 0)}</div>
+                      <div style={{ fontSize: 12, color: SUB, marginTop: 2 }}>₩{numKR(q.total_supply || 0)}</div>
                     </button>
                   ))}
                 </div>
@@ -350,20 +351,20 @@ export default function OpportunityModal({
           {opportunity && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>연결된 활동</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{linked.length}건</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: SUB }}>연결된 활동</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{linked.length}건</span>
               </div>
               {linked.length === 0 ? (
-                <div style={{ fontSize: 12, color: '#6b7280' }}>연결된 활동이 없습니다. 활동 기록에서 이 포캐스트를 고르면 여기 모입니다.</div>
+                <div style={{ fontSize: 12, color: MUTED }}>연결된 활동이 없습니다. 활동 기록에서 이 포캐스트를 고르면 여기 모입니다.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {linked.map(a => (
                     <div key={a.activity_id} style={{ border: '1px solid #ebebeb', borderRadius: R.icon, padding: '8px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#111827' }}>{a.activity_type}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7280' }}>{a.activity_date ?? '-'}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: TEXT }}>{a.activity_type}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED }}>{a.activity_date ?? '-'}</span>
                       </div>
-                      <div style={{ fontSize: 12, color: '#4b5563', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 12, color: SUB, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {a.content ?? '-'}
                       </div>
                     </div>

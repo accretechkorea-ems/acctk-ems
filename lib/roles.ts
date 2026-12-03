@@ -26,6 +26,7 @@ import type { Division } from './division'
 import { ALL_DIVISION, DIVISIONS, isAllDivision, toDivision } from './division'
 import type { DivisionTabKey } from './division'
 import { adminDivisionOf, rawRole } from './permissions'
+import { NEUTRAL_BG } from '@/components/common/ui'
 
 export type Role = 'member' | 'admin' | 'super_admin'
 
@@ -138,7 +139,7 @@ export const ROLE_CHIP: Readonly<Record<Role, { bg: string; fg: string }>> = {
   super_admin: { bg: 'var(--color-brand-tint)', fg: 'var(--color-brand)' },
   admin: { bg: 'var(--color-warning-tint)', fg: 'var(--color-warning)' },
   // 중립 배경은 CSS 토큰이 따로 없다(디자인 표의 값이다) — 그 하나만 손으로 적는다.
-  member: { bg: '#f3f4f6', fg: 'var(--color-text-secondary)' },
+  member: { bg: NEUTRAL_BG, fg: 'var(--color-text-secondary)' },
 }
 
 // ── 전사 팀 (2026-12-02) ──────────────────────────────────────────────────

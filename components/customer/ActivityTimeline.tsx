@@ -38,6 +38,7 @@ import { useEngineers } from '@/lib/appData/engineers'
 import { R } from '@/lib/radius'
 import { TITLE } from '@/lib/textTokens'
 import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
+import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   history: ServiceHistory[]
@@ -159,9 +160,9 @@ const ICON_SLOT = ICON_BUTTON_SM
 
 // 글자색 — 라벨·값·흐림 셋만 쓴다(디자인 토큰). 전에는 한 줄 안에서 #6b7280 과
 // #9ca3af 가 섞여 종류·내용·날짜가 모두 비슷하게 옅었다(2026-11-20).
-const TEXT_PRIMARY = '#111827'
+const TEXT_PRIMARY = TEXT
 const TEXT_LABEL = '#374151'
-const TEXT_DIM = '#4b5563'
+const TEXT_DIM = SUB
 
 // 왼쪽 첫 줄의 종류·유무상 칸은 px 로 못 박지 않고, 가장 긴 값을 보이지 않게 깔아
 // 그 폭에 맞춘다(SizedCell). 폰트나 값이 바뀌어도 잘리지 않고 뒤 요소의 x 도 흔들리지 않으며,
@@ -244,7 +245,7 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
         background: focused ? FOCUS_BG : undefined,
         cursor: clickable ? 'pointer' : 'default', transition: 'background 0.15s ease',
       }}
-      onMouseEnter={e => { if (clickable) e.currentTarget.style.background = '#fafafa' }}
+      onMouseEnter={e => { if (clickable) e.currentTarget.style.background = PAGE_BG }}
       // 빈 값으로 되돌린다 — 'transparent' 로 박아 두면 강조 배경까지 지워진다.
       onMouseLeave={e => { if (clickable) e.currentTarget.style.background = '' }}
     >
@@ -273,18 +274,18 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
             <SizedCell sizer={LONGEST_PAID} style={{ fontSize: 12, color: TEXT_DIM }}>
               {item.labelSuffix && (
                 <span title={item.labelSuffixTitle}>
-                  <span style={{ color: '#6b7280' }}>{'· '}</span>{item.labelSuffix}
+                  <span style={{ color: MUTED }}>{'· '}</span>{item.labelSuffix}
                 </span>
               )}
             </SizedCell>
-            <span style={{ fontSize: 12, color: '#234ea2', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{item.title}</span>
+            <span style={{ fontSize: 12, color: BLUE, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{item.title}</span>
             {item.titleBadge && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                 {item.titleBadge}
               </span>
             )}
             {item.badge && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                 {item.badge}
               </span>
             )}
@@ -303,21 +304,21 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
             {/* 만난 담당자 — 내용에 딸린 정보라 흐린 색. 길면 여기서 말줄임된다 */}
             {item.bodySuffix && (
               <span style={{
-                fontSize: 12, color: '#6b7280', flexShrink: 1, minWidth: 0, maxWidth: '45%',
+                fontSize: 12, color: MUTED, flexShrink: 1, minWidth: 0, maxWidth: '45%',
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>
                 {item.bodySuffix}
               </span>
             )}
             {item.note && (
-              <span style={{ fontSize: 12, color: '#6b7280', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 12, color: MUTED, flexShrink: 0, whiteSpace: 'nowrap' }}>
                 {' · '}{item.note}
               </span>
             )}
             {clampable && (
               <button
                 onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
-                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#234ea2', flexShrink: 0, whiteSpace: 'nowrap' }}
+                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: BLUE, flexShrink: 0, whiteSpace: 'nowrap' }}
               >
                 {expanded ? '접기' : '펼치기'}
               </button>
@@ -468,7 +469,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       siteId: h.customer_id ?? null,
       date: h.visit_date,
       label: h.service_type ?? '-',
-      dot: getCategoryColor(SERVICE_TYPE_COLORS, h.service_type).dot ?? '#9ca3af',
+      dot: getCategoryColor(SERVICE_TYPE_COLORS, h.service_type).dot ?? FAINT,
       title: deviceNameOf(h),
       titleBadge: h.device_id != null && disposedIds.has(Number(h.device_id)) ? '폐기' : undefined,
       body: h.service_notes ?? '',
@@ -764,16 +765,16 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
         {title && (
           <b style={{ ...TITLE, flexShrink: 0 }}>{title}</b>
         )}
-        <span style={{ fontSize: 11, fontWeight: 700, color: TEXT_DIM, background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', flexShrink: 0 }}>{scoped.length}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: TEXT_DIM, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', flexShrink: 0 }}>{scoped.length}</span>
         <span style={{ flex: 1 }} />
 
         <button type="button" onClick={() => setFilterOpen(true)}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = '#234ea2' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = '#ebebeb' }}
+          onMouseEnter={e => { e.currentTarget.style.borderColor = BLUE }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER }}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0,
             height: 30, padding: '0 11px', borderRadius: R.control, border: '1px solid #ebebeb',
-            background: '#ffffff', color: TEXT_LABEL, cursor: 'pointer', fontFamily: 'inherit',
+            background: CARD_BG, color: TEXT_LABEL, cursor: 'pointer', fontFamily: 'inherit',
             fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'border-color 0.15s ease',
           }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -781,16 +782,16 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
           </svg>
           필터
           {chips.length > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#234ea2', background: '#eff4ff', borderRadius: R.pill, padding: '1px 7px' }}>{chips.length}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: BLUE, background: BLUE_TINT, borderRadius: R.pill, padding: '1px 7px' }}>{chips.length}</span>
           )}
         </button>
 
         <button type="button" onClick={onAddRecord}
-          onMouseEnter={e => { e.currentTarget.style.background = '#1c3e87' }}
-          onMouseLeave={e => { e.currentTarget.style.background = '#234ea2' }}
+          onMouseEnter={e => { e.currentTarget.style.background = BLUE_HOVER }}
+          onMouseLeave={e => { e.currentTarget.style.background = BLUE }}
           style={{
             flexShrink: 0, height: 30, padding: '0 12px', borderRadius: R.control, border: 'none',
-            background: '#234ea2', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit',
+            background: BLUE, color: CARD_BG, cursor: 'pointer', fontFamily: 'inherit',
             fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'background 0.15s ease',
           }}>
           + 기록
@@ -805,11 +806,11 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
               title={`${c.label} 필터 해제`}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 9px',
-                borderRadius: R.pill, border: '1px solid #c7d7f8', background: '#eff4ff', color: '#234ea2',
+                borderRadius: R.pill, border: '1px solid #c7d7f8', background: BLUE_TINT, color: BLUE,
                 fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}>
               {c.label}
-              <span aria-hidden style={{ color: '#6b7280' }}>✕</span>
+              <span aria-hidden style={{ color: MUTED }}>✕</span>
             </button>
           ))}
           <button type="button" onClick={() => setFilter(allSelected(available.kinds, available.siteIds))}
@@ -834,7 +835,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
       )}
 
       {months.length === 0 && undated.length === 0 ? (
-        <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: 13, color: '#6b7280' }}>
+        <div style={{ padding: '28px 16px', textAlign: 'center', fontSize: 13, color: MUTED }}>
           {chips.length > 0 ? '조건에 맞는 기록이 없습니다' : '기록이 없습니다'}
         </div>
       ) : (
@@ -842,9 +843,9 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
           {months.map((m, mi) => (
             <div key={m.label} style={{ marginTop: mi === 0 ? 0 : 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#4b5563', whiteSpace: 'nowrap' }}>{m.label}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{m.rows.length}건</span>
-                <span style={{ flex: 1, height: 1, background: '#ebebeb' }} />
+                <span style={{ fontSize: 12, fontWeight: 600, color: SUB, whiteSpace: 'nowrap' }}>{m.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{m.rows.length}건</span>
+                <span style={{ flex: 1, height: 1, background: BORDER }} />
               </div>
               {m.rows.map((it, i) => <TimelineRow key={it.key} item={it} first={i === 0} focused={it.key === focusedKey} siteName={sites ? siteNameOf(it.siteId) : undefined} />)}
             </div>
@@ -857,11 +858,11 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
                   onClick={() => setShowUndated(v => !v)}
                   style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 0, background: 'none', border: 'none', cursor: 'pointer' }}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#4b5563', whiteSpace: 'nowrap' }}>날짜 미상</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{undated.length}건</span>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#234ea2' }}>{showUndated ? '접기' : '펼치기'}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: SUB, whiteSpace: 'nowrap' }}>날짜 미상</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{undated.length}건</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: BLUE }}>{showUndated ? '접기' : '펼치기'}</span>
                 </button>
-                <span style={{ flex: 1, height: 1, background: '#ebebeb' }} />
+                <span style={{ flex: 1, height: 1, background: BORDER }} />
               </div>
               {showUndated && undated.map((it, i) => <TimelineRow key={it.key} item={it} first={i === 0} focused={it.key === focusedKey} siteName={sites ? siteNameOf(it.siteId) : undefined} />)}
             </div>

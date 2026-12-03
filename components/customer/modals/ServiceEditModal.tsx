@@ -17,6 +17,7 @@ import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import SnippetPicker from '@/components/common/SnippetPicker'
 import { INSERT_HINT, insertAtCursor, type SnippetCtx } from '@/lib/snippets'
+import { BLUE, BLUE_HOVER, BLUE_TINT, CARD_BG, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   service: ServiceHistory | null
@@ -43,18 +44,18 @@ const snippetRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: 
 // 모바일: iOS 자동 확대 방지를 위해 입력 요소 fontSize 16, 터치 타깃 44px
 const fieldStyle: CSSProperties = {
   width: '100%', height: 44, padding: '0 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 16,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 16,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = {
   width: '100%', padding: '10px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 16,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 16,
   resize: 'vertical', lineHeight: 1.5,
 }
 // 작업시간 스테퍼 UI 스타일 (계산 로직은 @/lib/workHours 공용)
 // 크기(width·height)는 .svc-step 에 있다 — 모바일에서만 키워야 해서 미디어 쿼리가 필요하고,
 // 인라인 스타일이 남아 있으면 그 쿼리를 이기지 못한다.
-const stepBtnStyle: CSSProperties = { border: '1px solid #ebebeb', borderRadius: R.icon, background: '#f3f4f6', cursor: 'pointer', fontSize: 13, fontWeight: 700, flexShrink: 0 }
+const stepBtnStyle: CSSProperties = { border: '1px solid #ebebeb', borderRadius: R.icon, background: NEUTRAL_BG, cursor: 'pointer', fontSize: 13, fontWeight: 700, flexShrink: 0 }
 const timeBoxStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, background: '#fff', border: '1px solid #ebebeb', borderRadius: R.icon, padding: '0 6px', height: 44, boxSizing: 'border-box' }
 
 /**
@@ -176,13 +177,13 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
         bodyStyle={{ padding: '16px 20px', display: 'grid', gap: 14, WebkitOverflowScrolling: 'touch' }}
         footStyle={{ padding: '14px 20px', paddingBottom: 'calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid #ebebeb', justifyContent: 'flex-start' }}
         title={<>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>서비스 기록 수정</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>서비스 기록 수정</div>
           <button
             onClick={onClose}
             title="닫기"
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#111827')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#6b7280')}
-            style={{ width: 30, height: 30, borderRadius: '50%', background: '#f3f4f6', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4b5563', transition: 'color 0.15s ease' }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = TEXT)}
+            onMouseLeave={(e) => (e.currentTarget.style.color = MUTED)}
+            style={{ width: 30, height: 30, borderRadius: '50%', background: NEUTRAL_BG, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: SUB, transition: 'color 0.15s ease' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -193,11 +194,11 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
         footer={<>
           <button onClick={onDelete} disabled={isSaving} style={{ padding: '9px 16px', background: '#ef4444', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1 }}>삭제</button>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={onClose} style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
+            <button onClick={onClose} style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
             <button onClick={handleSave} disabled={isSaving || !timeValid}
-              onMouseEnter={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = '#1c3e87' }}
-              onMouseLeave={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = '#234ea2' }}
-              style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: (isSaving || !timeValid) ? 'default' : 'pointer', fontWeight: 700, fontSize: 13, opacity: (isSaving || !timeValid) ? 0.6 : 1, transition: 'background 0.15s ease' }}>
+              onMouseEnter={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = BLUE_HOVER }}
+              onMouseLeave={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = BLUE }}
+              style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: (isSaving || !timeValid) ? 'default' : 'pointer', fontWeight: 700, fontSize: 13, opacity: (isSaving || !timeValid) ? 0.6 : 1, transition: 'background 0.15s ease' }}>
               {isSaving ? '저장 중...' : '저장'}
             </button>
           </div>
@@ -213,7 +214,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                 onPick={text => { setForm(p => ({ ...p, service_notes: insertAtCursor(notesRef.current, text) })); clearError('service_notes') }} />
             </div>
             <textarea ref={notesRef} value={form.service_notes} onChange={(e) => { setForm(p => ({ ...p, service_notes: e.target.value })); clearError('service_notes') }} placeholder="서비스 내용을 입력하세요" rows={7} style={errors.service_notes ? { ...areaStyle, border: errBorder } : areaStyle} />
-            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{INSERT_HINT}</div>
+            <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>{INSERT_HINT}</div>
             <FieldError message={errors.service_notes} />
           </div>
 
@@ -265,11 +266,11 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
             {/* 유무상 */}
             <div>
               <label style={labelStyle}>유무상</label>
-              <div style={{ display: 'flex', background: '#f3f4f6', borderRadius: R.icon, padding: 3, height: 44, boxSizing: 'border-box' }}>
+              <div style={{ display: 'flex', background: NEUTRAL_BG, borderRadius: R.icon, padding: 3, height: 44, boxSizing: 'border-box' }}>
                 <button type="button" onClick={() => setForm(p => ({ ...p, is_paid: true }))}
-                  style={{ flex: 1, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 14, fontWeight: 700, background: form.is_paid ? '#ffffff' : 'transparent', color: form.is_paid ? '#111827' : '#6b7280', transition: 'color 0.15s ease' }}>유상</button>
+                  style={{ flex: 1, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 14, fontWeight: 700, background: form.is_paid ? CARD_BG : 'transparent', color: form.is_paid ? TEXT : MUTED, transition: 'color 0.15s ease' }}>유상</button>
                 <button type="button" onClick={() => setForm(p => ({ ...p, is_paid: false }))}
-                  style={{ flex: 1, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 14, fontWeight: 700, background: !form.is_paid ? '#ffffff' : 'transparent', color: !form.is_paid ? '#111827' : '#6b7280', transition: 'color 0.15s ease' }}>무상</button>
+                  style={{ flex: 1, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 14, fontWeight: 700, background: !form.is_paid ? CARD_BG : 'transparent', color: !form.is_paid ? TEXT : MUTED, transition: 'color 0.15s ease' }}>무상</button>
               </div>
             </div>
             {/* 시작시간 */}
@@ -284,10 +285,10 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
             {/* 종료시간 (+ 안내 팝오버) */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>종료시간</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: SUB }}>종료시간</span>
                 <div ref={hintRef} style={{ display: 'flex' }}>
                   <button type="button" onClick={() => setShowHint(s => !s)}
-                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: showHint ? '#234ea2' : '#6b7280', display: 'inline-flex', alignItems: 'center' }}>
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: showHint ? BLUE : MUTED, display: 'inline-flex', alignItems: 'center' }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
                     </svg>
@@ -300,7 +301,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                     align="end"
                     gap={6}
                     width={200}
-                    style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.icon, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', padding: '8px 10px', fontSize: 12, fontWeight: 500, color: '#111827', lineHeight: 1.5 }}
+                    style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.icon, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', padding: '8px 10px', fontSize: 12, fontWeight: 500, color: TEXT, lineHeight: 1.5 }}
                   >
                     이동시간 + 작업 시간으로 기재 부탁드립니다
                   </Popover>
@@ -312,11 +313,11 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                 <button type="button" onClick={() => setForm(p => ({ ...p, end_time: stepTime(p.end_time, 30) }))} className="svc-step" style={stepBtnStyle}>▲</button>
               </div>
               {!orderValid ? (
-                <div style={{ marginTop: 6, fontSize: 12, color: '#dc2626' }}>종료시간을 시작시간 이후로 설정해주세요</div>
+                <div style={{ marginTop: 6, fontSize: 12, color: DANGER }}>종료시간을 시작시간 이후로 설정해주세요</div>
               ) : workHours <= 0 ? (
-                <div style={{ marginTop: 6, fontSize: 12, color: '#dc2626' }}>점심시간을 제외하면 작업시간이 0입니다</div>
+                <div style={{ marginTop: 6, fontSize: 12, color: DANGER }}>점심시간을 제외하면 작업시간이 0입니다</div>
               ) : (
-                <div style={{ marginTop: 6, fontSize: 12, color: '#6b7280' }}>작업시간 {workHours}h{lunchHours > 0 ? ` (점심 ${lunchHours}h 제외)` : ''}</div>
+                <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>작업시간 {workHours}h{lunchHours > 0 ? ` (점심 ${lunchHours}h 제외)` : ''}</div>
               )}
             </div>
           </div>
@@ -329,13 +330,13 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
 
           <div style={{ border: errors.engineers ? errBorder : '1px solid #ebebeb', borderRadius: R.control, padding: 14, background: '#f8f9fb' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#4b5563', marginRight: 4 }}>방문 엔지니어</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: SUB, marginRight: 4 }}>방문 엔지니어</span>
               {selectedEngineerIds.map(id => {
                 const eng = engineers.find(e => e.engineer_id === id)
                 if (!eng) return null
                 return (
                   <button key={id} onClick={() => setSelectedEngineerIds(p => p.filter(i => i !== id))}
-                    style={{ padding: '7px 12px', borderRadius: R.modal, border: '1px solid #234ea2', background: '#234ea2', color: '#ffffff', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 96 }}>
+                    style={{ padding: '7px 12px', borderRadius: R.modal, border: '1px solid #234ea2', background: BLUE, color: CARD_BG, fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 96 }}>
                     {eng.name} {eng.position || ''}
                     <span style={{ fontSize: 12, opacity: 0.8 }}>✕</span>
                   </button>
@@ -346,7 +347,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                 setShowExtraEngineers(willExpand)
                 if (willExpand) requestAnimationFrame(() => { const el = scrollBodyRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) })
               }}
-                style={{ padding: '7px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: showExtraEngineers ? '#eff4ff' : '#fff', color: '#234ea2', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                style={{ padding: '7px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: showExtraEngineers ? BLUE_TINT : '#fff', color: BLUE, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
                 + 추가
               </button>
             </div>
@@ -355,7 +356,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                 {/* '+추가' 후보는 현재 재직 중(삭제 안 됨)만. 이미 배정된 직원은 이 목록엔 없고(선택칩으로 유지) 과거 기록도 그대로 보존. */}
                 {engineers.filter(e => !selectedEngineerIds.includes(e.engineer_id) && isCurrentlyEmployed(e.resigned_date, todayKST())).map(eng => (
                   <button key={eng.engineer_id} onClick={() => { setSelectedEngineerIds(p => [...p, eng.engineer_id]); setShowExtraEngineers(false); clearError('engineers') }}
-                    style={{ padding: '6px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: '#fff', color: '#111827', fontWeight: 600, fontSize: 12, cursor: 'pointer', minWidth: 96, textAlign: 'center' }}>
+                    style={{ padding: '6px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: '#fff', color: TEXT, fontWeight: 600, fontSize: 12, cursor: 'pointer', minWidth: 96, textAlign: 'center' }}>
                     {eng.name} {eng.position || ''}
                   </button>
                 ))}

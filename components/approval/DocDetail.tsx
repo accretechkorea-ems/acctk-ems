@@ -12,7 +12,7 @@
 // 빈 배열이 되어, 막힌 것과 정말 0건인 것을 가를 수 없었다(상신 직후에도 「기록이 없습니다」).
 
 import { useCallback, useEffect, useState } from 'react'
-import { BORDER, DANGER, FAINT, MUTED, SUB, TEXT, btnGhost } from '@/components/common/ui'
+import { BORDER, DANGER, FAINT, MUTED, PAGE_BG, SUB, TEXT, btnGhost } from '@/components/common/ui'
 import ApprovalTable, { type ProgressPerson } from './ApprovalTable'
 import DocActions from './DocActions'
 import DocInfo from './DocInfo'
@@ -119,7 +119,7 @@ export default function DocDetail({
   const rejectedLine = doc.approval_lines.find(l => l.state === '반려')
 
   return (
-    <div style={{ padding: '12px 12px 14px', background: '#fafafa', borderTop: `1px solid ${BORDER}` }}>
+    <div style={{ padding: '12px 12px 14px', background: PAGE_BG, borderTop: `1px solid ${BORDER}` }}>
       {/* 머리 — 왼쪽 문서 정보, 오른쪽 결재표. 좁으면 결재표가 아래로 내려간다. */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 300px', minWidth: 0 }}>

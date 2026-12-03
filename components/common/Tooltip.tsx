@@ -30,6 +30,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { createPortal } from 'react-dom'
 import { R } from '@/lib/radius'
 import { Z } from '@/lib/zIndex'
+import { CARD_BG } from '@/components/common/ui'
 
 /** 손을 올리고 이만큼 지나야 뜬다. 메모 호버(MemoHoverText)와 같은 값이다. */
 export const TOOLTIP_DELAY_MS = 300
@@ -40,7 +41,7 @@ const MARGIN = 6
 const TAIL = 5
 
 const BG = '#1f2937'
-const FG = '#ffffff'
+const FG = CARD_BG
 /** 단축키 칩 — 바탕 위의 흰 18%. 글자는 그대로 희다. */
 const CHIP_BG = 'rgba(255, 255, 255, 0.18)'
 

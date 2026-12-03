@@ -31,14 +31,15 @@ import { layerTotal, type ForecastLayer } from '@/lib/salesForecast'
 import { CHART_COLORS } from '@/lib/categoryColors'
 import { R } from '@/lib/radius'
 import { krwShort } from '@/lib/forecastBoard'
+import { BAND_BG, BLUE, BLUE_HOVER, CARD_BG, SUB } from '@/components/common/ui'
 
-export const CHART_BLUE = '#234ea2'
+export const CHART_BLUE = BLUE
 export const CHART_GREEN = '#16a34a'
 /** 목표선 — 실적 현황이 쓰던 주황 그대로다. */
 export const CHART_ORANGE = '#d97706'
 const BORDER = '#ebebeb'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 /**
  * 고른 칸의 **진한 막대** (2026-11-27 야간3 1-4).
@@ -46,7 +47,7 @@ const MUTED = '#6b7280'
  * 같은 단만큼 진한 쪽이다. 세로 띠(NOW_BAND)는 그 날 걷었다 — 기간을 고르는 화면에서
  * 그 띠는 「지금」인지 「고른 것」인지 말해 주지 않았다.
  */
-export const CHART_BLUE_DARK = '#1c3e87'
+export const CHART_BLUE_DARK = BLUE_HOVER
 export const CHART_GREEN_DARK = '#15803d'
 
 /**
@@ -218,7 +219,7 @@ function BreakBands({ x, width, top }: { x: number; width: number; top: number }
       {[0, 7].map(dy => (
         <line
           key={dy} x1={x} y1={top + 14 + dy} x2={x + width} y2={top + 6 + dy}
-          stroke="#ffffff" strokeWidth={3}
+          stroke={CARD_BG} strokeWidth={3}
         />
       ))}
     </g>
@@ -517,7 +518,7 @@ export function ChartLegend() {
 /** 보조 지표 한 칸 — 높이 70px 로 눌러 담는다(스크롤을 만들지 않으려고). */
 function Box({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
   return (
-    <div style={{ background: '#f8fafc', borderRadius: R.control, padding: '8px 10px', border: `1px solid ${BORDER}`, minWidth: 0, height: 70, boxSizing: 'border-box', overflow: 'hidden' }}>
+    <div style={{ background: BAND_BG, borderRadius: R.control, padding: '8px 10px', border: `1px solid ${BORDER}`, minWidth: 0, height: 70, boxSizing: 'border-box', overflow: 'hidden' }}>
       <div style={{ fontSize: 10, color: GRAY, marginBottom: 3 }}>{label}</div>
       <div className="num" style={{ fontSize: 13, fontWeight: 800, color: color || TEXT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div className="num" style={{ fontSize: 10, color: MUTED, fontWeight: 600, marginTop: 3, lineHeight: '13px' }}>{sub}</div>}

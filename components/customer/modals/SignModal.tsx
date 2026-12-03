@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { INPUT_BORDER, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, WHITE_BUTTON_BG, WHITE_BUTTON_TEXT, modalOverlayStyle } from '../constants'
 import { R } from '@/lib/radius'
+import { CARD_BG, PAGE_BG, SKELETON } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -48,7 +49,7 @@ export default function SignModal({ isOpen, onClose, onComplete }: Props) {
     <div style={{ ...modalOverlayStyle, alignItems: 'flex-start', overflowY: 'auto' }}>
       <div style={{
         margin: 'auto', width: '100%', maxWidth: 260,
-        background: '#ffffff', borderRadius: R.modal, padding: 16,
+        background: CARD_BG, borderRadius: R.modal, padding: 16,
         boxShadow: '0 16px 48px rgba(0,0,0,0.22)', border: `1px solid ${INPUT_BORDER}`,
         animation: 'modal-in 0.18s ease',
       }}>
@@ -58,7 +59,7 @@ export default function SignModal({ isOpen, onClose, onComplete }: Props) {
             <div key={step} style={{ display: 'flex', alignItems: 'center', flex: step === 1 ? 'none' : 1 }}>
               <div style={{
                 width: 24, height: 24, borderRadius: '50%',
-                background: step <= signStep ? WHITE_BUTTON_BG : '#e5e7eb',
+                background: step <= signStep ? WHITE_BUTTON_BG : SKELETON,
                 color: step <= signStep ? '#fff' : TEXT_MUTED,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontWeight: 800, fontSize: 11, flexShrink: 0,
@@ -69,7 +70,7 @@ export default function SignModal({ isOpen, onClose, onComplete }: Props) {
               {step === 1 && (
                 <div style={{
                   height: 2, flex: 1, margin: '0 6px',
-                  background: signStep === 2 ? WHITE_BUTTON_BG : '#e5e7eb',
+                  background: signStep === 2 ? WHITE_BUTTON_BG : SKELETON,
                   borderRadius: R.tag, transition: 'background 0.2s ease',
                 }} />
               )}
@@ -97,7 +98,7 @@ export default function SignModal({ isOpen, onClose, onComplete }: Props) {
               width={456}
               height={912}
               style={{
-                width: 228, height: 456, borderRadius: R.tile, background: '#fafafa',
+                width: 228, height: 456, borderRadius: R.tile, background: PAGE_BG,
                 border: `2px solid ${INPUT_BORDER}`, cursor: 'crosshair', touchAction: 'none',
                 display: signStep === step ? 'block' : 'none',
               }}

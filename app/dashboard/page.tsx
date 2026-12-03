@@ -36,6 +36,7 @@ import { buildTaskList, dueCounts, type TaskItem } from '@/lib/tasks'
 import { nowKSTParts } from '@/lib/date'
 import { countedVisitEnd } from '@/lib/serviceVisit'
 import { R } from '@/lib/radius'
+import { FAINT, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 // 활동 요약에 필요한 최소 필드.
 type ServiceLink = { service_id: number }
@@ -171,13 +172,13 @@ function DashboardPageInner() {
   const actTotal = actCounts ? Object.values(actCounts).reduce((a, b) => a + b, 0) : 0
   // 월 이동 버튼 — 활동 카드의 머리 오른쪽에 놓는다(카드 안에는 넣지 않는다).
   const stepBtn = (disabled: boolean) => ({
-    width: 24, height: 24, border: '1px solid #ebebeb', borderRadius: R.icon, background: '#f3f4f6',
+    width: 24, height: 24, border: '1px solid #ebebeb', borderRadius: R.icon, background: NEUTRAL_BG,
     cursor: disabled ? 'not-allowed' : 'pointer', fontSize: 11, fontWeight: 700,
-    color: disabled ? '#9ca3af' : '#111827', flexShrink: 0, padding: 0,
+    color: disabled ? FAINT : TEXT, flexShrink: 0, padding: 0,
   })
 
   return (
-    <div style={{ background: '#fafafa', minHeight: '100vh', padding: '24px 28px' }}>
+    <div style={{ background: PAGE_BG, minHeight: '100vh', padding: '24px 28px' }}>
       <style>{`
         /* 4열 격자. 카드 높이는 줄마다 같다(260px) — 높이가 들쭉날쭉하면 격자가 어긋난다.
            빈 자리는 카드 없이 둔다(격자 정렬만 맞춘다).
@@ -212,10 +213,10 @@ function DashboardPageInner() {
       <div style={{ maxWidth: 1600, margin: '0 auto' }}>
         {/* 인사말 + 오늘 날짜 (한 줄) */}
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: '#111827', letterSpacing: '-0.3px', margin: 0 }}>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px', margin: 0 }}>
             {loading ? ' ' : greeting}
           </h1>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>{todayLabel}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: SUB }}>{todayLabel}</span>
         </div>
 
         {/* ⚠ 타일 줄(지난 할 일·오늘 할 일·멈춘 딜·미배정 리드·결재 대기)은 2026-11-26
@@ -293,7 +294,7 @@ function DashboardPageInner() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
                     onClick={e => e.stopPropagation()}>
                     <button onClick={() => stepMonth(-1)} title="이전 달" style={stepBtn(false)}>◀</button>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#111827', minWidth: 68, textAlign: 'center' }}>{activityYm.y}년 {activityYm.m}월</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: TEXT, minWidth: 68, textAlign: 'center' }}>{activityYm.y}년 {activityYm.m}월</span>
                     <button onClick={() => { if (!atCurrentMonth) stepMonth(1) }} disabled={atCurrentMonth} title="다음 달" style={stepBtn(atCurrentMonth)}>▶</button>
                   </div>
                 }
@@ -338,7 +339,7 @@ function DashboardPageInner() {
 // useSearchParams 는 Suspense 경계 안에서만 쓸 수 있다(리드·견적 화면과 같은 방식).
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<div style={{ background: '#fafafa', minHeight: '100vh' }} />}>
+    <Suspense fallback={<div style={{ background: PAGE_BG, minHeight: '100vh' }} />}>
       <DashboardPageInner />
     </Suspense>
   )

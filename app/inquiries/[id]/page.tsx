@@ -47,10 +47,7 @@ import { isPdfName, openPdf } from '@/lib/pdfViewer'
 import XlsxPreviewModal, { type XlsxDoc } from '@/components/xlsx/XlsxPreviewModal'
 import FilePicker, { failText, sizeText, uploadFiles } from '@/components/inquiry/files'
 import CompleteModal from '@/components/inquiry/CompleteModal'
-import {
-  PAGE_BG, CARD_BG, BORDER, TEXT, MUTED, SUB, NEUTRAL_BG, BLUE,
-  cardStyle, cardHeader, cardTitle, countBadge, btnPrimary, btnGhost,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT, btnGhost, btnPrimary, cardHeader, cardStyle, cardTitle, countBadge } from '@/components/common/ui'
 import { todayKST } from '@/lib/date'
 import { engineerLabel, isCurrentlyEmployed } from '@/lib/engineers'
 import { errorInfo } from '@/lib/errorInfo'
@@ -617,7 +614,7 @@ function MessageModal({
 
         {error && (
           <div style={{
-            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
             border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
           }}>
             {error}

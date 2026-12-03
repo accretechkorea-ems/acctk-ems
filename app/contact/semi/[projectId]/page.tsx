@@ -32,10 +32,7 @@ import ExcelIconButton from '@/components/common/ExcelIconButton'
 import { useConfirm } from '@/components/common/ConfirmDialog'
 import { FieldError, errBorder, useFieldErrors } from '@/components/common/fieldErrors'
 import { isSuperAdmin } from '@/lib/permissions'
-import {
-  PAGE_BG, CARD_BG, BORDER, TEXT, MUTED, SUB, FAINT, BLUE, NEUTRAL_BG, ROW_HOVER_BG,
-  cardStyle, cardHeader, cardTitle, countBadge, btnPrimary, btnGhost, btnDanger, inputStyle,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, ROW_HOVER_BG, SUB, TEXT, btnDanger, btnGhost, btnPrimary, cardHeader, cardStyle, cardTitle, countBadge, inputStyle } from '@/components/common/ui'
 import { daysBetween, todayKST } from '@/lib/date'
 import { errorInfo } from '@/lib/errorInfo'
 import { ACTION_LABELS, ACTION_STATUSES, actionFromStorage, apiErrorText, AUTHOR_FIELD, changedFields, emptyInput, FIELD_BY_KEY, FIELDS, fromStorage, isSectionShown, SECTIONS, type ActionInput, type FieldDef, type FieldKey, type ReportInput, validateReport } from '@/lib/semiContact'
@@ -1158,7 +1155,7 @@ function ProjectEditModal({ project, onClose, onSaved, onDelete, deleting }: {
         })}
         {error && (
           <div style={{
-            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
             border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
           }}>
             {error}

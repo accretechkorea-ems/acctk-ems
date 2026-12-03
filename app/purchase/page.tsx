@@ -28,13 +28,14 @@ import { canEditOrderMemo, canEditRequestMemo } from '@/lib/memoPerm'
 import { companyPickOr } from '@/lib/companySearch'
 import { withNameEnFallback } from '@/lib/nameEn'
 import { R } from '@/lib/radius'
+import { BAND_BG, BLUE_TINT, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
 const BORDER = '#e2e4e9'
 const TEXT = '#111113'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 const GREEN = '#15803d'
 
@@ -525,7 +526,7 @@ export default function PurchasePage() {
           {/* 상태 띠 — 폰에서 **줄바꿈**한다(2026-11-26 실측: 390 에서 31px 넘쳤다).
               다섯 칸이 한 줄에 들어가지 않는데 띠가 접히지 않아, 화면 전체가 그만큼
               옆으로 밀렸다(카드 목록을 만들어도 이 띠 때문에 가로로 밀렸다). */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', background: '#f3f4f6', borderRadius: R.tile, padding: 3, gap: 1, rowGap: 3 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', background: NEUTRAL_BG, borderRadius: R.tile, padding: 3, gap: 1, rowGap: 3 }}>
             {['전체', '발주(주문 대기)', '주문완료', '세금계산서 요청', '매출완료'].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)}
                 style={{ padding: '5px 10px', borderRadius: R.control, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap', background: statusFilter === s ? (s === '전체' ? BLUE : getCategoryColor(SALES_STATUS_COLORS, s).text) : 'transparent', color: statusFilter === s ? '#fff' : GRAY, transition: 'all 0.12s' }}>
@@ -553,7 +554,7 @@ export default function PurchasePage() {
               style={{
                 padding: '6px 12px', borderRadius: R.control,
                 border: `1px solid ${sel.wide ? BLUE : BORDER}`,
-                background: sel.wide ? '#eff4ff' : '#fff',
+                background: sel.wide ? BLUE_TINT : '#fff',
                 color: sel.wide ? BLUE : GRAY,
                 cursor: selectingAll ? 'wait' : 'pointer', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap',
               }}
@@ -580,7 +581,7 @@ export default function PurchasePage() {
           ) : (
             <table className="po-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: `1px solid ${BORDER}` }}>
+                <tr style={{ background: BAND_BG, borderBottom: `1px solid ${BORDER}` }}>
                   <th style={{ width: 36, padding: '9px 6px', textAlign: 'center' }}>
                     <input type="checkbox" checked={allSelected} onChange={() => sel.toggleAll(visibleIds)}
                       title="전체 선택/해제" style={{ cursor: 'pointer' }} />
@@ -672,7 +673,7 @@ export default function PurchasePage() {
                                       setCopiedId(q.quote_id)
                                       setTimeout(() => setCopiedId(null), 1500)
                                     }}
-                                    style={{ width: '100%', padding: '5px 0', background: copiedId === q.quote_id ? '#f0fdf4' : '#f3f4f6', border: `1px solid ${copiedId === q.quote_id ? '#bbf7d0' : BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700, color: copiedId === q.quote_id ? GREEN : GRAY, transition: 'all 0.2s' }}>
+                                    style={{ width: '100%', padding: '5px 0', background: copiedId === q.quote_id ? '#f0fdf4' : NEUTRAL_BG, border: `1px solid ${copiedId === q.quote_id ? '#bbf7d0' : BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700, color: copiedId === q.quote_id ? GREEN : GRAY, transition: 'all 0.2s' }}>
                                     {copiedId === q.quote_id ? '✓ 복사됨' : '주소 복사'}
                                   </button>
                                 </div>
@@ -739,7 +740,7 @@ export default function PurchasePage() {
                       <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', textAlign: 'center' }}>
                         {q.purchase_order_url ? (
                           <button onClick={() => handleViewPO(q)} disabled={pdfBusyId !== null}
-                            style={{ padding: '4px 9px', background: '#f3f4f6', border: `1px solid ${BORDER}`, borderRadius: R.control, cursor: pdfBusyId === null ? 'pointer' : 'default', fontSize: 11, fontWeight: 700, color: TEXT, opacity: pdfBusyId === q.quote_id ? 0.5 : 1, transition: 'opacity 0.15s ease' }}>
+                            style={{ padding: '4px 9px', background: NEUTRAL_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, cursor: pdfBusyId === null ? 'pointer' : 'default', fontSize: 11, fontWeight: 700, color: TEXT, opacity: pdfBusyId === q.quote_id ? 0.5 : 1, transition: 'opacity 0.15s ease' }}>
                             {pdfBusyId === q.quote_id ? '여는 중…' : 'PDF'}
                           </button>
                         ) : <span style={{ color: MUTED, fontSize: 11 }}>-</span>}
@@ -767,7 +768,7 @@ export default function PurchasePage() {
                         <button
                           onClick={() => { setEditScheduleModal(q); setEditShippingDate(q.shipping_date || ''); setEditOrderDate(orderDateOf(q.purchase_order_at)) }}
                           style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED }}
-                          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f3f4f6'; (e.currentTarget as HTMLButtonElement).style.color = GRAY }}
+                          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = NEUTRAL_BG; (e.currentTarget as HTMLButtonElement).style.color = GRAY }}
                           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.color = MUTED }}>
                           ⋮
                         </button>
@@ -866,7 +867,7 @@ export default function PurchasePage() {
             </>}
             footer={<>
               <button onClick={() => setOrderModal(null)} disabled={processing}
-                style={{ flex: 1, padding: 10, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ flex: 1, padding: 10, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 취소
               </button>
               <button onClick={handleCompleteOrder} disabled={processing}
@@ -906,7 +907,7 @@ export default function PurchasePage() {
             </>}
             footer={<>
               <button onClick={() => setTaxModal(null)} disabled={taxProcessing}
-                style={{ flex: 1, padding: 10, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ flex: 1, padding: 10, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 취소
               </button>
               <button onClick={handleCompleteTax} disabled={taxProcessing}
@@ -945,7 +946,7 @@ export default function PurchasePage() {
             </>}
             footer={<>
               <button onClick={() => setEditScheduleModal(null)} disabled={editSaving}
-                style={{ flex: 1, padding: 10, background: '#f3f4f6', border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ flex: 1, padding: 10, background: NEUTRAL_BG, border: 'none', borderRadius: R.control, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 취소
               </button>
               <button onClick={handleEditSchedule} disabled={editSaving}

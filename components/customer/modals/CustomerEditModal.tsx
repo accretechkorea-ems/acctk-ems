@@ -13,6 +13,7 @@ import { MEMO_MAX } from '@/components/common/MemoPopover'
 import AddressField from './AddressField'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BLUE_HOVER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   customer: Customer | null
@@ -35,7 +36,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 
 /** 열었을 때의 값 — 폼의 시작값이자 **변경 여부의 기준**이다(한 곳에서 만든다). */
@@ -134,7 +135,7 @@ export default function CustomerEditModal({ customer, isSaving, isDeleting, onCl
         width={1100}
         footStyle={{ justifyContent: 'space-between' }}
         title={<>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>사업장 정보 수정</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>사업장 정보 수정</div>
         </>}
         footer={<>
           {onDelete ? (
@@ -149,14 +150,14 @@ export default function CustomerEditModal({ customer, isSaving, isDeleting, onCl
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >취소</button>
             <button
               onClick={handleSave}
               disabled={isSaving}
-              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-              style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
+              onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+              onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+              style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
             >
               {isSaving ? '저장 중...' : '저장'}
             </button>
@@ -259,17 +260,17 @@ export default function CustomerEditModal({ customer, isSaving, isDeleting, onCl
               rows={3}
               style={{ ...fieldStyle, resize: 'vertical', fontSize: 13, lineHeight: 1.6, fontFamily: 'inherit' }}
             />
-            <div style={{ fontSize: 10, color: '#6b7280', marginTop: 4, textAlign: 'right' }}>
+            <div style={{ fontSize: 10, color: MUTED, marginTop: 4, textAlign: 'right' }}>
               {`${form.note.length} / ${MEMO_MAX}`}
             </div>
           </div>
 
           {/* 보기 설정 — 저장 단추와 무관하다. 누르면 그 자리에서 장비 목록이 바뀐다. */}
           {disposedCount > 0 && onToggleDisposed && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#374151', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: TEXT_LABEL, cursor: 'pointer' }}>
               <input type="checkbox" checked={showDisposed} onChange={onToggleDisposed} />
               폐기 장비도 보기
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '1px 7px' }}>{disposedCount}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '1px 7px' }}>{disposedCount}</span>
             </label>
           )}
 

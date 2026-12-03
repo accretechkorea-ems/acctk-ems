@@ -13,6 +13,7 @@ import type { Holding } from '../types'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BAND_BG, BLUE, BLUE_HOVER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -26,7 +27,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = { ...fieldStyle, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }
@@ -50,22 +51,22 @@ function ResolveForm({ holding, notice, isSaving, onClose, onResolve }: Omit<Pro
         width={460}
         title={<>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>홀딩 해제</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>홀딩 해제</div>
             {notice && (
-              <div style={{ fontSize: 12, color: '#4b5563', marginTop: 5 }}>{notice}</div>
+              <div style={{ fontSize: 12, color: SUB, marginTop: 5 }}>{notice}</div>
             )}
           </div>
         </>}
         footer={<>
           <button onClick={onClose}
-            style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
           >{notice ? '나중에' : '취소'}</button>
           <button
             onClick={() => onResolve(holding.holding_id, note, resolvedAt)}
             disabled={isSaving}
-            onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-            onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-            style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
+            onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+            onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+            style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
           >
             {isSaving ? '처리 중...' : '해제'}
           </button>
@@ -73,13 +74,13 @@ function ResolveForm({ holding, notice, isSaving, onClose, onResolve }: Omit<Pro
       >
 
         {/* 어떤 홀딩을 해제하는지 */}
-        <div style={{ padding: '10px 12px', background: '#f8fafc', border: '1px solid #ebebeb', borderRadius: R.control, marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#111827', wordBreak: 'break-all' }}>{holding.title}</div>
-          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ padding: '10px 12px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control, marginBottom: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: TEXT, wordBreak: 'break-all' }}>{holding.title}</div>
+          <div style={{ fontSize: 11, color: MUTED, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span>{holding.devices?.device_name ?? '-'}</span>
-            <span style={{ color: '#6b7280' }}>·</span>
+            <span style={{ color: MUTED }}>·</span>
             <span>시작 {holding.started_at}</span>
-            <span style={{ color: '#6b7280' }}>·</span>
+            <span style={{ color: MUTED }}>·</span>
             <span>{elapsedLabel(holding)}</span>
           </div>
         </div>

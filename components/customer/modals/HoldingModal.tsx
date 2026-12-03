@@ -20,6 +20,7 @@ import type { Holding, HoldingForm, HoldingNote, ServiceHistory } from '../types
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BAND_BG, BLUE, BLUE_HOVER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -51,7 +52,7 @@ type Props = {
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = { ...fieldStyle, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }
@@ -91,8 +92,8 @@ function TimelineRow({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 12, color: '#4b5563', whiteSpace: 'nowrap', minWidth: 76 }}>{row.date || '-'}</span>
-        <span style={{ fontSize: 12, fontWeight: 700, color: row.kind === '레포트' ? '#234ea2' : '#4b5563', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: 12, color: SUB, whiteSpace: 'nowrap', minWidth: 76 }}>{row.date || '-'}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: row.kind === '레포트' ? BLUE : SUB, whiteSpace: 'nowrap' }}>
           {KIND_LABEL[row.kind]}
         </span>
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -100,39 +101,39 @@ function TimelineRow({
             <>
               <EditIconButton size={24} label="메모 수정" onClick={() => onStartEdit?.()} />
               <button onClick={onDelete} title="삭제" aria-label="메모 삭제"
-                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', display: 'inline-flex' }}
+                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', color: MUTED, display: 'inline-flex' }}
                 onMouseEnter={e => { e.currentTarget.style.color = '#ef4444' }}
-                onMouseLeave={e => { e.currentTarget.style.color = '#9ca3af' }}>
+                onMouseLeave={e => { e.currentTarget.style.color = FAINT }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /><path d="M10 11v6M14 11v6" />
                 </svg>
               </button>
             </>
           )}
-          <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.who}</span>
+          <span style={{ fontSize: 12, color: MUTED, whiteSpace: 'nowrap', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.who}</span>
         </span>
       </div>
 
       {editing !== null ? (
         <div style={{ marginTop: 6 }}>
           <textarea value={editing} rows={3} onChange={e => onChangeEdit(e.target.value)}
-            style={{ width: '100%', padding: '9px 10px', border: '1px solid #ebebeb', borderRadius: R.icon, boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 13, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }} />
+            style={{ width: '100%', padding: '9px 10px', border: '1px solid #ebebeb', borderRadius: R.icon, boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 13, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 }}>
             <button onClick={onCancelEdit}
-              style={{ padding: '6px 12px', background: '#f3f4f6', color: '#4b5563', border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>취소</button>
+              style={{ padding: '6px 12px', background: NEUTRAL_BG, color: SUB, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>취소</button>
             <button onClick={onSaveEdit} disabled={isSaving || !editing.trim()}
-              style={{ padding: '6px 12px', background: '#234ea2', color: '#fff', border: 'none', borderRadius: R.icon, cursor: editing.trim() ? 'pointer' : 'default', fontSize: 12, fontWeight: 700, opacity: editing.trim() ? 1 : 0.5 }}>저장</button>
+              style={{ padding: '6px 12px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.icon, cursor: editing.trim() ? 'pointer' : 'default', fontSize: 12, fontWeight: 700, opacity: editing.trim() ? 1 : 0.5 }}>저장</button>
           </div>
         </div>
       ) : onOpenReport ? (
         <button onClick={onOpenReport} title="레포트 열기"
-          onMouseEnter={e => { e.currentTarget.style.color = '#234ea2' }}
-          onMouseLeave={e => { e.currentTarget.style.color = '#6b7280' }}
-          style={{ display: 'block', width: '100%', textAlign: 'left', padding: 0, marginTop: 3, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#4b5563', whiteSpace: 'pre-wrap', wordBreak: 'break-word', transition: 'color 0.15s ease' }}>
+          onMouseEnter={e => { e.currentTarget.style.color = BLUE }}
+          onMouseLeave={e => { e.currentTarget.style.color = MUTED }}
+          style={{ display: 'block', width: '100%', textAlign: 'left', padding: 0, marginTop: 3, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: SUB, whiteSpace: 'pre-wrap', wordBreak: 'break-word', transition: 'color 0.15s ease' }}>
           {row.body}
         </button>
       ) : (
-        <div style={{ fontSize: 12, color: '#4b5563', marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{row.body}</div>
+        <div style={{ fontSize: 12, color: SUB, marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{row.body}</div>
       )}
     </div>
   )
@@ -232,15 +233,15 @@ export default function HoldingModal({
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
         title={<>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#111827', letterSpacing: '-0.3px' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>
             {holding ? '홀딩' : '홀딩 등록'}
           </div>
-          <div style={{ fontSize: 12, color: '#6b7280', marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span>{holding ? (holding.devices?.device_name ?? '-') : targetDeviceName}</span>
             {holding && (
               <>
-                <span style={{ color: '#6b7280' }}>·</span>
-                <span style={{ fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', fontSize: 11 }}>
+                <span style={{ color: MUTED }}>·</span>
+                <span style={{ fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', fontSize: 11 }}>
                   {done ? '해제됨' : '진행 중'}
                 </span>
                 <span>{elapsedLabel(holding)}</span>
@@ -255,13 +256,13 @@ export default function HoldingModal({
               ? onReopen && (
                 <button
                   onClick={() => onReopen(holding)}
-                  style={{ padding: '9px 14px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
                 >해제 취소</button>
               )
               : (
                 <button
                   onClick={() => onRequestResolve(holding)}
-                  style={{ padding: '9px 14px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
                 >홀딩 해제</button>
               ))}
             {holding && canDelete && onDeleteHolding && (
@@ -269,20 +270,20 @@ export default function HoldingModal({
                 onClick={() => onDeleteHolding(holding)}
                 disabled={isSaving}
                 onMouseEnter={(e) => { e.currentTarget.style.color = '#ef4444' }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = '#9ca3af' }}
-                style={{ padding: '9px 6px', background: 'none', color: '#6b7280', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, transition: 'color 0.15s ease' }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = FAINT }}
+                style={{ padding: '9px 6px', background: 'none', color: MUTED, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, transition: 'color 0.15s ease' }}
               >삭제</button>
             )}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >닫기</button>
             {!holding && (
               <button onClick={handleCreate} disabled={isSaving}
-                onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-                onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-                style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}>
+                onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+                onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+                style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}>
                 {isSaving ? '저장 중...' : '등록'}
               </button>
             )}
@@ -315,11 +316,11 @@ export default function HoldingModal({
                   style={areaStyle} />
               </div>
               {linkedService && (
-                <div style={{ padding: '10px 12px', background: '#f8fafc', border: '1px solid #ebebeb', borderRadius: R.control }}>
-                  <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 3 }}>연결되는 서비스 레포트</div>
-                  <div style={{ fontSize: 12, color: '#111827' }}>
+                <div style={{ padding: '10px 12px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control }}>
+                  <div style={{ fontSize: 11, color: MUTED, marginBottom: 3 }}>연결되는 서비스 레포트</div>
+                  <div style={{ fontSize: 12, color: TEXT }}>
                     {linkedService.service_type ?? '-'}
-                    <span style={{ color: '#6b7280' }}> · </span>
+                    <span style={{ color: MUTED }}> · </span>
                     {linkedService.visit_date ?? '-'}
                   </div>
                 </div>
@@ -345,9 +346,9 @@ export default function HoldingModal({
                     onClick={() => onUpdateHolding(holding, titleEdit, startedEdit)}
                     disabled={isSaving || !dirty}
                     style={{
-                      padding: '11px 14px', background: '#f3f4f6', border: 'none', borderRadius: R.icon,
+                      padding: '11px 14px', background: NEUTRAL_BG, border: 'none', borderRadius: R.icon,
                       cursor: dirty ? 'pointer' : 'default',
-                      fontSize: 12, fontWeight: 700, color: '#4b5563', flexShrink: 0,
+                      fontSize: 12, fontWeight: 700, color: SUB, flexShrink: 0,
                       opacity: dirty ? 1 : 0.5,
                     }}
                   >저장</button>
@@ -356,9 +357,9 @@ export default function HoldingModal({
 
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12 }}>
                 {holding.resolved_at && (
-                  <span style={{ color: '#6b7280' }}>해제 <span style={{ color: '#111827', fontWeight: 600 }}>{holding.resolved_at}</span></span>
+                  <span style={{ color: MUTED }}>해제 <span style={{ color: TEXT, fontWeight: 600 }}>{holding.resolved_at}</span></span>
                 )}
-                <span style={{ color: '#6b7280' }}>등록 <span style={{ color: '#111827', fontWeight: 600 }}>{holding.engineers?.name ?? '-'}</span></span>
+                <span style={{ color: MUTED }}>등록 <span style={{ color: TEXT, fontWeight: 600 }}>{holding.engineers?.name ?? '-'}</span></span>
               </div>
 
 
@@ -366,9 +367,9 @@ export default function HoldingModal({
               {/* 경과 — 등록 · 메모 · 서비스 레포트 · 해제를 시간순으로 */}
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>경과</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>{rows.length}건</span>
-                  {reportsLoading && <span style={{ fontSize: 11, color: '#6b7280' }}>레포트 불러오는 중...</span>}
+                  <span style={{ fontSize: 13, fontWeight: 600, color: SUB }}>경과</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>{rows.length}건</span>
+                  {reportsLoading && <span style={{ fontSize: 11, color: MUTED }}>레포트 불러오는 중...</span>}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', marginBottom: 10 }}>
@@ -399,7 +400,7 @@ export default function HoldingModal({
                     onClick={() => { onAddNote(holding.holding_id, note); setNote('') }}
                     disabled={isSaving || !note.trim()}
                     style={{
-                      padding: '7px 14px', background: '#234ea2', color: '#fff', border: 'none', borderRadius: R.icon,
+                      padding: '7px 14px', background: BLUE, color: '#fff', border: 'none', borderRadius: R.icon,
                       cursor: note.trim() ? 'pointer' : 'default', fontSize: 12, fontWeight: 700,
                       opacity: note.trim() ? 1 : 0.5,
                     }}

@@ -8,6 +8,7 @@
 // 색은 받아서 쓴다(각 목록의 흐린 글자 색). 기본값은 디자인 토큰의 「텍스트 - 흐림」이다.
 
 import { backdatedTitle, isBackdatedQuote } from '@/lib/quoteDate'
+import { FAINT } from '@/components/common/ui'
 
 export type BackdatedMarkProps = {
   /** quotes.quote_date ('YYYY-MM-DD') */
@@ -17,7 +18,7 @@ export type BackdatedMarkProps = {
   color?: string
 }
 
-export default function BackdatedMark({ quoteDate, createdAt, color = '#9ca3af' }: BackdatedMarkProps) {
+export default function BackdatedMark({ quoteDate, createdAt, color = FAINT }: BackdatedMarkProps) {
   if (!isBackdatedQuote(quoteDate, createdAt)) return null
   return (
     <span

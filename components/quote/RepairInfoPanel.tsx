@@ -21,10 +21,11 @@ import {
   type RepairBrief, type RepairInfoFields, type RepairPhoto,
 } from '@/lib/quoteRepairInfo'
 import { R } from '@/lib/radius'
+import { BAND_BG, BLUE, FAINT, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const MUTED = '#6b7280'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const TEXT = '#111827'
 
 export type RepairInfoPanelProps = {
@@ -87,7 +88,7 @@ function Field({
           width: '100%', boxSizing: 'border-box', resize: 'vertical',
           padding: '7px 9px', borderRadius: R.icon, border: `1px solid ${BORDER}`,
           fontSize: 12, lineHeight: 1.5, color: TEXT, outline: 'none', fontFamily: 'inherit',
-          background: disabled ? '#f8fafc' : '#fff',
+          background: disabled ? BAND_BG : '#fff',
         }}
       />
     </div>
@@ -136,7 +137,7 @@ export default function RepairInfoPanel({
           <span style={{ fontSize: 11, color: MUTED }}>{photos.length}/{MAX_PHOTOS}</span>
           <span style={{ flex: 1 }} />
           {uploading && (
-            <span style={{ fontSize: 11, color: '#234ea2', fontWeight: 600 }}>
+            <span style={{ fontSize: 11, color: BLUE, fontWeight: 600 }}>
               {uploading.done}/{uploading.total} 올리는 중…
             </span>
           )}
@@ -147,7 +148,7 @@ export default function RepairInfoPanel({
               title={canAddPhoto(photos.length) ? '사진을 고릅니다' : `사진은 ${MAX_PHOTOS}장까지 올릴 수 있습니다`}
               style={{
                 height: 24, padding: '0 9px', borderRadius: R.icon, border: `1px solid ${BORDER}`,
-                background: '#fff', color: canAddPhoto(photos.length) ? '#234ea2' : MUTED,
+                background: '#fff', color: canAddPhoto(photos.length) ? BLUE : MUTED,
                 fontSize: 11, fontWeight: 700,
                 cursor: canAddPhoto(photos.length) ? 'pointer' : 'not-allowed',
               }}
@@ -184,9 +185,9 @@ export default function RepairInfoPanel({
                     (옆의 ✕ 로 그 줄을 지울 수 있다 — 줄만 남아 떠도는 것을 사람이 치우게.) */}
                 {ph.url
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={ph.url} alt={`수리 사진 ${i + 1}`} style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: R.tag, flexShrink: 0, background: '#f3f4f6' }} />
+                  ? <img src={ph.url} alt={`수리 사진 ${i + 1}`} style={{ width: 76, height: 76, objectFit: 'cover', borderRadius: R.tag, flexShrink: 0, background: NEUTRAL_BG }} />
                   : (
-                    <div style={{ width: 76, height: 76, borderRadius: R.tag, background: '#f3f4f6', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: MUTED, textAlign: 'center', lineHeight: 1.3 }}>
+                    <div style={{ width: 76, height: 76, borderRadius: R.tag, background: NEUTRAL_BG, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: MUTED, textAlign: 'center', lineHeight: 1.3 }}>
                       파일 없음
                     </div>
                   )}
@@ -199,7 +200,7 @@ export default function RepairInfoPanel({
                     style={{
                       width: '100%', boxSizing: 'border-box', border: `1px solid ${BORDER}`, borderRadius: R.icon,
                       padding: '5px 8px', fontSize: 12, color: TEXT, outline: 'none', fontFamily: 'inherit',
-                      background: canEdit ? '#fff' : '#f8fafc',
+                      background: canEdit ? '#fff' : BAND_BG,
                     }}
                   />
                   <div style={{ fontSize: 11, color: MUTED, marginTop: 3 }}>{i + 1}번째</div>
@@ -207,9 +208,9 @@ export default function RepairInfoPanel({
                 {canEdit && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flexShrink: 0 }}>
                     <button onClick={() => onMovePhoto?.(ph.photo_id, -1)} disabled={i === 0} title="위로"
-                      style={{ width: 22, height: 20, borderRadius: R.tag, border: `1px solid ${BORDER}`, background: '#fff', color: i === 0 ? '#9ca3af' : GRAY, cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: 10, lineHeight: 1 }}>▲</button>
+                      style={{ width: 22, height: 20, borderRadius: R.tag, border: `1px solid ${BORDER}`, background: '#fff', color: i === 0 ? FAINT : GRAY, cursor: i === 0 ? 'not-allowed' : 'pointer', fontSize: 10, lineHeight: 1 }}>▲</button>
                     <button onClick={() => onMovePhoto?.(ph.photo_id, 1)} disabled={i === photos.length - 1} title="아래로"
-                      style={{ width: 22, height: 20, borderRadius: R.tag, border: `1px solid ${BORDER}`, background: '#fff', color: i === photos.length - 1 ? '#9ca3af' : GRAY, cursor: i === photos.length - 1 ? 'not-allowed' : 'pointer', fontSize: 10, lineHeight: 1 }}>▼</button>
+                      style={{ width: 22, height: 20, borderRadius: R.tag, border: `1px solid ${BORDER}`, background: '#fff', color: i === photos.length - 1 ? FAINT : GRAY, cursor: i === photos.length - 1 ? 'not-allowed' : 'pointer', fontSize: 10, lineHeight: 1 }}>▼</button>
                     <button onClick={() => onDeletePhoto?.(ph.photo_id)} title="사진 지우기"
                       style={{ width: 22, height: 20, borderRadius: R.tag, border: `1px solid ${BORDER}`, background: '#fff', color: MUTED, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
@@ -242,7 +243,7 @@ export default function RepairInfoPanel({
             disabled={saving}
             style={{
               height: 30, padding: '0 14px', borderRadius: R.icon, border: 'none',
-              background: '#234ea2', color: '#fff', fontSize: 12, fontWeight: 700,
+              background: BLUE, color: '#fff', fontSize: 12, fontWeight: 700,
               cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
             }}
           >

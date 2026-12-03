@@ -23,12 +23,13 @@ import type { OnBehalfAssignee } from '@/lib/quoteMutations'
 import { NO_INITIALS_MESSAGE } from '@/hooks/quote/useQuoteSubmit'
 import type { useToast } from '@/components/common/Toast'
 import { R } from '@/lib/radius'
+import { BLUE, CARD_BG, MUTED, NEUTRAL_BG } from '@/components/common/ui'
 
 /** PDF 엔진(약 1.4MB)은 이 칸을 그릴 때 받아 온다 — /quote 첫 로드에 얹지 않는다. */
 const QuotePreviewCanvas = dynamic(() => import('./QuotePreviewCanvas'), {
   ssr: false,
   loading: () => (
-    <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#6b7280' }}>
+    <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: MUTED }}>
       PDF 준비 중...
     </div>
   ),
@@ -88,10 +89,10 @@ export default function QuotePreviewPane({
   // PDF 미리보기 — 480px 밑으로 눌리면 글자가 읽히지 않아 그 전에 아래로 내려간다
   return (
 <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-  <div style={{ background: '#f3f4f6', borderRadius: R.control, overflow: 'hidden', border: '1px solid #ebebeb', height: 'calc(100vh - 40px)', position: 'sticky', top: 20, display: 'flex', flexDirection: 'column' }}>
+  <div style={{ background: NEUTRAL_BG, borderRadius: R.control, overflow: 'hidden', border: '1px solid #ebebeb', height: 'calc(100vh - 40px)', position: 'sticky', top: 20, display: 'flex', flexDirection: 'column' }}>
 
     {/* 헤더 */}
-    <div style={{ background: '#234ea2', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+    <div style={{ background: BLUE, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 12 }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', fontWeight: 500, marginBottom: 2 }}>예상 견적 번호</div>
@@ -99,15 +100,15 @@ export default function QuotePreviewPane({
             파란 헤더 위라 붉은 글씨는 읽히지 않으므로, 흰 글씨에 반투명 테두리로 구분한다(기존 대필 배지와 같은 방식). */}
         {missingInitials || seqLoadError ? (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 8px', borderRadius: R.icon, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)' }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={CARD_BG} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
-            <span style={{ fontSize: 12, color: '#ffffff', fontWeight: 700 }}>
+            <span style={{ fontSize: 12, color: CARD_BG, fontWeight: 700 }}>
               {missingInitials ? '이니셜 미등록 — 견적번호를 만들 수 없습니다' : `예상 번호 조회 실패 (${seqLoadError}) — 번호는 확정할 때 발급됩니다`}
             </span>
           </div>
         ) : (
-          <div style={{ fontSize: 14, color: '#ffffff', fontWeight: 600 }}>{quoteNo}</div>
+          <div style={{ fontSize: 14, color: CARD_BG, fontWeight: 600 }}>{quoteNo}</div>
         )}
       </div>
 
@@ -125,7 +126,7 @@ export default function QuotePreviewPane({
           style={{
             padding: '2px 8px', borderRadius: R.icon, fontSize: 12, fontWeight: 700,
             background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)',
-            color: '#ffffff', colorScheme: 'dark', cursor: 'pointer',
+            color: CARD_BG, colorScheme: 'dark', cursor: 'pointer',
           }}
         />
         {backdated && (
@@ -144,7 +145,7 @@ export default function QuotePreviewPane({
         <span style={{
           display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: R.icon,
           background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)',
-          color: '#ffffff', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
+          color: CARD_BG, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
           maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
           수리 건 #{repairChip.repairId}
@@ -154,15 +155,15 @@ export default function QuotePreviewPane({
       )}
       {/* 대필 중임을 작성하는 내내 보이게 둔다 — 남의 실적으로 저장되는 화면이라 헷갈리면 안 된다. */}
       {onBehalf && (
-        <span style={{ padding: '4px 10px', borderRadius: R.pill, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)', color: '#ffffff', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+        <span style={{ padding: '4px 10px', borderRadius: R.pill, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)', color: CARD_BG, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
           {`${onBehalf.name} ${onBehalf.position || ''}`.trim()} 대신 작성 중
         </span>
       )}
       {/* 견적 분류·양식을 안 골랐으면 확정을 **막고 그 자리에서 이유를 알린다.**
           품목 입력은 막지 않는다 — 금액을 먼저 잡아 보는 흐름을 끊지 않으려고 여기 한 곳에서만 막는다. */}
       {categoryMissing && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: R.icon, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)', color: '#ffffff', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: R.icon, background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.5)', color: CARD_BG, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={CARD_BG} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
           견적 분류·양식을 먼저 선택해주세요
@@ -183,15 +184,15 @@ export default function QuotePreviewPane({
             title={categoryMissing ? '견적 분류·양식을 먼저 선택해주세요' : undefined}
             style={{
               padding: '6px 14px', boxSizing: 'border-box',
-              background: locked ? 'transparent' : '#ffffff',
-              color: locked ? '#ffffff' : '#234ea2',
+              background: locked ? 'transparent' : CARD_BG,
+              color: locked ? CARD_BG : BLUE,
               border: locked ? '1px solid #ffffff' : 'none',
               borderRadius: R.icon, fontWeight: 600, fontSize: 13,
               cursor: locked ? 'not-allowed' : 'pointer',
               transition: 'background 0.15s ease',
             }}
-            onMouseEnter={e => { if (!locked) (e.currentTarget as HTMLButtonElement).style.background = '#f3f4f6' }}
-            onMouseLeave={e => { if (!locked) (e.currentTarget as HTMLButtonElement).style.background = '#ffffff' }}>
+            onMouseEnter={e => { if (!locked) (e.currentTarget as HTMLButtonElement).style.background = NEUTRAL_BG }}
+            onMouseLeave={e => { if (!locked) (e.currentTarget as HTMLButtonElement).style.background = CARD_BG }}>
             {isSaving ? '저장 중...' : '견적 확정'}
           </button>
         )

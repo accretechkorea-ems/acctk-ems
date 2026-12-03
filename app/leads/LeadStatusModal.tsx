@@ -26,16 +26,13 @@ import { useState } from 'react'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import SegmentedControl from '@/components/common/SegmentedControl'
-import {
-  CARD_BG, BORDER, TEXT, SUB, MUTED, NEUTRAL_BG, DANGER,
-  cardTitle, btnPrimary, btnGhost, btnDanger,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, DANGER_TINT, MUTED, NEUTRAL_BG, SUB, TEXT, btnDanger, btnGhost, btnPrimary, cardTitle } from '@/components/common/ui'
 import { LEAD_STATUS_BLOCKED, MAX_LEN, SKIP_REASON_MIN } from '@/lib/leadOptions'
 import { findCustomerCandidates, type CustomerLike } from '@/lib/leadCustomer'
 import { R } from '@/lib/radius'
 
 /** 경고 상자 배경 — 리드 화면·관리자 화면이 쓰던 값과 같다(새로 만든 색이 아니다). */
-const DANGER_BG = '#fef2f2'
+const DANGER_BG = DANGER_TINT
 
 /** 이 모달이 보는 리드의 최소 모양. 화면의 Lead 타입이 그대로 들어맞는다. */
 export type StatusModalLead = {
@@ -248,7 +245,7 @@ export default function LeadStatusModal({
                     <label key={c.customer_id}
                       style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 10px', cursor: 'pointer', borderBottom: `1px solid ${BORDER}` }}>
                       <input type="radio" name="lsm-cust" checked={custPick === c.customer_id}
-                        onChange={() => setCustPick(c.customer_id)} style={{ marginTop: 2, accentColor: '#234ea2' }} />
+                        onChange={() => setCustPick(c.customer_id)} style={{ marginTop: 2, accentColor: BLUE }} />
                       <span style={{ minWidth: 0 }}>
                         <span style={{ display: 'block', fontSize: 13, color: TEXT, fontWeight: 600 }}>{c.company_name ?? '-'}</span>
                         <span style={{ display: 'block', fontSize: 12, color: MUTED }}>{c.address || '주소 없음'}</span>
@@ -257,7 +254,7 @@ export default function LeadStatusModal({
                   ))}
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '9px 10px', cursor: 'pointer' }}>
                     <input type="radio" name="lsm-cust" checked={custPick === 'new'}
-                      onChange={() => setCustPick('new')} style={{ accentColor: '#234ea2' }} />
+                      onChange={() => setCustPick('new')} style={{ accentColor: BLUE }} />
                     <span style={{ fontSize: 13, color: TEXT, fontWeight: 600 }}>새 고객사로 등록</span>
                   </label>
                 </div>

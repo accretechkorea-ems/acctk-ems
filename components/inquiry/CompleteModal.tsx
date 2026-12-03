@@ -28,10 +28,7 @@ import { useState } from 'react'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { useToast } from '@/components/common/Toast'
-import {
-  CARD_BG, BORDER, TEXT, SUB, MUTED, NEUTRAL_BG, BLUE,
-  cardTitle, btnPrimary, btnGhost,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, MUTED, NEUTRAL_BG, SUB, TEXT, btnGhost, btnPrimary, cardTitle } from '@/components/common/ui'
 import { todayKST } from '@/lib/date'
 import { errorInfo } from '@/lib/errorInfo'
 import FilePicker, { failText, uploadFiles } from './files'
@@ -214,7 +211,7 @@ export default function CompleteModal({
 
         {error && (
           <div style={{
-            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
             border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
             whiteSpace: 'pre-line', wordBreak: 'break-word',
           }}>

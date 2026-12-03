@@ -9,7 +9,7 @@
 
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
-import { BLUE, BORDER, CARD_BG, TEXT, SUB } from '@/components/common/ui'
+import { BLUE, BLUE_TINT, BORDER, CARD_BG, SUB, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 export type PickerEngineer = {
@@ -47,7 +47,7 @@ export default function EngineerPicker({ engineers, selectedIds, onChange, expan
             <button key={id} type="button" onClick={() => onChange(selectedIds.filter(i => i !== id))}
               style={{
                 padding: '7px 12px', borderRadius: R.modal, border: `1px solid ${BLUE}`, background: BLUE,
-                color: '#ffffff', fontWeight: 700, fontSize: 12, cursor: 'pointer',
+                color: CARD_BG, fontWeight: 700, fontSize: 12, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 96,
               }}>
               {eng.name} {eng.position || ''}
@@ -58,7 +58,7 @@ export default function EngineerPicker({ engineers, selectedIds, onChange, expan
         <button type="button" onClick={() => onToggleExpand(!expanded)}
           style={{
             padding: '7px 12px', borderRadius: R.modal, border: `1px solid ${BORDER}`,
-            background: expanded ? '#eff4ff' : CARD_BG, color: BLUE,
+            background: expanded ? BLUE_TINT : CARD_BG, color: BLUE,
             fontWeight: 700, fontSize: 12, cursor: 'pointer',
           }}>
           + 추가

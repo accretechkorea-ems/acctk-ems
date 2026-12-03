@@ -30,7 +30,7 @@ import type { CustomerResult } from '@/app/quote/types'
 import type { QuoteCategory } from '@/lib/quoteCategories'
 import { FORM_KINDS, FORM_LABELS } from '@/lib/quoteForms'
 import type { SalesOpportunity } from '@/components/customer/types'
-import { BLUE, BORDER, CARD_BG, MUTED, NEUTRAL_BG, SUB } from '@/components/common/ui'
+import { BLUE, BLUE_TINT, BORDER, CARD_BG, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { advanceQuoteFocus, focusQuoteStep, onlyContactId, registerQuoteFocus } from '@/lib/quoteFocus'
@@ -263,8 +263,8 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
   return (
   <div style={{ background: '#fff', borderRadius: R.control, padding: '14px 16px', marginBottom: 14, border: '1px solid #ebebeb' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-      <div style={{ width: 3, height: 14, background: '#234ea2', borderRadius: R.icon, flexShrink: 0 }} />
-      <span style={{ fontWeight: 800, fontSize: 13, color: '#111827' }}>기본 정보</span>
+      <div style={{ width: 3, height: 14, background: BLUE, borderRadius: R.icon, flexShrink: 0 }} />
+      <span style={{ fontWeight: 800, fontSize: 13, color: TEXT }}>기본 정보</span>
     </div>
 
     {/* 견적 분류 — **가장 먼저 고른다.** 고르기 전에는 확정이 막힌다(품목 입력은 막지 않는다).
@@ -279,7 +279,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
             value={categoryValue}
             disabled={categoriesLoading}
             onChange={e => { setCategoryValue(e.target.value); clearError('category') }}
-            style={{ color: categoryValue ? '#111827' : '#6b7280', cursor: 'pointer' }}
+            style={{ color: categoryValue ? TEXT : MUTED, cursor: 'pointer' }}
           >
             <option value="" disabled hidden>{categoriesLoading ? '불러오는 중...' : '분류 선택 (필수)'}</option>
             {categories.map(c => (
@@ -295,7 +295,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
             className="q-box-field ems-ring-off"
             value={formKind}
             onChange={e => { setFormKind(e.target.value); clearError('form') }}
-            style={{ color: formKind ? '#111827' : '#6b7280', cursor: 'pointer' }}
+            style={{ color: formKind ? TEXT : MUTED, cursor: 'pointer' }}
           >
             <option value="" disabled hidden>양식 선택 (필수)</option>
             {FORM_KINDS.map(k => (
@@ -309,7 +309,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           줄마다 다른 분류는 이제 **줄 머리줄의 뱃지**에서 고른다(「분류 나누기」 토글은 걷었다 —
           켜고 끄는 단계가 없어도 되는 일이었고, 끌 때 지정한 값이 사라지는 함정이 있었다). */}
       {!categoriesLoading && categories.length === 0 && (
-        <div style={{ marginTop: 4, marginLeft: 10, fontSize: 11, color: '#6b7280' }}>
+        <div style={{ marginTop: 4, marginLeft: 10, fontSize: 11, color: MUTED }}>
           분류 목록을 불러오지 못했습니다. 새로고침하거나 관리자에게 문의해주세요
         </div>
       )}
@@ -319,7 +319,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
         이익률·분류·가격표 검색 범위와 PDF 열 구성을 정하기 때문이다
         (이유는 components/quote/LockedSection.tsx 에 적어 두었다). */}
     {locked && (
-      <div style={{ marginTop: 6, marginLeft: 10, fontSize: 11, color: '#6b7280' }}>
+      <div style={{ marginTop: 6, marginLeft: 10, fontSize: 11, color: MUTED }}>
         분류와 양식을 먼저 선택하세요
       </div>
     )}
@@ -335,17 +335,17 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
               다시 찾을 때는 × 로 비운다(그 편이 '고른 업체'와 '치고 있는 글자'가 어긋나지 않는다). */}
           {selectedCustomer ? (
             <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '8px 11px' }}>
-              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, color: '#111827' }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, color: TEXT }}>
                 {customerQuery}
               </span>
               {/* 대리점을 골랐다는 표시 — 체크박스가 있던 자리를 이 뱃지가 대신한다.
                   이 줄이 켜져 있으면 고른 id 가 quotes.dealer_id 로 가고, 아래 E.U 칸이 열린다. */}
               {isDealer && (
-                <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#c2410c', background: '#f3f4f6', borderRadius: R.tag, padding: '1px 5px' }}>
+                <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#c2410c', background: NEUTRAL_BG, borderRadius: R.tag, padding: '1px 5px' }}>
                   대리점
                 </span>
               )}
-              <span title="등록된 업체와 연결됨" style={{ display: 'flex', alignItems: 'center', color: '#234ea2', flexShrink: 0 }}>
+              <span title="등록된 업체와 연결됨" style={{ display: 'flex', alignItems: 'center', color: BLUE, flexShrink: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
             </span>
@@ -362,7 +362,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                     <span style={{ fontWeight: 700, color: isAgencyPick(c) ? '#c2410c' : BLUE, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.company_name}</span>
                     {isAgencyPick(c) && (
-                      <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#c2410c', background: '#f3f4f6', borderRadius: R.tag, padding: '1px 5px' }}>
+                      <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#c2410c', background: NEUTRAL_BG, borderRadius: R.tag, padding: '1px 5px' }}>
                         대리점
                       </span>
                     )}
@@ -385,7 +385,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           <div className="q-box-tail">
             {selectedCustomer && (
               <button onClick={handleCustomerClear}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 0, display: 'flex', alignItems: 'center' }}>
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: MUTED, padding: 0, display: 'flex', alignItems: 'center' }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             )}
@@ -397,10 +397,10 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           미선택 상태도 시작 상태일 뿐이라 배지로 강조하지 않는다(안 고르면 검증이 붉게 막는다). */}
       {!selectedCustomer && customerGuide && (
         <div style={{ marginTop: 4, marginLeft: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, color: '#6b7280' }}>{customerGuide}</span>
+          <span style={{ fontSize: 11, color: MUTED }}>{customerGuide}</span>
           {showCustomerLink && (
             <a href="/" target="_blank" rel="noopener noreferrer"
-              style={{ fontSize: 11, color: '#234ea2', fontWeight: 600, textDecoration: 'none' }}>
+              style={{ fontSize: 11, color: BLUE, fontWeight: 600, textDecoration: 'none' }}>
               고객사 현황 열기 →
             </a>
           )}
@@ -463,7 +463,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
                 </span>
                 <button onClick={handleEUClear}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 0, display: 'flex', alignItems: 'center' }}>
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: MUTED, padding: 0, display: 'flex', alignItems: 'center' }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
               </div>
@@ -472,7 +472,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
         {/* 고른 사업장이 회사 아래 묶여 있으면 견적서에는 **회사 이름**이 찍힌다.
             입력칸에는 고른 사업장이 그대로 보이므로, 무엇이 나가는지 여기서 알린다. */}
         {selectedEU && euParentName && (
-          <div style={{ marginLeft: 10, marginTop: 4, fontSize: 11, color: '#6b7280', lineHeight: 1.6 }}>
+          <div style={{ marginLeft: 10, marginTop: 4, fontSize: 11, color: MUTED, lineHeight: 1.6 }}>
             견적서 표기: {euDisplayName({ siteName: euQuery, parentName: euParentName })}
           </div>
         )}
@@ -574,7 +574,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
             // 고른 그 자리에서 품목의 가격표 검색 칸으로 넘어간다.
             if (e.target.value !== '') focusQuoteStep('priceSearch')
           }}
-          style={{ cursor: recipientCustomerId == null || contacts.length === 0 ? 'not-allowed' : 'pointer', color: recipientContactId == null ? '#6b7280' : '#111827' }}
+          style={{ cursor: recipientCustomerId == null || contacts.length === 0 ? 'not-allowed' : 'pointer', color: recipientContactId == null ? MUTED : TEXT }}
         >
           <option value="" disabled hidden>
             {recipientCustomerId == null ? '고객사를 먼저 선택하세요'
@@ -602,10 +602,10 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           쓰던 견적을 두고 떠나지 않게). */}
       {recipientCustomerId != null && !contactsLoading && contacts.length === 0 && (
         <div style={{ marginTop: 4, marginLeft: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, color: '#6b7280' }}>고객사 상세에서 담당자를 먼저 등록하세요</span>
+          <span style={{ fontSize: 11, color: MUTED }}>고객사 상세에서 담당자를 먼저 등록하세요</span>
           {/* 고객사로 가는 길도 **분할 보기**다(2026-11-28, 야간4 7-1). */}
           <a href={siteListHref(recipientCustomerId, '/quote')} target="_blank" rel="noopener noreferrer"
-            style={{ fontSize: 11, color: '#234ea2', fontWeight: 600, textDecoration: 'none' }}>
+            style={{ fontSize: 11, color: BLUE, fontWeight: 600, textDecoration: 'none' }}>
             고객사 상세 열기 →
           </a>
         </div>
@@ -613,7 +613,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
       {/* 옛 견적을 다시 쓰는 중 — 그 견적에는 담당자가 아니라 글자만 있었다.
           누구였는지 보여 주고 고르게 한다(그 글자는 새 견적으로 옮기지 않는다). */}
       {legacyRecipient.trim() !== '' && recipientContactId == null && (
-        <div style={{ marginTop: 4, marginLeft: 10, fontSize: 11, color: '#6b7280' }}>
+        <div style={{ marginTop: 4, marginLeft: 10, fontSize: 11, color: MUTED }}>
           이전 수신인: {legacyRecipient.trim()} — 담당자를 선택하세요
         </div>
       )}
@@ -641,9 +641,9 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
             // null 이 「손대지 않음」이다(양식의 기본 문구로 돌아간다. lib/quoteTerms.ts).
             if (!on) setTerms(null)
           }}
-          style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#234ea2' }}
+          style={{ width: 14, height: 14, cursor: 'pointer', accentColor: BLUE }}
         />
-        <span style={{ fontSize: 11, fontWeight: 700, color: termsOpen ? '#234ea2' : '#4b5563', whiteSpace: 'nowrap' }}>조건 변경</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: termsOpen ? BLUE : SUB, whiteSpace: 'nowrap' }}>조건 변경</span>
       </label>
       {/* 가격표 납기가 조건 칸에 들어와 있는데 체크가 꺼져 있다 — 그대로 두면 저장·PDF 가
           기본 문구를 쓰므로 그 값이 조용히 버려진다. **대신 눌러 주지는 않는다**(체크는 사람이
@@ -654,7 +654,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           onClick={() => setTermsOpen(true)}
           title={`${pendingTerms.join(' · ')} — 누르면 조건 변경을 켜고 반영합니다`}
           style={{
-            fontSize: 11, fontWeight: 700, color: '#234ea2', background: '#eff4ff',
+            fontSize: 11, fontWeight: 700, color: BLUE, background: BLUE_TINT,
             border: 'none', borderRadius: R.pill, padding: '2px 8px', cursor: 'pointer', whiteSpace: 'nowrap',
           }}
         >
@@ -666,9 +666,9 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
           type="checkbox"
           checked={showSignature}
           onChange={e => setShowSignature(e.target.checked)}
-          style={{ width: 14, height: 14, cursor: 'pointer', accentColor: '#234ea2' }}
+          style={{ width: 14, height: 14, cursor: 'pointer', accentColor: BLUE }}
         />
-        <span style={{ fontSize: 11, fontWeight: 700, color: showSignature ? '#234ea2' : '#4b5563', whiteSpace: 'nowrap' }}>고객사 서명란 추가</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: showSignature ? BLUE : SUB, whiteSpace: 'nowrap' }}>고객사 서명란 추가</span>
       </label>
     </div>
 

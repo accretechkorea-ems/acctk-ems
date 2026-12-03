@@ -5,7 +5,7 @@ import { colsWithNameEn, withNameEnFallback } from '@/lib/nameEn'
 import { createClient } from '@/lib/supabase/client'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import { COMPANY_PICK_PLACEHOLDER, matchesCompanyPick } from '@/lib/companySearch'
-import { BLUE } from '@/components/common/ui'
+import { BLUE, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { INDUSTRIES } from '@/lib/leadOptions'
 import { R } from '@/lib/radius'
 
@@ -112,11 +112,11 @@ export async function createParent(companyName: string, industry: string, nameEn
 
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const ghostBtn: CSSProperties = {
-  padding: '9px 12px', background: '#f3f4f6', border: 'none', borderRadius: R.icon,
-  cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#4b5563', flexShrink: 0, whiteSpace: 'nowrap',
+  padding: '9px 12px', background: NEUTRAL_BG, border: 'none', borderRadius: R.icon,
+  cursor: 'pointer', fontSize: 13, fontWeight: 700, color: SUB, flexShrink: 0, whiteSpace: 'nowrap',
 }
 
 type Props = {
@@ -202,7 +202,7 @@ export default function ParentPicker({ value, onChange, allowCreate, disabled, l
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <div style={{ ...fieldStyle, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: '#f9fafb' }}>
           {picked ? picked.company_name : `회사 #${value}`}
-          {picked?.industry ? <span style={{ fontSize: 12, color: '#6b7280' }}>{`  ${picked.industry}`}</span> : null}
+          {picked?.industry ? <span style={{ fontSize: 12, color: MUTED }}>{`  ${picked.industry}`}</span> : null}
         </div>
         {!locked && (
           <button type="button" disabled={disabled} onClick={() => { onChange(null); setQuery('') }} style={ghostBtn}>해제</button>
@@ -239,7 +239,7 @@ export default function ParentPicker({ value, onChange, allowCreate, disabled, l
           </select>
           <button type="button" disabled={creating || !newIndustry}
             onClick={() => void create(newName, newIndustry, newNameEn)}
-            style={{ ...ghostBtn, background: newIndustry ? '#234ea2' : '#f3f4f6', color: newIndustry ? '#fff' : '#6b7280', cursor: newIndustry ? 'pointer' : 'not-allowed' }}>
+            style={{ ...ghostBtn, background: newIndustry ? BLUE : NEUTRAL_BG, color: newIndustry ? '#fff' : MUTED, cursor: newIndustry ? 'pointer' : 'not-allowed' }}>
             {creating ? '등록 중...' : '등록'}
           </button>
           <button type="button" disabled={creating}

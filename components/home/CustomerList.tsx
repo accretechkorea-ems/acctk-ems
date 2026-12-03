@@ -5,6 +5,7 @@ import { type Customer, type Device } from '@/lib/home'
 import CustomerCard from './CustomerCard'
 import { R } from '@/lib/radius'
 import ScrollHints from '@/components/common/ScrollHints'
+import { CARD_BG, MUTED, SKELETON } from '@/components/common/ui'
 
 type Props = {
   customers: Customer[]
@@ -20,19 +21,19 @@ function SkeletonCard() {
   return (
     <div style={{
       marginBottom: 8, borderRadius: R.control,
-      border: '1px solid #ebebeb', background: '#ffffff',
+      border: '1px solid #ebebeb', background: CARD_BG,
       padding: '14px 16px',
       animation: 'sk-pulse 1.6s ease-in-out infinite',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
-        <div style={{ width: '50%', height: 16, borderRadius: R.icon, background: '#e5e7eb' }} />
-        <div style={{ width: 34, height: 16, borderRadius: R.pill, background: '#e5e7eb' }} />
+        <div style={{ width: '50%', height: 16, borderRadius: R.icon, background: SKELETON }} />
+        <div style={{ width: 34, height: 16, borderRadius: R.pill, background: SKELETON }} />
       </div>
-      <div style={{ width: '76%', height: 12, borderRadius: R.icon, background: '#e5e7eb', marginBottom: 5 }} />
-      <div style={{ width: '36%', height: 11, borderRadius: R.icon, background: '#e5e7eb', marginBottom: 9 }} />
+      <div style={{ width: '76%', height: 12, borderRadius: R.icon, background: SKELETON, marginBottom: 5 }} />
+      <div style={{ width: '36%', height: 11, borderRadius: R.icon, background: SKELETON, marginBottom: 9 }} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div style={{ width: 130, height: 11, borderRadius: R.icon, background: '#e5e7eb' }} />
-        <div style={{ width: 104, height: 11, borderRadius: R.icon, background: '#e5e7eb' }} />
+        <div style={{ width: 130, height: 11, borderRadius: R.icon, background: SKELETON }} />
+        <div style={{ width: 104, height: 11, borderRadius: R.icon, background: SKELETON }} />
       </div>
     </div>
   )
@@ -90,7 +91,7 @@ export default function CustomerList({
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-            <div style={{ fontSize: 14, fontWeight: 600, color: '#6b7280' }}>검색 결과가 없습니다</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: MUTED }}>검색 결과가 없습니다</div>
             <div style={{ fontSize: 12, color: '#c4c9d1' }}>다른 검색어나 필터를 시도해보세요</div>
           </div>
         ) : (

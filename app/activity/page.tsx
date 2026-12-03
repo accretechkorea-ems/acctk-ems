@@ -18,6 +18,7 @@ import ActivityDetailModal from '@/components/activity/ActivityDetailModal'
 import { nowKSTParts, addDays } from '@/lib/date'
 import { countedVisitEnd } from '@/lib/serviceVisit'
 import { R } from '@/lib/radius'
+import { BLUE_HOVER, SKELETON } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#fafafa'
@@ -56,21 +57,21 @@ function SkeletonCard() {
     <div style={{ background: CARD_BG, borderRadius: R.control, padding: '14px 16px', border: `1px solid ${BORDER}` }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14, paddingBottom: 12, borderBottom: `1px solid ${BORDER}` }}>
         <div>
-          <div style={{ width: 68, height: 16, background: '#e5e7eb', borderRadius: R.icon, marginBottom: 7, animation: 'pulse 1.5s ease-in-out infinite' }} />
-          <div style={{ width: 36, height: 11, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+          <div style={{ width: 68, height: 16, background: SKELETON, borderRadius: R.icon, marginBottom: 7, animation: 'pulse 1.5s ease-in-out infinite' }} />
+          <div style={{ width: 36, height: 11, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
         </div>
-        <div style={{ width: 34, height: 20, background: '#e5e7eb', borderRadius: R.pill, animation: 'pulse 1.5s ease-in-out infinite' }} />
+        <div style={{ width: 34, height: 20, background: SKELETON, borderRadius: R.pill, animation: 'pulse 1.5s ease-in-out infinite' }} />
       </div>
       {/* 유형 6줄 자리 — 카드 목록 영역이 6줄 높이로 고정돼 있다 */}
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 9 }}>
-          <div style={{ width: 52, height: 11, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
-          <div style={{ width: 30, height: 11, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+          <div style={{ width: 52, height: 11, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+          <div style={{ width: 30, height: 11, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
         </div>
       ))}
       <div style={{ marginTop: 12, padding: '5px 0', display: 'flex', justifyContent: 'space-between' }}>
-        <div style={{ width: 24, height: 13, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
-        <div style={{ width: 44, height: 18, background: '#e5e7eb', borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+        <div style={{ width: 24, height: 13, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
+        <div style={{ width: 44, height: 18, background: SKELETON, borderRadius: R.icon, animation: 'pulse 1.5s ease-in-out infinite' }} />
       </div>
     </div>
   )
@@ -302,7 +303,7 @@ export default function ActivityPage() {
                 borderRadius: R.icon, fontWeight: 700, fontSize: 13, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: 5, transition: 'background 0.15s ease',
               }}
-              onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = '#1c3e87'}
+              onMouseEnter={e => (e.currentTarget as HTMLButtonElement).style.background = BLUE_HOVER}
               onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.background = BLUE}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>

@@ -143,7 +143,10 @@ ok('주소는 ?view=list&agency=ID', /url\.searchParams\.set\('agency', String\(
 ok('표는 조회를 더 하지 않는다(목록이 들고 있는 것을 쓴다)',
   /customers=\{customers\}/.test(HOME) && !/from\('customers'\)[\s\S]{0,40}\.select\(/.test(PANE),
   '대리점 한 줄을 고치는 update 는 있어도 된다 — 표를 읽는 select 가 없어야 한다')
-ok('고른 대리점 줄을 켜 둔다', /background: on \? '#eff4ff' : 'transparent'/.test(PANEL))
+// ⚠ 2026-12-04 (3-3) — **보는 글자만 바뀌었다.** 값이 토큰과 같은 hex 를 토큰
+//   이름으로 바꾸었으므로(값은 그대로다) 소스에 적힌 글자가 달라졌다.
+//   지키는 규칙은 그대로다 — 「그 색이어야 한다」이지 「hex 로 적어야 한다」가 아니다.
+ok('고른 대리점 줄을 켜 둔다', /background: on \? BLUE_TINT : 'transparent'/.test(PANEL))
 ok('카드는 사업장 화면과 같은 틀', /<HeaderBand/.test(PANE))
 ok('상단 카드는 줄지 않는다(큰 표 아래에서도)', /flex-shrink: 0/.test(BAND))
 ok('표 안에서 구른다 · 스크롤 힌트', /<ScrollHints/.test(PANE) && /stable-scroll/.test(PANE))

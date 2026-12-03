@@ -22,16 +22,16 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import { COMPANY_PICK_PLACEHOLDER, matchesCompanyPick } from '@/lib/companySearch'
 import { DIRECT_SALE_LABEL, useAgencies, type AgencyOption } from '@/lib/customerAgency'
-import { SUB } from '@/components/common/ui'
+import { NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const ghostBtn: CSSProperties = {
-  padding: '9px 12px', background: '#f3f4f6', border: 'none', borderRadius: R.icon,
-  cursor: 'pointer', fontSize: 13, fontWeight: 700, color: '#4b5563', flexShrink: 0, whiteSpace: 'nowrap',
+  padding: '9px 12px', background: NEUTRAL_BG, border: 'none', borderRadius: R.icon,
+  cursor: 'pointer', fontSize: 13, fontWeight: 700, color: SUB, flexShrink: 0, whiteSpace: 'nowrap',
 }
 /** 후보로 한 번에 보여 주는 수. 45곳뿐이라 검색 없이도 훑을 수 있게 넉넉히 둔다. */
 const SHOWN = 12

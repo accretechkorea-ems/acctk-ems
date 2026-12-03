@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
+import { CARD_BG, FAINT, MUTED, TEXT } from '@/components/common/ui'
 
 /**
  * 토스트 알림 시스템 (Context 기반).
@@ -95,7 +96,7 @@ function ToastCard({ toast, onClose }: { toast: ToastItem; onClose: () => void }
       pointerEvents: 'auto',
       display: 'flex', alignItems: 'stretch',
       minWidth: 260, maxWidth: 360,
-      background: '#ffffff', border: '1px solid #ebebeb', borderRadius: R.control,
+      background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control,
       boxShadow: '0 8px 24px rgba(0,0,0,0.12)', overflow: 'hidden',
       animation: toast.leaving ? `toast-out ${EXIT_MS}ms ease forwards` : 'toast-in 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
     }}>
@@ -116,12 +117,12 @@ function ToastCard({ toast, onClose }: { toast: ToastItem; onClose: () => void }
         </span>
         {/* pre-line — 줄바꿈이 든 메시지는 줄마다 보여 준다(파일 여러 개가 실패한 경우 등).
             줄바꿈이 없는 기존 메시지는 그대로다. */}
-        <div style={{ fontSize: 13, color: '#111827', lineHeight: 1.4, flex: 1, wordBreak: 'break-word', whiteSpace: 'pre-line' }}>{toast.message}</div>
+        <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.4, flex: 1, wordBreak: 'break-word', whiteSpace: 'pre-line' }}>{toast.message}</div>
         {/* 닫기 */}
         <button onClick={onClose} title="닫기"
-          onMouseEnter={(e) => (e.currentTarget.style.color = '#111827')}
-          onMouseLeave={(e) => (e.currentTarget.style.color = '#9ca3af')}
-          style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6b7280', display: 'inline-flex', alignItems: 'center', transition: 'color 0.15s ease' }}>
+          onMouseEnter={(e) => (e.currentTarget.style.color = TEXT)}
+          onMouseLeave={(e) => (e.currentTarget.style.color = FAINT)}
+          style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: MUTED, display: 'inline-flex', alignItems: 'center', transition: 'color 0.15s ease' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>

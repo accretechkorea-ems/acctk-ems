@@ -14,6 +14,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import type { useToast } from '@/components/common/Toast'
 import { R } from '@/lib/radius'
+import { BLUE, BLUE_TINT, DANGER, DANGER_TINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /** 옛 카드의 여백 32 를 그대로 — 머리·바닥 간격은 본문 줄이 들고 있어 0 이다. */
 const PADS = keepPads({ x: 32, top: 32, bottom: 32 }, 0, 0)
@@ -54,13 +55,13 @@ export default function ConfirmQuoteModal({
     {...PADS}
     footStyle={{ ...PADS.footStyle, gap: 10 }}
     title={<>
-      <div style={{ fontSize: 20, fontWeight: 800, color: '#111827', marginBottom: 4, letterSpacing: '-0.3px' }}>견적 확정</div>
-      <div style={{ fontSize: 13, color: '#4b5563', marginBottom: 20, fontWeight: 500 }}>{quoteNo} <span style={{ color: '#6b7280' }}>(예상 번호 — 확정할 때 발급)</span></div>
+      <div style={{ fontSize: 20, fontWeight: 800, color: TEXT, marginBottom: 4, letterSpacing: '-0.3px' }}>견적 확정</div>
+      <div style={{ fontSize: 13, color: SUB, marginBottom: 20, fontWeight: 500 }}>{quoteNo} <span style={{ color: MUTED }}>(예상 번호 — 확정할 때 발급)</span></div>
     </>}
     footer={<>
       <button onClick={() => setShowConfirmModal(false)}
         disabled={isSubmitting}
-        style={{ flex: 1, padding: '12px', background: '#f3f4f6', border: 'none', borderRadius: R.icon, fontWeight: 700, fontSize: 14, cursor: isSubmitting ? 'not-allowed' : 'pointer', color: '#111827', opacity: isSubmitting ? 0.6 : 1 }}>
+        style={{ flex: 1, padding: '12px', background: NEUTRAL_BG, border: 'none', borderRadius: R.icon, fontWeight: 700, fontSize: 14, cursor: isSubmitting ? 'not-allowed' : 'pointer', color: TEXT, opacity: isSubmitting ? 0.6 : 1 }}>
         취소
       </button>
       {/* 여기서 바로 확정한다 — 결재선을 받는 단계는 없앴다(runConfirm 설명). */}
@@ -83,17 +84,17 @@ export default function ConfirmQuoteModal({
       </div>
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 24 }}>
-      <div style={{ background: '#eff4ff', borderRadius: R.control, padding: '12px 14px', border: '1px solid #c7d7f8', textAlign: 'center' }}>
-        <div style={{ fontSize: 10, color: '#4b5563', marginBottom: 4, fontWeight: 500 }}>공급가</div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#234ea2' }}>₩{numKR(totalSupply)}</div>
+      <div style={{ background: BLUE_TINT, borderRadius: R.control, padding: '12px 14px', border: '1px solid #c7d7f8', textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: SUB, marginBottom: 4, fontWeight: 500 }}>공급가</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: BLUE }}>₩{numKR(totalSupply)}</div>
       </div>
-      <div style={{ background: '#f3f4f6', borderRadius: R.control, padding: '12px 14px', border: '1px solid #ebebeb', textAlign: 'center' }}>
-        <div style={{ fontSize: 10, color: '#4b5563', marginBottom: 4, fontWeight: 500 }}>원가</div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#111827' }}>₩{numKR(totalCost)}</div>
+      <div style={{ background: NEUTRAL_BG, borderRadius: R.control, padding: '12px 14px', border: '1px solid #ebebeb', textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: SUB, marginBottom: 4, fontWeight: 500 }}>원가</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: TEXT }}>₩{numKR(totalCost)}</div>
       </div>
-      <div style={{ background: totalProfitRate >= 40 ? '#f0fdf4' : '#fef2f2', borderRadius: R.control, padding: '12px 14px', border: `1px solid ${totalProfitRate >= 40 ? '#bbf7d0' : '#fecaca'}`, textAlign: 'center' }}>
-        <div style={{ fontSize: 10, color: '#4b5563', marginBottom: 4, fontWeight: 500 }}>순이익</div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: totalProfitRate >= 40 ? '#16a34a' : '#dc2626' }}>
+      <div style={{ background: totalProfitRate >= 40 ? '#f0fdf4' : DANGER_TINT, borderRadius: R.control, padding: '12px 14px', border: `1px solid ${totalProfitRate >= 40 ? '#bbf7d0' : '#fecaca'}`, textAlign: 'center' }}>
+        <div style={{ fontSize: 10, color: SUB, marginBottom: 4, fontWeight: 500 }}>순이익</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: totalProfitRate >= 40 ? '#16a34a' : DANGER }}>
           ₩{numKR(totalProfit)}<br />
           <span style={{ fontSize: 11 }}>({totalProfitRate.toFixed(1)}%)</span>
         </div>
@@ -104,9 +105,9 @@ export default function ConfirmQuoteModal({
       const messages = [errors.company, errors.eu, errors.items, errors.expenses].filter(Boolean)
       if (messages.length === 0) return null
       return (
-        <div style={{ marginBottom: 10, padding: '10px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: R.icon }}>
+        <div style={{ marginBottom: 10, padding: '10px 12px', background: DANGER_TINT, border: '1px solid #fecaca', borderRadius: R.icon }}>
           {messages.map((m, i) => (
-            <div key={i} style={{ fontSize: 12, color: '#dc2626', lineHeight: 1.6 }}>{m}</div>
+            <div key={i} style={{ fontSize: 12, color: DANGER, lineHeight: 1.6 }}>{m}</div>
           ))}
         </div>
       )

@@ -20,6 +20,7 @@ import {
 } from '@/app/quote/calc'
 import { ROW_KIND_HINT, ROW_KIND_LABEL, ROW_KIND_ORDER } from '@/lib/quoteRowKinds'
 import { R } from '@/lib/radius'
+import { BLUE, MUTED, NEUTRAL_BG } from '@/components/common/ui'
 
 export type RowAddButtonsProps = {
   setRows: React.Dispatch<React.SetStateAction<QuoteRow[]>>
@@ -87,12 +88,12 @@ export default function RowAddButtons({ setRows, serviceRow, discountRow, catego
               // 여백·글자를 더 줄여도(11px·여백 2) 334 가 바닥이다.
               height: 28, padding: '0 4px', borderRadius: R.icon, flex: '1 1 auto', minWidth: 0,
               background: '#fff',
-              color: locked ? '#6b7280' : '#234ea2',
+              color: locked ? MUTED : BLUE,
               border: '1px solid #ebebeb',
               fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap',
               cursor: locked ? 'not-allowed' : 'pointer', transition: 'background 0.15s ease',
             }}
-            onMouseEnter={e => { if (!locked) e.currentTarget.style.background = '#f3f4f6' }}
+            onMouseEnter={e => { if (!locked) e.currentTarget.style.background = NEUTRAL_BG }}
             onMouseLeave={e => { if (!locked) e.currentTarget.style.background = '#fff' }}
           >
             + {ROW_KIND_LABEL[kind]}

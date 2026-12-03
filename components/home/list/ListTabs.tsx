@@ -13,12 +13,13 @@
 import { R } from '@/lib/radius'
 import ExcelIconButton from '@/components/common/ExcelIconButton'
 import type { ListTab } from './CustomerListPanel'
+import { CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
 const SUB = '#4b5563'
 const BLUE = '#234ea2'
-const NEUTRAL = '#f3f4f6'
+const NEUTRAL = NEUTRAL_BG
 const DANGER = '#b91c1c'
 
 type Props = {
@@ -74,7 +75,7 @@ export default function ListTabs({ tab, setTab, counts, onExport, canExport, exp
       <button type="button" onClick={onAdd} title="업체 등록" aria-label="업체 등록"
         style={{
           width: 28, height: 28, marginLeft: 4, borderRadius: R.icon, border: 'none', background: BLUE,
-          color: '#ffffff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          color: CARD_BG, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
         }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <path d="M12 5v14M5 12h14" />

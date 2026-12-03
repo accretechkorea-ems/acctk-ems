@@ -1,6 +1,7 @@
 'use client'
 
 import { CARD_MAX_EDGE, CARD_JPEG_QUALITY } from '@/lib/leadOptions'
+import { CARD_BG } from '@/components/common/ui'
 
 /**
  * 명함 사진을 브라우저에서 줄인다. 원본은 서버로 보내지 않는다 —
@@ -67,7 +68,7 @@ export async function downsizeImage(file: File): Promise<DownsizeResult> {
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('canvas 를 쓸 수 없습니다')
     // JPEG 는 투명을 지원하지 않아, PNG 원본의 투명 부분이 검게 나온다. 흰 바탕을 먼저 깐다.
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = CARD_BG
     ctx.fillRect(0, 0, width, height)
     ctx.drawImage(drawable.source, 0, 0, width, height)
 

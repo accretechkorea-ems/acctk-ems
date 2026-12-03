@@ -26,9 +26,11 @@ import { agencyLabelOf } from '@/lib/customerAgency'
 import CompanyLink from '@/components/customer/CompanyLink'
 import { R } from '@/lib/radius'
 import type { Contact, Customer } from './types'
+import { DANGER_TINT } from '@/components/common/ui'
+import { TEXT_LABEL } from '@/lib/textTokens'
 
 const TEXT = '#111827'
-const LABEL = '#374151'
+const LABEL = TEXT_LABEL
 const MUTED = '#6b7280'
 const DANGER = '#ef4444'
 
@@ -106,7 +108,7 @@ export default function SiteHeaderBand({
           <span aria-hidden style={{ alignSelf: 'center', fontSize: 15, color: MUTED, fontWeight: 700 }}>»</span>
           {customer?.site_name?.trim()
             ? <b style={{ fontSize: SITE_NAME_SIZE, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>{customer.site_name.trim()}</b>
-            : <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: '#fef2f2', borderRadius: R.tag, padding: '2px 7px' }}>사업장명 입력 필요</span>}
+            : <span style={{ fontSize: 11, fontWeight: 700, color: DANGER, background: DANGER_TINT, borderRadius: R.tag, padding: '2px 7px' }}>사업장명 입력 필요</span>}
         </div>
 
         {/* 2줄 — 주소 ⧉. 한 줄을 다 쓴다(대리점과 나란히 두던 때는 긴 주소가 대리점을

@@ -9,7 +9,7 @@ import { isDisposed, disposedLabel, inUseOnly, disposedOnly, isPendingDelivery, 
 import { todayKST } from '@/lib/date'
 import { useDeviceImageUrls, type StorageImageLookup } from '@/hooks/useStorageImageUrls'
 import { R } from '@/lib/radius'
-import { SUB } from '@/components/common/ui'
+import { BAND_BG, BLUE, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 import TaskAddButton from '@/components/task/TaskAddButton'
 
 /** 카드 사진을 받을 폭(px) — 장비 카드 폭에 맞춘다. */
@@ -94,23 +94,23 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
       {/* 윗줄: 타입 · 유무상 (좌) / 수정 (우) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: TEXT }}>
             {h.service_type ?? '-'}
           </span>
           {h.is_paid !== null && (
-            <span style={{ fontSize: 12, color: '#6b7280' }}>
-              <span style={{ color: '#6b7280' }}> · </span>{h.is_paid ? '유상' : '무상'}
+            <span style={{ fontSize: 12, color: MUTED }}>
+              <span style={{ color: MUTED }}> · </span>{h.is_paid ? '유상' : '무상'}
             </span>
           )}
           {/* 홀딩이 걸린 레포트는 배지를, 없으면 호버 시 등록 진입점을 보여준다 */}
           {holding ? (
             <button onClick={onOpenHolding} title={holding.title}
-              style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {holding.resolved_at ? '홀딩 해제됨' : '홀딩 중'}
             </button>
           ) : (
             <button onClick={onAddHolding} title="이 건으로 홀딩"
-              style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', background: 'none', border: '1px solid #ebebeb', borderRadius: R.pill, padding: '1px 8px', cursor: 'pointer', whiteSpace: 'nowrap', visibility: hovered ? 'visible' : 'hidden' }}>
+              style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: 'none', border: '1px solid #ebebeb', borderRadius: R.pill, padding: '1px 8px', cursor: 'pointer', whiteSpace: 'nowrap', visibility: hovered ? 'visible' : 'hidden' }}>
               홀딩
             </button>
           )}
@@ -120,7 +120,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
 
       {/* 서비스 노트 */}
       <div style={{
-        fontSize: 13, color: '#111827', whiteSpace: 'pre-wrap',
+        fontSize: 13, color: TEXT, whiteSpace: 'pre-wrap',
         wordBreak: 'break-word', lineHeight: '20px',
       }}>
         {h.service_notes ?? '-'}
@@ -128,7 +128,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
 
       {/* 아랫줄: 날짜·참여자 한 줄 / 버튼은 그 아래 줄 */}
       <div style={{ marginTop: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 12, color: '#6b7280' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 12, color: MUTED }}>
           <span style={{ flexShrink: 0 }}>{h.visit_date ?? '-'}</span>
           {(() => {
             const names = h.service_engineers && h.service_engineers.length > 0
@@ -136,7 +136,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
               : (h.visitor ?? '-')
             return (
               <>
-                <span style={{ color: '#6b7280', flexShrink: 0 }}>·</span>
+                <span style={{ color: MUTED, flexShrink: 0 }}>·</span>
                 {/* 이름이 길면 한 줄로 자른다. 전체는 title 로 본다 */}
                 <span title={names} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{names}</span>
               </>
@@ -159,7 +159,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
               onClick={onPrint}
               disabled={reportBusy}
               style={{
-                padding: '4px 10px', background: '#fff', color: '#4b5563',
+                padding: '4px 10px', background: '#fff', color: SUB,
                 borderRadius: R.icon, border: '1px solid #ebebeb',
                 cursor: reportBusy ? 'default' : 'pointer', fontWeight: 600, fontSize: 12,
                 flexShrink: 0, whiteSpace: 'nowrap', opacity: reportBusy ? 0.5 : 1,
@@ -221,7 +221,7 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
        그대로다 — 링은 색만 바꾸고 선 모양은 건드리지 않는다. */
     <article className="ems-pick" style={{
       width: CARD_W, display: 'flex', flexDirection: 'column', flex: '0 0 auto',
-      background: '#ffffff', border: pending ? '1px dashed #9ca3af' : '1px solid #ebebeb', borderRadius: R.card, overflow: 'hidden',
+      background: CARD_BG, border: pending ? '1px dashed #9ca3af' : '1px solid #ebebeb', borderRadius: R.card, overflow: 'hidden',
       position: 'relative',
       // 폐기 장비는 **지워진 것이 아니라 쓰지 않는 것**이다 — 카드를 죽여 두되 그대로 둔다
       // (지난 레포트를 열어 볼 일이 남아 있다).
@@ -253,8 +253,8 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
       <div className="dev-photo" style={{
         width: '100%', height: PHOTO_H, boxSizing: 'border-box', overflow: 'hidden',
         ...(hasPhoto
-          ? { background: '#f3f4f6' }
-          : { margin: '10px 10px 0', width: 'auto', height: PHOTO_H - 10, border: '1px dashed #ebebeb', borderRadius: R.icon, background: '#fafafa' }),
+          ? { background: NEUTRAL_BG }
+          : { margin: '10px 10px 0', width: 'auto', height: PHOTO_H - 10, border: '1px dashed #ebebeb', borderRadius: R.icon, background: PAGE_BG }),
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {hasPhoto ? (
@@ -292,7 +292,7 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
         {/* 납품 예정 태그 — 모델명 위. 지났으면 「지연」이다. */}
         {pending && (
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: R.tag, background: late ? '#fee2e2' : '#f3f4f6', color: late ? '#b91c1c' : '#4b5563', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: R.tag, background: late ? '#fee2e2' : NEUTRAL_BG, color: late ? '#b91c1c' : SUB, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
               {late ? `지연 · ${pendingLabel(d.install_due_month)}` : pendingLabel(d.install_due_month)}
             </span>
           </div>
@@ -309,26 +309,26 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
 
         {/* ① 모델명 */}
         <b style={{
-          fontSize: 15, fontWeight: 700, color: '#111827', display: 'block', textAlign: 'center',
+          fontSize: 15, fontWeight: 700, color: TEXT, display: 'block', textAlign: 'center',
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }} title={deviceTitle || '-'}>
           {deviceTitle || '-'}
         </b>
 
         {/* ② 납입 | S/N | 소프트웨어 */}
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 12, color: '#4b5563', minWidth: 0 }}>
-          <span style={{ whiteSpace: 'nowrap' }}>납입 <b style={{ fontWeight: 600, color: '#111827' }}>{getInstallDisplay(d)}</b></span>
-          <span style={{ color: '#6b7280' }}>|</span>
-          <span style={{ whiteSpace: 'nowrap' }}>S/N <b style={{ fontWeight: 600, color: '#111827' }}>{d.serial_number ?? '-'}</b></span>
-          <span style={{ color: '#6b7280' }}>|</span>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 12, color: SUB, minWidth: 0 }}>
+          <span style={{ whiteSpace: 'nowrap' }}>납입 <b style={{ fontWeight: 600, color: TEXT }}>{getInstallDisplay(d)}</b></span>
+          <span style={{ color: MUTED }}>|</span>
+          <span style={{ whiteSpace: 'nowrap' }}>S/N <b style={{ fontWeight: 600, color: TEXT }}>{d.serial_number ?? '-'}</b></span>
+          <span style={{ color: MUTED }}>|</span>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.program ?? '-'}</span>
         </div>
 
         {/* ③ 패킹리스트 | 최근 서비스 */}
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 4, fontSize: 12, color: '#4b5563', minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 4, fontSize: 12, color: SUB, minWidth: 0 }}>
           {d.packing_list_url ? (
             <button onClick={onOpenPacking} title="패킹리스트 열기"
-              style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, color: '#234ea2', whiteSpace: 'nowrap' }}>
+              style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, color: BLUE, whiteSpace: 'nowrap' }}>
               <PaperclipGlyph />패킹리스트
             </button>
           ) : (
@@ -337,18 +337,18 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
                 style={{ display: 'none' }}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) onUploadPacking(f); e.target.value = '' }} />
               <button onClick={() => packingInputRef.current?.click()} title="납입의사록·패킹리스트 업로드"
-                onMouseEnter={(e) => (e.currentTarget.style.color = '#234ea2')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = '#9ca3af')}
-                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, color: '#6b7280', transition: 'color 0.15s ease', whiteSpace: 'nowrap' }}>
+                onMouseEnter={(e) => (e.currentTarget.style.color = BLUE)}
+                onMouseLeave={(e) => (e.currentTarget.style.color = FAINT)}
+                style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, color: MUTED, transition: 'color 0.15s ease', whiteSpace: 'nowrap' }}>
                 <PaperclipGlyph />패킹리스트 등록
               </button>
             </>
           )}
-          <span style={{ color: '#6b7280' }}>|</span>
+          <span style={{ color: MUTED }}>|</span>
           <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {latest
-              ? <>최근 서비스 <b style={{ fontWeight: 600, color: '#111827' }}>{latest.visit_date ?? '날짜 미상'}{latest.service_type ? ` · ${latest.service_type}` : ''}</b></>
-              : <span style={{ color: '#6b7280' }}>서비스 기록 없음</span>}
+              ? <>최근 서비스 <b style={{ fontWeight: 600, color: TEXT }}>{latest.visit_date ?? '날짜 미상'}{latest.service_type ? ` · ${latest.service_type}` : ''}</b></>
+              : <span style={{ color: MUTED }}>서비스 기록 없음</span>}
           </span>
         </div>
       </div>
@@ -356,11 +356,11 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
       {/* 푸터 — 윗선 하나에 반반. 테두리·배경 없이 글자만 둔다(카드 안의 두 길이다). */}
       <div className="dev-actions" style={{ display: 'flex', borderTop: '1px solid #f1f5f9', marginTop: 'auto' }}>
         <button onClick={onAddService}
-          onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc' }}
+          onMouseEnter={e => { e.currentTarget.style.background = BAND_BG }}
           onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
           style={{
             flex: 1, height: 40, border: 'none', background: 'transparent', cursor: 'pointer',
-            fontSize: 13, fontWeight: 600, color: '#234ea2', fontFamily: 'inherit',
+            fontSize: 13, fontWeight: 600, color: BLUE, fontFamily: 'inherit',
             transition: 'background 0.15s ease',
           }}>
           ＋ 서비스 레포트
@@ -376,13 +376,13 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
         */}
         <button onClick={() => setOpenHistory(v => !v)} disabled={deviceHistory.length === 0}
           aria-expanded={openHistory}
-          onMouseEnter={e => { if (deviceHistory.length > 0) e.currentTarget.style.background = '#f8fafc' }}
+          onMouseEnter={e => { if (deviceHistory.length > 0) e.currentTarget.style.background = BAND_BG }}
           onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
           style={{
             flex: 1, height: 40, border: 'none', background: 'transparent', fontFamily: 'inherit',
             fontSize: 13,
             fontWeight: deviceHistory.length === 0 ? 500 : 600,
-            color: deviceHistory.length === 0 ? '#9ca3af' : '#234ea2',
+            color: deviceHistory.length === 0 ? FAINT : BLUE,
             cursor: deviceHistory.length === 0 ? 'default' : 'pointer', transition: 'background 0.15s ease',
           }}>
           기록 {deviceHistory.length}{deviceHistory.length > 0 ? (openHistory ? ' ▴' : ' ▾') : ''}
@@ -417,12 +417,12 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
       {activeHolding && (
         <div style={{ padding: '0 14px 12px' }}>
           <button onClick={() => onOpenHolding(activeHolding)} title={activeHolding.title}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: '100%', fontSize: 11, fontWeight: 700, color: '#4b5563', background: '#f3f4f6', border: 'none', borderRadius: R.pill, padding: '3px 10px', cursor: 'pointer' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: '100%', fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, border: 'none', borderRadius: R.pill, padding: '3px 10px', cursor: 'pointer' }}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
               <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
             </svg>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>홀딩 · {activeHolding.title}</span>
-            <span style={{ flexShrink: 0, color: '#6b7280' }}>{elapsedLabel(activeHolding)}</span>
+            <span style={{ flexShrink: 0, color: MUTED }}>{elapsedLabel(activeHolding)}</span>
           </button>
         </div>
       )}
@@ -488,19 +488,19 @@ export default function DeviceSection({ devices, companyName, historyByDevice, o
             width: CARD_W, flex: '0 0 auto', minHeight: PHOTO_H + 137,
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8,
             background: 'transparent', border: '1px dashed #d1d5db', borderRadius: R.card,
-            cursor: 'pointer', color: '#4b5563', fontSize: 13, fontWeight: 600,
+            cursor: 'pointer', color: SUB, fontSize: 13, fontWeight: 600,
             transition: 'all 0.15s ease',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#9ca3af'
-            e.currentTarget.style.background = '#fafafa'
+            e.currentTarget.style.borderColor = FAINT
+            e.currentTarget.style.background = PAGE_BG
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.borderColor = '#d1d5db'
             e.currentTarget.style.background = 'transparent'
           }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={FAINT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>

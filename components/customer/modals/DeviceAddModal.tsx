@@ -8,6 +8,7 @@ import { useFieldErrors, FieldError } from '@/components/common/fieldErrors'
 import EquipmentPicker from '@/components/customer/modals/EquipmentPicker'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { BLUE, BLUE_HOVER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -20,7 +21,7 @@ const emptyForm: DeviceForm = { device_name: '', device_name2: '', option: '', s
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
   width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  boxSizing: 'border-box', color: '#111827', background: '#fff', outline: 'none', fontSize: 14,
+  boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 
@@ -52,14 +53,14 @@ export default function DeviceAddModal({ isOpen, isSaving, onClose, onSave }: Pr
         footer={<>
           <button
             onClick={handleClose}
-            style={{ padding: '9px 16px', background: '#fff', color: '#4b5563', borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
           >취소</button>
           <button
             onClick={handleSave}
             disabled={isSaving}
-            onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = '#1c3e87' }}
-            onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = '#234ea2' }}
-            style={{ padding: '9px 18px', background: '#234ea2', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
+            onMouseEnter={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE_HOVER }}
+            onMouseLeave={(e) => { if (!isSaving) e.currentTarget.style.background = BLUE }}
+            style={{ padding: '9px 18px', background: BLUE, color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1, transition: 'background 0.15s ease' }}
           >
             {isSaving ? '저장 중...' : '저장'}
           </button>
@@ -122,10 +123,10 @@ export default function DeviceAddModal({ isOpen, isSaving, onClose, onSave }: Pr
           <div>
             <label style={labelStyle}>납입의사록•패킹리스트</label>
             <label style={{ ...fieldStyle, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', overflow: 'hidden' }}>
-              <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: '#fff', background: '#234ea2', borderRadius: R.icon, padding: '5px 10px' }}>
+              <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: '#fff', background: BLUE, borderRadius: R.icon, padding: '5px 10px' }}>
                 파일 선택
               </span>
-              <span style={{ flex: 1, fontSize: 13, color: packingFile ? '#111827' : '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ flex: 1, fontSize: 13, color: packingFile ? TEXT : MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {packingFile ? packingFile.name : '납입의사록•패킹리스트 파일 선택'}
               </span>
               <input

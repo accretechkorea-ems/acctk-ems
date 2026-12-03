@@ -32,17 +32,18 @@ import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { todayKST, nowKSTParts } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
+import { DANGER, DANGER_TINT, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 // ── 색상 (기존 페이지 컨벤션과 동일) ──
 const BLUE = '#234ea2'
 const GREEN = '#15803d'
 const ORANGE = '#d97706'
-const RED = '#dc2626'
+const RED = DANGER
 const PAGE_BG = '#f4f5f7'
 const CARD_BG = '#ffffff'
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
-const GRAY = '#4b5563'
+const GRAY = SUB
 const MUTED = '#6b7280'
 const ACTIVE_BG = '#f1f1f1' // 필터 활성 배경 (중립)
 
@@ -573,8 +574,8 @@ export default function RepairPage() {
   // 전체 이름은 title 로. (본사수리→본사 / 수리불가→불가 / 수리진행안함→안함)
   const SPECIAL_BADGE: Record<string, { short: string; color: string; bg: string }> = {
     '본사수리':     { short: '본사', color: '#7c3aed', bg: '#f5f3ff' },
-    '수리불가':     { short: '불가', color: '#b91c1c', bg: '#fef2f2' },
-    '수리진행안함': { short: '안함', color: '#4b5563', bg: '#f3f4f6' },
+    '수리불가':     { short: '불가', color: '#b91c1c', bg: DANGER_TINT },
+    '수리진행안함': { short: '안함', color: SUB, bg: NEUTRAL_BG },
   }
   const specialBadge = (r: Repair) => {
     const b = r.special_type ? SPECIAL_BADGE[r.special_type] : undefined
@@ -1121,7 +1122,7 @@ export default function RepairPage() {
                       </thead>
                       <tbody>
                         {importPreview.map((p, i) => (
-                          <tr key={i} style={{ borderTop: `1px solid #f0f1f4`, background: p.valid ? '#fff' : '#fef2f2' }}>
+                          <tr key={i} style={{ borderTop: `1px solid #f0f1f4`, background: p.valid ? '#fff' : DANGER_TINT }}>
                             <td style={impTd}>{p.received ? fmtWeek(p.received) : '-'}</td>
                             <td style={impTd}>{p.received ?? <span style={{ color: RED }}>날짜 인식 실패</span>}</td>
                             <td style={impTd}>{p.customer || <span style={{ color: RED }}>회사명 없음</span>}</td>

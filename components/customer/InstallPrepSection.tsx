@@ -18,6 +18,7 @@ import {
 } from '@/lib/installPrep'
 import type { InstallPrep } from './types'
 import { R } from '@/lib/radius'
+import { NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -41,7 +42,7 @@ const cellStyle: CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0,
 }
 const btnStyle = (busy: boolean): CSSProperties => ({
-  padding: '7px 12px', borderRadius: R.icon, border: 'none', background: '#f3f4f6',
+  padding: '7px 12px', borderRadius: R.icon, border: 'none', background: NEUTRAL_BG,
   color: busy ? MUTED : SUB, fontSize: 12, fontWeight: 700, fontFamily: 'inherit',
   cursor: busy ? 'not-allowed' : 'pointer', alignSelf: 'flex-start',
 })
@@ -158,7 +159,7 @@ export default function InstallPrepSection({
       <style>{CSS}</style>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: SUB }}>설치 준비</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: '#f3f4f6', borderRadius: R.pill, padding: '2px 8px' }}>
+        <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>
           {rows === null ? '...' : `${summary.done}/${summary.total}`}
         </span>
         {readOnly && <span style={{ fontSize: 11, color: MUTED }}>방문일이 지나 기록만 남습니다</span>}

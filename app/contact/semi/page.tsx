@@ -30,10 +30,7 @@ import { useToast } from '@/components/common/Toast'
 import ExcelIconButton from '@/components/common/ExcelIconButton'
 import { PICK_CLASS } from '@/lib/focusRing'
 import { FieldError, errBorder, useFieldErrors } from '@/components/common/fieldErrors'
-import {
-  PAGE_BG, CARD_BG, BORDER, TEXT, MUTED, SUB, FAINT, ROW_HOVER_BG, NEUTRAL_BG, BLUE,
-  cardStyle, cardHeader, cardTitle, countBadge, rowStyle, btnPrimary, btnGhost, inputStyle,
-} from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER_TINT, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, ROW_HOVER_BG, SUB, TEXT, btnGhost, btnPrimary, cardHeader, cardStyle, cardTitle, countBadge, inputStyle, rowStyle } from '@/components/common/ui'
 import { errorInfo } from '@/lib/errorInfo'
 import { apiErrorText, emptyInput, FIELD_BY_KEY, type FieldKey, validateReport } from '@/lib/semiContact'
 import {
@@ -636,7 +633,7 @@ function NewProjectModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
         {error && (
           <div style={{
-            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: '#fef2f2',
+            fontSize: 12, lineHeight: 1.6, color: '#be123c', background: DANGER_TINT,
             border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '8px 10px', marginBottom: 12,
           }}>
             {error}

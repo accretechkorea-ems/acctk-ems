@@ -1,3 +1,4 @@
+import { BLUE } from '@/components/common/ui'
 // **고르는 자리의 링** — 호버·키보드 포커스·선택됨이 전부 같은 테두리다 (2026-11-26 묶음2 D).
 //
 // ── 어디서 뽑았나 ───────────────────────────────────────────────────────────
@@ -26,7 +27,7 @@
 //   않게 scripts/focus-ring-check.js 가 **값이 같은지** 본다.
 
 /** 링의 테두리 색 — 디자인 표의 액센트. */
-export const RING_COLOR = '#234ea2'
+export const RING_COLOR = BLUE
 
 /** 테두리 두께(px). 그 자리의 것을 그대로 썼다(위 ⚠ 참고). */
 export const RING_WIDTH = 1

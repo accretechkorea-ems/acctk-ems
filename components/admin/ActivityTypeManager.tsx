@@ -26,7 +26,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
-import { inputStyle, BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT, inputStyle } from '@/components/common/ui'
 import {
   addActivityType, canDeleteActivityType, countActivityTypeUsage, deleteActivityType,
   moveActivityType, nextSortOrder, renameActivityType,
@@ -217,7 +217,7 @@ export default function ActivityTypeManager({ onClose, canEdit }: ActivityTypeMa
               <button onClick={() => { setAddOpen(false); setNewCode(''); setNewLabel(''); setNewRemote(false) }} disabled={busy}
                 style={{ padding: '9px 16px', background: CARD_BG, color: SUB, borderRadius: R.control, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
               <button onClick={() => void handleAdd()} disabled={locked} title={lockMsg}
-                style={{ padding: '9px 18px', background: locked ? MUTED : BLUE, color: '#ffffff', borderRadius: R.control, border: 'none', cursor: locked ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ padding: '9px 18px', background: locked ? MUTED : BLUE, color: CARD_BG, borderRadius: R.control, border: 'none', cursor: locked ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13 }}>
                 {busy ? '저장 중...' : '추가'}</button>
             </div>
           </div>
@@ -225,7 +225,7 @@ export default function ActivityTypeManager({ onClose, canEdit }: ActivityTypeMa
 
         {/* 목록 */}
         <div style={{ overflowY: 'auto', border: `1px solid ${BORDER}`, borderRadius: R.card }}>
-          <div style={{ display: 'grid', gridTemplateColumns: GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: '#fafafa', borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: SUB }}>
+          <div style={{ display: 'grid', gridTemplateColumns: GRID, alignItems: 'center', gap: 8, padding: '10px 14px', background: PAGE_BG, borderBottom: `1px solid ${BORDER}`, fontSize: 11, fontWeight: 700, color: SUB }}>
             <div>코드</div><div>이름</div><div>순서</div><div>활성</div><div>방문</div><div />
           </div>
           {loading && types.length === 0 ? (
@@ -264,7 +264,7 @@ export default function ActivityTypeManager({ onClose, canEdit }: ActivityTypeMa
                       <button onClick={() => setEditCode(null)} disabled={busy}
                         style={{ padding: '5px 10px', background: CARD_BG, color: SUB, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>취소</button>
                       <button onClick={() => void handleRename(t)} disabled={rowLocked} title={rowMsg}
-                        style={{ padding: '5px 10px', background: rowLocked ? MUTED : BLUE, color: '#ffffff', border: 'none', borderRadius: R.icon, cursor: rowLocked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700 }}>저장</button>
+                        style={{ padding: '5px 10px', background: rowLocked ? MUTED : BLUE, color: CARD_BG, border: 'none', borderRadius: R.icon, cursor: rowLocked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700 }}>저장</button>
                     </>
                   ) : (
                     <>
@@ -283,7 +283,7 @@ export default function ActivityTypeManager({ onClose, canEdit }: ActivityTypeMa
                       <button onClick={() => { setEditCode(t.code); setEditLabel(t.label) }} disabled={rowLocked} title={rowMsg}
                         style={{ padding: '5px 10px', background: NEUTRAL_BG, color: rowLocked ? MUTED : TEXT, border: 'none', borderRadius: R.icon, cursor: rowLocked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>이름 변경</button>
                       <button onClick={() => void handleToggle(t)} disabled={rowLocked} title={rowMsg}
-                        style={{ padding: '5px 10px', background: t.is_active ? DANGER : NEUTRAL_BG, color: t.is_active ? '#ffffff' : (rowLocked ? MUTED : TEXT), border: 'none', borderRadius: R.icon, cursor: rowLocked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', opacity: rowLocked ? 0.6 : 1 }}>
+                        style={{ padding: '5px 10px', background: t.is_active ? DANGER : NEUTRAL_BG, color: t.is_active ? CARD_BG : (rowLocked ? MUTED : TEXT), border: 'none', borderRadius: R.icon, cursor: rowLocked ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', opacity: rowLocked ? 0.6 : 1 }}>
                         {t.is_active ? '비활성화' : '다시 사용'}</button>
                       {/* 삭제 — **쓰는 활동이 0건일 때만** 나온다. 쓰는 줄이 있으면
                           버튼 자체가 없다(비활성만 된다). */}

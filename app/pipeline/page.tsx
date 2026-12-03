@@ -35,7 +35,7 @@ import {
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
 import { isSuperAdmin } from '@/lib/permissions'
-import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, MUTED, TEXT, cardTitle } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT, cardTitle } from '@/components/common/ui'
 import { TEXT_DISABLED } from '@/lib/textTokens'
 import OpportunityCard from '@/components/pipeline/OpportunityCard'
 import OpportunityCreateModal from '@/components/forecast/OpportunityCreateModal'
@@ -90,7 +90,7 @@ type OwnerPick = number | 'all' | null
 /** 내보내기 팝오버의 선택칸 — 화면 다른 곳의 입력칸과 같은 모양이다. */
 const popSel: React.CSSProperties = {
   padding: '7px 10px', border: '1px solid #ebebeb', borderRadius: R.icon,
-  background: '#fff', color: '#111827', fontSize: 12, fontWeight: 600,
+  background: '#fff', color: TEXT, fontSize: 12, fontWeight: 600,
   fontFamily: 'inherit', cursor: 'pointer', outline: 'none', width: '100%', boxSizing: 'border-box',
 }
 
@@ -154,7 +154,7 @@ function DroppableColumn({ stage, isOver, children }: { stage: string; isOver: b
         // 1900 창에서도 가로 스크롤바를 만들고 있었다(카드가 8px 좁아지는 대신 스크롤이 사라진다).
         borderRadius: R.control, padding: 4,
         // 놓을 열 강조 — 새 색 없이 기존 중립 배경과 hover 테두리만 쓴다
-        background: isOver ? '#f3f4f6' : 'transparent',
+        background: isOver ? NEUTRAL_BG : 'transparent',
         outline: isOver ? '1px dashed #c7d7f8' : '1px dashed transparent',
         transition: 'background 0.15s ease',
       }}
@@ -816,8 +816,8 @@ export default function PipelinePage() {
                       {/* 열 머리는 **열 가운데**에 선다(2026-11-30) — 카드가 열 폭을 꽉 채우므로
                           왼쪽에 붙여 두면 열이 어디서 시작하는지가 글자 끝에서야 보였다. */}
                       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 5, minWidth: 0 }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}>{col.stage}</span>
-                        <span className="num" style={{ fontSize: 13, fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}>{col.rows.length}건</span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}>{col.stage}</span>
+                        <span className="num" style={{ fontSize: 13, fontWeight: 700, color: TEXT, whiteSpace: 'nowrap' }}>{col.rows.length}건</span>
                         {col.sum > 0 && (
                           <>
                             <span style={{ fontSize: 11, color: '#6b7280', flexShrink: 0 }}>·</span>
@@ -880,7 +880,7 @@ export default function PipelinePage() {
       <Popover anchorRef={exportRef} open={exportOpen} onClose={() => setExportOpen(false)} align="end" width={260}
         style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, boxShadow: '0 16px 40px rgba(0,0,0,0.18)', padding: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#111827', letterSpacing: '-0.3px' }}>엑셀 내보내기</span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>엑셀 내보내기</span>
           <span style={{ fontSize: 11, color: '#6b7280', lineHeight: 1.6 }}>
             월별 요약과 안건 목록을 시트 두 장으로 내려받습니다.
           </span>
@@ -897,14 +897,14 @@ export default function PipelinePage() {
               {teamNames.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           ) : (
-            <span style={{ fontSize: 11, color: '#4b5563', lineHeight: 1.6 }}>
-              담당자 <b style={{ color: '#111827' }}>{ownerLabel}</b> — 화면 위에서 고른 사람입니다.
+            <span style={{ fontSize: 11, color: SUB, lineHeight: 1.6 }}>
+              담당자 <b style={{ color: TEXT }}>{ownerLabel}</b> — 화면 위에서 고른 사람입니다.
             </span>
           )}
           <button type="button" onClick={() => void runExport()} disabled={fc.loading}
             style={{
               marginTop: 2, padding: '8px 14px', borderRadius: R.icon, border: 'none', cursor: fc.loading ? 'default' : 'pointer',
-              background: fc.loading ? '#f3f4f6' : '#234ea2', color: fc.loading ? '#9ca3af' : '#fff',
+              background: fc.loading ? NEUTRAL_BG : '#234ea2', color: fc.loading ? FAINT : '#fff',
               fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
             }}>
             {fc.loading ? '자료 읽는 중...' : '내려받기'}
