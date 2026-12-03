@@ -1,46 +1,52 @@
 'use client'
 
 /**
- * 로그아웃 — **한 길**로 모은다 (2026-11-26).
+ * 로그아웃 — **한 길, 사유 필수** (2026-12-03).
  *
- * ── 무엇이 잘못돼 있었나 ───────────────────────────────────────────────────
- *   사이드바의 로그아웃은 이랬다(2026-09-23 부터 그대로):
+ * ── 왜 다시 모으나 ─────────────────────────────────────────────────────────
+ *   2026-11-26 에 `lib/auth/logout.ts` 로 한 번 모았다. 그때 모은 것은 **끊는 방법**이고
+ *   (망이 끊겨도 반드시 나간다), 이번에 모으는 것은 **끊는 까닭**이다.
  *
- *       const handleLogout = async () => {
- *         await supabase.auth.signOut()
- *         window.location.href = '/login'
- *       }
+ *   「사용 중인데 경고도 없이 튕겼다」는 신고를 조사하다 막힌 자리가 거기였다 — 로그인
+ *   화면에 돌아온 사람도, 로그를 보는 우리도 **어느 길로 끊겼는지 알 수 없었다.**
+ *   /login 으로 보내는 자리가 여섯인데 사유를 붙이는 자리는 둘뿐이었다(idle · resigned).
+ *   나머지 넷은 아무 말 없이 로그인 화면이었다.
  *
- *   `signOut()` 은 기본이 **global** 이라 서버에 토큰을 거두러 **망을 탄다**. 그 요청이
- *   거절되거나(이미 만료된 토큰이면 403) 끊기면 promise 가 거부되고 — 다음 줄이 **아예
- *   실행되지 않는다**. 화면은 그대로, 오류도 없다. 「눌러도 로그아웃이 안 된다」가 이것이다.
- *   재현: 로그아웃 요청만 막고 누르면 주소가 /dashboard 그대로다(2026-11-26 측정).
+ * ── 지금 규칙 ──────────────────────────────────────────────────────────────
+ *   ① **사유 없이 로그아웃할 수 없다.** 타입이 막는다(LogoutReason).
+ *   ② 떠나기 전에 **무엇이·언제·어디서**를 남긴다(localStorage `ems.lastLogout`).
+ *      로그인 화면이 그것을 작은 글씨로 보여 준다 — 사람이 신고할 수 있게.
+ *   ③ 끊는 방법은 종전 그대로다(2026-11-26 의 세 가지를 그대로 들고 왔다):
+ *      서버 토큰 거두기는 2.5초까지만 기다리고, 못 거둬도 **쿠키를 직접 지우고**,
+ *      무슨 일이 있어도 `replace` 로 떠난다.
  *
- *   같은 일을 하는 다른 자리(components/common/SessionManager.tsx 의 자동 로그아웃)는
- *   try/catch 뒤에 반드시 화면을 옮겼다 — **두 자리가 달랐던 것**이 사고의 모양이다.
- *
- * ── 이제 지키는 것 ─────────────────────────────────────────────────────────
- *   ① **무슨 일이 있어도 로그인 화면으로 간다.** 토큰을 못 거뒀어도 간다.
- *   ② 서버 쪽 토큰 거두기는 **기다리되 오래 기다리지 않는다**(LOGOUT_TIMEOUT_MS).
- *     실패하면 **이 기기에서만** 지운다(scope: 'local' — 망을 타지 않는다).
- *   ③ 앱이 들고 있던 자료(본인·알림·결재함)를 버린다. 전체 새로고침이 어차피 버리지만,
- *     옮기기 전에 버려 두면 그 사이에 그려지는 화면이 남의 이름을 들고 있지 않다.
- *   ④ `replace` 로 옮긴다 — **뒤로 가기**가 방금 보던 보호 화면으로 돌아가지 않는다.
+ * ⚠ 이 파일 밖에서 `/login` 으로 보내지 마라. scripts/logout-check.js 가 센다.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { idleHolders } from '@/lib/session/pause'
+import {
+  loginPathFor, recordLogout, type LogoutReason,
+} from '@/lib/session/reasons'
 import { invalidateMe } from '@/lib/appData/me'
 import { resetNotifications } from '@/lib/appData/notifications'
 import { resetApprovalInbox } from '@/lib/appData/approvalInbox'
 
-/** 로그인 화면. 사유를 붙이는 자리(자동 로그아웃·퇴사)는 부르는 쪽이 넘긴다. */
-export const LOGIN_PATH = '/login'
 
 /**
- * 서버에 토큰을 거두러 가는 요청을 기다리는 시간.
- * 길게 잡으면 「눌렀는데 아무 일도 안 난다」가 되고, 짧게 잡으면 거둘 수 있는 것도 못 거둔다.
- * 폰의 느린 망에서도 보통 1초 안에 끝난다 — 2.5초면 넉넉하다.
+ * 사유·기록·로그인 주소는 **순수 모듈**에 있다(lib/session/reasons.ts).
+ * 미들웨어(Edge)도 같은 글자를 써야 해서 갈라 두었다 — 여기서 그대로 다시 내보낸다.
  */
+export {
+  LOGOUT_REASONS, LOGIN_PATH, LOGOUT_REASON_TEXT, HELD_WORK_NOTE, NO_SESSION_REASON,
+  LAST_LOGOUT_KEY, LAST_LOGOUT_TTL_MS,
+  clearLastLogout, isLogoutReason, isTransientAuthError, lastLogoutLabel, loginPathFor,
+  parseLastLogout, readLastLogout, recordLogout,
+} from '@/lib/session/reasons'
+export type { LastLogout, LogoutReason } from '@/lib/session/reasons'
+
+/** 종전 이름 — 2026-11-26 의 상수를 가리키던 자리들이 있다. */
+export { LOGIN_PATH as LOGOUT_LOGIN_PATH } from '@/lib/session/reasons'
 export const LOGOUT_TIMEOUT_MS = 2500
 
 /** 약속한 시간 안에 안 끝나면 거부한다. 원래 요청은 그대로 가게 둔다(거둬지면 좋은 일이다). */
@@ -100,12 +106,23 @@ function clearAuthStorage(): void {
  * 세션을 끊고 로그인 화면으로 간다. **돌아오지 않는다**(주소를 바꾸고 끝난다).
  *
  * @param supabase 브라우저 클라이언트
- * @param to       갈 곳. 사유를 붙이려면 `/login?reason=…` 처럼 넘긴다.
+ * @param reason   **왜** 끊는가. 로그인 화면이 이 값으로 안내를 낸다.
+ * @param opts.to  갈 곳을 따로 정할 때(기본은 사유가 붙은 로그인 주소).
  */
-export async function signOutAndLeave(
+export async function logout(
   supabase: Pick<SupabaseClient, 'auth'>,
-  to: string = LOGIN_PATH,
+  reason: LogoutReason,
+  opts: { to?: string } = {},
 ): Promise<void> {
+  // **먼저** 적는다 — 아래에서 무슨 일이 나도 사유는 남는다.
+  const from = (() => {
+    try { return window.location.pathname + window.location.search } catch { return '' }
+  })()
+  // 저장 안 한 일을 잡고 있었다면 함께 적는다 — 로그인 화면이 그 사실을 알려 준다.
+  const held = idleHolders()
+  recordLogout(reason, from, Date.now(), held)
+  console.warn('[logout] 세션을 끊는다', { reason, from, held })
+
   try {
     await withTimeout(supabase.auth.signOut(), LOGOUT_TIMEOUT_MS)
   } catch (e) {
@@ -119,7 +136,7 @@ export async function signOutAndLeave(
   dropCaches()
   // href 가 아니라 replace 다 — 방금 보던 보호 화면을 **뒤로 가기 자리에 남기지 않는다**.
   // 전체 새로고침이라 메모리에 남은 자료도 함께 사라진다(router.push 와 다른 점).
-  window.location.replace(to)
+  window.location.replace(opts.to ?? loginPathFor(reason))
 }
 
 /**
@@ -129,6 +146,9 @@ export async function signOutAndLeave(
  * (bfcache — 그림을 통째로 얼려 두었다가 그대로 되돌린다. 자바스크립트도 미들웨어도
  * 다시 돌지 않으므로 옛 화면이 그대로 보인다. iOS Safari 가 특히 적극적이다).
  * 되살아난 순간에만 세션을 다시 보고, 없으면 로그인 화면으로 보낸다.
+ *
+ * ⚠ **못 물어봤을 때는 그대로 둔다.** 망이 끊긴 것을 「세션 없음」으로 보면 쓰던 사람이
+ *   튕긴다(이 파일 머리말의 ⚠와 같은 규칙이다).
  *
  * @returns 떼는 함수
  */
@@ -140,8 +160,12 @@ export function guardRestoredPage(
     // 되살아난 것이 아니면 평소대로 미들웨어가 이미 걸렀다.
     if (!e.persisted) return
     if (isPublic()) return
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) window.location.replace(LOGIN_PATH)
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) return
+      if (!data.session) {
+        recordLogout('no_session', window.location.pathname)
+        window.location.replace(loginPathFor('no_session'))
+      }
     }).catch(() => { /* 못 물어봤으면 그대로 둔다 — 쫓아내는 쪽이 더 나쁘다 */ })
   }
   window.addEventListener('pageshow', onPageShow)

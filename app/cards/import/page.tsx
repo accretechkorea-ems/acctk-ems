@@ -50,6 +50,7 @@ import {
   CARD_FIELDS, FIELD_INPUT_TYPE, FIELD_LABEL, MEMO_MAX, type BusinessCard, type CardField,
 } from '@/lib/businessCard'
 import { costLabel } from '@/lib/businessCardBulk'
+import { holdIdleTimer } from '@/lib/session/pause'
 import { ownerColumnMissing, personLabel, proxyCreateQuestion } from '@/lib/businessCard'
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
@@ -316,6 +317,18 @@ function ImportReviewInner() {
   }, [batchId])
 
   useEffect(() => { void load() }, [load])
+
+  /**
+   * **이 화면에서는 무활동 타이머를 멈춘다** (2026-12-03).
+   *
+   * 500쪽을 읽는 데 30분 전후가 걸리고(lib/cardReview.ts), 그 뒤 수백 장을 검토하는
+   * 동안에도 쪽 이미지를 한참 들여다보다 한 번 누르는 일이 이어진다. 그 사이에
+   * 로그아웃되면 **검토 상태가 통째로 사라진다** — 쪽 이미지는 메모리뿐이고
+   * 합치기·버리기는 이 탭에만 있다. 다른 화면에서 30분을 쉬는 것과 값이 다르다.
+   *
+   * 나가면 그 자리에서 다시 돈다(돌려주는 함수가 푼다).
+   */
+  useEffect(() => holdIdleTimer('cards-review'), [])
 
   /**
    * **읽기** — 아직 읽지 않은 쪽이 있으면 이 화면이 읽는다. 한 면이 끝날 때마다

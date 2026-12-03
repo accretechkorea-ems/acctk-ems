@@ -11,6 +11,7 @@ import { IDLE_REASON } from '@/components/common/SessionManager'
 import { RESIGNED_MESSAGE, RESIGNED_REASON } from '@/lib/accountRules'
 import { R } from '@/lib/radius'
 import StandaloneNote from '@/components/auth/StandaloneNote'
+import LastLogoutNote from '@/components/auth/LastLogoutNote'
 
 function LoginPageInner() {
   const router = useRouter()
@@ -30,6 +31,19 @@ function LoginPageInner() {
    */
   const reason = useSearchParams().get('reason')
   const idleLogout = reason === IDLE_REASON
+  /**
+   * **마지막으로 어떻게 끊겼나** — 사유·시각·화면을 작은 회색 글씨로 한 줄 (2026-12-03).
+   *
+   * 왜 필요한가 — 「경고도 없이 튕겼다」는 신고를 받아도 **어느 길로 끊겼는지 알 수가
+   * 없었다.** /login 으로 보내는 자리가 여섯인데 사유를 붙이던 자리는 둘뿐이었다.
+   * 이제 끊는 자리마다 사유를 적고(lib/session/logout.ts), 그것을 여기 보여 준다 —
+   * 사람이 그 한 줄을 그대로 전해 주면 어느 줄에서 끊겼는지 바로 안다.
+   *
+   * ⚠ 주소의 ?reason= 이 아니라 **저장해 둔 기록**을 읽는다. 주소는 지워지거나 다른
+   *   화면을 거치며 사라지지만 기록은 하루 남는다. 첫 그림에는 넣지 않는다(서버가
+   *   알 수 없는 값이라 수화가 어긋난다) — 그래서 효과로 한 번 읽는다.
+   */
+  //   (components/auth/LastLogoutNote.tsx 가 그 한 줄을 그린다)
   /** 퇴사 계정이라 끊겨 돌아온 것인가 — 미들웨어가 ?reason=resigned 로 보낸다. */
   const resignedOut = reason === RESIGNED_REASON
 
@@ -221,6 +235,9 @@ function LoginPageInner() {
         {/* 홈 화면 앱(standalone)일 때만 한 줄 — Safari 와 로그인이 따로라는 안내.
             첫 그림에는 없다(서버가 알 수 없는 값이라 수화가 어긋난다). */}
         <StandaloneNote />
+
+        {/* 마지막 로그아웃 — 사유·시각·화면. 신고할 때 그대로 읽어 주면 된다. */}
+        <LastLogoutNote />
       </div>
     </div>
   )

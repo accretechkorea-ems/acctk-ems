@@ -18,7 +18,7 @@
  *   OCR 에 한 번 보내고 버린다. 올리는 저장소도, 기록도 없다.
  */
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
@@ -32,6 +32,7 @@ import {
 } from '@/lib/cardReview'
 import { openPdf, pdfPageCount, shrink, type PdfSource, type ReadPiece } from '@/lib/cardBulkRead'
 import { newBatchId } from '@/lib/businessCardBulk'
+import { holdIdleTimer } from '@/lib/session/pause'
 
 const PADS = keepPads({ x: 16, top: 14, bottom: 10 }, 10, 12)
 const BTN_H = 40
@@ -56,6 +57,11 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
 }) {
   const router = useRouter()
   const [picked, setPicked] = useState<Picked[]>(() => (initialFiles ?? []).slice(0, MAX_PICK_FILES).map(file => ({ file, pages: null })))
+  /**
+   * 파일을 고르고 쪽을 세는 동안에도 **타이머를 멈춘다** (2026-12-03).
+   * 500쪽 PDF 는 여는 데만 한참이고, 그 사이 사람은 기다리기만 한다.
+   */
+  useEffect(() => holdIdleTimer('cards-import-modal'), [])
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const pickRef = useRef<HTMLInputElement>(null)

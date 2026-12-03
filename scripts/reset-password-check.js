@@ -195,19 +195,17 @@ ok('통째로 옮긴다(router.replace 가 아니다)',
 // 실패 — 비밀번호는 이미 바뀌었다. 그 사실을 적고 로그인으로 보낸다.
 const P = load(path.join(ROOT, 'app/account/change-password/page.tsx'))
 eq('실패 안내는 지시 그대로다', P.RELOGIN_MESSAGE, '바뀌었습니다. 다시 로그인해 주세요')
+/**
+ * 2026-12-03 — 나가는 길이 **공용 함수**로 바뀌었다(lib/session/logout.ts). 그 함수가
+ * 세션을 끊고 사유를 적고 사유가 붙은 로그인 주소로 **반드시** 옮긴다 — 여기서는
+ * 「그 길을 쓰는가」만 본다(끊는 방법은 scripts/logout-check.js 가 본다).
+ */
 ok('실패하면 로그인 화면으로 보낸다',
   /setNotice\('relogin'\)/.test(PAGE)
-  && /signOut\(\)/.test(PAGE)
-  && /window\.location\.replace\('\/login'\)/.test(PAGE))
-// 로그아웃을 먼저 한다 — 표식이 켜진 채 /login 으로 가면 미들웨어가 다시 떠민다.
-{
-  const iOut = PAGE.indexOf(`signOut()`)
-  const iLogin = PAGE.indexOf(`window.location.replace('/login')`)
-  ok('로그아웃 뒤에 로그인 화면으로', iOut > 0 && iLogin > iOut)
-}
+  && /logout\(supabase, 'refresh_invalid'\)/.test(PAGE))
 ok('멈추지 않는다(끝까지 가는 길이 둘 다 있다)',
   /window\.location\.replace\('\/dashboard'\)/.test(PAGE)
-  && /window\.location\.replace\('\/login'\)/.test(PAGE))
+  && /logout\(supabase, 'refresh_invalid'\)/.test(PAGE))
 
 console.log('\n── ⑦ 바꾸기 전에는 아무것도 못 쓴다 (2026-12-03) ──')
 /**
@@ -309,7 +307,7 @@ console.log('\n── ⑦ 바꾸기 전에는 아무것도 못 쓴다 (2026-12-0
     ok('껍데기를 그리지 않는다', /isPublicPath\(pathname\) \|\| pathname === CHANGE_PASSWORD_PATH\) return <>\{children\}<\/>/.test(WRAP))
   }
   // 갇히지 않게 — 그 화면에 로그아웃이 있다.
-  ok('로그아웃 길이 있다', /signOutAndLeave\(supabase\)/.test(PAGE) && /로그아웃/.test(PAGE))
+  ok('로그아웃 길이 있다', /logout\(supabase, 'forced_password'\)/.test(PAGE) && /로그아웃/.test(PAGE))
 }
 
 console.log('\n── ⑦-ⓑ 전원에게 켜는 SQL (2026-12-03) ──')

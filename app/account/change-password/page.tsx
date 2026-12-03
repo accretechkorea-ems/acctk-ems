@@ -39,7 +39,7 @@ import { createClient } from '@/lib/supabase/client'
 import { PASSWORD_MIN, PASSWORD_SHORT_MESSAGE, isPasswordLongEnough } from '@/lib/accountRules'
 import { invalidateMe } from '@/lib/appData/me'
 import { CLEAR_FLAG_PATH } from '@/lib/accountRules'
-import { signOutAndLeave } from '@/lib/auth/logout'
+import { logout } from '@/lib/session/logout'
 import { R } from '@/lib/radius'
 import { BLUE, BORDER, CARD_BG, DANGER, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
@@ -111,8 +111,8 @@ export default function ChangePasswordPage() {
     setSaving(false)
     if (!changed || !fresh) {
       setNotice('relogin')
-      try { await supabase.auth.signOut() } catch { /* 이미 끊겼을 수 있다 */ }
-      window.location.replace('/login')
+      // 비밀번호는 **이미 바뀌었다** — 새 값으로 다시 들어오면 된다(사유를 적어 둔다).
+      await logout(supabase, 'refresh_invalid')
       return
     }
     setNotice('done')
@@ -164,7 +164,7 @@ export default function ChangePasswordPage() {
           </button>
 
           {/* 지금 바꾸지 않고 나갈 길 — 이 화면에는 사이드바가 없다(갇히지 않게). */}
-          <button type="button" onClick={() => void signOutAndLeave(supabase)} disabled={saving}
+          <button type="button" onClick={() => void logout(supabase, 'forced_password')} disabled={saving}
             style={{
               alignSelf: 'center', background: 'none', border: 'none', padding: '2px 4px',
               fontSize: 12, color: MUTED, cursor: 'pointer', fontFamily: 'inherit',

@@ -16,7 +16,7 @@
 //
 // ── 지키는 약속 ─────────────────────────────────────────────────────────────
 //   ① 사이드바에 `useOutsideClick(meRef, …)` 가 **없다**. 바깥 클릭은 Popover 만 맡는다.
-//   ② 로그아웃은 **한 함수**다(lib/auth/logout.ts). 두 자리가 다르면 한쪽만 고쳐진다.
+//   ② 로그아웃은 **한 함수**다(lib/session/logout.ts). 두 자리가 다르면 한쪽만 고쳐진다.
 //   ③ 그 함수는 기다리되 오래 기다리지 않고, 쿠키를 **직접** 지우고, **replace** 로 나간다.
 //   ④ 뒤로 가기로 되살아난 화면을 막는다(bfcache).
 
@@ -38,7 +38,7 @@ const ok = (name, cond, hint) => {
 
 const SIDE = code('components/layout/Sidebar.tsx')
 const SIDE_FULL = read('components/layout/Sidebar.tsx')
-const OUT = code('lib/auth/logout.ts')
+const OUT = code('lib/session/logout.ts')
 const SESS = code('components/common/SessionManager.tsx')
 const POP = code('components/common/Popover.tsx')
 
@@ -50,10 +50,13 @@ ok('Popover 는 **패널 자신**을 보고 닫는다', /panelRef\.current\?\.co
 ok('앵커 위 클릭도 닫지 않는다(토글이 다시 연다)', /anchorRef\.current\?\.contains\(t\)/.test(POP))
 
 console.log('\n── ② 로그아웃은 한 함수다 ──')
-ok('공용 함수가 있다', /export async function signOutAndLeave/.test(OUT))
-ok('사이드바가 그것을 쓴다', /signOutAndLeave\(supabase\)/.test(SIDE))
+// 2026-12-03 — 이름이 `logout(supabase, reason)` 으로 바뀌었다. **사유가 필수**다
+//   (lib/session/logout.ts). 사유별 검사는 scripts/idle-logout-check.js 가 본다.
+ok('공용 함수가 있다', /export async function logout\(/.test(OUT))
+ok('사유를 반드시 받는다', /reason: LogoutReason,/.test(OUT))
+ok('사이드바가 그것을 쓴다', /logout\(supabase, 'user'\)/.test(SIDE))
 ok('사이드바에 제 signOut 이 남아 있지 않다', !/auth\.signOut/.test(SIDE))
-ok('자동 로그아웃도 같은 함수다', /signOutAndLeave\(supabase, IDLE_LOGIN_PATH\)/.test(SESS))
+ok('자동 로그아웃도 같은 함수다', /logout\(supabase, 'idle'\)/.test(SESS))
 ok('자동 로그아웃에도 제 signOut 이 없다', !/auth\.signOut/.test(SESS))
 // 두 단추(PC 팝오버·폰 드로어)가 같은 함수를 쓴다.
 ok('로그아웃 단추 둘이 같은 함수를 부른다',
@@ -70,13 +73,19 @@ ok('저장소도 비운다', /localStorage/.test(OUT) && /sessionStorage/.test(O
 ok('그 뒤 앱이 들고 있던 자료를 버린다', /dropCaches\(\)/.test(OUT)
   && /invalidateMe/.test(OUT) && /resetNotifications/.test(OUT) && /resetApprovalInbox/.test(OUT))
 ok('**replace** 로 나간다(뒤로 가기 자리를 남기지 않는다)',
-  /window\.location\.replace\(to\)/.test(OUT) && !/window\.location\.href/.test(OUT))
+  /window\.location\.replace\(opts\.to \?\? loginPathFor\(reason\)\)/.test(OUT)
+  && !/window\.location\.href/.test(OUT))
+// 떠나기 전에 **사유를 적어 둔다** — 로그인 화면이 그것을 보여 준다.
+ok('사유를 적어 두고 떠난다', /recordLogout\(reason, from, Date\.now\(\), held\)/.test(OUT))
 
 console.log('\n── ④ 되살아난 화면 ──')
 ok('bfcache 를 막는 길이 있다', /export function guardRestoredPage/.test(OUT))
 ok('되살아난 때만 본다', /if \(!e\.persisted\) return/.test(OUT))
 ok('공개 화면은 건드리지 않는다', /if \(isPublic\(\)\) return/.test(OUT))
-ok('세션이 없을 때만 보낸다', /if \(!data\.session\) window\.location\.replace\(LOGIN_PATH\)/.test(OUT))
+ok('세션이 없을 때만 보낸다', /if \(!data\.session\) \{/.test(OUT)
+  && /window\.location\.replace\(loginPathFor\('no_session'\)\)/.test(OUT))
+// 못 물어본 것(망 오류)으로는 보내지 않는다 — 2026-12-03.
+ok('오류면 그대로 둔다', /if \(error\) return/.test(OUT))
 ok('못 물어보면 그대로 둔다(쫓아내지 않는다)', /\.catch\(\(\) => \{/.test(OUT))
 ok('앱 전체에 걸려 있다', /guardRestoredPage\(supabase, \(\) => isPublic\)/.test(SESS))
 

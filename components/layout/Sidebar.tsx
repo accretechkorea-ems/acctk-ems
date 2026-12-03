@@ -29,7 +29,7 @@ import { Z } from '@/lib/zIndex'
 import Tooltip from '@/components/common/Tooltip'
 import { useOverlayEsc } from '@/components/common/overlayStack'
 import { R } from '@/lib/radius'
-import { signOutAndLeave } from '@/lib/auth/logout'
+import { logout } from '@/lib/session/logout'
 
 /** 사이드바 폭. 본문 margin-left 와 같아야 한다(HeaderWrapper 가 같은 값을 쓴다). */
 export const SIDEBAR_WIDTH = 232
@@ -469,14 +469,15 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
   }
 
   /**
-   * 로그아웃 — 공용 한 길이다(lib/auth/logout.ts).
+   * 로그아웃 — 공용 한 길이다(lib/session/logout.ts).
    *
    * 전에는 여기서 `await supabase.auth.signOut()` 뒤에 주소를 바꿨는데, 그 호출이 망을 타는
    * 것이라 거절·지연되면 **다음 줄이 아예 실행되지 않았다** — 눌러도 아무 일이 없었다
    * (2026-11-26 재현). 지금은 못 거둬도 반드시 로그인 화면으로 간다.
    * 두 자리(PC 팝오버·폰 드로어)가 같은 함수를 쓴다.
    */
-  const handleLogout = () => { void signOutAndLeave(supabase) }
+  //    사유는 'user' — 사람이 눌렀다(lib/session/logout.ts 가 그 사실을 적어 둔다).
+  const handleLogout = () => { void logout(supabase, 'user') }
 
   const itemStyle = (active: boolean, big: boolean): CSSProperties => ({
     display: 'flex', alignItems: 'center', gap: big ? 12 : 10,
