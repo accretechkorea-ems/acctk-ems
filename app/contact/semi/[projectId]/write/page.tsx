@@ -350,7 +350,8 @@ function SemiReportWriteInner() {
   const snapshot = useMemo(() => snapshotOf(values, actions, noAction, nextTbd), [values, actions, noAction, nextTbd])
   const dirty = ready && snapshot !== baseline
   const dirtyRef = useRef(false)
-  dirtyRef.current = dirty
+  // ⚠ 그리는 중에 ref 를 쓰지 않는다 — 효과 안으로 옮겼다(2026-12-03, 위 홈과 같은 까닭).
+  useEffect(() => { dirtyRef.current = dirty }, [dirty])
 
   // ── 임시저장(1초 디바운스) ──
   useEffect(() => {

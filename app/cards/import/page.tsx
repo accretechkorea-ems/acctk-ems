@@ -256,15 +256,18 @@ function ImportReviewInner() {
     return () => { dead = true }
   }, [supabase])
 
-  /** 쪽 → 이미지 주소(사진일 때만 쓴다. PDF 는 캔버스가 Blob 을 바로 받는다). */
-  const urls = useRef<Map<number, string>>(new Map())
-  useEffect(() => {
-    const made = urls.current
-    return () => {
-      for (const u of made.values()) URL.revokeObjectURL(u)
-      made.clear()
-    }
-  }, [])
+  /**
+   * ⚠ **쪽 이미지 주소를 그리는 중에 만들지 않는다** (2026-12-03).
+   *
+   *   전에는 `urlOf(page)` 가 그리기 본문에서 `URL.createObjectURL` 을 부르고 그
+   *   결과를 **ref 에 적었다**. 그리기 중에 ref 를 쓰는 일이라,
+   *   eslint-plugin-react-hooks 7.1 이 그것을 **오류**로 짚는다(React 가 그 그리기를
+   *   버리면 쓰지 않을 주소가 남는다).
+   *
+   *   이제 **보고 있는 한 쪽만** 주소를 갖는다 — 쪽을 옮기면 앞 주소를 거둔다.
+   *   쪽마다 모아 두던 지도(최근 20쪽)는 없앴다: 어차피 한 번에 한 쪽만 보고,
+   *   Blob 캐시는 lib/cardImportSession.ts 가 따로 들고 있다.
+   */
   /**
    * 보고 있는 쪽의 이미지 — **그때 뽑는다**(2026-12-02). 캐시는 최근 20쪽이고,
    * 넘치면 오래된 것부터 비운다(lib/cardImportSession.ts 의 pageBlob).
@@ -272,15 +275,16 @@ function ImportReviewInner() {
    */
   const [shownBlob, setShownBlob] = useState<Blob | null>(null)
   const blobOf = (page: number): Blob | null => getSession()?.pages.find(p => p.page === page)?.blob ?? null
-  const urlOf = (page: number): string | null => {
-    const blob = blobOf(page)
-    if (!blob) return null
-    const had = urls.current.get(page)
-    if (had) return had
-    const next = URL.createObjectURL(blob)
-    urls.current.set(page, next)
-    return next
-  }
+  const shownPageEarly = face?.at === at ? face.page : rows[at]?.page ?? 0
+  const shownBlobEarly = shownBlob ?? blobOf(shownPageEarly)
+  /**
+   * ⚠ 훅은 **이른 반환보다 위**에 있어야 한다(rules-of-hooks). 이 화면은 아래에서
+   *   권한·표 상태로 한 번 빠져나가므로, 주소를 만드는 자리는 여기다.
+   */
+  const imgSrcEarly = useMemo(() => (shownBlobEarly && shownBlobEarly.type !== 'application/pdf'
+    ? URL.createObjectURL(shownBlobEarly) : null), [shownBlobEarly])
+  useEffect(() => () => { if (imgSrcEarly) URL.revokeObjectURL(imgSrcEarly) }, [imgSrcEarly])
+
 
   /** 대기 줄을 읽어 와 쪽 목록을 세운다(면의 원본과 합침은 session 이 들고 있다). */
   const load = useCallback(async () => {
@@ -1167,7 +1171,8 @@ function ImportReviewInner() {
   const shownPage = face?.at === at ? face.page : cur?.page ?? 0
   const blob = shownBlob ?? blobOf(shownPage)
   const isPdf = blob?.type === 'application/pdf'
-  const imgSrc = !isPdf ? urlOf(shownPage) : null
+  // 위에서 만든 주소(훅은 이른 반환보다 위에 있어야 한다).
+  const imgSrc = isPdf ? null : imgSrcEarly
   /** 읽힌 회사명에 맞는 기존 고객사 — 자동으로 바꾸지 않고 한 줄로 권한다. */
   const companyHit = cur && cur.state === 'wait'
     ? suggestCompany(cur.form.company, parents.map(p => p.company_name))

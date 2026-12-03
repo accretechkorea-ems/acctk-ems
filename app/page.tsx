@@ -443,7 +443,14 @@ useEffect(() => {
    * pagehide 는 뒤로 가기 캐시(bfcache)로 들어갈 때도 불린다 — beforeunload 보다 믿을 만하다.
    */
   const saveRef = useRef(saveHomeState)
-  saveRef.current = saveHomeState
+  /**
+   * ⚠ **그리는 중에 ref 를 쓰지 않는다** (2026-12-03, eslint-plugin-react-hooks 7.1).
+   *   전에는 `saveRef.current = saveHomeState` 가 **그리기 본문**에 있었다. 그러면
+   *   React 가 그 그리기를 버릴 때(동시 렌더·StrictMode) 쓰지 않을 값이 남는다 —
+   *   그 규칙이 7.1 에서 **오류**가 됐다. 효과 안으로 옮긴다. 읽는 자리는
+   *   `pagehide` 가 불릴 때이므로(효과가 이미 돈 뒤다) 동작은 그대로다.
+   */
+  useEffect(() => { saveRef.current = saveHomeState }, [saveHomeState])
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onLeave = () => { saveRef.current() }
