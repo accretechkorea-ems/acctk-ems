@@ -57,7 +57,7 @@ import { R } from '@/lib/radius'
 import { BLUE, BLUE_BORDER, BLUE_TINT, BAND_BG, BORDER, CARD_BG, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import {
-  blockedReason, createOpportunity,
+  BUSINESS_HINT, blockedReason, createOpportunity,
   type NewCompanyInput, type NewContactInput, type OpportunityCreateInput, type SourceKind,
 } from '@/lib/opportunityCreate'
 import type { Customer, Engineer } from '@/components/customer/types'
@@ -397,6 +397,18 @@ export default function OpportunityCreateModal({
   }
 
   const blocked = blockedReason(buildInput(), !!dup)
+  /**
+   * ── **사업을 안 고르면 한 줄 알린다 — 막지는 않는다** (2026-12-03) ───────
+   *
+   *   `sales_opportunities.business` 가 **38건 전부 null** 이었다
+   *   (docs/analytics-data-20261203.md). 그 칸은 사업(20/80)별 분석의 밑값이다.
+   *
+   *   ⚠ **막지 않는다.** 품목 이름으로 짐작해 채우는 자리라(guessBusiness) 짐작이
+   *     안 된 건까지 저장을 막으면, 사람이 아무거나 골라 통계를 더 망친다.
+   *     사유 강제(lib/lostReasonPolicy.ts)와 다른 판단인 까닭 — 사업은 **나중에
+   *     고칠 수 있고**(상세 모달의 EditCell), 실주 사유는 그때가 지나면 기억이 없다.
+   */
+  const bizWarning = business.trim() === '' ? BUSINESS_HINT : null
 
   /** 대리점 담당자는 **대리점 줄에 바로** 만든다 — 그 줄은 이미 있다. */
   const addPartnerContact = async () => {
@@ -457,7 +469,11 @@ export default function OpportunityCreateModal({
         bodyStyle={{ padding: 0, overflow: 'hidden' }}
         footStyle={{ padding: '12px 20px', borderTop: `1px solid ${BORDER}` }}
         footer={{
-          left: err ? <span style={{ fontSize: 12, color: DANGER }}>{err}</span> : <span />,
+          left: err
+            ? <span style={{ fontSize: 12, color: DANGER }}>{err}</span>
+            : bizWarning
+              ? <span style={{ fontSize: 12, color: MUTED }}>{bizWarning}</span>
+              : <span />,
           right: (
             <>
               <button type="button" onClick={onClose} style={footBtn(false)}>취소</button>

@@ -289,3 +289,13 @@ async function attachNewContacts(
   if (error) { console.warn('[opportunityCreate] 담당자를 만들지 못했다', error.code); return }
   await linkContacts(sb, opportunityId, (data ?? []).map(r => Number(r.contact_id)))
 }
+
+/**
+ * 사업을 고르지 않았을 때 **한 줄 알리는 말** — 막지는 않는다 (2026-12-03).
+ *
+ * `sales_opportunities.business` 가 **38건 전부 null** 이었다
+ * (docs/analytics-data-20261203.md). 그 칸은 사업(20/80)별 분석의 밑값이다.
+ * 품목 이름으로 짐작해 채우는 자리라(lib/forecastBusiness 의 guessBusiness) 짐작이
+ * 안 된 건까지 저장을 막으면 사람이 아무거나 골라 통계를 더 망친다 — 그래서 안내만 한다.
+ */
+export const BUSINESS_HINT = '사업(20/80)을 고르지 않았습니다 — 분석에서 빠집니다'

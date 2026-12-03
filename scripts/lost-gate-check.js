@@ -66,6 +66,7 @@ const MODAL = code('components/dashboard/LostGateModal.tsx')
 const LOSTMODAL = code('components/forecast/LostModal.tsx')
 const HOME = code('app/page.tsx')
 const PIPE = code('app/pipeline/page.tsx')
+const OPP = code('components/forecast/OpportunityCreateModal.tsx')
 
 /** 표가 있는 DB — reason_id 가 실제로 붙어 있다. */
 const REASONS = [
@@ -210,6 +211,26 @@ ok('창이 공용 문턱을 쓴다', /lostSaveBlocked\(form, reasons, \{ expiry/
 ok('옛 함수를 직접 쓰지 않는다', !/lostBlockedReason\(form, reasons\)/.test(LOSTMODAL))
 ok('칸반이 만료일을 넘긴다', /expiry=\{lostTarget\.opp\.expected_close \?\? null\}/.test(PIPE))
 eq('막는 말', P.REASON_REQUIRED, '실주 사유를 먼저 골라 주세요')
+
+console.log('\n── ⑩ 입력률 — 경고만, 막지 않는다 ──')
+/**
+ * ⚠ **견적 쪽은 이미 막혀 있다.** app/quote/page.tsx 의 `inputsLocked` 가 분류·양식을
+ *   고르기 전에는 그 아래 입력을 전부 잠근다 — 그래서 더 약한 경고를 덧붙이지 않았다
+ *   (64%·61% 가 비어 있는 것은 그 문턱이 생기기 **전**에 쓴 옛 견적들이다).
+ */
+ok('견적은 분류·양식을 고르기 전에 잠긴다',
+  /const inputsLocked = categoryMissing \|\| formMissing/.test(code('app/quote/page.tsx')))
+ok('그 둘을 확정에서도 본다',
+  /category: categoryMissing \? '견적 분류를 선택해주세요' : null/.test(code('app/quote/page.tsx')))
+// 포캐스트의 사업 칸은 **경고만** 한다 — 짐작으로 채우는 자리라 막으면 아무거나 고른다.
+eq('사업 경고 글자', load(path.join(ROOT, 'lib/opportunityCreate.ts')).BUSINESS_HINT,
+  '사업(20/80)을 고르지 않았습니다 — 분석에서 빠집니다')
+ok('창이 그 말을 띄운다',
+  /const bizWarning = business\.trim\(\) === '' \? BUSINESS_HINT : null/.test(OPP))
+ok('경고는 바닥줄에 선다', /\{bizWarning\}/.test(OPP))
+// ⚠ **막지 않는다** — 저장 단추는 busy 만 본다.
+ok('사업이 비어도 저장은 막히지 않는다',
+  !/blocked[\s\S]{0,40}business/.test(OPP) && /disabled=\{busy\}/.test(OPP))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)
