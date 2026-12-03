@@ -21,9 +21,21 @@
 //   is_remote  실제 방문이 아니다 — 동선 지도에서 뺀다(lib/routeMap.ts).
 //
 // 모양은 lib/quoteCategories.ts 를 그대로 따른다(캐시·오류 문구·순서 바꾸기까지).
+//
+// ── 쓰기는 **라우트가 한다** (2026-12-04, 2부 2절 ④) ──────────────────────
+//   전에는 이 파일이 `supabase.from('activity_types')` 로 직접 썼다 — 여섯 자리다.
+//   막는 것은 RLS 정책(superadmin 만) 하나였고, 그 정책이 UPDATE 를 막을 때는
+//   **오류가 아니라 0행**으로 끝나서 이 파일이 「0행이면 권한 문제」라고 읽어야 했다.
+//   이제 쓰기는 app/api/setting-type 이 하고(견적 분류와 **같은 라우트**다),
+//   권한은 **쓰기 전에** 본다. 읽기와 쓰임새 셈(sales_activities)은 그대로다.
+//
+//   ⚠ **글자는 이 파일이 만든다.** 라우트는 오류 **낱말**(23505 · 42501 …)을 함께
+//     보내고, 아래 `typeErrorMessage` 가 종전 그대로 한글을 고른다.
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+// 쓰기는 라우트 한 곳으로 간다(lib/settingTypePost.ts) — 견적 분류와 같은 길이다.
+import { postSettingType } from '@/lib/settingTypePost'
 
 export type ActivityType = {
   code: string
@@ -199,13 +211,15 @@ export async function addActivityType(
   sortOrder: number,
   isRemote = false,
 ): Promise<TypeResult> {
-  const supabase = createClient()
-  const { error } = await supabase
-    .from('activity_types')
-    .insert({ code: code.trim(), label: label.trim(), sort_order: sortOrder, is_remote: isRemote })
-  if (error) {
-    console.error('[activityTypes] add failed', { code, error })
-    return { ok: false, error: typeErrorMessage(error) }
+  // ⚠ `is_system` 은 보내지 않는다 — 라우트도 그 칸을 받지 않는다. 자동으로 남는
+  //   종류인지는 시드가 정하는 값이고, 화면에도 그 단추가 없다.
+  const res = await postSettingType({
+    kind: 'activityType', action: 'add',
+    code: code.trim(), label: label.trim(), sort_order: sortOrder, is_remote: isRemote,
+  })
+  if (!res.ok) {
+    console.error('[activityTypes] add failed', { code, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }
@@ -213,23 +227,16 @@ export async function addActivityType(
 
 /**
  * 이름을 바꾼다. FK 가 `on update cascade` 라 **과거 활동의 값도 함께 따라간다**.
- * 정책에 막히면 오류 없이 0행이 돌아오므로 그것을 권한 문제로 알린다.
  */
 export async function renameActivityType(code: string, label: string): Promise<TypeResult> {
   const next = label.trim()
   if (next === '') return { ok: false, error: '이름을 입력해주세요' }
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('activity_types')
-    .update({ label: next })
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[activityTypes] rename failed', { code, error })
-    return { ok: false, error: typeErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: typeErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({
+    kind: 'activityType', action: 'rename', code, label: next,
+  })
+  if (!res.ok) {
+    console.error('[activityTypes] rename failed', { code, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }
@@ -237,18 +244,12 @@ export async function renameActivityType(code: string, label: string): Promise<T
 
 /** 활성·비활성 전환. 줄을 지우지 않는다 — 과거 활동의 종류 표기는 그대로 남는다. */
 export async function setActivityTypeActive(code: string, isActive: boolean): Promise<TypeResult> {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('activity_types')
-    .update({ is_active: isActive })
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[activityTypes] toggle failed', { code, isActive, error })
-    return { ok: false, error: typeErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: typeErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({
+    kind: 'activityType', action: 'active', code, is_active: isActive,
+  })
+  if (!res.ok) {
+    console.error('[activityTypes] toggle failed', { code, isActive, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }
@@ -289,20 +290,16 @@ export function canDeleteActivityType(type: ActivityType, usage: number | undefi
 /**
  * 종류 한 줄을 **지운다**. 쓰는 활동이 있으면 FK 가 막는다(23503) — 화면도 그 버튼을
  * 내주지 않지만, 누르는 사이에 활동이 하나 들어올 수 있어 DB 가 마지막 문턱이다.
+ *
+ * ⚠ 자동으로 남는 종류(`is_system`)는 **라우트가 먼저 막는다**(2026-12-04). 화면도
+ *   그 줄에 단추를 내주지 않는다(`canDeleteActivityType`) — 서버가 화면이 닫아 둔
+ *   길을 열어 두지 않게 한 것이고, 사람이 쓰는 길에서는 달라지는 것이 없다.
  */
 export async function deleteActivityType(code: string): Promise<TypeResult> {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('activity_types')
-    .delete()
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[activityTypes] delete failed', { code, error })
-    return { ok: false, error: typeErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: typeErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({ kind: 'activityType', action: 'delete', code })
+  if (!res.ok) {
+    console.error('[activityTypes] delete failed', { code, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }
@@ -310,18 +307,12 @@ export async function deleteActivityType(code: string): Promise<TypeResult> {
 
 /** 비방문(원격) 여부 전환 — 동선 지도에서 뺄지. */
 export async function setActivityTypeRemote(code: string, isRemote: boolean): Promise<TypeResult> {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('activity_types')
-    .update({ is_remote: isRemote })
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[activityTypes] remote toggle failed', { code, isRemote, error })
-    return { ok: false, error: typeErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: typeErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({
+    kind: 'activityType', action: 'remote', code, is_remote: isRemote,
+  })
+  if (!res.ok) {
+    console.error('[activityTypes] remote toggle failed', { code, isRemote, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }
@@ -346,22 +337,17 @@ export async function moveActivityType(
   const next = [...sorted]
   ;[next[from], next[to]] = [next[to], next[from]]
 
-  const supabase = createClient()
-  for (let i = 0; i < next.length; i++) {
-    const want = (i + 1) * ORDER_STEP
-    if (next[i].sort_order === want) continue
-    const { data, error } = await supabase
-      .from('activity_types')
-      .update({ sort_order: want })
-      .eq('code', next[i].code)
-      .select('code')
-    if (error) {
-      console.error('[activityTypes] reorder failed', { code: next[i].code, error })
-      return { ok: false, error: typeErrorMessage(error) }
-    }
-    if (!data || data.length === 0) {
-      return { ok: false, error: typeErrorMessage({ code: '42501' }) }
-    }
+  // 달라진 줄만 모아 **한 번에** 보낸다(전에는 줄마다 한 번씩 썼다).
+  const order = next
+    .map((t, i) => ({ code: t.code, sort_order: (i + 1) * ORDER_STEP, was: t.sort_order }))
+    .filter(r => r.sort_order !== r.was)
+    .map(({ code, sort_order }) => ({ code, sort_order }))
+  if (order.length === 0) return { ok: true }
+
+  const res = await postSettingType({ kind: 'activityType', action: 'reorder', order })
+  if (!res.ok) {
+    console.error('[activityTypes] reorder failed', { code, res })
+    return { ok: false, error: typeErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateActivityTypes()
   return { ok: true }

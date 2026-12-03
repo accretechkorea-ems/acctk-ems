@@ -20,14 +20,21 @@
 //   그래서 관리 화면은 label 만 고친다. 쓰지 않게 된 분류는 **지우지 않고 비활성**한다 —
 //   지우면 FK 가 막고, 지울 수 있다 해도 과거 견적의 분류가 사라진다.
 //
-// ── 쓰기 권한은 RLS 가 본다 ────────────────────────────────────────────────
-//   정책은 superadmin 만 쓰기를 허용한다(quote_category_template_schema.sql 단계 1).
-//   그래서 이 파일은 권한을 따로 검사하지 않고 **DB 가 거절한 것을 한글로 바꿔** 돌려준다.
-//   ⚠ UPDATE 는 정책에 막히면 **오류가 아니라 0행 갱신**으로 끝난다. 그래서 갱신 함수는
-//     돌아온 행 수를 보고 0이면 권한 문제로 알린다(조용히 성공한 것처럼 보이지 않게).
+// ── 쓰기는 **라우트가 한다** (2026-12-04, 2부 2절 ④) ──────────────────────
+//   전에는 이 파일이 `supabase.from('quote_categories')` 로 직접 썼다 — 네 자리다.
+//   막는 것은 RLS 정책(superadmin 만) 하나였고, 그 정책이 UPDATE 를 막을 때는
+//   **오류가 아니라 0행**으로 끝나서 이 파일이 「0행이면 권한 문제」라고 읽어야 했다.
+//   이제 쓰기는 app/api/setting-type 이 하고, 권한은 **쓰기 전에** 본다.
+//   읽기는 그대로다(아래 `loadQuoteCategories`) — 읽기 정책은 로그인 전체다.
+//
+//   ⚠ **글자는 이 파일이 만든다.** 라우트는 오류 **낱말**(23505 · 42501 …)을 함께
+//     보내고, 아래 `categoryErrorMessage` 가 종전 그대로 한글을 고른다 — 화면에
+//     뜨는 글자가 한 자도 바뀌지 않게.
 
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+// 쓰기는 라우트 한 곳으로 간다(lib/settingTypePost.ts) — 활동 종류와 같은 길이다.
+import { postSettingType } from '@/lib/settingTypePost'
 
 export type QuoteCategory = {
   code: string
@@ -161,13 +168,13 @@ export async function addQuoteCategory(
   label: string,
   sortOrder: number,
 ): Promise<CategoryResult> {
-  const supabase = createClient()
-  const { error } = await supabase
-    .from('quote_categories')
-    .insert({ code: code.trim(), label: label.trim(), sort_order: sortOrder })
-  if (error) {
-    console.error('[quoteCategories] add failed', { code, error })
-    return { ok: false, error: categoryErrorMessage(error) }
+  const res = await postSettingType({
+    kind: 'quoteCategory', action: 'add',
+    code: code.trim(), label: label.trim(), sort_order: sortOrder,
+  })
+  if (!res.ok) {
+    console.error('[quoteCategories] add failed', { code, res })
+    return { ok: false, error: categoryErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateQuoteCategories()
   return { ok: true }
@@ -175,23 +182,20 @@ export async function addQuoteCategory(
 
 /**
  * 표기 이름만 바꾼다. **code 는 바꿀 수 없다**(세 표가 참조한다).
- * 정책에 막히면 오류 없이 0행이 돌아오므로 그것을 권한 문제로 알린다.
+ *
+ * ⚠ 빈 이름은 여기서 먼저 막는다 — 글자가 「표기 이름을 입력해주세요」로 이 화면의
+ *   말투이기 때문이다(라우트의 「이름을 입력해주세요」와 다르다). 라우트도 같은 것을
+ *   막지만, 사람에게 보이는 말은 이 문장이어야 한다.
  */
 export async function renameQuoteCategory(code: string, label: string): Promise<CategoryResult> {
   const next = label.trim()
   if (next === '') return { ok: false, error: '표기 이름을 입력해주세요' }
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('quote_categories')
-    .update({ label: next })
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[quoteCategories] rename failed', { code, error })
-    return { ok: false, error: categoryErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: categoryErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({
+    kind: 'quoteCategory', action: 'rename', code, label: next,
+  })
+  if (!res.ok) {
+    console.error('[quoteCategories] rename failed', { code, res })
+    return { ok: false, error: categoryErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateQuoteCategories()
   return { ok: true }
@@ -199,18 +203,12 @@ export async function renameQuoteCategory(code: string, label: string): Promise<
 
 /** 활성·비활성 전환. 행을 지우지 않는다 — 기존 견적의 분류 표기는 그대로 남는다. */
 export async function setQuoteCategoryActive(code: string, isActive: boolean): Promise<CategoryResult> {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from('quote_categories')
-    .update({ is_active: isActive })
-    .eq('code', code)
-    .select('code')
-  if (error) {
-    console.error('[quoteCategories] toggle failed', { code, isActive, error })
-    return { ok: false, error: categoryErrorMessage(error) }
-  }
-  if (!data || data.length === 0) {
-    return { ok: false, error: categoryErrorMessage({ code: '42501' }) }
+  const res = await postSettingType({
+    kind: 'quoteCategory', action: 'active', code, is_active: isActive,
+  })
+  if (!res.ok) {
+    console.error('[quoteCategories] toggle failed', { code, isActive, res })
+    return { ok: false, error: categoryErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateQuoteCategories()
   return { ok: true }
@@ -241,22 +239,17 @@ export async function moveQuoteCategory(
   const next = [...sorted]
   ;[next[from], next[to]] = [next[to], next[from]]
 
-  const supabase = createClient()
-  for (let i = 0; i < next.length; i++) {
-    const want = (i + 1) * ORDER_STEP
-    if (next[i].sort_order === want) continue
-    const { data, error } = await supabase
-      .from('quote_categories')
-      .update({ sort_order: want })
-      .eq('code', next[i].code)
-      .select('code')
-    if (error) {
-      console.error('[quoteCategories] reorder failed', { code: next[i].code, error })
-      return { ok: false, error: categoryErrorMessage(error) }
-    }
-    if (!data || data.length === 0) {
-      return { ok: false, error: categoryErrorMessage({ code: '42501' }) }
-    }
+  // 달라진 줄만 모아 **한 번에** 보낸다(전에는 줄마다 한 번씩 썼다).
+  const order = next
+    .map((c, i) => ({ code: c.code, sort_order: (i + 1) * ORDER_STEP, was: c.sort_order }))
+    .filter(r => r.sort_order !== r.was)
+    .map(({ code, sort_order }) => ({ code, sort_order }))
+  if (order.length === 0) return { ok: true }
+
+  const res = await postSettingType({ kind: 'quoteCategory', action: 'reorder', order })
+  if (!res.ok) {
+    console.error('[quoteCategories] reorder failed', { code, res })
+    return { ok: false, error: categoryErrorMessage({ code: res.code, message: res.message }) }
   }
   invalidateQuoteCategories()
   return { ok: true }
