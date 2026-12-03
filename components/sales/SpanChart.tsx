@@ -14,7 +14,11 @@ import React, { useMemo } from 'react'
 import SegmentedControl from '@/components/common/SegmentedControl'
 import { ChartPanel, axisMaxOf } from '@/components/sales/salesChart'
 import { unitBars, type StatQuote, type StatTarget } from '@/lib/salesStats'
-import { spanLayer, type ForecastLayer } from '@/lib/salesForecast'
+import {
+  forecastForScope, scopeEngineerIds, scopeKey, spanLayer,
+  type SalesScope,
+} from '@/lib/salesForecast'
+import type { ForecastRow } from '@/lib/forecast'
 import {
   UNIT_LABEL, WINDOW_UNITS, currentSpan, isSpanClosed, isSpanFuture, monthKeysOf,
   shiftSpan, spanTarget, spanTitle, spanWindow,
@@ -84,11 +88,18 @@ export function SpanPicker({ span, onChange }: { span: PeriodSpan; onChange: (s:
  * 값은 **달마다** 내서 칸의 달들을 더한다 — 어느 단위로 보든 한 달의 수치는 같다.
  * 목표도 **그 칸의 달 목표를 더한다**(분기 3 · 반기 6 · 연간 12).
  */
-export function SpanChart({ quotes, targets, engineerIds, selected, onSelect, fcMap }: {
+export function SpanChart({ quotes, targets, scope, selected, onSelect, fcRows }: {
   quotes: StatQuote[]
   targets: StatTarget[]
-  /** 집계 대상 담당자 — 화면이 이미 걸러 둔 목록이다(목표 합도 이 사람들로 낸다). */
-  engineerIds: number[]
+  /**
+   * **보는 범위** — 개인 한 명 · 고른 팀 · 사업부 전체 (2026-12-03).
+   *
+   * ⚠ 전에는 `engineerIds` 배열 하나였고, 포캐스트는 **그것과 따로** 미리 합친
+   *   지도(fcMap)로 받았다. 그래서 개인 모달이 실적은 본인 값, 포캐스트는
+   *   **사업부 전체 합**을 그렸다(조진행 — 영업기회 0건인데 12월 12.6억).
+   *   이제 범위는 **하나**이고 실적·포캐스트가 그것을 함께 본다.
+   */
+  scope: SalesScope
   /**
    * 고른 칸 — **가로축의 창은 이 칸이 정한다**(lib/salesWindow.ts 의 spanWindow).
    * 창을 밖에서 받지 않는 까닭은, 부르는 화면이 둘이라 한쪽이 옛 규칙으로 남기 때문이다.
@@ -96,13 +107,19 @@ export function SpanChart({ quotes, targets, engineerIds, selected, onSelect, fc
   selected: PeriodSpan
   onSelect: (span: PeriodSpan) => void
   /**
-   * 월별 포캐스트 두 층 — **화면이 한 번 만들어** 넘긴다(lib/salesForecast.ts).
-   * 창·고른 칸이 바뀌어도 다시 만들지 않는다. 여기서는 칸의 달들을 꺼내 더하기만 한다.
+   * 포캐스트 **줄**(합치기 전) — 이 부품이 **제 범위로** 합친다.
+   *
+   * ⚠ 전에는 합쳐 둔 `fcMap` 을 받았다. 달별로 이미 합친 지도에는 **담당자 차원이
+   *   없어서**, 받는 쪽이 한 사람을 보고 있어도 거를 길이 없었다 — 그 한 줄이
+   *   개인 모달에 사업부 전체 포캐스트를 그린 버그다. 줄을 받으면 그 일이
+   *   **일어날 수 없다**(범위가 하나뿐이다).
    * 수주 하나뿐이다(v3) — 매출 그래프는 실적만 그린다.
    */
-  fcMap: Map<string, ForecastLayer>
+  fcRows: readonly ForecastRow[]
 }) {
   const today = todayKST()
+  /** 이 부품이 보는 담당자 — 실적 막대·목표 합·포캐스트가 **같은 값**을 쓴다. */
+  const engineerIds = useMemo(() => scopeEngineerIds(scope), [scope])
   // 창 — 고른 칸이 정중앙이고 좌우가 같은 수다(연간은 그 해의 열두 달 고정).
   const spans = useMemo(() => spanWindow(selected), [selected])
 
@@ -130,7 +147,16 @@ export function SpanChart({ quotes, targets, engineerIds, selected, onSelect, fc
    * 내용이 같으면 다시 세지 않는다.
    */
   const spanKeys = spans.map(sp => sp.key).join('|')
-  const idsKey = engineerIds.join(',')
+  const idsKey = scopeKey(scope)
+  /**
+   * 월별 포캐스트 두 층 — **이 범위로** 합친다(자료·범위가 바뀔 때만 다시 센다).
+   * 창·고른 칸은 보지 않는다 — 칸의 합은 달별 합을 더하기만 하면 된다(spanLayer).
+   */
+  const fcMap = useMemo(
+    () => forecastForScope(fcRows, scope),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fcRows, idsKey],
+  )
   const monthsByFy = useMemo(() => {
     const map = new Map<number, ReturnType<typeof unitBars>>()
     for (const sp of spans) {

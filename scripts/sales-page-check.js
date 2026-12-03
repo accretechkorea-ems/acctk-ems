@@ -482,7 +482,9 @@ ok('포캐스트는 끝나지 않은 칸에만(지난 칸은 실적만)',
 ok('미래 칸을 가린다', /future: isSpanFuture\(sp, today\)/.test(SPAN))
 // **매출 그래프에는 포캐스트가 없다**(v3) — 패널이 수주일 때만 층을 꺼낸다.
 ok('매출 패널은 층을 받지 않는다', /const fcOf = \(b: ChartBar\) => \(isOrder \? b\.fc : undefined\)/.test(CHART))
-ok('화면이 넘기는 지도도 하나다', /fcMap=\{fcMap\}/.test(PAGE) && !/fcMaps/.test(PAGE))
+// 2026-12-03 — 그래프에는 **합치기 전의 줄**을 넘긴다. 합친 지도를 넘기던 모양이
+//   개인 모달에 사업부 전체 포캐스트를 그렸다(scripts/forecast-scope-check.js).
+ok('화면이 넘기는 줄은 하나다', /fcRows=\{fcRows\}/.test(PAGE) && !/fcMap=\{fcMap\}/.test(PAGE))
 
 // **실적 옆에 따로** 선다 — 위에 쌓지 않는다.
 ok('두 막대가 나란히 선다(현재 칸)',
@@ -555,7 +557,7 @@ ok('좌우 여백 24', /export const WIDE_PAD = 24/.test(read('components/common
   && /padding: `24px \$\{WIDE_PAD\}px`/.test(PAGE))
 
 // 1-6 — 개인 그래프는 **보던 기간을 물려받는다**.
-ok('열 때 기간을 넘긴다', /initialSpan=\{span\} fcMap=\{fcMap\}/.test(PAGE))
+ok('열 때 기간을 넘긴다', /initialSpan=\{span\} fcRows=\{fcRows\}/.test(PAGE))
 ok('받은 칸으로 연다', /useState<PeriodSpan>\(\(\) => initialSpan \?\? currentSpan\('month', today\)\)/.test(MODAL))
 ok('창 안에서 다시 고른다(같은 부품)', /<SpanPicker span=\{span\} onChange=\{setSpan\} \/>/.test(MODAL))
 

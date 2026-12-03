@@ -81,7 +81,12 @@ ok('여섯 칸이 그 집합을 쓴다',
 // 목표도 같은 사람들로 — 팀 목표는 그 팀 사람들의 개인 목표 합이다.
 ok('목표 합도 같은 사람들로 낸다', /scopeEngineers\.reduce\(\(s, e\) =>/.test(PAGE))
 ok('전사만 보던 옛 집합이 없다', !/allFilteredQuotes/.test(PAGE) && !/allOrderQuotes/.test(PAGE) && !/allRevenueQuotes/.test(PAGE))
-ok('그래프·연간 누적은 전부터 팀을 따른다', /engineerIds=\{filteredEngineerIds\}/.test(PAGE) && /engineerIds: filteredEngineerIds/.test(PAGE))
+// 2026-12-03 — 그래프는 **범위 하나**를 받는다(scope). 팀을 고르면 team, 아니면 division
+//   이고, 실적 막대·목표 합·포캐스트가 그 하나를 함께 본다(lib/salesForecast.ts).
+ok('그래프·연간 누적은 전부터 팀을 따른다',
+  /kind: 'team', engineerIds: filteredEngineerIds/.test(PAGE)
+  && /kind: 'division', engineerIds: filteredEngineerIds/.test(PAGE)
+  && /engineerIds: filteredEngineerIds/.test(PAGE))
 // 여섯 칸·그래프·연간 누적이 **한 목록**을 본다 — 한 화면에서 위아래가 다른 말을 하지 않게.
 ok('전사만 보던 목록이 화면에 남아 있지 않다', !/allEngineers/.test(PAGE) && !/allEngineerIds/.test(PAGE))
 // 2026-12-02 — 기간 이름은 **고른 칸**이 만든다(lib/salesWindow.ts 의 spanTitle).
@@ -117,8 +122,10 @@ ok('칸마다 그 칸의 달을 모은다',
   /const mine = ms\.filter\(b => sp\.months\.some\(x => b\.key === `\$\{x\.y\}-\$\{x\.m\}`\)\)/.test(SPAN))
 ok('값은 달 단위에서 나온다', /unitBars\(quotes, targets, \{ engineerIds, fy: sp\.fy, unit: 'month', today \}\)/.test(SPAN))
 // 담당자 범위는 **부르는 화면**이 정해 넘긴다 — 그래프는 받은 목록만 센다.
-ok('그래프는 담당자 목록을 받는다', /engineerIds: number\[\]/.test(SPAN)
-  && /engineerIds=\{filteredEngineerIds\}/.test(PAGE))
+ok('그래프는 **범위**를 받는다', /scope: SalesScope/.test(SPAN)
+  && /scope=\{chartScope\}/.test(PAGE))
+// 그 범위에서 담당자 목록을 꺼내는 일은 **공용 함수**가 한다 — 실적과 포캐스트가 함께 쓴다.
+ok('범위 → 담당자는 공용 함수다', /scopeEngineerIds\(scope\)/.test(SPAN))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n실패 ${fails}건`)
 process.exit(fails === 0 ? 0 : 1)

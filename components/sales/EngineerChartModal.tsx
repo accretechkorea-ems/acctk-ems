@@ -27,7 +27,7 @@ import {
 } from '@/components/sales/salesChart'
 import { SpanChart, SpanPicker } from '@/components/sales/SpanChart'
 import { currentSpan, spanRangeLabel, spanTarget, spanTitle, type PeriodSpan } from '@/lib/salesWindow'
-import type { ForecastLayer } from '@/lib/salesForecast'
+import type { ForecastRow } from '@/lib/forecast'
 import { R } from '@/lib/radius'
 
 const CARD_BG = '#ffffff'
@@ -37,11 +37,12 @@ const GRAY = '#4b5563'
 const MUTED = '#6b7280'
 
 /** 포캐스트를 주지 않은 화면의 빈 지도 — 새 Map 을 매 그림마다 만들지 않는다. */
-const EMPTY_FC: Map<string, ForecastLayer> = new Map()
+/** 포캐스트 줄을 주지 않으면 미래 칸이 빈다(실적 막대는 그대로 선다). */
+const EMPTY_FC: readonly ForecastRow[] = []
 
 export type ChartEngineer = { engineer_id: number; name: string | null; position: string | null; teams: string | null }
 
-export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMap, initialSpan, onClose }: {
+export default function EngineerChartModal({ engineer, quotes, targets, fy, fcRows, initialSpan, onClose }: {
   engineer: ChartEngineer
   quotes: StatQuote[]
   targets: StatTarget[]
@@ -51,7 +52,14 @@ export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMa
    * 내 담당 **포캐스트 월별 두 층**(lib/salesForecast.ts). 주지 않으면 미래 칸이 빈다 —
    * 영업기회를 읽지 않는 화면도 이 모달을 쓸 수 있어야 한다.
    */
-  fcMap?: Map<string, ForecastLayer>
+  /**
+   * 포캐스트 **줄**(합치기 전) — 이 창이 **본인 범위로** 합친다 (2026-12-03).
+   *
+   * ⚠ 전에는 실적 현황이 만든 **사업부 전체 지도**(fcMap)를 그대로 받았다. 그래서
+   *   영업기회가 0건인 사람의 창에도 사업부 합이 그려졌다(조진행 — 12월 12.6억).
+   *   줄을 받으면 그 일이 일어날 수 없다 — 범위는 아래 scope 하나뿐이다.
+   */
+  fcRows?: readonly ForecastRow[]
   /**
    * 열 때의 **기간** — 부르는 화면이 보고 있던 그 칸이다 (2026-12-02, 1절 1-6).
    *
@@ -117,9 +125,11 @@ export default function EngineerChartModal({ engineer, quotes, targets, fy, fcMa
         </span>}
       >
         {/* 창·막대·포캐스트·색 — 실적 현황과 **한 부품**이다(components/sales/SpanChart.tsx). */}
+        {/* 범위는 **본인 하나**다 — 실적 막대와 포캐스트가 그 하나를 함께 본다. */}
         <SpanChart
-          quotes={quotes} targets={targets} engineerIds={[engineer.engineer_id]}
-          selected={span} onSelect={setSpan} fcMap={fcMap ?? EMPTY_FC}
+          quotes={quotes} targets={targets}
+          scope={{ kind: 'engineer', engineerId: engineer.engineer_id }}
+          selected={span} onSelect={setSpan} fcRows={fcRows ?? EMPTY_FC}
         />
         {/* 아래 다섯 칸은 **연간 누적**이다 — 기간을 바꿔도 그대로다(실적 현황과 같다). */}
         <SummaryBoxes sum={sum} />

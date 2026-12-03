@@ -117,3 +117,63 @@ export function spanLayer(
   }
   return out
 }
+
+// ── 보는 범위 — 실적과 포캐스트가 **같은 함수**를 부른다 (2026-12-03) ────
+/**
+ * ⚠ **왜 이 함수가 생겼나** — 개인 실적 모달에 **사업부 전체 포캐스트**가 그려졌다.
+ *
+ *   조진행(영업기회 0건)의 모달에 12월 12.6억·2월 1.8억·3월 8천만이 섰다. 실적(수주·
+ *   매출) 막대는 개인 값으로 맞게 나왔다 — 그 둘이 **다른 길로** 범위를 받았기 때문이다:
+ *
+ *     실적   SpanChart 의 `engineerIds` 로 걸러 센다 → 모달은 [본인] 하나를 넘겼다
+ *     포캐스트 화면이 **미리 합쳐 둔 fcMap** 을 받는다 → 모달은 실적 현황이 만든
+ *            **사업부 전체 지도**를 그대로 받았다(app/sales/page.tsx)
+ *
+ *   달별로 이미 합쳐 둔 지도에는 **담당자 차원이 없다.** 그래서 받는 쪽이 아무리
+ *   한 사람을 보고 있어도 그 지도를 거를 길이 없었다.
+ *
+ * ── 그래서 고친 방향 ──────────────────────────────────────────────────────
+ *   SpanChart 가 **합치기 전의 줄(ForecastRow)** 을 받아 **제 engineerIds 로** 직접
+ *   합친다. 실적 막대와 포캐스트가 **한 값**을 보므로 어긋날 자리가 없다.
+ *   범위를 글자로 적는 일(개인/팀/사업부)은 아래 한 함수가 한다.
+ */
+export type SalesScope =
+  /** 한 사람 — 개인 실적 모달·홈 개인 그래프. */
+  | { kind: 'engineer'; engineerId: number }
+  /** 고른 팀 사람들 — 실적 현황의 팀 필터. */
+  | { kind: 'team'; engineerIds: readonly number[] }
+  /** 사업부 전체 — 실적 현황의 기본(집계 대상자 전원). */
+  | { kind: 'division'; engineerIds: readonly number[] }
+
+/**
+ * 그 범위가 보는 **담당자 번호들** — 실적 막대와 포캐스트가 이것을 함께 쓴다.
+ *
+ * 개인은 **본인 하나뿐**이다. 팀·사업부는 화면이 이미 걸러 둔 목록을 그대로 쓴다
+ * (누가 그 팀인지, 누가 집계 대상인지는 lib/salesScope.ts·화면이 정한다).
+ */
+export function scopeEngineerIds(scope: SalesScope): number[] {
+  if (scope.kind === 'engineer') return [scope.engineerId]
+  return [...scope.engineerIds]
+}
+
+/** 그 사람이 범위 안인가 — 담당자가 비어 있는 줄은 **어느 범위에도** 들지 않는다. */
+export function inScope(scope: SalesScope, engineerId: number | null | undefined): boolean {
+  if (engineerId == null) return false
+  return scopeEngineerIds(scope).includes(engineerId)
+}
+
+/**
+ * 그 범위의 **월별 포캐스트 두 층** — forecastByMonth 에 범위를 얹은 한 겹.
+ * 부르는 자리가 범위를 글자로 적게 되어, 「미리 합친 지도를 받아 쓰는」 길이 사라진다.
+ */
+export function forecastForScope(
+  rows: readonly ForecastRow[],
+  scope: SalesScope,
+): Map<string, ForecastLayer> {
+  return forecastByMonth(rows, { engineerIds: scopeEngineerIds(scope) })
+}
+
+/** 범위를 메모 열쇠로 쓸 글자 — 배열의 정체가 바뀌어도 내용이 같으면 같은 글자다. */
+export function scopeKey(scope: SalesScope): string {
+  return `${scope.kind}:${scopeEngineerIds(scope).join(',')}`
+}

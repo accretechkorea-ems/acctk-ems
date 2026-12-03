@@ -69,16 +69,21 @@ ok('「FY 월별 실적」 고정 글자는 걷었다', !/FY\{fy\} 월별 실적
 ok('연간 누적 다섯 칸은 그대로', /<SummaryBoxes sum=\{sum\} \/>/.test(MODAL))
 
 console.log('\n── ④ 포캐스트는 내 담당 건만 ──')
-ok('내 번호 하나로 센다', /engineerIds=\{\[engineer\.engineer_id\]\}/.test(MODAL))
-ok('홈이 월별 두 층을 만들어 넘긴다',
-  /const fcMap = useMemo\(\(\) => forecastByMonth\(buildForecast\(\{/.test(CARDS)
-  && /engineerIds: \[engineer\.engineer_id\]/.test(CARDS))
-ok('집계 규칙은 공용 모듈이다(새로 만들지 않는다)',
-  /from '@\/lib\/forecast'/.test(CARDS) && /from '@\/lib\/salesForecast'/.test(CARDS))
+/**
+ * 2026-12-03 — **범위를 넘기는 모양이 바뀌었다.** 전에는 화면이 미리 합친 지도
+ * (fcMap)를 넘겼는데, 그 모양이 실적 현황 쪽에서 사고를 냈다 — 개인 모달이 사업부
+ * 전체 포캐스트를 그렸다(조진행 — 영업기회 0건인데 12월 12.6억).
+ * 이제 그래프가 **줄**을 받아 **제 범위로** 합친다(scripts/forecast-scope-check.js).
+ */
+ok('내 번호 하나로 센다', /scope=\{\{ kind: 'engineer', engineerId: engineer\.engineer_id \}\}/.test(MODAL))
+ok('홈이 포캐스트 줄을 만들어 넘긴다',
+  /const fcRows = useMemo\(\(\) => buildForecast\(\{/.test(CARDS)
+  && /fcRows=\{fcRows\}/.test(CARDS))
+ok('집계 규칙은 공용 모듈이다(새로 만들지 않는다)', /from '@\/lib\/forecast'/.test(CARDS))
 ok('홈이 영업기회를 넘긴다', /opportunities=\{cards\.opportunities\.data\}/.test(PAGE))
 ok('그 조회가 예상 마감월을 읽는다',
   /expected_close/.test(read('hooks/dashboard/useDashboardCards.ts')))
-ok('주지 않으면 미래 칸이 빈다(빈 지도 하나)', /const EMPTY_FC: Map<string, ForecastLayer> = new Map\(\)/.test(MODAL))
+ok('주지 않으면 미래 칸이 빈다(빈 줄 하나)', /const EMPTY_FC: readonly ForecastRow\[\] = \[\]/.test(MODAL))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

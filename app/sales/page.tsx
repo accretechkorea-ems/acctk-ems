@@ -28,7 +28,10 @@ import {
   spanRange, spanRangeLabel, spanTitle,
   type PeriodSpan,
 } from '@/lib/salesWindow'
-import { forecastByMonth, layerTotal, spanLayer, type ForecastLayer } from '@/lib/salesForecast'
+import {
+  forecastForScope, layerTotal, spanLayer,
+  type ForecastLayer, type SalesScope,
+} from '@/lib/salesForecast'
 import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
 import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
@@ -1683,8 +1686,20 @@ const visibleEngineers = sortedEngineers.filter(e => {
    * 적는 칸이 어디에도 없어 수주 예상월을 빌려 쓰고 있었고, 그렇게 만든 수는
    * 「언제 매출이 나나」를 묻는 사람에게 근거 없는 답이었다.
    */
+  /**
+   * **보는 범위** — 팀을 고르면 그 팀, 아니면 사업부 전체 (2026-12-03).
+   * 실적 막대·목표 합·포캐스트가 **이 하나**를 함께 본다(lib/salesForecast.ts).
+   */
+  const chartScope = useMemo<SalesScope>(
+    () => (teamFilter
+      ? { kind: 'team', engineerIds: filteredEngineerIds }
+      : { kind: 'division', engineerIds: filteredEngineerIds }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [teamFilter, idsKey],
+  )
+  /** 아래 요약 줄이 쓰는 월별 지도 — 그래프는 제 범위로 스스로 합친다. */
   const fcMap = useMemo(
-    () => forecastByMonth(fcRows, { engineerIds: filteredEngineerIds }),
+    () => forecastForScope(fcRows, chartScope),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fcRows, idsKey],
   )
@@ -1905,8 +1920,8 @@ const visibleEngineers = sortedEngineers.filter(e => {
           {/* ── 차트 두 단 (1-4) — 단위는 **상단 필터**를 따른다(제 토글을 걷었다) ── */}
           {/* 집계 대상(inSalesStats · 재직 · 열람 권한 · 팀 필터)을 그대로 넘긴다 — 목표 합도 그 사람들로 낸다. */}
           <SpanChart
-            quotes={quotes} targets={targets} engineerIds={filteredEngineerIds}
-            selected={span} onSelect={setSpan} fcMap={fcMap}
+            quotes={quotes} targets={targets} scope={chartScope}
+            selected={span} onSelect={setSpan} fcRows={fcRows}
           />
 
           {/* ── 연간 누적 다섯 칸 (1-5) — 기간을 바꿔도 **같은 다섯 칸**이다 ───── */}
@@ -1981,9 +1996,11 @@ const visibleEngineers = sortedEngineers.filter(e => {
       {/* 개인 그래프 — **지금 고른 기간을 그대로** 물려준다(2026-12-02, 1절 1-6).
           창에서 12월을 보다가 사람을 누르면 그 사람의 12월이 열린다. 창 안에서 다시
           고를 수도 있다(같은 세그먼트·‹ ›·막대 클릭 — 공용 부품이다). */}
+      {/* ⚠ 포캐스트는 **줄**을 넘긴다 — 합친 지도를 넘기면 그 창이 사업부 합을 그린다
+          (2026-12-03에 고친 버그다. 달별로 합친 지도에는 담당자 차원이 없다). */}
       {chartEngineer && (
         <EngineerChartModal engineer={chartEngineer} quotes={quotes} targets={targets} fy={fy}
-          initialSpan={span} fcMap={fcMap} onClose={() => setChartEngineer(null)} />
+          initialSpan={span} fcRows={fcRows} onClose={() => setChartEngineer(null)} />
       )}
 
     </div>

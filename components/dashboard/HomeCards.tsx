@@ -18,7 +18,7 @@ import { engineerStat, type StatQuote, type StatTarget } from '@/lib/salesStats'
 import { countByKey, stageBars, type CardOpportunity } from '@/lib/homeCards'
 // 포캐스트 막대 — 집계 규칙은 파이프라인·실적 현황과 **같은 함수**다(새로 만들지 않는다).
 import { buildForecast, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
-import { forecastByMonth } from '@/lib/salesForecast'
+
 import { todayKST } from '@/lib/date'
 import type { CardQuote } from '@/lib/homeCards'
 import { DOC_TYPE_DOT_COLORS, NOTI_GROUP_DOT_COLORS, STAGE_DOT_COLORS, dotColorOf } from '@/lib/categoryColors'
@@ -98,16 +98,18 @@ export function MyStatCard({ engineer, quotes, targets, opportunities, fy, loadi
 }) {
   const [chartOpen, setChartOpen] = useState(false)
   /**
-   * 내 담당 **포캐스트 월별 두 층** — 집계 규칙은 lib/forecast.ts(파이프라인·실적 현황과
-   * 같은 함수)이고, 층을 가르는 규칙은 lib/salesForecast.ts 다. 여기서 새로 만들지 않는다.
-   * 창을 만지는 동안 다시 세지 않도록 자료가 바뀔 때만 만든다.
+   * 내 담당 포캐스트 **줄**(합치기 전) — 합치는 일은 그래프가 **제 범위로** 한다(2026-12-03).
+   * 집계 규칙은 lib/forecast.ts(파이프라인·실적 현황과 같은 함수)다. 여기서 새로 만들지 않는다.
+   * ⚠ 전에는 여기서 합쳐서 넘겼다. 그 자체는 맞게 돌았다(홈은 처음부터 본인 값이다) —
+   *   다만 「합친 지도를 넘기는」 모양이 실적 현황 쪽에서 사고를 냈으므로(개인 모달에
+   *   사업부 합이 그려졌다) 부르는 자리 둘을 **같은 모양으로** 맞춘다.
    */
-  const fcMap = useMemo(() => forecastByMonth(buildForecast({
+  const fcRows = useMemo(() => buildForecast({
     quotes: quotes.map(homeForecastQuote),
     opportunities: (opportunities ?? []).map(homeForecastOpp),
     targets: [],
     today: todayKST(),
-  }).rows, { engineerIds: [engineer.engineer_id] }), [quotes, opportunities, engineer.engineer_id])
+  }).rows, [quotes, opportunities])
   const stat = engineerStat(quotes, targets, { engineerId: engineer.engineer_id, fy, mode: 'year', month: 1 })
   // 숫자를 못 읽었을 때만 껍데기를 쓴다 — 0 원과 「못 읽었다」는 전혀 다른 일이다.
   if (loading || error) return <DashCard title={`내 실적 · FY${fy}`} loading={loading} error={error}>{null}</DashCard>
@@ -128,7 +130,7 @@ export function MyStatCard({ engineer, quotes, targets, opportunities, fy, loadi
           quotes={quotes}
           targets={targets}
           fy={fy}
-          fcMap={fcMap}
+          fcRows={fcRows}
           onClose={() => setChartOpen(false)}
         />
       )}
