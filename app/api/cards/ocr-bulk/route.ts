@@ -232,6 +232,32 @@ export async function POST(req: Request) {
   const read = await Promise.all(files.map(f => readCard(f, key)))
 
   /**
+   * ── **요청이 몰렸다 — 담지 않고 기다리라고 한다** (2026-12-03) ────────────
+   *
+   *   보낸 면이 **전부** 429·529(모델 쪽 속도 한도·과부하)면 이 요청은 아무 일도
+   *   하지 못했다. 그때 `ok: true` 로 줄을 돌려주면 그 쪽이 「읽지 못함」이 되어
+   *   사람이 손으로 「다시 읽기」를 눌러야 한다 — 그것은 실패가 아니라 **차례**다.
+   *   429 로 돌려주면 화면의 사다리가 기다렸다 다시 보낸다(lib/cardBulkRead.ts).
+   *
+   *   ⚠ 아직 아무것도 담지 않은 자리다(insert 는 아래 반복문에서 일어난다) —
+   *     그래서 여기서 빠져나가도 반쯤 담긴 줄이 남지 않는다.
+   *   ⚠ 한 요청에 여러 면을 보냈고 그중 일부만 429 면 그 면만 줄로 남긴다
+   *     (지금 화면은 FACES_PER_REQUEST = 1 이라 늘 「전부」다).
+   */
+  const rateOnly = read.length > 0 && read.every(r => !r.ok && r.reason === 'rate')
+  if (rateOnly) {
+    const told = read
+      .map(r => (!r.ok ? Number(r.retryAfterSec ?? 0) : 0))
+      .filter(n => Number.isFinite(n) && n > 0)
+    const after = told.length > 0 ? Math.max(...told) : null
+    console.warn(`[${TAG}] 모델 쪽 요청 한도 — 기다리라고 한다`, { 면: read.length, retryAfter: after })
+    return NextResponse.json(
+      { ok: false, reason: 'rate' as const, ...(after ? { retryAfter: after } : {}) },
+      { status: 429, ...(after ? { headers: { 'Retry-After': String(after) } } : {}) },
+    )
+  }
+
+  /**
    * 읽은 줄을 **검토 대기**로 담을까 (2026-11-25).
    * 칸이 있으면 draft 로 담아 사람이 승인하게 하고, 아직 없으면 종전처럼 바로 등록한다.
    */

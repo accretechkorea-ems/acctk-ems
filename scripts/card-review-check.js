@@ -209,7 +209,8 @@ ok('준비 진행을 적는다', /파일을 준비하는 중… \$\{at\}\/\$\{pi
 // 보내는 쪽도 그때 하나만 만든다.
 {
   const BULK = read('lib/cardBulkRead.ts')
-  ok('보낼 때 한 쪽만 만든다', /const f = await pieceFile\(p\)/.test(BULK))
+  // 2026-12-03 — 그 쪽을 **보내는 꼴로** 한 번 더 거친다(PDF → 1200px 그림).
+  ok('보낼 때 한 쪽만 만든다', /const f = await forModel\(await pieceFile\(p\)\)/.test(BULK))
   ok('게으른 장을 받는다', /get\?: \(\) => Promise<File>/.test(BULK))
   ok('원본은 한 번만 연다', /export async function openPdf/.test(BULK) && /pageFile: async \(i: number\)/.test(BULK))
 }

@@ -38,6 +38,8 @@ const bucket = newBucket()
 /** 까닭마다 알맞은 응답 번호 — 열쇠 없음만 200 으로 조용히 알린다. */
 const STATUS: Record<ReadFail, number> = {
   no_key: 200, no_file: 400, too_big: 413, bad_type: 415, parse: 200, api: 502,
+  // 429 — **기다렸다 다시**다(실패가 아니다). 화면이 Retry-After 를 보고 다시 보낸다.
+  rate: 429,
 }
 
 export async function POST(req: Request) {
@@ -64,7 +66,12 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null)
   const got = await readCard(form?.get('image'), key)
   if (!got.ok) {
-    return NextResponse.json({ ok: false, reason: got.reason }, { status: STATUS[got.reason] })
+    // 429 면 **얼마나 기다릴지**도 함께 — 화면이 그 값을 그대로 따른다(2026-12-03).
+    const after = got.reason === 'rate' ? got.retryAfterSec ?? null : null
+    return NextResponse.json(
+      { ok: false, reason: got.reason, ...(after ? { retryAfter: after } : {}) },
+      { status: STATUS[got.reason], ...(after ? { headers: { 'Retry-After': String(after) } } : {}) },
+    )
   }
   // 남기는 것은 토큰 수와 채운 칸 수뿐이다 — 파일도, 읽은 값도 적지 않는다.
   console.log(`[${TAG}] read`, { ...got.usage, filled: filledCount(got.fields) })

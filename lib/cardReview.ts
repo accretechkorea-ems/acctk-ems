@@ -958,3 +958,18 @@ export const KEEP_ANYWAY_NOTE = '같은 사람이 내 명함첩에 있어도 한
 export function needsDupRecheck(state: ReviewState | 'reading'): boolean {
   return state === 'dup' || state === 'wait'
 }
+
+/**
+ * ── **기다리는 중** — 요청이 몰려 차례를 기다린다 (2026-12-03) ─────────────
+ *
+ * 429(우리 비용 턱 또는 조직 속도 한도)·529(모델이 바쁘다)를 만나면 그 쪽은 실패가
+ * 아니라 **대기**다(lib/cardBulkRead.ts 의 사다리 — 2·4·8·16·30초, 열 번·누적 3분).
+ * 아무 표시 없이 멎어 있으면 사람이 멈춘 줄 알고 새로 올리므로 그 줄에 적어 준다.
+ */
+export const WAITING_LABEL = '잠시 대기 중'
+export function waitingLabel(attempt: number, seconds: number): string {
+  const sec = Math.max(1, Math.round(seconds))
+  return attempt > 1
+    ? `${WAITING_LABEL} — ${sec}초 뒤 다시 (${attempt}번째)`
+    : `${WAITING_LABEL} — ${sec}초 뒤 다시`
+}

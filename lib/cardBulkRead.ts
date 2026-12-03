@@ -34,33 +34,71 @@ import type { FaceRaw } from './cardReview'
 export const FACES_PER_REQUEST = 1
 
 /**
- * 요청이 몰려 거절(429)당했을 때 **기다렸다 다시 보낸다** (2026-12-03).
+ * ── 요청이 몰렸을 때 **기다렸다 다시 보낸다** ────────────────────────────
  *
- * ── 왜 생겼나 ──────────────────────────────────────────────────────────
- *   쪽마다 한 번 부르므로 255쪽이면 255번이다. 어제 넣은 비용 턱이 시간당 60번이라
- *   61번째부터 전부 429 였고, 그 줄들이 「읽지 못함」이 되어 **「승인」으로 찍혔다**.
- *   턱은 분당 속도로 바꿨지만(app/api/cards/ocr-bulk), 턱이 있는 한 **걸릴 수는
- *   있다** — 그때 실패로 떨어뜨리지 않고 기다리는 것이 맞다.
+ * ── 왜 생겼나 (2026-12-03) ────────────────────────────────────────────
+ *   쪽마다 한 번 부르므로 255쪽이면 255번이다. 12-02 에 넣은 비용 턱이 시간당 60번
+ *   이라 61번째부터 전부 429 였고, 그 줄들이 「읽지 못함」이 되어 **「승인」으로
+ *   찍혔다**. 턱은 분당 속도로 바꿨지만, 턱이 있는 한 **걸릴 수는 있다**.
  *
- * 서버가 `Retry-After`(초)를 주면 그것을 따르고, 없으면 1초 → 2초 → 4초.
- * 세 번까지만 기다린다 — 그보다 길면 사람에게 「다시 읽기」를 보여 주는 쪽이 낫다.
+ * ── 왜 더 길게 기다리게 했나 (2026-12-03 2차) ─────────────────────────
+ *   429 는 우리 턱만의 일이 아니다. 조직 속도 한도(claude-haiku-5-5 — 분당 요청
+ *   4,000 · 분당 입력 토큰 2,000,000)에 닿으면 **모델 쪽이** 429 를 준다. 쪽당
+ *   입력 4,118 토큰(실측)이므로 분당 485쪽이 천장이고, 여러 사람이 동시에 읽으면
+ *   거기에 닿는다. 그때는 **몇 초만 기다리면 차례가 온다** — 1·2·4초 세 번으로는
+ *   모자라서, 읽히지 않은 쪽을 사람이 손으로 찾아 눌러야 했다.
+ *
+ *     · `Retry-After` 가 오면 **그대로** 따른다(서버가 더 많이 안다).
+ *     · 없으면 2 → 4 → 8 → 16 → 30초, 그 뒤로는 계속 30초.
+ *     · **열 번**까지, 그리고 한 쪽에 **누적 3분**까지. 그 뒤에만 실패다.
+ *
+ *   누적 천장이 따로 있는 까닭: Retry-After 가 60초씩 열 번 오면 10분이 된다.
+ *   사람이 화면을 보고 있는 일이라, 한 쪽에 3분을 넘기면 실패로 알리고 「다시 읽기」를
+ *   보여 주는 쪽이 낫다(읽은 쪽은 그대로 남는다).
+ *
+ * ⚠ 기다리는 동안 그 줄에 **「잠시 대기 중」**을 띄운다(onWait) — 아무 표시 없이
+ *   멎어 있으면 사람이 멈춘 줄 알고 새로 올린다.
  */
-export const RATE_RETRIES = 3
-export const RATE_BACKOFF_MS = [1000, 2000, 4000] as const
-/** 한 쪽을 기다리는 시간의 천장 — Retry-After 가 터무니없이 길어도 여기서 끊는다. */
-export const RATE_WAIT_MAX_MS = 15000
+export const RATE_RETRIES = 10
+export const RATE_BACKOFF_MS = [2000, 4000, 8000, 16000, 30000] as const
+/** 한 번에 기다리는 시간의 천장 — Retry-After 가 터무니없이 길어도 여기서 끊는다. */
+export const RATE_WAIT_MAX_MS = 60000
+/** 한 쪽에 기다리는 **누적** 천장. 이것을 넘기면 그때 실패다. */
+export const RATE_WAIT_BUDGET_MS = 3 * 60 * 1000
 
-/** 그 응답이 **기다렸다 다시 보낼** 것인가 — 429 이거나 까닭이 rate 다. */
+/**
+ * 그 응답이 **기다렸다 다시 보낼** 것인가.
+ *   429  우리 비용 턱이거나 조직 속도 한도
+ *   529  모델이 바쁘다(overloaded) — 서버가 `rate` 로 접어 보낸다
+ *   그 밖 `rate`·`too_many` 까닭
+ */
 export function shouldWaitAndRetry(input: { status?: number; reason?: string | null }): boolean {
-  return input.status === 429 || input.reason === 'rate' || input.reason === 'too_many'
+  if (input.status === 429 || input.status === 529) return true
+  return input.reason === 'rate' || input.reason === 'too_many' || input.reason === 'overloaded'
 }
 
-/** 얼마나 기다릴까(ms) — 서버가 말해 주면 그것, 아니면 지수. */
+/**
+ * 얼마나 기다릴까(ms) — 서버가 말해 주면 **그대로**, 아니면 2·4·8·16·30초.
+ * `attempt` 는 1부터다(첫 기다림이 1).
+ */
 export function waitMsFor(attempt: number, retryAfterSec?: number | null): number {
   const told = Number(retryAfterSec)
   if (Number.isFinite(told) && told > 0) return Math.min(told * 1000, RATE_WAIT_MAX_MS)
   const i = Math.max(0, Math.min(attempt - 1, RATE_BACKOFF_MS.length - 1))
   return RATE_BACKOFF_MS[i]
+}
+
+/**
+ * **더 기다려도 되나** — 횟수와 누적 시간을 함께 본다. 둘 중 하나라도 넘으면 끝이다.
+ * 다음에 기다릴 시간이 남은 몫보다 길면 **남은 몫만큼만** 기다린다(3분을 넘기지 않게).
+ */
+export function nextWait(input: { waited: number; spentMs: number; retryAfterSec?: number | null }):
+  { wait: true; ms: number } | { wait: false } {
+  if (input.waited >= RATE_RETRIES) return { wait: false }
+  const left = RATE_WAIT_BUDGET_MS - input.spentMs
+  if (left <= 0) return { wait: false }
+  const want = waitMsFor(input.waited + 1, input.retryAfterSec)
+  return { wait: true, ms: Math.min(want, left) }
 }
 
 /**
@@ -87,8 +125,23 @@ export async function pieceFile(p: ReadPiece): Promise<File> {
   return p.get()
 }
 
-const MAX_EDGE = 1200
-const QUALITY = 0.8
+/**
+ * ── 모델에 보내는 그림의 크기 ──────────────────────────────────────────────
+ *
+ *   긴 변 **1,200px · JPEG 품질 0.85**. 명함 글자(9pt 전화번호까지)는 이 크기에서
+ *   또렷하다 — 1,200px 이면 명함 긴 변 90mm 에 **340dpi** 가 넘는다.
+ *
+ * ── 토큰은 얼마나 줄나 (2026-12-03 실측, count_tokens) ────────────────────
+ *   PDF 쪽 그대로        4,118 토큰  (프롬프트 2,532 + 쪽 1,586)
+ *   1200×667 그림        3,567 토큰  (프롬프트 2,532 + 그림 1,035)
+ *   → 쪽당 **551 토큰(13%)** 줄어든다.
+ *
+ *   ⚠ **지배항은 그림이 아니라 프롬프트다**(2,532 = 61%). 그 프롬프트는 줄마다
+ *     실제 OCR 버그를 고친 것이라 줄이지 않는다 — 줄이면 정확도가 먼저 떨어진다.
+ *     그림을 더 줄여도(1,000px → 925 토큰) 남는 몫이 작다.
+ */
+export const MAX_EDGE = 1200
+export const QUALITY = 0.85
 
 /**
  * PDF 의 **쪽 수만** 센다 — 올리기 전에 거절할지 보려고(MAX_PDF_PAGES 규칙).
@@ -102,6 +155,18 @@ export async function pdfPageCount(file: File): Promise<number | null> {
   } catch {
     return null
   }
+}
+
+/**
+ * 모델에 보낼 꼴로 — PDF 쪽은 그림으로, 사진은 그대로(이미 줄여 두었다).
+ * 보내는 자리 하나(send)만 이것을 부른다.
+ */
+export async function forModel(file: File): Promise<File> {
+  if (file.type !== 'application/pdf') return file
+  // pdf.js 를 쓰는 자리는 **따로 둔다** — `import.meta` 가 있는 파일은 node 가 ES
+  //   모듈로 보아, 이 모듈을 불러오는 하네스가 `exports is not defined` 로 깨진다.
+  const { pdfPageToImage } = await import('./pdfToImage')
+  return pdfPageToImage(file)
 }
 
 /** 사진을 긴 변 1,200px·jpg 로 줄인다. 줄이지 못하면 원본을 보낸다. */
@@ -245,8 +310,13 @@ export async function readCardPages(opts: {
   ownerId?: () => number | null
   onPage: (r: PageResult) => void
   onUsage?: (input: number, output: number) => void
-  /** 요청이 몰려 **기다리는 중**임을 알린다 — 화면이 「잠시 대기 중…」을 띄운다. */
-  onWait?: (r: { pageBase: number; waitMs: number; attempt: number }) => void
+  /**
+   * 요청이 몰려 **기다리는 중**임을 알린다 — 화면이 그 줄에 「잠시 대기 중」을 띄운다.
+   * `gaveUp` 이 참이면 열 번·3분을 다 쓴 것이다(그 쪽은 실패로 남는다).
+   */
+  onWait?: (r: {
+    pageBase: number; waitMs: number; attempt: number; totalMs: number; gaveUp?: boolean
+  }) => void
   shouldStop?: () => boolean
 }): Promise<void> {
   const { pieces, division, batchId, ownerId, onPage, onUsage, onWait, shouldStop } = opts
@@ -271,6 +341,8 @@ export async function readCardPages(opts: {
   ): Promise<BulkLine[]> => {
     /** 429 로 기다린 횟수 — 그 몫은 아래 attempt 와 따로 센다. */
     let waited = 0
+    /** 이 쪽에서 기다린 **누적** 시간 — 3분 천장을 재는 자다. */
+    let spentMs = 0
     for (let attempt = 1; attempt <= 2; attempt++) {
       const body = new FormData()
       body.append('division', division)
@@ -288,7 +360,8 @@ export async function readCardPages(opts: {
       }
       // 게으른 쪽은 **여기서** 뽑는다 — 보낼 때 하나씩이라 메모리가 한 쪽만 쓴다.
       for (const p of group) {
-        const f = await pieceFile(p)
+        // 게으른 쪽은 여기서 뽑고(메모리는 한 쪽만), **보내는 꼴로** 바꾼다.
+        const f = await forModel(await pieceFile(p))
         body.append('files', f, f.name)
       }
       try {
@@ -306,13 +379,22 @@ export async function readCardPages(opts: {
          * attempt 를 쓰지 않는다: 이것은 「흔들림」이 아니라 「차례를 기다리는 일」이라
          * 따로 센다. 세 번까지 기다려 보고 그래도 안 되면 그때 실패다.
          */
-        if (shouldWaitAndRetry({ status: res.status, reason: json?.reason }) && waited < RATE_RETRIES) {
-          waited += 1
-          const ms = waitMsFor(waited, json?.retryAfter ?? Number(res.headers.get('retry-after')))
-          onWait?.({ pageBase: at.pageBase, waitMs: ms, attempt: waited })
-          await new Promise(r => setTimeout(r, ms))
-          attempt -= 1   // 이 바퀴는 **세지 않는다** — 기다린 것이지 실패한 것이 아니다
-          continue
+        if (shouldWaitAndRetry({ status: res.status, reason: json?.reason })) {
+          const told = json?.retryAfter ?? Number(res.headers.get('retry-after'))
+          const next = nextWait({ waited, spentMs, retryAfterSec: told })
+          if (next.wait) {
+            waited += 1
+            spentMs += next.ms
+            onWait?.({ pageBase: at.pageBase, waitMs: next.ms, attempt: waited, totalMs: spentMs })
+            await new Promise(r => setTimeout(r, next.ms))
+            attempt -= 1   // 이 바퀴는 **세지 않는다** — 기다린 것이지 실패한 것이 아니다
+            continue
+          }
+          // 열 번·3분을 다 썼다 — **그때야** 실패다. 까닭은 「요청 한도」로 남긴다.
+          onWait?.({ pageBase: at.pageBase, waitMs: 0, attempt: waited, totalMs: spentMs, gaveUp: true })
+          return group.map((_, i) => ({
+            index: i, ok: false as const, reason: 'rate' as BulkReason,
+          }))
         }
         if (attempt === 2) {
           return group.map((_, i) => ({

@@ -158,20 +158,29 @@ ok('실패도 버릴 수 있다', V.canDiscard('failed', false))
 ok('실패는 승인 상태로 갈 수 없다', !V.canMakePerson('failed'))
 
 console.log('\n── ④ 429 는 기다렸다 다시 (백오프) ──')
-eq('세 번까지', RD.RATE_RETRIES, 3)
-eq('1초 → 2초 → 4초', [...RD.RATE_BACKOFF_MS], [1000, 2000, 4000])
+/**
+ * 2026-12-03 2차 — **사다리를 길게 바꿨다.** 429 는 우리 비용 턱만의 일이 아니고
+ *   조직 속도 한도(분당 입력 토큰 2,000,000)에 닿아도 온다. 1·2·4초 세 번으로는
+ *   모자라 읽히지 않은 쪽을 사람이 손으로 찾아 눌러야 했다.
+ *   자세한 것은 scripts/card-ocr-rate-check.js · docs/card-ocr-throughput.md.
+ */
+eq('열 번까지', RD.RATE_RETRIES, 10)
+eq('2·4·8·16·30초', [...RD.RATE_BACKOFF_MS], [2000, 4000, 8000, 16000, 30000])
+eq('한 쪽에 누적 3분까지', RD.RATE_WAIT_BUDGET_MS, 180000)
 ok('429 면 기다린다', RD.shouldWaitAndRetry({ status: 429 }))
 ok("까닭이 rate 여도 기다린다", RD.shouldWaitAndRetry({ reason: 'rate' }))
 ok('그 밖은 기다리지 않는다',
   !RD.shouldWaitAndRetry({ status: 500 }) && !RD.shouldWaitAndRetry({ reason: 'api' })
   && !RD.shouldWaitAndRetry({}))
-eq('첫 번째 기다림', RD.waitMsFor(1), 1000)
-eq('두 번째', RD.waitMsFor(2), 2000)
-eq('세 번째', RD.waitMsFor(3), 4000)
+eq('첫 번째 기다림', RD.waitMsFor(1), 2000)
+eq('두 번째', RD.waitMsFor(2), 4000)
+eq('세 번째', RD.waitMsFor(3), 8000)
 eq('서버가 말해 주면 그것', RD.waitMsFor(1, 7), 7000)
 eq('터무니없이 길면 천장', RD.waitMsFor(1, 9999), RD.RATE_WAIT_MAX_MS)
+// 횟수와 누적 시간을 **함께** 보는 자리가 nextWait 다(둘 중 하나라도 넘으면 끝).
 ok('읽기 루프가 그 길을 쓴다',
-  /shouldWaitAndRetry\(\{ status: res\.status, reason: json\?\.reason \}\) && waited < RATE_RETRIES/.test(code('lib/cardBulkRead.ts')))
+  /shouldWaitAndRetry\(\{ status: res\.status, reason: json\?\.reason \}\)/.test(code('lib/cardBulkRead.ts'))
+  && /nextWait\(\{ waited, spentMs, retryAfterSec: told \}\)/.test(code('lib/cardBulkRead.ts')))
 ok('기다린 바퀴는 실패로 세지 않는다', /attempt -= 1/.test(code('lib/cardBulkRead.ts')))
 
 console.log('\n── ⑤ 다시 읽기 · 승인 취소 ──')

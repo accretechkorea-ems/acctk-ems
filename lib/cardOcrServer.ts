@@ -33,6 +33,35 @@ export const MAX_BYTES = 10 * 1024 * 1024
 export const MODEL = 'claude-haiku-5-5'
 export const MAX_TOKENS = 600
 
+/**
+ * ── **조직 속도 한도** (2026-12-03) ──────────────────────────────────────
+ *
+ *   claude-haiku-5-5 은 조직마다 **분당 요청 4,000 · 분당 입력 토큰 2,000,000** 이다.
+ *   쪽당 입력 토큰은 **실측 4,118**(count_tokens, 300dpi 명함 PDF 한 쪽) —
+ *   그중 **2,532 가 프롬프트**이고 그림이 1,586 이다. 그래서
+ *
+ *     2,000,000 ÷ 4,118 ≈ **분당 485쪽**  (요청 수 4,000 은 걸리지 않는다)
+ *
+ *   한 사람이 쪽마다 한 번 부르고 한 쪽에 3.5초쯤 걸리므로 자연 속도는 분당 17쪽
+ *   남짓이다 — **28명이 동시에** 읽어도 한도 안이다. 그보다 많으면 429 가 오고,
+ *   그때는 실패가 아니라 **기다린다**(lib/cardBulkRead.ts 의 사다리).
+ *   자세한 셈은 docs/card-ocr-throughput.md.
+ *
+ * ⚠ **SDK 의 자동 재시도를 끈다**(maxRetries: 0). 기다리는 일은 화면 쪽 사다리
+ *   하나가 맡아야 한다 — 두 곳에서 기다리면 「10회·3분」을 아무도 셀 수 없고,
+ *   사람에게 「잠시 대기 중」을 보여 줄 수도 없다(SDK 는 조용히 멎는다).
+ */
+export const RATE_LIMIT_RPM = 4000
+export const RATE_LIMIT_ITPM = 2_000_000
+/** 쪽당 입력 토큰 — 2026-12-03 실측(count_tokens). 프롬프트 2,532 + 그림. */
+export const TOKENS_PER_PAGE = 4118
+export const TOKENS_PER_PAGE_SHRUNK = 3567
+/** 분당 몇 쪽까지 — 토큰 한도와 요청 한도 가운데 **낮은 쪽**이다. */
+export function pagesPerMinute(tokensPerPage: number): number {
+  const byToken = Math.floor(RATE_LIMIT_ITPM / Math.max(1, tokensPerPage))
+  return Math.min(byToken, RATE_LIMIT_RPM)
+}
+
 type Media = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'
 
 /** 사진 — 받는 형식과 모델에 적어 줄 이름. */
@@ -61,13 +90,13 @@ export const ACCEPT = 'image/*,application/pdf'
  * 「추측하지 말고」 한 마디로는 모자랐다 — 사람 이름이 없을 때 **그렇다고 말할 칸**
  * (person)을 주고, 그 말을 코드가 받아 이름 칸을 비운다.
  */
-const SYSTEM = [
+export const OCR_SYSTEM = [
   '명함 이미지에서 정보를 추출해 JSON 만 반환한다.',
   '**사진에 보이는 글자만** 적는다. 보이지 않는 값은 추측·보완하지 않고 null 로 둔다.',
   '사람 이름이 보이지 않으면 person 을 false 로 답하고 name·name_en 을 null 로 둔다.',
 ].join(' ')
 
-const ASK = [
+export const OCR_ASK = [
   '이 명함에서 아래 칸을 읽어 JSON 하나로만 답하라. 설명·머리말·코드펜스 없이 JSON 만.',
   '',
   '{',
@@ -152,12 +181,18 @@ const ASK = [
 ].join('\n')
 
 export type OcrUsage = { input: number; output: number }
-export type ReadFail = 'no_key' | 'no_file' | 'too_big' | 'bad_type' | 'parse' | 'api'
+/**
+ * ⚠ `'rate'` 는 **실패가 아니다** (2026-12-03). 429(요청이 몰렸다)·529(모델이 바쁘다)
+ *   둘을 여기로 모은다 — 부르는 쪽이 **기다렸다 다시** 보낸다. 전에는 둘 다
+ *   `'api'` 로 떨어져 그 쪽이 「읽지 못함」이 됐다.
+ */
+export type ReadFail = 'no_key' | 'no_file' | 'too_big' | 'bad_type' | 'parse' | 'api' | 'rate'
 export type ReadResult =
   /** `back` 이 참이면 **명함의 뒷면·보조면**이다 — 새 명함으로 담지 않는다.
    *  `upsideDown` 이 참이면 **글자가 거꾸로** 놓여 읽지 못했다 — 돌려서 다시 읽어 볼 값어치가 있다. */
   | { ok: true; fields: Record<OcrKey, string>; back: boolean; upsideDown: boolean; usage: OcrUsage }
-  | { ok: false; reason: ReadFail; usage: OcrUsage }
+  /** `retryAfterSec` 는 429·529 일 때만 — 서버가 말해 준 초다(없으면 null). */
+  | { ok: false; reason: ReadFail; usage: OcrUsage; retryAfterSec?: number | null }
 
 const NO_USAGE: OcrUsage = { input: 0, output: 0 }
 
@@ -181,7 +216,8 @@ export async function readCard(file: unknown, apiKey: string): Promise<ReadResul
     ? { type: 'document', source: { type: 'base64', media_type: PDF, data } }
     : { type: 'image', source: { type: 'base64', media_type: MEDIA[file.type.toLowerCase()], data } }
 
-  const client = new Anthropic({ apiKey })
+  // 재시도는 **부르는 쪽 사다리**가 맡는다(위 설명). SDK 가 몰래 기다리면 셈이 어긋난다.
+  const client = new Anthropic({ apiKey, maxRetries: 0 })
   const usage: OcrUsage = { input: 0, output: 0 }
 
   try {
@@ -191,8 +227,8 @@ export async function readCard(file: unknown, apiKey: string): Promise<ReadResul
         model: MODEL,
         max_tokens: MAX_TOKENS,
         thinking: { type: 'disabled' },
-        system: SYSTEM,
-        messages: [{ role: 'user', content: [block, { type: 'text', text: ASK }] }],
+        system: OCR_SYSTEM,
+        messages: [{ role: 'user', content: [block, { type: 'text', text: OCR_ASK }] }],
       })
       usage.input += res.usage.input_tokens
       usage.output += res.usage.output_tokens
@@ -221,10 +257,56 @@ export async function readCard(file: unknown, apiKey: string): Promise<ReadResul
     }
     return { ok: false, reason: 'parse', usage }
   } catch (e) {
+    /**
+     * **기다릴 일인가, 실패인가.** 429·529·overloaded 는 「차례를 기다리는 일」이라
+     * 실패로 떨어뜨리지 않는다 — 부르는 쪽이 사다리를 타고 다시 온다.
+     */
+    const wait = rateWait(e)
+    if (wait) {
+      console.warn('[cards-ocr] 요청이 몰렸다 — 기다린다', { status: wait.status, retryAfterSec: wait.retryAfterSec })
+      return { ok: false, reason: 'rate', usage, retryAfterSec: wait.retryAfterSec }
+    }
     // 까닭은 로그에만. 화면에는 「읽지 못했습니다」만 간다.
     console.error('[cards-ocr] 모델 호출 실패', e instanceof Error ? e.message : e)
     return { ok: false, reason: 'api', usage }
   }
+}
+
+/**
+ * 그 오류가 **기다릴 일**인가 — 429(속도 한도)·529(모델이 바쁘다)·overloaded.
+ *
+ * `Retry-After`(초)를 함께 꺼낸다. Anthropic 은 429 에 그 머리를 붙여 준다 —
+ * 그 값이 있으면 **그대로 따르는 것**이 지수 백오프보다 낫다(서버가 더 많이 안다).
+ *
+ * ⚠ SDK 의 오류 꼴에 기대지 않는다(버전마다 다르다) — status 와 머리줄만 본다.
+ */
+export function rateWait(e: unknown): { status: number; retryAfterSec: number | null } | null {
+  const err = e as {
+    status?: unknown
+    headers?: unknown
+    error?: { error?: { type?: unknown } } | { type?: unknown }
+  } | null | undefined
+  if (!err) return null
+  const status = Number(err.status)
+  const inner = err.error as { error?: { type?: unknown }; type?: unknown } | undefined
+  const type = String(inner?.error?.type ?? inner?.type ?? '')
+  const overloaded = type === 'overloaded_error' || type === 'rate_limit_error'
+  if (status !== 429 && status !== 529 && !overloaded) return null
+  return { status: Number.isFinite(status) ? status : 429, retryAfterSec: retryAfterOf(err.headers) }
+}
+
+/** `Retry-After` 를 초로. Headers 든 보통 객체든 읽는다. 없으면 null. */
+export function retryAfterOf(headers: unknown): number | null {
+  if (!headers) return null
+  const get = (k: string): string | null => {
+    const h = headers as { get?: (k: string) => string | null } & Record<string, unknown>
+    if (typeof h.get === 'function') return h.get(k)
+    const v = h[k] ?? h[k.toLowerCase()]
+    return v == null ? null : String(v)
+  }
+  const raw = get('retry-after') ?? get('Retry-After')
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : null
 }
 
 /** 채운 칸 수 — 로그에 남기는 숫자(값은 남기지 않는다). */

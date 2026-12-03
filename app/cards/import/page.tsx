@@ -75,6 +75,7 @@ import {
   suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
   dupNote, needsDupRecheck, KEEP_ANYWAY_LABEL, KEEP_ANYWAY_NOTE,
+  waitingLabel,
   chunkIds, progressDoneLabel, progressFailLabel, progressLabel,
   PROGRESS_CLOSE_LABEL, PROGRESS_RETRY_LABEL, PROGRESS_TITLE, stillReadingNote,
   type ProgressKind,
@@ -214,6 +215,12 @@ function ImportReviewInner() {
   const [face, setFace] = useState<{ at: number; page: number } | null>(null)
   const [readDone, setReadDone] = useState(() => (session?.pages ?? []).filter(p => p.read).length)
   const [reading, setReading] = useState(false)
+  /**
+   * **요청이 몰려 기다리는 쪽** (2026-12-03) — 쪽 → {몇 번째, 몇 초}.
+   * 429·529 는 실패가 아니라 차례다. 아무 표시 없이 멎어 있으면 사람이 멈춘 줄
+   * 알고 새로 올리므로 그 줄에 「잠시 대기 중」을 적는다. 기다림이 끝나면 지운다.
+   */
+  const [waitPages, setWaitPages] = useState<Map<number, { attempt: number; sec: number }>>(new Map())
 
   /**
    * **명함 주인** — 이 묶음 **전체**에 걸린다(2026-12-01). 한 장씩 고르게 하면 수십 쪽짜리
@@ -414,11 +421,28 @@ function ImportReviewInner() {
         //   있으므로 값이 아니라 **묻는 함수**를 넘긴다(보낼 때 지금 값을 읽는다).
         ownerId: () => ownerRef.current,
         onUsage: (i, o) => addUsage(i, o),
+        /**
+         * 기다리기 시작했다 / 기다림을 다 썼다. `pageBase` 는 그 요청의 첫 쪽이고,
+         * 지금 화면은 한 요청에 한 쪽이므로(FACES_PER_REQUEST = 1) 곧 그 쪽이다.
+         */
+        onWait: w => setWaitPages(prev => {
+          const next = new Map(prev)
+          if (w.gaveUp || w.waitMs <= 0) next.delete(w.pageBase)
+          else next.set(w.pageBase, { attempt: w.attempt, sec: Math.round(w.waitMs / 1000) })
+          return next
+        }),
         // 멈춤은 **묶음 사이**에서만 본다 — 보낸 요청은 끝까지 간다(이미 담겼다).
         shouldStop: () => getSession()?.paused === true,
         onPage: r => {
           const raw = r.fields ?? {}
           markPageRead(r.page, { reason: r.reason, cardId: r.cardId, raw, dupName: r.dupName, dupAt: r.dupAt })
+          // 읽혔으니 그 쪽은 더 기다리지 않는다.
+          setWaitPages(prev => {
+            if (!prev.has(r.page)) return prev
+            const next = new Map(prev)
+            next.delete(r.page)
+            return next
+          })
           // 서버가 합쳤으면 그대로 받고(ocr), 아니면 두 규칙으로 제안한다.
           if (r.mergedIntoPage != null) {
             setMerge(r.page, r.mergedIntoPage, 'ocr')
@@ -1370,10 +1394,13 @@ function ImportReviewInner() {
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                         fontSize: 11, color: failed ? DANGER : MUTED, minHeight: 14,
                       }}>
-                        {rowSubLabel({
-                          state: r.state, position: r.form.position, email: r.form.email,
-                          failReason: why,
-                        }) || '\u00a0'}
+                        {/* 기다리는 쪽은 **그 말이 먼저**다 — 「읽는 중」보다 더 많이 말해 준다. */}
+                        {waitPages.has(r.page)
+                          ? waitingLabel(waitPages.get(r.page)!.attempt, waitPages.get(r.page)!.sec)
+                          : rowSubLabel({
+                            state: r.state, position: r.form.position, email: r.form.email,
+                            failReason: why,
+                          }) || '\u00a0'}
                       </span>
                     </span>
                   </button>
