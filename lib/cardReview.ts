@@ -78,6 +78,24 @@ export const MAX_PDF_PAGES = 500
  */
 export const MAX_PDF_BYTES = 150 * 1024 * 1024
 
+/**
+ * 그 상한을 **사람 말로** — 「150MB」 (2026-12-03).
+ *
+ * 전에는 바이트를 MB 로 바꾸는 식이 **두 곳**에 있었다(이 파일의 tooBigMessage 와
+ * 등록 창의 안내문). 둘 중 하나만 고치면 숫자가 어긋난다 — 그래서 여기서 한 번 센다.
+ */
+export const MAX_PDF_MB = Math.round(MAX_PDF_BYTES / (1024 * 1024))
+
+/**
+ * 한 번에 **고를 수 있는 파일 수** — 쪽 한도와 **같은 수**로 둔다 (2026-12-03).
+ *
+ * ── 왜 같게 두나 ───────────────────────────────────────────────────────
+ *   파일 하나는 적어도 한 쪽이다. 그래서 파일 수 한도가 쪽 한도보다 작으면 **쪽은
+ *   되는데 파일이 안 되는** 자리가 생긴다 — 사진 500장을 고르면 400장만 담겼다
+ *   (아무 말도 없이 잘렸다). 두 숫자를 하나로 묶어 그 틈을 없앤다.
+ */
+export const MAX_PICK_FILES = MAX_PDF_PAGES
+
 /** 쪽이 너무 많을 때 — **올리기 전에** 띄운다(읽지 않으므로 돈도 들지 않는다). */
 export function tooManyPagesMessage(pages: number): string {
   return `${pages}쪽입니다 — ${MAX_PDF_PAGES}쪽 이하로 나눠서 올려 주세요`
@@ -86,7 +104,15 @@ export function tooManyPagesMessage(pages: number): string {
 /** 파일이 너무 클 때 — 쪽수가 적어도 막는다. */
 export function tooBigMessage(bytes: number): string {
   const mb = Math.round(bytes / (1024 * 1024))
-  return `${mb}MB 입니다 — ${Math.round(MAX_PDF_BYTES / (1024 * 1024))}MB 이하로 나눠서 올려 주세요`
+  return `${mb}MB 입니다 — ${MAX_PDF_MB}MB 이하로 나눠서 올려 주세요`
+}
+
+/**
+ * 파일을 너무 많이 골랐을 때 — **잘라 놓고 가만히 있지 않는다** (2026-12-03).
+ * 전에는 `slice(0, 400)` 으로 조용히 버렸다. 고른 사람은 다 담긴 줄로 안다.
+ */
+export function tooManyFilesMessage(files: number): string {
+  return `파일 ${files}개입니다 — 한 번에 ${MAX_PICK_FILES}개까지만 담았습니다`
 }
 
 /**

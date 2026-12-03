@@ -145,8 +145,8 @@ eq('왼쪽 줄 글자', [
 ], ['홍길동 · 가나정밀', '↳ 3쪽에 합침', '사람 없는 면', '빈 면'])
 eq('쪽 글자', [V.pageLabel(13), V.pageRangeLabel(0, 19)], ['14쪽', '1~20쪽'])
 
-console.log('\n── ④-ⓑ V2 — 한 묶음 40쪽 · 한 줄 · 칸 열셋 ──')
-// ① 40쪽 판정은 **올리기 전에** 한다(pdf-lib getPageCount). 읽지 않으므로 돈도 안 든다.
+console.log('\n── ④-ⓑ V2 — 한 묶음 500쪽 · 한 줄 · 칸 열셋 ──')
+// ① 쪽 수 판정은 **올리기 전에** 한다(pdf-lib getPageCount). 읽지 않으므로 돈도 안 든다.
 /**
  * ── 쪽 제한 40 → **500** (2026-12-02) ─────────────────────────────────
  *   조사해 보니 막는 것은 업로드도 서버도 아니었다 —
@@ -164,6 +164,27 @@ ok('고르는 즉시 쪽 수를 센다', /await pdfPageCount\(p\.file\)/.test(MO
 ok('넘으면 시작이 눌리지 않는다', /const tooMany = totalPages > MAX_PDF_PAGES/.test(MODAL) && /disabled=\{picked\.length === 0 \|\| tooMany/.test(MODAL))
 ok('쪽 거절 문구', V.tooManyPagesMessage(630).includes('500쪽 이하로 나눠서 올려 주세요'))
 ok('크기 거절 문구', V.tooBigMessage(200 * 1024 * 1024).includes('150MB 이하로 나눠서 올려 주세요'))
+
+// ── 한도 숫자는 **한 곳**에서만 (2026-12-03) ───────────────────────────────
+/**
+ * 안내문·오류 문구·검증 코드가 **같은 상수**를 본다. 숫자를 손으로 적어 두면 한도를
+ * 올릴 때 한 곳이 빠진다 — 2026-12-02 에 40 → 500 으로 올리고도 「40쪽」이라 적힌
+ * 자리를 찾느라 다시 훑어야 했다.
+ */
+eq('MB 환산도 상수다', V.MAX_PDF_MB, 150)
+ok('상한을 MB 로 바꾸는 식이 한 곳뿐이다',
+  (read('lib/cardReview.ts').match(/MAX_PDF_BYTES \/ \(1024 \* 1024\)/g) || []).length === 1,
+  'MAX_PDF_MB 의 정의 한 줄에서만 환산한다')
+ok('창은 환산하지 않는다', !/MAX_PDF_BYTES \/ \(1024 \* 1024\)/.test(MODAL))
+// 창의 안내문에 숫자가 **박혀 있지 않다** — 전부 중괄호로 상수를 읽는다.
+ok('안내문이 상수를 읽는다',
+  MODAL.includes('한 번에 {MAX_PDF_PAGES}쪽 · 파일 하나 {MAX_PDF_MB}MB 까지'))
+ok('안내문에 숫자를 적어 두지 않는다', !/한 번에 \d+쪽/.test(MODAL) && !/파일 하나 \d+MB/.test(MODAL))
+// 파일 수 한도도 같은 곳에서 온다 — 쪽 한도와 **같은 수**다(400 이 박혀 있었다).
+eq('파일 수 한도 = 쪽 한도', V.MAX_PICK_FILES, V.MAX_PDF_PAGES)
+ok('창에 400 이 박혀 있지 않다', !/MAX_FILES = \d+/.test(MODAL) && !/slice\(0, 400\)/.test(MODAL))
+ok('넘치면 조용히 버리지 않는다', /if \(all\.length > next\.length\) setNote\(tooManyFilesMessage\(all\.length\)\)/.test(MODAL))
+ok('파일 수 거절 문구', V.tooManyFilesMessage(630).includes('630개') && V.tooManyFilesMessage(630).includes('500개까지만'))
 // 쪽수가 적어도 파일이 크면 막는다 — 원본 한 부가 메모리에 남는다.
 ok('크기로도 막는다', /const tooBig = picked\.find\(p => p\.file\.size > MAX_PDF_BYTES\)/.test(MODAL)
   && /if \(file\.size > MAX_PDF_BYTES\) \{ setNote\(tooBigMessage\(file\.size\)\); return \}/.test(MODAL))

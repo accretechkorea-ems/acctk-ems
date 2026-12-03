@@ -29,7 +29,7 @@ import type { FaceRaw } from './cardReview'
  * 일이 있었다. 같은 회사 사람 둘이 나란히 있으면 더 심했다.
  *
  * 한 면씩 보내면 모델은 **그 한 장만** 본다 — 섞일 자리가 없다. 호출 수는 세 배가
- * 되지만(40쪽이면 40번), 사람이 고쳐 적는 수고가 더 비싸다.
+ * 되지만(40쪽이면 40번 — 보기다), 사람이 고쳐 적는 수고가 더 비싸다.
  */
 export const FACES_PER_REQUEST = 1
 
@@ -61,7 +61,7 @@ const MAX_EDGE = 1200
 const QUALITY = 0.8
 
 /**
- * PDF 의 **쪽 수만** 센다 — 올리기 전에 거절할지 보려고(40쪽 규칙).
+ * PDF 의 **쪽 수만** 센다 — 올리기 전에 거절할지 보려고(MAX_PDF_PAGES 규칙).
  * 읽지 못하면 null: 그때는 막지 않는다(막아 놓고 까닭을 못 대는 것이 더 나쁘다).
  */
 export async function pdfPageCount(file: File): Promise<number | null> {

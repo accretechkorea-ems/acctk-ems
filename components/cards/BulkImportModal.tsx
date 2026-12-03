@@ -5,7 +5,7 @@
  *
  * ── 이 창이 하는 일 ──────────────────────────────────────────────────────
  *   ① 파일을 받는다 — 사진 여러 장, 또는 스캐너가 만든 PDF(페이지당 명함 하나).
- *   ② PDF 는 **고르는 즉시 쪽 수를 센다**(pdf-lib getPageCount). 40쪽이 넘으면
+ *   ② PDF 는 **고르는 즉시 쪽 수를 센다**(pdf-lib getPageCount). 쪽 한도를 넘으면
  *      **올리기 전에 거절한다** — 읽지 않으므로 돈도 시간도 들지 않는다.
  *   ③ 「시작」을 누르면 브라우저에서 쪽을 쪼개고(사진은 줄이고) **검토 화면으로 넘긴다**.
  *
@@ -26,14 +26,18 @@ import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, SUB, TEXT
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { R } from '@/lib/radius'
 import { putSession } from '@/lib/cardImportSession'
-import { MAX_PDF_BYTES, MAX_PDF_PAGES, tooBigMessage, tooManyPagesMessage, writeFileName } from '@/lib/cardReview'
+import {
+  MAX_PDF_BYTES, MAX_PDF_MB, MAX_PDF_PAGES, MAX_PICK_FILES,
+  tooBigMessage, tooManyFilesMessage, tooManyPagesMessage, writeFileName,
+} from '@/lib/cardReview'
 import { openPdf, pdfPageCount, shrink, type PdfSource, type ReadPiece } from '@/lib/cardBulkRead'
 import { newBatchId } from '@/lib/businessCardBulk'
 
 const PADS = keepPads({ x: 16, top: 14, bottom: 10 }, 10, 12)
 const BTN_H = 40
-/** 한 번에 받는 파일 수 — 사진을 여러 장 고르는 자리라 넉넉히 둔다. */
-const MAX_FILES = 400
+// 한 번에 받는 파일 수는 **lib/cardReview.ts 의 MAX_PICK_FILES** 다 (2026-12-03).
+//   여기에 400 이 박혀 있어 쪽 한도(500)와 어긋났다 — 사진 500장이 말없이 400장으로
+//   잘렸다. 숫자를 한 곳으로 모으고, 넘치면 **그렇다고 말한다**.
 
 const label: React.CSSProperties = { fontSize: 12, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL }
 
@@ -51,16 +55,19 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
   onClose: () => void
 }) {
   const router = useRouter()
-  const [picked, setPicked] = useState<Picked[]>(() => (initialFiles ?? []).slice(0, MAX_FILES).map(file => ({ file, pages: null })))
+  const [picked, setPicked] = useState<Picked[]>(() => (initialFiles ?? []).slice(0, MAX_PICK_FILES).map(file => ({ file, pages: null })))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const pickRef = useRef<HTMLInputElement>(null)
 
-  /** 고르는 즉시 PDF 쪽 수를 센다 — 40쪽 판정을 **올리기 전에** 하려고. */
+  /** 고르는 즉시 PDF 쪽 수를 센다 — 쪽 한도 판정을 **올리기 전에** 하려고. */
   const add = async (list: FileList | null) => {
     if (!list) return
     setNote('')
-    const next = [...picked, ...Array.from(list).map(file => ({ file, pages: null as number | null }))].slice(0, MAX_FILES)
+    const all = [...picked, ...Array.from(list).map(file => ({ file, pages: null as number | null }))]
+    const next = all.slice(0, MAX_PICK_FILES)
+    // 넘친 만큼은 담지 못한다 — **말하고** 담는다(조용히 버리지 않는다).
+    if (all.length > next.length) setNote(tooManyFilesMessage(all.length))
     setPicked(next)
     const counted = await Promise.all(next.map(async p => (
       p.pages != null || p.file.type !== 'application/pdf' ? p : { ...p, pages: await pdfPageCount(p.file) }
@@ -182,7 +189,7 @@ export default function BulkImportModal({ division, initialFiles, onClose }: {
             <div style={{ fontSize: 14, fontWeight: 700, color: TEXT }}>파일을 끌어다 놓거나 눌러서 고르세요</div>
             <div style={{ fontSize: 12, color: SUB, marginTop: 6, lineHeight: 1.7 }}>
               사진 여러 장 또는 PDF — 스캐너가 만든 PDF 는 한 쪽에 명함 한 장이면 됩니다<br />
-              한 번에 {MAX_PDF_PAGES}쪽 · 파일 하나 {Math.round(MAX_PDF_BYTES / (1024 * 1024))}MB 까지 · 사진·PDF 는 저장하지 않습니다
+              한 번에 {MAX_PDF_PAGES}쪽 · 파일 하나 {MAX_PDF_MB}MB 까지 · 사진·PDF 는 저장하지 않습니다
             </div>
           </div>
           <input ref={pickRef} type="file" accept="image/*,application/pdf" multiple hidden
