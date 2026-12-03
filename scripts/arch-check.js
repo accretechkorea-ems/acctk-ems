@@ -68,31 +68,80 @@ function gauge(key, label, count, worst) {
   rows.push({ key, label, count, max, ok, worst })
 }
 
-// ── 규칙 1 — 화면·컴포넌트가 DB 를 직접 만진다 ─────────────────────────────
-//   lib·hooks 는 아직 센지 않는다(거기가 자료 계층이 될 자리다). app/api 는 라우트라 뺀다.
+/**
+ * **브라우저에서 도는 파일** — 화면에서 import 로 닿는 곳 전부 (2026-12-04 ③).
+ *
+ * 규칙 1 이 「화면이 DB 를 직접 만지나」를 재려면 **어디가 화면인지**를 먼저 알아야
+ * 한다. 폴더 이름으로 가르면 틀린다 — `lib/opportunityCreate.ts` 는 lib 에 있지만
+ * 브라우저가 **브라우저 클라이언트를 넘겨서** 부른다.
+ *
+ * 그래서 import 를 따라간다. 씨앗은 `app/`(api 제외)·`components/`·`hooks/` 전부이고,
+ * 거기서 닿는 `lib/*` 도 브라우저 코드다. `app/api/` 에서만 닿는 lib 파일은 서버다.
+ */
+const browserFiles = (() => {
+  const seen = new Set()
+  const stack = FILES.map(rel).filter(r => /^(app|components|hooks)\//.test(r) && !/^app\/api\//.test(r))
+  const exists = p => fs.existsSync(path.join(ROOT, p))
+  /** `@/lib/x` · `./x` · `../x` → 레포 안 경로(확장자를 붙여 가며 찾는다). */
+  const resolve = (fromRel, spec) => {
+    let base
+    if (spec.startsWith('@/')) base = spec.slice(2)
+    else if (spec.startsWith('.')) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), spec))
+    else return null
+    for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+      if (/\.tsx?$/.test(cand) && exists(cand)) return cand
+    }
+    return null
+  }
+  while (stack.length) {
+    const r = stack.pop()
+    if (seen.has(r)) continue
+    seen.add(r)
+    /**
+     * ⚠ **타입만 가져오는 줄은 따라가지 않는다.** `import type { X } from '…'` 는
+     *   빌드에서 사라진다 — 그 줄을 따라가면 서버 전용 파일이 「브라우저 코드」가 된다
+     *   (components/showroom/MyRequests.tsx 가 lib/approval/showroomUsage.ts 의 **타입만**
+     *    가져온다. 따라갔더니 그 파일의 쓰기 10자리가 화면 몫으로 세어졌다).
+     */
+    const src = fs.readFileSync(path.join(ROOT, r), 'utf8')
+      .split('\n').filter(l => !/^\s*import\s+type\s/.test(l)).join('\n')
+    for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      const next = resolve(r, m[1])
+      if (next && !seen.has(next)) stack.push(next)
+    }
+  }
+  return seen
+})()
+
+// ── 규칙 1 — 브라우저에서 도는 코드가 DB 를 직접 만진다 ────────────────────
 {
   let n = 0
   const worst = []
   for (const f of FILES) {
     const r = rel(f)
     /**
-     * ⚠ **세는 범위를 두 번 고쳤다.** 같은 구멍을 두 번 만났다 —
+     * ⚠ **세는 범위를 세 번 고쳤다.** 같은 구멍을 세 번 만났다 —
      *
      *   2026-12-04 ① hooks/ 가 빠져 있었다. useOpportunityCrud.ts 가 아홉 자리에서
      *     직접 쓰고 있었는데 그 자리를 라우트로 옮겨도 이 수가 **128 그대로**였다.
      *   2026-12-04 ② lib/ 도 빠져 있었다. lib/quoteMutations.ts 의 쓰기를 라우트로
      *     옮겼는데 이번에도 수가 **꿈쩍하지 않았다**(219 그대로).
+     *   2026-12-04 ③ **변수 이름으로 갈라 놓고 있었다.** `supabase.from(` 만 세고
+     *     `sb.from(` 은 「서버 전용 파일의 꼴」이라고 적어 두었는데, 그것이 틀렸다 —
+     *     `lib/opportunityCreate.ts` 는 화면이 **브라우저 클라이언트를 sb 로 넘겨서**
+     *     부른다(components/forecast/OpportunityCreateModal.tsx:433). 업체·담당자를
+     *     만드는 쓰기 여섯 자리가 **한 번도 세어지지 않았다.**
      *
-     *   둘 다 「옮겼는데 수가 안 변한다」로 드러났다 — **측정이 일을 못 보고 있다는
-     *   표**다. 수가 안 변하면 코드를 보기 전에 **세는 자리를 먼저 의심한다**.
+     *   셋 다 「옮겼는데 수가 안 변한다」 또는 「있는데 안 보인다」로 드러났다 —
+     *   **측정이 일을 못 보고 있다는 표**다. 코드를 보기 전에 세는 자리를 의심한다.
      *
-     * 이제 브라우저에서 도는 코드가 사는 곳 넷을 다 센다. `app/api/` 는 서버라 뺀다.
-     * (lib/ 중 서버 전용 파일은 `sb.from(` 꼴을 쓰므로 이 패턴에 걸리지 않는다 —
-     *  세는 것은 **브라우저 클라이언트**를 가리키는 `supabase.from(` 뿐이다.)
+     * 이제 **import 로 화면에 닿는 파일**에서 `supabase.from(` 과 `sb.from(` 을 함께
+     * 센다. `app/api/` 에서만 닿는 lib 파일(adminEvents·quoteDelete 등)은 서버라 빠진다.
      */
     if (!/^(app|components|hooks|lib)\//.test(r)) continue
     if (/^app\/api\//.test(r)) continue
-    const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/\bsupabase\s*\.\s*from\(/g) || []).length
+    if (!browserFiles.has(r)) continue
+    const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/\b(?:supabase|sb)\s*\.\s*from\(/g) || []).length
     if (hits > 0) { n += hits; worst.push([r, hits]) }
   }
   worst.sort((a, b) => b[1] - a[1])
