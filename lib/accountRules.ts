@@ -122,3 +122,44 @@ export function isSameAsInitial(
   if (want === '') return false
   return (value ?? '').trim() === want
 }
+
+/**
+ * ── **지금 쓰는 비밀번호와 같은가** (2026-12-03, 잔챙이 5-1) ────────────────
+ *
+ * ── 왜 필요한가 ────────────────────────────────────────────────────────────
+ *   강제 변경 화면은 길이(8자)와 「초기 비밀번호와 다른가」만 보았다. 그래서
+ *   **지금 쓰는 그 비밀번호를 그대로 다시 넣어도 통과**했다 — 바꾸라고 해 놓고
+ *   안 바꿔도 되는 길을 열어 둔 셈이다.
+ *
+ * ── 어떻게 가리나 ──────────────────────────────────────────────────────────
+ *   해시를 볼 수는 없다. 대신 **그 비밀번호로 로그인해 본다** — 통과하면 그것이
+ *   지금 쓰는 값이다. 받은 토큰은 쓰지 않고 버린다(세션을 심지 않는다).
+ *
+ *   ⚠ 서버에서 Supabase 를 **직접** 부른다 — 우리 `/api/login` 문턱을 지나지 않는다
+ *     (비밀번호를 바꾸려는 사람이 제 문턱에 걸리면 안 된다).
+ *   ⚠ 못 물어보면(망 오류 등) **막지 않는다.** 바꾸는 일이 먼저다 — 같은 값으로
+ *     바꾸는 것은 불편이지만, 못 바꾸는 것은 갇히는 것이다.
+ */
+export const SAME_AS_CURRENT_MESSAGE = '지금 쓰는 비밀번호와 다른 값으로 정해 주세요.'
+
+export async function isSameAsCurrent(input: {
+  email: string
+  password: string
+  supabaseUrl: string | undefined
+  anonKey: string | undefined
+}): Promise<boolean> {
+  const { email, password, supabaseUrl, anonKey } = input
+  if (!email || !password || !supabaseUrl || !anonKey) return false
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: anonKey, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    // 200 이면 **그 비밀번호가 지금 값**이다. 토큰은 쓰지 않는다.
+    return res.ok
+  } catch {
+    // 못 물어봤다 — 막지 않는다(위 ⚠).
+    return false
+  }
+}

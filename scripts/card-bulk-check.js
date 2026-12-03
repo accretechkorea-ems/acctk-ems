@@ -78,9 +78,24 @@ ok('CHECK 에 bulk 를 더한다',
 ok('빈 확인일을 등록일로 채운다(bulk 는 빼고)',
   /set verified_at = registered_at/.test(SQL) && /input_method is distinct from 'bulk'/.test(SQL))
 ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(SQL))
-// 이 파일은 아직 돌리지 않았다(아래 묶음 SQL·초안 SQL 은 2026-11-25 에 적용됐다).
-ok('APPLIED.md 에 미적용으로 적었다',
-  /business_cards_bulk_20261124\.sql[^|]*\|\s*\*\*미적용\*\*/.test(read('db/APPLIED.md')))
+/**
+ * ⚠ **2026-12-03 — 이 줄이 틀린 기록을 지키고 있었다.**
+ *
+ *   「APPLIED.md 에 **미적용**으로 적었다」를 못 박아 두었는데, 운영 DB 를 재어 보니
+ *   `input_method = 'bulk'` 로 조회가 **된다**(명함 121장이 전부 bulk) — 즉 **이미
+ *   적용돼 있었다.** 손으로 돌리고 손으로 적는 방식이라 표를 고치지 않은 것이고,
+ *   하네스는 그 틀린 표를 충실히 지키고 있었다.
+ *
+ *   그래서 지키는 것을 바꾼다 — 「미적용이라고 적혀 있나」가 아니라
+ *   **「그 줄에 적용 여부가 적혀 있나」**다. 날짜 글자를 못 박으면 이 일이 되풀이된다.
+ *   판정 근거는 docs/sql-pending-20261203.md.
+ */
+{
+  const line = /\|\s*`db\/business_cards_bulk_20261124\.sql`\s*\|([^|]*)\|/.exec(read('db/APPLIED.md'))
+  ok('APPLIED.md 에 그 파일 줄이 있다', !!line)
+  ok('적용 여부가 적혀 있다(미적용으로 남아 있지 않다)',
+    !!line && !/미적용/.test(line[1]), line ? line[1].trim() : '')
+}
 
 console.log('\n── ③ 「마지막 확인」은 걷었다 ──')
 const ONE = read(ONE_PATH)

@@ -28,6 +28,7 @@
 import { loadCaller } from '@/lib/apiCaller'
 import {
   INITIAL_PASSWORD_ENV, PASSWORD_SHORT_MESSAGE, SAME_AS_INITIAL_MESSAGE,
+  SAME_AS_CURRENT_MESSAGE, isSameAsCurrent,
   isPasswordLongEnough, isSameAsInitial,
 } from '@/lib/accountRules'
 import { writeAdminEvent } from '@/lib/adminEvents'
@@ -58,6 +59,26 @@ export async function POST(req: Request) {
     // 값은 적지 않는다 — **같았다는 사실만** 남긴다.
     console.warn(`[${TAG}] 초기 비밀번호와 같아 거절했다`, { engineerId: caller.engineer_id })
     return NextResponse.json({ error: SAME_AS_INITIAL_MESSAGE }, { status: 400 })
+  }
+  /**
+   * ── **지금 쓰는 값과 같아도 거절한다** (2026-12-03, 잔챙이 5-1) ──────────
+   *
+   *   전에는 길이와 초기값만 보았다 — 그래서 **지금 쓰는 그 비밀번호를 그대로
+   *   다시 넣어도 통과**했다. 바꾸라고 해 놓고 안 바꿔도 되는 길이었다.
+   *
+   *   해시를 볼 수 없으므로 **그 값으로 로그인해 본다**(lib/accountRules.ts 의
+   *   isSameAsCurrent). 통과하면 지금 값이다. 받은 토큰은 쓰지 않고 버린다.
+   *   못 물어보면 막지 않는다 — 바꾸는 일이 먼저다.
+   */
+  const same = await isSameAsCurrent({
+    email: caller.email,
+    password,
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  })
+  if (same) {
+    console.warn(`[${TAG}] 지금 쓰는 비밀번호와 같아 거절했다`, { engineerId: caller.engineer_id })
+    return NextResponse.json({ error: SAME_AS_CURRENT_MESSAGE }, { status: 400 })
   }
 
   // ── 로그인 계정을 찾는다 — 이메일로 거른다(/api/admin/reset-password 와 같은 길) ──
