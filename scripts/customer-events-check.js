@@ -89,8 +89,10 @@ ok('고객사가 없으면 조용히 건너뛴다', /if \(!Number\.isInteger\(cu
 for (const [what, file, pat] of [
   ['홀딩 시작', 'hooks/customer/useHoldingCrud.ts', /type: 'holding_started'/],
   ['홀딩 해제', 'hooks/customer/useHoldingCrud.ts', /type: 'holding_resolved'/],
-  ['포캐스트 생성', 'hooks/customer/useOpportunityCrud.ts', /type: 'forecast_created'/],
-  ['포캐스트 종료·실주', 'hooks/customer/useOpportunityCrud.ts', /type: 'forecast_closed'/],
+  // 2026-12-04 — 포캐스트 쓰기가 **라우트로 갔다**(보안 2-1 ①). 자국도 함께 옮겼다 —
+  //   화면에 남겨 두면 **두 줄씩 쌓이고**, 콘솔로 바꾼 줄에는 자국이 아예 없었다.
+  ['포캐스트 생성', 'app/api/opportunity/route.ts', /type: 'forecast_created'/],
+  ['포캐스트 종료·실주', 'app/api/opportunity/route.ts', /type: 'forecast_closed'/],
   ['수리 입고', 'app/repair/page.tsx', /type: 'repair_received'/],
   ['수리 출고', 'app/repair/page.tsx', /type: 'repair_shipped'/],
   ['의뢰서 작성', 'app/api/inquiry/route.ts', /event_type: 'inquiry_created'/],
@@ -104,13 +106,24 @@ console.log('\n── ④ 적지 않는 것 ──')
 // 2026-11-28(야간4 4-2)부터 **단계 고침은 적는다** — 전에는 「자주 오르내려 이력이 덮인다」고
 // 빼 두었는데, 그 바람에 언제 어디까지 갔는지를 아무 데서도 볼 수 없었다. 대신 적는 것은
 // **단계 하나**이고, 금액·제목 같은 잡 변경은 여전히 줄로 서지 않는다.
+/**
+ * ⚠ **2026-12-04 — 자국을 적는 자리가 라우트로 갔다**(보안 2-1 ①).
+ *
+ *   포캐스트 쓰기 아홉 자리가 /api/opportunity 로 옮겨 가면서, 단계 이력과
+ *   고객 이력도 **그 라우트**가 적는다. 화면에 남겨 두면 두 줄씩 쌓이고,
+ *   콘솔로 바꾼 줄에는 자국이 **아예 없었다** — 자국은 쓰기와 같은 자리에 있어야 한다.
+ *
+ *   **규칙은 하나도 바뀌지 않았다**: 만든 때는 첫 줄 · 고친 때는 단계가 바뀐 때만 ·
+ *   칸반 드래그 · 실주는 옮긴 때만(종료만 찍기는 아니다). 보는 파일만 바뀌었다.
+ */
+const OPP_ROUTE = read('app/api/opportunity/route.ts')
 ok('포캐스트 **단계 고침**은 적는다(2026-11-28)',
-  /forecast_stage_changed/.test(read('hooks/customer/useOpportunityCrud.ts'))
+  /forecast_stage_changed/.test(OPP_ROUTE)
   && /FORECAST_EVENT_TYPES/.test(read('lib/customerEvents.ts')))
 ok('그래도 금액·제목 같은 **잡 변경**은 적지 않는다',
-  !/forecast_updated|forecast_amount/.test(read('hooks/customer/useOpportunityCrud.ts')))
+  !/forecast_updated|forecast_amount/.test(OPP_ROUTE))
 ok('단계 고침 한 줄은 **옮긴 때만**이다(만든 때는 forecast_created 가 적는다)',
-  /from == null \|\| from === to\) return/.test(read('hooks/customer/useOpportunityCrud.ts')))
+  /if \(nextStage && nextStage !== row\.stage\) \{/.test(OPP_ROUTE))
 ok('사업장 **정보 수정**은 적지 않는다', !/'site_edited'/.test(CHANGE))
 ok('담당자 **수정**은 적지 않는다(추가는 남긴다)',
   !/mode: 'edit', contact_id: id/.test(CHANGE) && /mode: 'add', contact_id: made\.contact_id/.test(CHANGE))

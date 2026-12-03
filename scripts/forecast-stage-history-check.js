@@ -116,13 +116,25 @@ const fakeOk = { from: () => ({ insert: async () => ({ error: null }) }) }
   ok('표가 있으면 true', r3, true)
 
   console.log('── ③ 쓰는 곳 넷 + 서버 하나 ──')
-  const CRUD = code(read('hooks/customer/useOpportunityCrud.ts'))
-  ok('한 길(logStage)로 모은다', /const logStage = \(/.test(CRUD))
-  ok('생성 — 첫 단계 한 줄', /if \(!wasEditing\) logStage\(row, null, payload\.stage\)/.test(CRUD))
-  ok('수정 — 단계가 **바뀐 때만**', /editingOpp\.stage !== payload\.stage\) logStage\(row, editingOpp\.stage, payload\.stage\)/.test(CRUD))
-  ok('단계만 바꾸기(칸반 드래그)', /logStage\(o, o\.stage, next\)/.test(CRUD))
+  /**
+   * ⚠ **2026-12-04 — 자국을 적는 자리가 라우트로 갔다**(보안 2-1 ①).
+   *
+   *   포캐스트 쓰기 아홉 자리가 /api/opportunity 로 옮겨 가면서, 단계 이력과
+   *   고객 이력도 **그 라우트**가 적는다. 화면에 남겨 두면 두 줄씩 쌓이고,
+   *   콘솔로 바꾼 줄에는 자국이 **아예 없었다** — 자국은 쓰기와 같은 자리에 있어야 한다.
+   *
+   *   **규칙은 하나도 바뀌지 않았다**: 만든 때는 첫 줄 · 고친 때는 단계가 바뀐 때만 ·
+   *   칸반 드래그 · 실주는 옮긴 때만(종료만 찍기는 아니다). 보는 파일만 바뀌었다.
+   */
+  const CRUD = code(read('app/api/opportunity/route.ts'))
+  ok('한 길(logStage)로 모은다', /async function logStage\(/.test(CRUD))
+  ok('생성 — 첫 단계 한 줄', /logStage\(\{ opportunityId: data\.opportunity_id, from: null/.test(CRUD))
+  ok('수정 — 단계가 **바뀐 때만**', /if \(nextStage && nextStage !== row\.stage\) \{/.test(CRUD))
+  ok('단계만 바꾸기(칸반 드래그)', /logStage\(\{ opportunityId: id, from: row\.stage, to: next, by: me \}\)/.test(CRUD))
+  // 라우트에서는 `nextStage` 가 「종료만 찍기면 null」이다 — 그 null 이 곧 closeOnly 다.
   ok('실주 — 옮긴 때만(종료만 찍기는 아니다)',
-    /!opts\.closeOnly && opts\.stage && opts\.stage !== o\.stage\) logStage\(o, o\.stage, opts\.stage\)/.test(CRUD))
+    /const nextStage = closeOnly \? null : String\(body\.stage \?\? '실주'\)/.test(CRUD)
+    && /if \(nextStage && nextStage !== row\.stage\) \{\s*await logStage/.test(CRUD))
   const ROUTE = code(read('app/api/customer-change/route.ts'))
   ok('서버의 견적 자동 동기화도 한 줄', /recordStageChange\(sb, \{/.test(ROUTE))
   ok('그 줄은 사람이 아니다(changedBy 를 비운다)', /changedBy: null,/.test(ROUTE))

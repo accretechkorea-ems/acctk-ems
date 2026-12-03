@@ -75,7 +75,10 @@ function gauge(key, label, count, worst) {
   const worst = []
   for (const f of FILES) {
     const r = rel(f)
-    if (!/^(app|components)\//.test(r)) continue
+    // 2026-12-04 — **훅도 센다.** 훅은 화면 쪽 코드다. 빠져 있던 동안
+    //   hooks/customer/useOpportunityCrud.ts 가 아홉 자리에서 직접 쓰고 있었는데
+    //   이 수가 꿈쩍하지 않았다(그 자리를 라우트로 옮겨도 128 그대로였다).
+    if (!/^(app|components|hooks)\//.test(r)) continue
     if (/^app\/api\//.test(r)) continue
     const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/\bsupabase\s*\.\s*from\(/g) || []).length
     if (hits > 0) { n += hits; worst.push([r, hits]) }

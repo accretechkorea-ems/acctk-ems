@@ -139,9 +139,16 @@ ok('사유만 채울 때 상태는 그대로다', /status: reasonQuote\.status/.
 ok('그 뜻을 SQL 에도 적어 두었다', /막지 않는다/.test(read('db/lost_reasons_20261126.sql')))
 
 console.log('\n── ⑥ 칸이 없어도 끝까지 ──')
-const CRUD = read('hooks/customer/useOpportunityCrud.ts')
+/**
+ * ⚠ **2026-12-04 — 폴백 둘(42703·23514)이 라우트로 갔다**(보안 2-1 ①).
+ *
+ *   포캐스트 쓰기 아홉 자리가 `/api/opportunity` 로 옮겨 가면서 그 사다리도 함께
+ *   옮겼다. **규칙은 하나도 바뀌지 않았다** — 사유 칸이 없으면 글자만, 옛 CHECK 에
+ *   막히면 글자를 빼고 id 로만. 보는 파일만 바뀌었다.
+ */
+const CRUD = read('app/api/opportunity/route.ts')
 const MUT = read('lib/quoteMutations.ts')
-ok('포캐스트 — 셋을 빼고 다시 쓴다', /42703/.test(CRUD) && /update\(base\)/.test(CRUD))
+ok('포캐스트 — 셋을 빼고 다시 쓴다', /42703/.test(CRUD) && /await run\(base\)/.test(CRUD))
 ok('견적 — 셋을 빼고 다시 쓴다', /42703/.test(MUT) && /await run\(base\)/.test(MUT))
 ok('목록을 못 읽으면 기본 여덟 줄로 돈다', /FALLBACK_REASONS, fallback: true/.test(read('lib/lostReasonList.ts')))
 ok('창이 그 사실을 한 줄로 알린다', /LOST_SCHEMA_NOTE/.test(MODAL))

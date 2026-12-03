@@ -7,10 +7,6 @@
 // 담당 영업 본인 또는 superadmin 만 수정·삭제.
 
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { logCustomerEvent } from '@/lib/customerEventLog'
-import { recordStageChange } from '@/lib/opportunityStageHistory'
-import { krwShort } from '@/lib/forecastBoard'
 import { josa } from '@/lib/josa'
 import { useToast } from '@/components/common/Toast'
 import { useConfirm } from '@/components/common/ConfirmDialog'
@@ -26,8 +22,14 @@ type Args = {
   fetchDetail: () => Promise<boolean>
 }
 
+/**
+ * ⚠ **이 훅은 더 이상 DB 를 직접 만지지 않는다** (2026-12-04, 보안 2-1 ①).
+ *
+ *   `createClient()` 를 부르던 줄을 걷었다 — 쓰기 아홉 자리가 전부
+ *   `/api/opportunity` 로 갔고, 읽기는 애초에 부르는 쪽(`fetchDetail`)이 한다.
+ *   `docs/ARCHITECTURE.md` 규칙 1 이 바라는 모양이다.
+ */
 export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }: Args) {
-  const supabase = createClient()
   const toast = useToast()
   const confirmDialog = useConfirm()
 
@@ -35,45 +37,57 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
   const [editingOpp, setEditingOpp] = useState<SalesOpportunity | null>(null)
   const [isSavingOpp, setIsSavingOpp] = useState(false)
 
+  /**
+   * ── **쓰기는 라우트가 한다** (2026-12-04, 보안 2-1 ①) ────────────────────
+   *
+   *   전에는 이 훅이 `supabase.from('sales_opportunities').update(...)` 를 **아홉
+   *   자리에서** 직접 불렀다. 그래서 둘이 막혔다 —
+   *     ① 권한을 **화면이** 판정했다(`canEditOpp`) — 콘솔에서 남의 건을 바꿀 수 있었다
+   *     ② 문턱을 둘 자리가 없었다(12-03 실주 사유 필수가 그 벽에 부딪혔다)
+   *   이제 `/api/opportunity` 하나를 지난다. 그쪽이 그 줄을 **다시 읽어** 담당자를
+   *   보고(규칙 1·5·6), 사유 문턱도 그 자리에서 본다.
+   */
+  const call = async (body: Record<string, unknown>): Promise<boolean> => {
+    const res = await fetch('/api/opportunity', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null)
+    const json = res ? await res.json().catch(() => null) as { ok?: boolean; error?: string } | null : null
+    if (!json?.ok) {
+      toast.error(json?.error ?? '저장하지 못했습니다')
+      return false
+    }
+    return true
+  }
+  /** 새 줄은 번호를 받아야 한다(첫 단계 이력을 그 번호로 적는다). */
+  const callCreate = async (body: Record<string, unknown>) => {
+    const res = await fetch('/api/opportunity', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null)
+    const json = res ? await res.json().catch(() => null) as
+      { ok?: boolean; error?: string; opportunity_id?: number; customer_id?: number } | null : null
+    if (!json?.ok) {
+      toast.error(json?.error ?? '저장하지 못했습니다')
+      return null
+    }
+    return json
+  }
+
   const superAdmin = isSuperAdmin({ permission_level: role })
   // 담당 영업 본인이거나 superadmin 이면 수정·삭제 가능
   const canEditOpp = (o: SalesOpportunity) =>
     superAdmin || (engineerId !== null && o.engineer_id === engineerId)
 
   /**
-   * **단계 이력 한 줄** (2026-11-28, 야간4 4-1·4-2).
+   * ⚠ **단계 이력·고객 이력은 라우트가 남긴다** (2026-12-04).
    *
-   * 두 군데에 남는다. 쓰는 곳이 둘인 까닭이 다르다:
-   *   ① opportunity_stage_history — **자국**이다. 이력 요약(「상담 9/4 → 협상 10/15」)이
-   *      이것을 읽는다. 표가 아직 없으면 사건으로 떨어진다(42P01 폴백).
-   *   ② customer_events(forecast_stage_changed) — **활동 이력에 보일 한 줄**이다.
-   *      옮긴 때만 적는다(만든 때는 forecast_created 가 이미 적는다).
-   *
-   * 저장이 끝난 **뒤에** 부른다 — 이력을 적지 못해도 단계 이동은 그대로 끝난 일이다.
+   *   여기 있던 `logStage` 를 걷었다. 쓰기가 `/api/opportunity` 로 간 뒤에도 화면이
+   *   자국을 적으면 **두 줄씩 쌓이고**, 콘솔로 바꾼 줄에는 자국이 **아예 없었다**.
+   *   자국은 쓰기와 **같은 자리**에 있어야 그 둘을 함께 고칠 수 있다.
+   *   규칙은 그대로다 — 만든 때는 첫 줄, 고친 때는 **단계가 바뀐 때만**,
+   *   실주·종료는 그 자리에서(app/api/opportunity/route.ts 의 logStage·logEvent).
    */
-  const logStage = (
-    o: { opportunity_id: number; customer_id: number; title?: string | null },
-    from: string | null,
-    to: string,
-  ) => {
-    // 표가 없을 때의 **폴백 사건은 여기서 주지 않는다** — 바로 아래에서 같은 뜻의
-    // 줄을 적기 때문이다(2026-11-28 실측에서 한 번 옮길 때 사건이 둘씩 쌓였다).
-    // 만든 때의 단계는 forecast_created 의 payload.stage 가 이미 담는다.
-    void recordStageChange(supabase, {
-      opportunityId: o.opportunity_id,
-      fromStage: from,
-      toStage: to,
-      changedBy: engineerId,
-      customerId: o.customer_id,
-    })
-    // 만든 때(from 이 없다)는 적지 않는다 — forecast_created 와 두 줄이 되기 때문이다.
-    if (from == null || from === to) return
-    void logCustomerEvent({
-      customerId: o.customer_id,
-      type: 'forecast_stage_changed',
-      payload: { opportunity_id: o.opportunity_id, title: o.title ?? null, from_stage: from, to_stage: to },
-    })
-  }
 
   const openNewOpp = () => { setEditingOpp(null); setIsOppModalOpen(true) }
   const openEditOpp = (o: SalesOpportunity) => { setEditingOpp(o); setIsOppModalOpen(true) }
@@ -104,43 +118,27 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     }
 
     setIsSavingOpp(true)
-    // 새로 만든 줄의 id 가 필요하다(첫 단계 이력을 그 id 로 적는다).
-    const { data: saved, error } = editingOpp
-      ? await supabase.from('sales_opportunities')
-          .update({ ...payload, updated_at: new Date().toISOString() })
-          .eq('opportunity_id', editingOpp.opportunity_id)
-          .select('opportunity_id, customer_id').maybeSingle()
-      : await supabase.from('sales_opportunities')
-          .insert({ ...payload, customer_id: resolveCustomerId(form) })
-          .select('opportunity_id, customer_id').maybeSingle()
+    /**
+     * 새로 만든 줄의 번호가 필요하다(첫 단계 이력을 그 번호로 적는다).
+     * ⚠ 실주 칸 둘(`lost_reason`·`lost_note`)은 **라우트의 흰 목록에 없다** —
+     *   실주는 `action: 'lose'` 가 맡는다(사유 문턱이 그쪽에 있다). 이 길로는
+     *   단계만 옮기고, 사유는 실주 창이 적는다.
+     */
+    const saved = editingOpp
+      ? (await call({ action: 'update', opportunity_id: editingOpp.opportunity_id, patch: payload, engineer_id: payload.engineer_id })
+        ? { opportunity_id: editingOpp.opportunity_id, customer_id: editingOpp.customer_id }
+        : null)
+      : await callCreate({ action: 'create', customer_id: resolveCustomerId(form), patch: payload, engineer_id: payload.engineer_id })
     setIsSavingOpp(false)
-
-    if (error) {
-      console.error('[customer] save sales_opportunity failed', error)
-      toast.error(error.message || '포캐스트 저장 중 오류가 발생했습니다')
-      return
-    }
+    if (!saved) return
     const wasEditing = !!editingOpp
-    // 단계 이력 — 만든 때는 **첫 줄**, 고친 때는 단계가 **바뀐 때만**.
-    // 금액·제목 같은 잡 변경은 담지 않는다(4-1 의 규칙).
-    if (saved?.opportunity_id != null) {
-      const row = { opportunity_id: Number(saved.opportunity_id), customer_id: Number(saved.customer_id), title: payload.title }
-      if (!wasEditing) logStage(row, null, payload.stage)
-      else if (editingOpp && editingOpp.stage !== payload.stage) logStage(row, editingOpp.stage, payload.stage)
-    }
-    // 고객 이력에 한 줄 (2026-11-27 야간3 2-2) — **새로 만든 때만**이다.
-    // 「진행(단계 고침)」은 적지 않는다: 단계는 자주 오르내려 이력이 그 줄로 덮인다.
-    if (!wasEditing) {
-      void logCustomerEvent({
-        customerId: resolveCustomerId(form),
-        type: 'forecast_created',
-        payload: {
-          title: payload.title,
-          amount_text: payload.expected_amount ? krwShort(payload.expected_amount) : null,
-          stage: payload.stage,
-        },
-      })
-    }
+    /**
+     * ⚠ **자국은 라우트가 남긴다**(2026-12-04). 전에는 이 자리에서 단계 이력과
+     *   고객 이력을 적었는데, 쓰기가 라우트로 간 뒤에도 여기 남겨 두면 **두 줄씩
+     *   쌓인다**. 그리고 화면이 적는 자국은 콘솔로 바꾼 줄에는 아예 없었다 —
+     *   자국을 쓰기와 **같은 자리**에 두는 것이 그 둘을 함께 고치는 길이다.
+     *   (규칙은 그대로다: 만든 때는 첫 줄, 고친 때는 단계가 바뀐 때만.)
+     */
     closeOppModal()
     // 목록 갱신이 실패하면 fetchDetail 쪽에서 알리므로 성공 안내는 띄우지 않는다.
     if (await fetchDetail()) toast.success(wasEditing ? '포캐스트가 수정되었습니다' : '포캐스트가 등록되었습니다')
@@ -163,22 +161,11 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     if (!ok) return
 
     setIsSavingOpp(true)
-    // 활동은 지우지 않고 연결만 끊는다 (기록 자체는 보존)
-    const { error: unlinkErr } = await supabase.from('sales_activities')
-      .update({ opportunity_id: null }).eq('opportunity_id', target.opportunity_id)
-    if (unlinkErr) {
-      setIsSavingOpp(false)
-      console.error('[customer] unlink sales_activities failed', unlinkErr)
-      toast.error(unlinkErr.message || '활동 연결을 푸는 중 오류가 발생했습니다')
-      return
-    }
-    const { error } = await supabase.from('sales_opportunities').delete().eq('opportunity_id', target.opportunity_id)
+    // 활동 연결 끊기도 **라우트가** 한다 — 둘이 한 일이라 한 자리에 있어야 한다
+    //   (연결만 끊고 지우기가 실패하면 활동이 고아가 된다).
+    const ok2 = await call({ action: 'remove', opportunity_id: target.opportunity_id })
     setIsSavingOpp(false)
-    if (error) {
-      console.error('[customer] delete sales_opportunity failed', error)
-      toast.error(error.message || '포캐스트 삭제 중 오류가 발생했습니다')
-      return
-    }
+    if (!ok2) return
     closeOppModal()
     if (await fetchDetail()) toast.success('포캐스트가 삭제되었습니다')
   }
@@ -193,20 +180,9 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     if (!canEditOpp(o)) { toast.error('담당자 본인만 단계를 바꿀 수 있습니다'); return false }
     if (next === o.stage) return false
     // 실주로 가면 종료 시점을 남기고, 그 외 단계로 옮기면 종료를 푼다(수주는 여전히 진행 중).
-    const closed = isClosedStage(next)
-    const { error } = await supabase.from('sales_opportunities').update({
-      stage: next,
-      closed_at: closed ? (o.closed_at ?? new Date().toISOString()) : null,
-      lost_reason: null,
-      lost_note: null,
-      updated_at: new Date().toISOString(),
-    }).eq('opportunity_id', o.opportunity_id)
-    if (error) {
-      console.error('[opportunity] change stage failed', error)
-      toast.error(error.message || '단계 변경 중 오류가 발생했습니다')
-      return false
-    }
-    logStage(o, o.stage, next)
+    if (!await call({ action: 'stage', opportunity_id: o.opportunity_id, stage: next })) return false
+    // 자국은 **라우트가** 남긴다(단계 이력 + 고객 이력). 여기서는 더 적지 않는다 —
+    //   전에는 화면이 적어서, 콘솔로 바꾼 단계에는 자국이 없었다.
     if (await fetchDetail()) toast.success(`'${o.title}'${josa(o.title, '을')} ${next}${josa(next, '으로')} 옮겼습니다`)
     return true
   }
@@ -231,51 +207,25 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
     opts: { stage?: string; closeOnly?: boolean } = {},
   ): Promise<boolean> => {
     if (!canEditOpp(o)) { toast.error('담당자 본인만 바꿀 수 있습니다'); return false }
-    const now = new Date().toISOString()
-    const base: Record<string, unknown> = {
-      lost_reason: patch.lost_reason,
-      lost_note: patch.lost_note,
-      closed_at: o.closed_at ?? now,
-      updated_at: now,
-    }
-    if (!opts.closeOnly && opts.stage) base.stage = opts.stage
-    const full = { ...base, lost_reason_id: patch.lost_reason_id, competitor: patch.competitor, lost_at: patch.lost_at }
+    /**
+     * ── **라우트가 적는다** (2026-12-04) ──────────────────────────────────
+     *   42703 폴백(사유 칸 없음)·23514 폴백(옛 CHECK)·단계 이력·고객 이력이
+     *   전부 `/api/opportunity` 의 `lose` 에 있다. 그리고 **사유 문턱도 그쪽**이다 —
+     *   기준일 뒤 건은 사유 없이 저장되지 않는다(전에는 창에만 있던 문턱이다).
+     */
 
-    let { error } = await supabase.from('sales_opportunities').update(full).eq('opportunity_id', o.opportunity_id)
-    // 칸이 아직 없으면 셋을 빼고 다시 — 반쪽으로 끝내지 않는다.
-    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-      console.warn('[opportunity] 실주 사유 칸이 아직 없다 — 글자만 적는다', error.code)
-      ;({ error } = await supabase.from('sales_opportunities').update(base).eq('opportunity_id', o.opportunity_id))
-    }
-    // 옛 **글자** 칸에 값 목록을 못 박은 CHECK 가 남아 있으면 23514 로 막힌다 —
-    // 새 사유 이름이 그 목록에 없기 때문이다(2026-11-26 실측에서 실주가 **전부** 막혀 있었다).
-    // 그때는 글자 칸을 빼고 **id 로만** 적는다 — 사유를 잃는 것보다 낫다. 제약을 떼면
-    // (db/lost_reason_drop_check_20261126.sql) 첫 시도에서 글자까지 함께 들어간다.
-    if (error && error.code === '23514') {
-      console.warn('[opportunity] 옛 lost_reason CHECK 가 막는다 — 글자 칸을 빼고 id 로만 적는다', error.code)
-      const noText = { ...full }
-      delete (noText as Record<string, unknown>).lost_reason
-      ;({ error } = await supabase.from('sales_opportunities').update(noText).eq('opportunity_id', o.opportunity_id))
-    }
-    if (error) {
-      console.error('[opportunity] mark lost failed', error)
-      toast.error(error.message || '실주 처리 중 오류가 발생했습니다')
-      return false
-    }
-    // 단계 이력 — 실주로 **옮긴** 때만이다. closeOnly(종료만 찍기)는 단계가 그대로다.
-    if (!opts.closeOnly && opts.stage && opts.stage !== o.stage) logStage(o, o.stage, opts.stage)
-    // 고객 이력에 한 줄 (2026-11-27 야간3 2-2).
-    void logCustomerEvent({
-      customerId: o.customer_id,
-      type: 'forecast_closed', occurredAt: patch.lost_at || undefined,
-      payload: {
-        title: o.title,
-        result: opts.closeOnly ? '종료' : (opts.stage ?? '실주'),
-        reason: patch.lost_reason || null,
-        competitor: patch.competitor || null,
-        amount_text: o.expected_amount ? krwShort(o.expected_amount) : null,
-      },
+    const okLose = await call({
+      action: 'lose',
+      opportunity_id: o.opportunity_id,
+      close_only: !!opts.closeOnly,
+      stage: opts.closeOnly ? undefined : (opts.stage ?? undefined),
+      label: patch.lost_reason,
+      lost_note: patch.lost_note,
+      competitor: patch.competitor,
+      lost_at: patch.lost_at,
     })
+    if (!okLose) return false
+    // 자국 둘(단계 이력·고객 이력)은 **라우트가** 남긴다 — 위 설명.
     if (await fetchDetail()) {
       toast.success(opts.closeOnly
         ? `'${o.title}'${josa(o.title, '을')} 종료했습니다`
@@ -287,23 +237,8 @@ export function useOpportunityCrud({ customerId, engineerId, role, fetchDetail }
   // 수동 종료 / 종료 해제. 종료 여부는 stage 가 아니라 closed_at 하나로 표현한다.
   const setClosed = async (o: SalesOpportunity, close: boolean) => {
     if (!canEditOpp(o)) { toast.error('담당자 본인만 바꿀 수 있습니다'); return false }
-    const { error } = await supabase.from('sales_opportunities').update({
-      closed_at: close ? (o.closed_at ?? new Date().toISOString()) : null,
-      updated_at: new Date().toISOString(),
-    }).eq('opportunity_id', o.opportunity_id)
-    if (error) {
-      console.error('[opportunity] set closed failed', error)
-      toast.error(error.message || (close ? '종료 처리 중 오류가 발생했습니다' : '종료 해제 중 오류가 발생했습니다'))
-      return false
-    }
-    // 고객 이력에 한 줄 — **종료할 때만**이다(종료 해제는 적지 않는다).
-    if (close) {
-      void logCustomerEvent({
-        customerId: o.customer_id,
-        type: 'forecast_closed',
-        payload: { title: o.title, result: '종료', amount_text: o.expected_amount ? krwShort(o.expected_amount) : null },
-      })
-    }
+    if (!await call({ action: 'close', opportunity_id: o.opportunity_id, close })) return false
+    // 자국은 **라우트가** 남긴다(종료할 때만 — 해제는 적지 않는다).
     if (await fetchDetail()) {
       toast.success(close
         ? `'${o.title}'${josa(o.title, '을')} 종료했습니다`
