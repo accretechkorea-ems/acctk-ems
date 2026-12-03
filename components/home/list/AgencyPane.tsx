@@ -97,11 +97,10 @@ export default function AgencyPane({
   const supabase = createClient()
   const { contacts, quotes, reload } = useAgencyDetail(agency.customer_id)
   // 담당자 추가·수정·삭제는 **사업장 화면과 같은 훅**이다(대리점도 customers 의 한 줄이다).
+  // 2026-12-03 — 명함첩 연계를 걷었다(사업장 화면과 같다).
   const contact = useContactCrud({
     customerId: agency.customer_id,
     fetchDetail: async () => { reload(); return true },
-    // 명함첩에도 담을 때 쓰는 밑값 — 사람 쪽은 폼이, 회사·주소는 이 대리점이 준다.
-    site: { company: agency.company_name, address: agency.address },
   })
   const { openQuotePdf } = useQuotePdf({ customer: null, engineerId: me.engineer_id })
 

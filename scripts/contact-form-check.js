@@ -7,7 +7,7 @@
 //   ② 칸은 아홉 개다(회사·주소·홈페이지는 사업장 것이라 없다).
 //   ③ 필수 다섯은 처음부터 빨강이고, 차면 파랑이다. 휴대폰은 전화로 대신할 수 있다.
 //   ④ 다 차기 전에는 저장을 누를 수 없고, 단추에 「필수 N개 남음」이 선다.
-//   ⑤ 저장한 뒤 명함첩에도 담을지 묻는다 — 예면 한 장, 연결 키는 없다.
+//   ⑤ **명함첩과는 잇지 않는다** (2026-12-03) — 담당자 추가는 담당자만 한다.
 //   ⑥ 사진은 서버에 남지 않는다.
 //   ⑦ 수정 창도 같은 칸·같은 필수 표시를 쓴다.
 //
@@ -51,6 +51,14 @@ const ok = (name, cond, hint) => {
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+/**
+ * 주석을 걷은 사본 — 「그 글자가 **없어야 한다**」를 볼 때 쓴다.
+ * 걷지 않으면 **까닭을 적은 주석에 제가 걸린다**(2026-12-03 실제로 걸렸다:
+ *   useContactCrud 의 설명문에 「명함첩」과 `input_method` 가 들어 있다).
+ */
+const codeOf = (src) => src
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
 const has = (p) => fs.existsSync(path.join(ROOT, p))
 
 const ADD = read('components/customer/modals/ContactAddModal.tsx')
@@ -58,7 +66,10 @@ const EDIT = read('components/customer/modals/ContactEditModal.tsx')
 const FIELDS = read('components/customer/modals/ContactFields.tsx')
 const CRUD = read('hooks/customer/useContactCrud.ts')
 const ROUTE = read('app/api/customer-change/route.ts')
-const CARD_ROUTE = read('app/api/business-card/route.ts')
+const DETAIL = read('components/customer/CustomerDetailBody.tsx')
+const AGENCY = read('components/home/list/AgencyPane.tsx')
+const CARDS_PAGE = read('app/cards/page.tsx')
+const CARD_FORM = read('components/cards/CardFormModal.tsx')
 const SQL_PATH = 'db/contacts_fields_20261125.sql'
 
 console.log('── ① 방식 고르기 ──')
@@ -129,22 +140,48 @@ ok('추가 창의 단추가 그 규칙으로 막힌다',
 ok('수정 창도 같다',
   EDIT.includes('!canSaveContact(form)') && EDIT.includes('disabled={blocked || isSaving}'))
 
-console.log('\n── ⑤ 명함첩에도 담기 ──')
-eq('묻는 말', C.COPY_TO_CARDS_TITLE, '명함첩에도 등록할까요?')
-ok('저장한 뒤에 묻는다', CRUD.includes('COPY_TO_CARDS_TITLE') && CRUD.includes('confirmDialog({'))
-ok('alert·confirm 은 쓰지 않는다', !/\balert\(|\bwindow\.confirm\(/.test(CRUD))
-ok('예라고 해야 담는다', /if \(yes\) \{/.test(CRUD))
-eq('방식 꼬리표', C.CONTACT_INPUT_METHOD, 'contact')
-ok('표의 방식 목록에 있다', B.INPUT_METHODS.includes('contact') && B.METHOD_LABEL.contact.length > 0)
-ok('SQL 이 CHECK 에 넣는다', /'contact'/.test(read(SQL_PATH)))
-ok('CHECK 전에도 담긴다 — manual 로 떨어뜨린다', /23514/.test(CARD_ROUTE))
-const PATCH = C.cardPatchFromContact(FULL, { company: '가나정밀', address: '서울' })
-eq('사람 쪽 값은 그대로', PATCH.name, '홍')
-eq('회사는 사업장 것', PATCH.company, '가나정밀')
-eq('주소도 사업장 것', PATCH.address, '서울')
-ok('빈 칸은 보내지 않는다', !('fax' in PATCH) && !('memo' in PATCH))
-ok('연결 키는 두지 않는다 — 복사일 뿐이다',
-  !('contact_id' in PATCH) && !('customer_id' in PATCH) && !/contact_id/.test(CRUD.split('copyToCards')[1] ?? ''))
+console.log('\n── ⑤ 명함첩과는 잇지 않는다 (2026-12-03) ──')
+/**
+ * ── 무엇이 있었나 ───────────────────────────────────────────────────────────
+ *   담당자를 더하고 나면 「명함첩에도 등록할까요?」를 묻고, 예라고 하면 같은 값을
+ *   명함 한 장으로 복사했다(`input_method: 'contact'`). 그 길을 **걷었다** —
+ *   담당자 추가는 담당자만, 명함 등록은 명함만 한다(지시).
+ *
+ * ── 이 절이 지키는 것 ───────────────────────────────────────────────────────
+ *   담당자 추가 흐름이 **명함을 만들지 않는다**. 글자도, 변환 함수도, 호출도 없다.
+ *
+ * ⚠ 읽는 쪽은 **그대로 둔다** — DB 에 그 방식으로 담긴 옛 줄이 있다. 목록에서
+ *   빼면 그 명함의 방식 칸이 빈칸이 된다(DB 는 건드리지 않는다는 지시와 짝이다).
+ */
+ok('담당자 훅이 명함 라우트를 부르지 않는다', !/api\/business-card/.test(CRUD))
+ok('「명함첩에도」를 묻지 않는다', !/명함첩/.test(codeOf(CRUD)) && !/COPY_TO_CARDS/.test(CRUD))
+ok('복사 함수가 없다', !/copyToCards/.test(CRUD))
+ok("방식 꼬리표를 보내지 않는다",
+  !/CONTACT_INPUT_METHOD/.test(CRUD) && !/input_method/.test(codeOf(CRUD)))
+ok('회사·주소 밑값(site)을 받지 않는다', !/site\?:/.test(CRUD) && !/site:/.test(CRUD))
+// 글자·변환 함수도 모듈에서 사라졌다 — 되살리려면 이 하네스가 먼저 걸린다.
+ok('글자 셋이 없다',
+  C.COPY_TO_CARDS_TITLE === undefined && C.COPY_TO_CARDS_MESSAGE === undefined
+  && C.CONTACT_INPUT_METHOD === undefined)
+ok('변환 함수가 없다', C.cardPatchFromContact === undefined)
+// 넘기던 두 화면도 그 밑값을 보내지 않는다.
+ok('사업장 화면이 밑값을 보내지 않는다',
+  /useContactCrud\(\{ customerId, fetchDetail: refreshAll \}\)/.test(DETAIL)
+  && !/site: \{ company/.test(DETAIL))
+ok('대리점 화면도 같다', !/site: \{ company/.test(AGENCY))
+
+// ── 읽는 쪽은 그대로다 — 옛 줄의 방식 글자가 사라지지 않는다 ──
+ok("옛 줄의 방식 글자는 남아 있다",
+  B.INPUT_METHODS.includes('contact') && String(B.METHOD_LABEL.contact ?? '').length > 0)
+ok('DB 의 CHECK 도 그대로다', /'contact'/.test(read(SQL_PATH)))
+
+// ── 반대 방향은 **애초에 없었다** ──
+//   명함 화면에 담당자 만들기·연결 단추도, 고객사·사업장 링크도 없었다.
+//   명함은 회사명을 **글자로만** 들고 있다(customer_id·site_id 칸이 없다).
+ok('명함 목록에 담당자 단추가 없다', !/담당자/.test(CARDS_PAGE))
+ok('명함 창에 고객사·사업장 링크가 없다',
+  !/customer_id|site_id|contact_id/.test(CARD_FORM))
+ok('명함 표에 담당자 참조 칸이 없다', !/contact_id/.test(read('db/business_cards_20261123.sql')))
 
 console.log('\n── ⑥ 사진은 남지 않는다 ──')
 ok('명함과 같은 길로 읽는다', ADD.includes("from '@/components/cards/useCardOcr'"))

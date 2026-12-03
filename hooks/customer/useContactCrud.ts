@@ -7,21 +7,27 @@ import { useState } from 'react'
 import { customerChange } from '@/lib/customerChange'
 import { customerDelete } from '@/lib/customerDelete.client'
 import { useToast } from '@/components/common/Toast'
-import { useConfirm } from '@/components/common/ConfirmDialog'
 import type { Contact, ContactForm } from '@/components/customer/types'
-import {
-  CONTACT_FIELDS, CONTACT_INPUT_METHOD, COPY_TO_CARDS_MESSAGE, COPY_TO_CARDS_TITLE,
-  cardPatchFromContact,
-} from '@/lib/contactForm'
+import { CONTACT_FIELDS } from '@/lib/contactForm'
 
+/**
+ * ⚠ **명함첩과의 연계는 걷었다** (2026-12-03).
+ *
+ *   전에는 담당자를 더한 뒤 「명함첩에도 등록할까요?」를 묻고, 예라고 하면 같은 값을
+ *   명함 한 장으로 복사했다(`input_method: 'contact'`). 그 길을 없앴다 —
+ *   **담당자 추가는 담당자만, 명함 등록은 명함만** 한다(지시).
+ *
+ *   그래서 `site`(회사·주소 밑값)도 받지 않는다. 그 값은 **명함을 만들려고만**
+ *   받던 것이다 — 담당자 저장에는 쓰이지 않았다.
+ *
+ * ⚠ DB 는 건드리지 않았다. `business_cards.input_method` 의 CHECK 에 `'contact'` 는
+ *   그대로 있고, 그렇게 담긴 옛 줄도 그대로 있다(`lib/businessCard.ts` 의
+ *   `METHOD_LABEL.contact` 가 그 줄의 방식 글자를 계속 보여 준다).
+ *   **만드는 길만** 끊었다. scripts/contact-form-check.js 가 그 사실을 지킨다.
+ */
 type Args = {
   customerId: number
   fetchDetail: () => Promise<boolean>
-  /**
-   * 이 사업장(대리점) — 담당자를 **명함첩에도 담을 때** 회사·주소를 여기서 가져온다.
-   * 넘기지 않으면 묻지 않는다(명함을 만들 밑값이 없다).
-   */
-  site?: { company?: string | null; address?: string | null; website?: string | null }
 }
 
 /** 담당자 칸 한 벌 — 추가·수정이 같은 모양을 보낸다(라우트의 흰 목록과 짝이다). */
@@ -34,35 +40,8 @@ const contactPatch = (form: ContactForm) => {
   return out
 }
 
-/**
- * 담당자 한 사람을 **명함첩에도** 한 장 담는다 (2026-11-25).
- *
- * 복사일 뿐이다 — 연결 키는 두지 않는다(지시). 사업부는 라우트가 등록하는 사람의 것으로
- * 채운다. 표의 CHECK 에 'contact' 가 아직 없으면(SQL 미적용) 라우트가 'manual' 로 담는다.
- */
-async function copyToCards(
-  form: ContactForm,
-  site: { company?: string | null; address?: string | null; website?: string | null },
-): Promise<boolean> {
-  try {
-    const res = await fetch('/api/business-card', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'create',
-        patch: cardPatchFromContact(form, site),
-        input_method: CONTACT_INPUT_METHOD,
-      }),
-    })
-    return res.ok
-  } catch (e) {
-    console.error('[contact] 명함첩에 담지 못했다', e)
-    return false
-  }
-}
-
-export function useContactCrud({ customerId, fetchDetail, site }: Args) {
+export function useContactCrud({ customerId, fetchDetail }: Args) {
   const toast = useToast()
-  const confirmDialog = useConfirm()
 
   const [isAddContactModalOpen, setIsAddContactModalOpen] = useState(false)
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null)
@@ -77,20 +56,7 @@ export function useContactCrud({ customerId, fetchDetail, site }: Args) {
     toast.success('고객 담당자가 추가되었습니다')
     setIsAddContactModalOpen(false)
     await fetchDetail()
-    // 명함첩에도 담을지 — 묻고 나서만 한다(사업장 값이 있을 때).
-    if (site) {
-      const yes = await confirmDialog({
-        title: COPY_TO_CARDS_TITLE,
-        message: COPY_TO_CARDS_MESSAGE,
-        confirmText: '예, 담기',
-        cancelText: '아니요',
-      })
-      if (yes) {
-        const ok = await copyToCards(form, site)
-        if (ok) toast.success('명함첩에도 담았습니다')
-        else toast.error('명함첩에 담지 못했습니다')
-      }
-    }
+    // 여기서 끝이다 — 명함첩에 담을지 묻던 자리는 걷었다(위 설명).
   }
 
   const handleUpdateContact = async (form: ContactForm) => {

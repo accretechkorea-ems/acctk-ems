@@ -83,35 +83,18 @@ export function borderKind(values: ContactValues, field: ContactField): BorderKi
 /** 라벨 옆의 별표 — 필수 칸에만. */
 export const REQUIRED_MARK = '*'
 
-// ── 명함첩에도 담기 ───────────────────────────────────────────────────────
-/** 담당자를 복사해 만든 명함의 방식. db/contacts_fields_20261125.sql 이 CHECK 에 넣는다. */
-export const CONTACT_INPUT_METHOD = 'contact'
-
-/** 저장을 마치고 묻는 말. */
-export const COPY_TO_CARDS_TITLE = '명함첩에도 등록할까요?'
-export const COPY_TO_CARDS_MESSAGE =
-  '담당자로 저장했습니다. 같은 내용을 명함첩에도 한 장 담아 둘 수 있습니다.'
-
-/**
- * 담당자 값 → 명함 값.
- * 사람 쪽 값은 그대로 옮기고, **회사·주소·홈페이지는 사업장 것**을 붙인다.
- * 연결 키는 두지 않는다 — 복사일 뿐이다(지시).
- */
-export function cardPatchFromContact(
-  values: ContactValues,
-  site: { company?: string | null; address?: string | null; website?: string | null },
-): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const f of CONTACT_FIELDS) {
-    const v = String(values[f] ?? '').trim()
-    if (v) out[f] = v
-  }
-  for (const [k, v] of Object.entries(site)) {
-    const s = String(v ?? '').trim()
-    if (s) out[k] = s
-  }
-  return out
-}
+// ── 명함첩에도 담기 — **걷었다** (2026-12-03) ─────────────────────────────
+//
+//   전에는 담당자를 더한 뒤 「명함첩에도 등록할까요?」를 묻고, 예라고 하면 같은 값을
+//   명함 한 장으로 복사했다(`input_method: 'contact'`). 이 자리에 그 글자 셋과
+//   변환 함수(cardPatchFromContact)가 있었다.
+//
+//   **담당자 추가는 담당자만, 명함 등록은 명함만** 한다(지시, 2026-12-03).
+//   두 자료를 잇는 키는 애초에 없었다(복사일 뿐이었다) — 그래서 지울 칸도 없다.
+//
+//   ⚠ DB 는 건드리지 않았다. `business_cards.input_method` CHECK 의 `'contact'` 와
+//     그렇게 담긴 옛 줄은 그대로다(lib/businessCard.ts 의 METHOD_LABEL.contact 가
+//     그 줄의 방식 글자를 계속 보여 준다). **만드는 길만** 끊었다.
 
 /**
  * 직급 **고르는 목록** — 자주 쓰는 값이다(2026-11-26).

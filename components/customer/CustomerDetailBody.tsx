@@ -135,11 +135,9 @@ export default function CustomerDetailBody({
    * 견적 저장 창의 「담당자 정보에서 추가」가 ?contact=<id> 로 보낸다. 한 번만 연다.
    */
   const openedContact = useRef(false)
-  const contact = useContactCrud({
-    customerId, fetchDetail: refreshAll,
-    // 명함첩에도 담을 때 쓰는 밑값 — 사람 쪽은 폼이, 회사·주소는 이 사업장이 준다.
-    site: { company: customer?.company_name ?? null, address: customer?.address ?? null },
-  })
+  // 2026-12-03 — 명함첩 연계를 걷었다. 회사·주소 밑값(site)은 **명함을 만들려고만**
+  //   넘기던 값이라 함께 없앴다(hooks/customer/useContactCrud.ts).
+  const contact = useContactCrud({ customerId, fetchDetail: refreshAll })
   useEffect(() => {
     if (!openContactId || openedContact.current) return
     const found = contacts.find(c => c.contact_id === openContactId)
