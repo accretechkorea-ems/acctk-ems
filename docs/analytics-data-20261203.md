@@ -237,6 +237,11 @@ inquiries.inquiry_type   req20 61 · hq_repair 30 · domestic_po 29 · req80 14 
 
 ---
 
+> **규칙으로 못 박았다** (2026-12-03) — 수주 = `purchase_order_at` · 매출 =
+> `order_completed_at`. `order_date`·`revenue_date` 는 **쓰지 않는다.** 같은 말이
+> `lib/salesWindow.ts` 머리글과 `db/analytics_prep_20261203.sql` 의 [날짜 규칙] 절에
+> 적혀 있다 — 분석 페이지도 그 칸을 봐야 숫자가 갈리지 않는다.
+
 ## ④ 연결 상태
 
 | 잇는 것 | 비율 |
