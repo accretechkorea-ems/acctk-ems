@@ -12,6 +12,7 @@ import { RESIGNED_MESSAGE, RESIGNED_REASON } from '@/lib/accountRules'
 import { R } from '@/lib/radius'
 import StandaloneNote from '@/components/auth/StandaloneNote'
 import LastLogoutNote from '@/components/auth/LastLogoutNote'
+import { LOGIN_FAIL_MESSAGE } from '@/lib/loginGate'
 
 function LoginPageInner() {
   const router = useRouter()
@@ -51,14 +52,41 @@ function LoginPageInner() {
     setError('')
     setLoading(true)
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (error) {
+    /**
+     * ── **라우트를 지나 로그인한다** (2026-12-03, 보안 2-2) ──────────────────
+     *
+     *   전에는 여기서 `supabase.auth.signInWithPassword` 를 **바로** 불렀다. 그 길에는
+     *   우리 코드가 없어서 비밀번호를 몇 번 틀렸는지 **셀 자리가 아예 없었다** —
+     *   무차별 대입을 늦추는 것이 하나도 없었다.
+     *
+     *   이제 `/api/login` 이 주소·계정마다 세고(5회/10분 · 20회/10분), 넘으면
+     *   429 와 함께 「N분 뒤에」를 돌려준다. 통과하면 **토큰만** 받아 오고,
+     *   쿠키는 여기서 `setSession` 이 심는다 — @supabase/ssr 의 쿠키 꼴을 아는
+     *   쪽이 하나여야 한다.
+     *
+     * ⚠ 이 문턱은 **우리 화면을 쓰는** 대입만 늦춘다. anon 키가 공개 값이라
+     *   공격자는 Supabase 를 직접 두드릴 수 있다 — 그쪽은 Supabase 대시보드의
+     *   Authentication → Rate Limits 로 막는다(app/api/login/route.ts 머리글).
+     */
+    const res = await fetch('/api/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }).catch(() => null)
+    const got = res ? await res.json().catch(() => null) as
+      { ok?: boolean; error?: string; access_token?: string; refresh_token?: string } | null : null
+    if (!res || !got?.ok || !got.access_token || !got.refresh_token) {
       setLoading(false)
-      setError('아이디 또는 비밀번호가 올바르지 않습니다.')
+      // 라우트가 준 말을 그대로 — 「틀렸다」와 「잠시 뒤에」를 그쪽이 가린다.
+      setError(got?.error ?? LOGIN_FAIL_MESSAGE)
+      return
+    }
+    const { data, error } = await supabase.auth.setSession({
+      access_token: got.access_token,
+      refresh_token: got.refresh_token,
+    })
+    if (error || !data.session) {
+      setLoading(false)
+      setError(LOGIN_FAIL_MESSAGE)
       return
     }
 
