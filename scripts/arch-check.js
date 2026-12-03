@@ -126,6 +126,38 @@ function gauge(key, label, count, worst) {
   gauge('hexFiles', '규칙 3 — 직접 hex 가 있는 파일', n, worst.slice(0, 5))
 }
 
+// ── 규칙 4 — 공용 부품을 쓰지 않는 **손으로 쓴 모달** ──────────────────────
+//
+//   ⚠ 1부는 이것을 `position: 'fixed'` **파일 수**로 셌고 13 이라 적었다.
+//     그 수는 모달을 세지 않는다 — 토스트·툴팁·팝오버·지도 필터·사이드바·뷰어가
+//     모두 fixed 를 쓴다. 13 중 **6 은 이미 ModalCard/ModalOverlay 를 쓴다**.
+//
+//   그래서 모달의 표를 셋으로 좁혔다 —
+//     ① position: 'fixed'   ② 화면 전체를 덮는 막(inset: 0)   ③ 공용 부품을 안 쓴다
+//   ②가 가른다: 막이 있으면 「뒤를 막고 떠 있는 것」이고 그것이 모달이다.
+//   토스트·툴팁·팝오버는 막이 없다.
+//
+//   `components/common/` 은 **뺀다** — 거기가 부품이 사는 자리다(규칙 3 이 토큰
+//   파일을 빼는 것과 같은 태도다).
+{
+  const MODAL_PARTS = /ModalCard|ModalOverlay/
+  let n = 0
+  const worst = []
+  for (const f of FILES) {
+    const r = rel(f)
+    if (!/\.tsx$/.test(r)) continue
+    if (r.startsWith('components/common/')) continue
+    const src = codeOf(fs.readFileSync(f, 'utf8'))
+    if (!/position:\s*'fixed'/.test(src)) continue
+    if (!/inset: 0/.test(src)) continue
+    if (MODAL_PARTS.test(src)) continue
+    n += 1
+    worst.push([r, (src.match(/position:\s*'fixed'/g) || []).length])
+  }
+  worst.sort((a, b) => b[1] - a[1])
+  gauge('handRolledModals', '규칙 4 — 공용 부품 없는 손수 모달', n, worst)
+}
+
 // ── 규칙 8 — 600줄 넘는 파일 ───────────────────────────────────────────────
 {
   const LIMIT = 600
