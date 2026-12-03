@@ -40,6 +40,9 @@ import {
   type InquiryStatus, type InquiryType,
 } from '@/lib/inquiries'
 import { engineerLabel, isCurrentlyEmployed } from '@/lib/engineers'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { inquiryExcelColumns } from '@/lib/listExcelColumns'
 import {
   PAGE_SIZE, YEAR_ALL, clampPage, contentPreview, isFiltered, pageRange, pageWindow, parseListQuery,
   replyView, searchWords, splitHighlight, toListQueryString, totalPages, withFilter, yearOptions,
@@ -800,6 +803,7 @@ function NextNoBoard({
 
 function InquiriesPageInner() {
   const { loading: guardLoading, authorized } = usePageGuard()
+  const toast = useToast()
   const router = useRouter()
   const params = useSearchParams()
   const supabase = useMemo(() => createClient(), [])
@@ -848,6 +852,8 @@ function InquiriesPageInner() {
   const [myId, setMyId] = useState<number | null>(null)
   // 발급 뒤 목록을 다시 읽는 방아쇠. 값이 바뀌면 아래 효과가 다시 돈다(지금 조건은 그대로).
   const [reloadKey, setReloadKey] = useState(0)
+  /** 엑셀을 만드는 중 — 조건에 맞는 **전부**를 다시 물어야 해서 한 박자 걸린다. */
+  const [exporting, setExporting] = useState(false)
 
   /** 주소를 다시 쓴다. replace 라 필터를 바꿔도 뒤로 가기가 쌓이지 않는다. */
   const push = (next: ListQuery) => {
@@ -1023,6 +1029,59 @@ function InquiriesPageInner() {
   const words = searchWords(q)
   const filtered = isFiltered(query, thisYear)
   const years = yearOptions(oldestYear, thisYear)
+
+  /**
+   * 엑셀 — ⚠ **보고 있는 쪽이 아니라 조건에 맞는 전부**를 담는다.
+   *
+   * 이 목록은 서버가 쪽을 끊는다(search_inquiries 의 p_limit·p_offset). 지금 `rows` 에
+   * 있는 것은 한 쪽(50건)뿐이라서, 그것만 내보내면 「50건 받았는데 141건이라 쓰여 있다」가
+   * 된다 — 받은 사람은 그 차이를 알 길이 없다. 그래서 **같은 조건으로 다시 묻는다**
+   * (쇼룸 사용 탭이 쪽 나눔을 무시하는 것과 같은 태도다).
+   *
+   * 「내용」·「회신」 두 열도 전부의 id 로 다시 받는다. 그 함수가 DB 에 없으면
+   * 목록처럼 **두 열만 비고** 나머지는 그대로 나간다(조회를 멈추지 않는다).
+   */
+  const EXPORT_MAX = 2000
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      const yearArg = year === YEAR_ALL ? null : year
+      const list = await supabase.rpc('search_inquiries', {
+        p_q: q || null, p_type: type, p_year: yearArg, p_status: status, p_owner: owner,
+        p_limit: EXPORT_MAX, p_offset: 0,
+      })
+      if (list.error) {
+        console.error('[inquiries] 엑셀용 목록 조회 실패', errorInfo(list.error))
+        toast.error('목록을 받지 못해 엑셀을 만들지 못했습니다.')
+        return
+      }
+      const all = (list.data ?? []) as ListRow[]
+      if (all.length === 0) { toast.error('조건에 맞는 의뢰가 없습니다.'); return }
+      // 상한에 닿으면 **잘렸다고 말한다.** 말없이 자르면 숫자가 틀린 파일이 돌아다닌다.
+      if (all.length >= EXPORT_MAX) toast.error(`${EXPORT_MAX}건까지만 담았습니다. 조건을 좁혀 주세요.`)
+
+      const byId: Record<string, InquiryExtras> = {}
+      const ex = await supabase.rpc('inquiry_list_extras', { p_ids: all.map(r => r.id) })
+      if (ex.error) console.error('[inquiries] 엑셀용 내용·회신 조회 실패', errorInfo(ex.error))
+      else for (const e of (ex.data ?? []) as InquiryExtras[]) byId[e.inquiry_id] = e
+
+      const n = await exportListXlsx({
+        base: '의뢰목록',
+        columns: inquiryExcelColumns(byId),
+        rows: all,
+        todayIso: todayKST(),
+        note: [
+          type ? INQUIRY_TYPE_LABEL[type] : '',
+          year === YEAR_ALL ? '' : `${year}년`,
+          status ? inquiryStatusLabel(status) : '',
+          q,
+        ].filter(Boolean).join('_'),
+      })
+      toast.success(`${n}건을 엑셀로 받았습니다.`)
+    } finally {
+      setExporting(false)
+    }
+  }
   // 담당자 선택지 — 재직자 + 지금 고른 사람(퇴사했어도 선택이 빈칸이 되지 않게).
   const ownerOptions = engineers.filter(
     e => isCurrentlyEmployed(e.resigned_date, todayKST()) || e.engineer_id === owner,
@@ -1192,6 +1251,13 @@ function InquiriesPageInner() {
                     <option key={e.engineer_id} value={String(e.engineer_id)}>{engineerLabel(e)}</option>
                   ))}
                 </select>
+
+                {/* 엑셀 — 검색칸 줄. 조건에 맞는 **전부**를 담는다(exportExcel 의 주석). */}
+                <ExcelIconButton
+                  busy={exporting}
+                  disabled={busy || (total ?? 0) === 0}
+                  count={total ?? 0}
+                  onClick={() => void exportExcel()} />
 
                 {/* 기본값에서 벗어난 것이 있을 때만 보인다 — 늘 떠 있으면 누를 이유를 알 수 없다. */}
                 {filtered && (

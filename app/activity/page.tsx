@@ -19,6 +19,9 @@ import { nowKSTParts, addDays } from '@/lib/date'
 import { countedVisitEnd } from '@/lib/serviceVisit'
 import { R } from '@/lib/radius'
 import { BLUE_HOVER, SKELETON } from '@/components/common/ui'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { activityExcelColumns } from '@/lib/listExcelColumns'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#fafafa'
@@ -331,6 +334,23 @@ export default function ActivityPage() {
               options={teamOptions}
               onChange={setSelectedTeam}
             />
+
+            {/* 엑셀 — 시스템 공통 ⬇(components/common/ExcelIconButton.tsx).
+                내보내는 것은 **지금 보고 있는 것 그대로**다(filteredRows · typeList).
+                이 화면은 쪽을 나누지 않으므로 화면의 카드가 곧 조건에 맞는 전부다.
+                열은 화면의 카드와 같은 모양이다 — 사람이 줄, 활동 종류가 열이다. */}
+            <ExcelIconButton size={34}
+              disabled={loading || filteredRows.length === 0}
+              count={filteredRows.length}
+              onClick={() => void exportListXlsx({
+                base: '활동현황',
+                columns: activityExcelColumns(typeList),
+                rows: filteredRows,
+                todayIso: endDate,
+                // 파일 이름에 조건을 적는다 — 적지 않으면 같은 이름이 쌓인다.
+                note: [`${startDate}~${endDate}`, selectedTeam === '전체' ? '' : selectedTeam]
+                  .filter(Boolean).join('_'),
+              })} />
           </div>
         </div>
 

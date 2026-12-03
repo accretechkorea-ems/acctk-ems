@@ -154,5 +154,123 @@ ok('머리줄에 자동 필터를 건다', /!autofilter/.test(SRC))
 // 「고른 것만」 틀 셋(/sales·/leads·/purchase)은 **그대로 둔다** — 다른 일이다.
 ok('왜 A 틀만 쓰는지 적어 두었다', /고른 것만/.test(read('lib/listExcel.ts')))
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 화면별 열 — 실제로 줄을 만들어 본다 (4-2)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const C = load(path.join(ROOT, 'lib/listExcelColumns.ts'))
+const labels = cols => cols.map(c => c.label)
+const cell = (cols, row, label) => {
+  const col = cols.find(c => c.label === label)
+  if (!col) throw new Error(`열 없음: ${label}`)
+  return L.listRowsAoA([col], [row])[1][0]
+}
+
+console.log('\n── ⑩ 활동 현황 — 사람이 줄, 활동 종류가 열 ──')
+// ⚠ 종류 목록은 **고정이 아니다.** activity_types 표에서 오고 옛 종류도 뒤에 붙는다.
+//   그래서 열을 받아서 만든다 — 여기에 종류 이름을 적어 두면 관리 화면에서 종류를
+//   더한 날 엑셀만 뒤처진다.
+const ACT_TYPES = ['방문', '전화', '설치']
+const ACT = C.activityExcelColumns(ACT_TYPES)
+eq('열 = 이름·직급·팀 + 종류 + 합계', labels(ACT),
+  ['이름', '직급', '팀', '방문', '전화', '설치', '합계'])
+const actRow = {
+  engineer: { name: '홍길동', position: '책임', teams: '영업1팀' },
+  counts: { 방문: 3, 전화: 0 },
+  total: 3,
+}
+eq('센 값이 없는 종류는 0 이다(빈 칸이 아니다)', cell(ACT, actRow, '설치'), 0)
+eq('0 은 0 으로 간다', cell(ACT, actRow, '전화'), 0)
+eq('합계도 수다', cell(ACT, actRow, '합계'), 3)
+ok('종류를 늘리면 열도 늘어난다', C.activityExcelColumns([...ACT_TYPES, '교육']).length === ACT.length + 1)
+
+console.log('\n── ⑪ 홀딩 현황 — 경과일이 **수**다 ──')
+eq('열 차례', labels(C.HOLDING_COLUMNS),
+  ['업체', '장비', '제목', '담당', '시작일', '해제일', '경과일', '최근 메모', '메모일'])
+const hold = {
+  holding_id: 1,
+  customers: { company_name: '가나다전자' },
+  devices: { device_name: 'E-TS', device_name2: '4182' },
+  title: '센서 교체 대기',
+  engineers: { name: '김선임' },
+  started_at: '2026-11-01',
+  resolved_at: '2026-11-21',
+  holding_notes: [
+    { content: '부품 입고 대기', created_at: '2026-11-05T09:00:00+09:00' },
+    { content: '교체 완료', created_at: '2026-11-20T09:00:00+09:00' },
+  ],
+}
+eq('장비는 두 이름을 붙인다(화면의 deviceLabel)', cell(C.HOLDING_COLUMNS, hold, '장비'), 'E-TS 4182')
+// ⚠ 화면은 「20일 만에 해제」라고 읽어 준다. 엑셀에서는 그 값으로 **정렬**해야
+//   「무엇이 가장 오래 멈춰 있나」가 나오므로 수로 담는다.
+eq('경과일은 수다', cell(C.HOLDING_COLUMNS, hold, '경과일'), 20)
+eq('가장 최근 메모를 고른다', cell(C.HOLDING_COLUMNS, hold, '최근 메모'), '교체 완료')
+ok('메모일은 날짜 칸이다', cell(C.HOLDING_COLUMNS, hold, '메모일') instanceof Date)
+const open = { ...hold, resolved_at: null, holding_notes: [] }
+eq('해제 전이면 해제일은 빈 칸', cell(C.HOLDING_COLUMNS, open, '해제일'), null)
+eq('메모가 없으면 빈 글자', cell(C.HOLDING_COLUMNS, open, '최근 메모'), '')
+
+console.log('\n── ⑫ 의뢰 — 회신은 글자가 아니라 **수**다 ──')
+const EX = {
+  'a-1': {
+    inquiry_id: 'a-1', last_body: '본사 회신 대기 중', last_file_name: '견적.pdf',
+    reply_count: 3, reply_file_count: 2, last_reply_date: '2026-11-28',
+  },
+}
+const INQ = C.inquiryExcelColumns(EX)
+eq('열 차례', labels(INQ),
+  ['번호', '종류', '업체명', '내용', '회신 건수', '회신 첨부', '최근 회신일', '상태', '담당자', '발행일'])
+const iq = {
+  id: 'a-1', inquiry_no: 'HQ-26-062', title: '가나다전자', status: 'drafting',
+  inquiry_type: 'hq_repair', issued_date: '2026-11-20',
+  owner_name: '홍길동', owner_position: '책임',
+}
+eq('내용은 본문이 먼저다(화면의 contentPreview)', cell(INQ, iq, '내용'), '본사 회신 대기 중')
+// 화면은 「회신 3」 뱃지다 — 엑셀에서는 셀 수 있어야 하므로 수로 가른다.
+eq('회신 건수는 수', cell(INQ, iq, '회신 건수'), 3)
+eq('회신 첨부도 수', cell(INQ, iq, '회신 첨부'), 2)
+ok('최근 회신일은 날짜 칸', cell(INQ, iq, '최근 회신일') instanceof Date)
+eq('담당자는 이름+직급', cell(INQ, iq, '담당자'), '홍길동 책임')
+const iq2 = { ...iq, id: 'none', title: null }
+eq('extras 가 없으면 내용은 빈 글자', cell(INQ, iq2, '내용'), '')
+eq('회신이 없으면 0 이다', cell(INQ, iq2, '회신 건수'), 0)
+eq('최근 회신일은 빈 칸', cell(INQ, iq2, '최근 회신일'), null)
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 화면이 **거른 줄 그대로** 넘기나
+// ═══════════════════════════════════════════════════════════════════════════
+
+const ACT_PAGE = code('app/activity/page.tsx')
+const HOLD_PAGE = code('app/holdings/page.tsx')
+const INQ_PAGE = code('app/inquiries/page.tsx')
+
+console.log('\n── ⑬ 공용 부품으로 같은 자리에 선다 ──')
+for (const [name, src] of [['활동', ACT_PAGE], ['홀딩', HOLD_PAGE], ['의뢰', INQ_PAGE]]) {
+  ok(`${name} — 공용 ⬇ 단추다(제 손으로 만들지 않았다)`, /<ExcelIconButton/.test(src))
+  ok(`${name} — 공용 내보내기 함수를 쓴다`, /exportListXlsx\(\{/.test(src))
+  ok(`${name} — 열은 lib 에서 온다`, /from '@\/lib\/listExcelColumns'/.test(src))
+}
+
+console.log('\n── ⑭ 내보내는 것이 「지금 보고 있는 것」이다 ──')
+// A 틀 — 「보이는 것 전부」. 고른 것만 내보내는 B 틀(/sales·/leads·/purchase)과 다르다.
+ok('활동 — 걸러진 목록을 넘긴다(rows 전체가 아니다)', /rows: filteredRows,/.test(ACT_PAGE))
+ok('활동 — 종류 목록도 화면 것 그대로', /activityExcelColumns\(typeList\)/.test(ACT_PAGE))
+ok('홀딩 — 탭·검색이 걸린 목록을 넘긴다', /columns: HOLDING_COLUMNS,\s*rows,/.test(HOLD_PAGE))
+ok('홀딩 — 파일 이름에 탭과 검색어를 적는다', /note: \[tab, search\.trim\(\)\]/.test(HOLD_PAGE))
+
+console.log('\n── ⑮ ⚠ 쪽을 나누는 목록은 **전부 다시 묻는다** ──')
+// 이것이 이 절에서 가장 틀리기 쉬운 자리다. 의뢰 목록은 서버가 50건씩 끊어 준다.
+// 화면의 rows 를 그대로 내보내면 「50건 받았는데 141건이라 쓰여 있다」가 되고,
+// 받은 사람은 그 차이를 알 길이 없다.
+ok('의뢰 — 화면의 rows 를 그대로 넘기지 않는다', !/rows: rows,|rows: list,/.test(INQ_PAGE))
+ok('의뢰 — 같은 조건으로 다시 묻는다', /rpc\('search_inquiries',[\s\S]{0,220}p_limit: EXPORT_MAX/.test(INQ_PAGE))
+ok('의뢰 — 첫 쪽부터다', /p_offset: 0,/.test(INQ_PAGE))
+ok('의뢰 — 내용·회신도 전부의 id 로 다시 받는다',
+  /inquiry_list_extras', \{ p_ids: all\.map\(r => r\.id\) \}/.test(INQ_PAGE))
+// 말없이 자르면 숫자가 틀린 파일이 돌아다닌다.
+ok('의뢰 — 상한에 닿으면 잘렸다고 말한다', /all\.length >= EXPORT_MAX/.test(INQ_PAGE))
+ok('의뢰 — 내용·회신 조회가 실패해도 목록은 나간다',
+  /if \(ex\.error\) console\.error/.test(INQ_PAGE))
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

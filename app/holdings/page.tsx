@@ -15,6 +15,10 @@ import { deviceLabel, elapsedDays, elapsedLabel, isHoldingDeviceDisposed } from 
 import type { Holding } from '@/components/customer/types'
 import { R } from '@/lib/radius'
 import { matchesCompany } from '@/lib/companySearch'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { HOLDING_COLUMNS } from '@/lib/listExcelColumns'
+import { todayKST } from '@/lib/date'
 import { BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 const PAGE_BG = '#f4f5f7'
@@ -176,6 +180,21 @@ export default function HoldingsPage() {
                 outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
               }}
             />
+
+            {/* 엑셀 — 검색칸 옆. 내보내는 것은 **지금 걸린 탭·검색 결과 그대로**다(rows).
+                쪽을 나누지 않으므로 화면에 보이는 줄이 곧 조건에 맞는 전부다.
+                ⚠ 경과일을 **수**로 담는다 — 화면은 「30일째」라고 읽어 주지만
+                  엑셀에서는 그 값으로 정렬해야 「무엇이 가장 오래 멈춰 있나」가 나온다. */}
+            <ExcelIconButton
+              disabled={loading || rows.length === 0}
+              count={rows.length}
+              onClick={() => void exportListXlsx({
+                base: '홀딩현황',
+                columns: HOLDING_COLUMNS,
+                rows,
+                todayIso: todayKST(),
+                note: [tab, search.trim()].filter(Boolean).join('_'),
+              })} />
           </div>
         </div>
 
