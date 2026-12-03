@@ -69,6 +69,9 @@ import SegmentedControl from '@/components/common/SegmentedControl'
 // 금액 축약은 **칸반과 같은 함수**다(지시) — 한 벌만 둔다.
 import { krwFull, krwShort } from '@/lib/forecastBoard'
 import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { SALES_LIST_COLUMNS } from '@/lib/listExcelColumns'
 import { useQuoteSelection } from '@/hooks/useQuoteSelection'
 import { Z } from '@/lib/zIndex'
 import ModalOverlay from '@/components/common/ModalOverlay'
@@ -569,6 +572,48 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
   })
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  /**
+   * 품목 이름들 — **표와 엑셀이 같은 함수**를 쓴다 (2026-12-04, 야간 7부-2 [4]-6).
+   *
+   * 품목명은 **저장된 값(product_name)이 먼저**다. 가격표(price_list)는 비었을 때만 쓴다 —
+   * 가격표를 다시 등록하면 설명이 덮어쓰이는데, 그 글자를 먼저 쓰면 지난 견적의 품목명이
+   * 따라 바뀌어 버린다(가격표 2단계에서 뒤집었다). 할인은 품목이 아니라 총액 차감이라
+   * 빼고, 제목줄도 뺀다 — 금액 없는 글자 줄이라 품목 이름 자리에 끼면 품목처럼 읽힌다.
+   */
+  const quoteItemNames = (q: Quote): string =>
+    q.quote_items && q.quote_items.length > 0
+      ? q.quote_items.filter(i => i.row_kind !== 'discount' && i.row_kind !== 'title')
+        .map(i => i.product_name || i.price_list?.model_jp).filter(Boolean).join(', ')
+      : '-'
+  /**
+   * **둘째 ⬇ — 지금 걸린 조건의 목록 그대로** (2026-12-04, 야간 7부-2 [4]-6).
+   *
+   * 옆의 ⬇ 는 **고른 견적의 이익률 분석표**다(틀린 것이 아니라 다른 일이다 —
+   * lib/listExcelColumns.ts 의 그 자리 머리말). 「이번 달 실적 전부」를 받으려면
+   * 체크박스를 20개 눌러야 했다. 이 쪽은 `filtered` 를 그대로 넘긴다.
+   *
+   * 쪽 나눔은 **화면 안에서** 한다(`paged` 는 `filtered` 를 자른 것) — 그래서 쪽을
+   * 넘기지 않아도 조건에 맞는 줄이 다 들어간다(서버가 끊는 `/purchase` 와 다르다).
+   */
+  const exportSalesList = () => void exportListXlsx({
+    base: '실적현황',
+    columns: SALES_LIST_COLUMNS,
+    rows: filtered.map(q => ({
+      quoteNumber: q.quote_number,
+      quoteDate: q.quote_date ?? null,
+      dealer: q.dealer?.company_name ?? '직판',
+      company: quoteCustomerLabel(q.customer_id, q.customers?.company_name, '-', isDealerStock(q)),
+      items: quoteItemNames(q),
+      supply: q.total_supply,
+      // 화면이 `—` 로 비워 두는 줄은 엑셀도 빈 칸이다(0 으로 적으면 뜻이 달라진다).
+      profit: q.total_profit != null && q.total_profit !== 0 ? q.total_profit : null,
+      profitRate: q.total_profit != null && q.total_profit !== 0 && q.profit_rate != null
+        ? Math.round(q.profit_rate) : null,
+      status: salesStatusLabel(q.status),
+    })),
+    todayIso: todayKST(),
+    note: [statusFilter === '전체' ? '' : salesStatusLabel(statusFilter), search.trim()].filter(Boolean).join('_'),
+  })
   // 검색·상태 필터로 목록이 바뀌면 화면에서 사라진 견적의 선택은 자동으로 걷힌다.
   const sel = useQuoteSelection(filtered.map(q => q.quote_id))
   const pagedIds = paged.map(q => q.quote_id)
@@ -872,6 +917,16 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                 {salesStatusLabel(s)}
               </button>
             ))}
+            {/* ⬇ 가 **둘**이다 — 틀이 다르다(lib/listExcelColumns.ts 의 그 자리 머리말).
+                ① 지금 조건의 **목록**  ② 고른 견적의 **이익률 분석표**
+                생김새가 같으므로 툴팁이 서로 다른 말을 한다. */}
+            <ExcelIconButton
+              onClick={exportSalesList}
+              disabled={filtered.length === 0}
+              count={filtered.length}
+              label="목록 엑셀"
+              size={26}
+            />
             {/* 선택한 견적을 이익률 분석표 엑셀로 내보낸다(보이는 행만 선택 가능 → 열람 범위와 동일). */}
             <QuoteExcelButton
               quoteIds={sel.selected}
@@ -917,14 +972,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                   const profitConfirmed = ['발주(주문 대기)', '주문완료', '세금계산서 요청', '매출완료'].includes(q.status)
                   const profitColor = profitConfirmed ? '#15803d' : TEXT
                   const profitRateColor = profitConfirmed ? ((q.profit_rate || 0) >= 40 ? '#15803d' : ORANGE) : GRAY
-                  // 품목명은 **저장된 값(product_name)이 먼저**다. 가격표(price_list)는 비었을 때만 쓴다 —
-                  // 가격표를 다시 등록하면 설명이 덮어쓰이는데, 그 글자를 먼저 쓰면 지난 견적의 품목명이
-                  // 따라 바뀌어 버린다(가격표 2단계에서 뒤집었다).
-                  const itemNames = q.quote_items && q.quote_items.length > 0
-                    // 할인은 품목이 아니라 총액 차감이라 목록에서 뺀다.
-                    // 제목줄도 뺀다 — 금액 없는 글자 줄이라 품목 이름 자리에 끼면 품목처럼 읽힌다.
-                    ? q.quote_items.filter(i => i.row_kind !== 'discount' && i.row_kind !== 'title').map(i => i.product_name || i.price_list?.model_jp).filter(Boolean).join(', ')
-                    : '-'
+                  // 규칙은 위 quoteItemNames 한 곳이다 — 엑셀도 **같은 함수**를 쓴다.
+                  const itemNames = quoteItemNames(q)
                   const showOrderInfo = ['주문완료', '세금계산서 요청', '매출완료'].includes(q.status)
                   return (
                     // 호버·고른 줄이 **같은 링**이다(2026-11-26 묶음2 D).

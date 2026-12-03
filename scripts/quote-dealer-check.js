@@ -31,11 +31,18 @@ const TEAM_ROUTE = read('app/api/team/route.ts')
 const ADMIN = read('app/admin/page.tsx')
 
 console.log('\n── ① 대리점 이름으로도 찾는다 ──')
-// 발주 — 조회가 둘(쪽 받기 · 전체 고르기)이다. **둘 다** 같은 조건이어야 한다.
+// 발주 — 그 조건을 쓰는 곳이 **셋**이다(쪽 받기 · 전체 고르기 · 목록 엑셀).
+//
+// ⚠ 2026-12-04([4]-6) — 전에는 「두 곳에 똑같이 적혀 있나」를 세어 지켰다. 셋째가
+//   생기는 날 지킬 수 없는 약속이고, 실제로 그날 깨졌다. 조건을 한 함수로 모았으니
+//   지금 지킬 것은 **적힌 자리가 하나**이고 **셋이 그것을 부른다**는 것이다.
 {
   const hits = [...PURCHASE.matchAll(/dealer_id\.in\.\(\$\{ids\.join\(','\)\}\)/g)]
-  ok(`발주의 두 조회가 대리점도 본다(${hits.length}곳)`, hits.length === 2,
-    '한쪽만 고치면 「전체 고르기」가 목록과 다른 줄을 집는다')
+  ok(`발주의 대리점 조건은 **한 곳**에만 적혀 있다(${hits.length}곳)`, hits.length === 1,
+    '두 벌이 되면 한쪽만 고쳐져 「전체 고르기」가 목록과 다른 줄을 집는다')
+  ok('그 한 곳이 셋이 함께 쓰는 함수다', /const purchaseSearchOr = async/.test(PURCHASE))
+  const callers = [...PURCHASE.matchAll(/await purchaseSearchOr\(/g)]
+  ok(`쪽 받기·전체 고르기·목록 엑셀 셋이 그것을 부른다(${callers.length}곳)`, callers.length === 3)
 }
 ok('수요처 조건은 그대로 있다', /customer_id\.in\.\(\$\{ids\.join\(','\)\}\)/.test(PURCHASE))
 // 내 견적 — 화면에서 거른다. 대리점 이름이 그 바탕에 든다.

@@ -9,6 +9,9 @@ import { loadEngineers } from '@/lib/appData/engineers'
 import { SALES_STATUS_COLORS, DELIVERY_METHOD_COLORS, getCategoryColor, salesStatusLabel } from '@/lib/categoryColors'
 import { canViewMenu, type TeamPerm } from '@/lib/permissions'
 import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { PURCHASE_LIST_COLUMNS } from '@/lib/listExcelColumns'
 import { useQuoteSelection } from '@/hooks/useQuoteSelection'
 import AccessGate from '@/components/common/AccessGate'
 import ModalOverlay from '@/components/common/ModalOverlay'
@@ -88,6 +91,22 @@ const SEARCH_ID_MAX = 300
  * 엑셀 한 장에 수천 건을 담는 일은 보고가 아니라 사고다 — 넘으면 조건을 좁히라고 알린다.
  */
 const SELECT_ALL_MAX = 500
+/**
+ * 목록 엑셀이 한 번에 담는 상한 (2026-12-04, 야간 7부-2 [4]-6).
+ * 위 500 보다 넉넉하다 — 고르는 일과 달리 받는 쪽은 「이번 달 전부」를 한 장으로 본다.
+ * 그래도 상한은 둔다. 넘으면 **잘렸다고 말한다**(조용히 자르지 않는다).
+ */
+const EXPORT_MAX = 2000
+
+/**
+ * 읽는 칸 — **쪽 조회와 목록 엑셀이 같다**(2026-12-04). 두 벌로 베끼면 엑셀에만
+ * 빈 열이 생기는 날이 온다.
+ *
+ * quotes 는 engineers 를 engineer_id(실적 귀속자)·created_by(작성자) 두 번 참조한다.
+ * 관계를 지정하지 않으면 PGRST201(300 Multiple Choices)로 조회 전체가 실패한다.
+ * 이 화면의 「담당자」 열과 처리 알림 수신자는 모두 실적 귀속자다.
+ */
+const PURCHASE_SELECT = 'quote_id, quote_number, quote_date, total_supply, status, pdf_url, purchase_order_url, purchase_order_at, shipping_date, order_memo, order_request_memo, order_completed_at, order_completed_by, tax_invoice_date, tax_invoice_requested_at, tax_invoice_completed_at, tax_completed_by, delivery_info, delivery_method, engineer_id, customer_id, engineers!quotes_engineer_id_fkey(name, position)'
 
 const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 const fmtShort = (s: string | null) => {
@@ -116,6 +135,8 @@ export default function PurchasePage() {
   const toast = useToast()
   /** 「이 조건 전체 선택」을 묻는 중인가 — 단추를 잠근다(지시 O). */
   const [selectingAll, setSelectingAll] = useState(false)
+  /** 목록 엑셀을 받아오는 중 — 조건을 다시 묻는 동안 ⬇ 가 눌리지 않게. */
+  const [exporting, setExporting] = useState(false)
   const [quotes, setQuotes] = useState<PurchaseQuote[]>([])
   const [custMap, setCustMap] = useState<Record<number, string>>({})
   const [engMap, setEngMap] = useState<Record<string, string>>({})
@@ -220,12 +241,43 @@ export default function PurchasePage() {
   }
 
   /**
-   * 그 쪽의 줄만 받아 온다 — **서버에서 끊는다**(lib/pager.ts 의 range).
+   * **조건 하나 — 셋이 같은 함수를 쓴다** (2026-12-04, 야간 7부-2 [4]-6).
+   *
+   * 쪽 조회(`fetchPage`) · 「이 조건 전체 선택」(`selectAllMatching`) · 목록 엑셀
+   * (`exportPurchaseList`)이 **같은 줄을 집어야** 한다. 전에는 두 벌이 베껴져 있었고
+   * 그 자리에 「한쪽만 고치면 다른 줄을 집는다」는 경고가 적혀 있었다 — 셋째가 생기는
+   * 날 지킬 수 없는 경고다. 그래서 글을 한 벌로 줄였다.
    *
    * 검색은 견적번호(ilike)와 **고객사 이름**을 함께 본다. 고객사 이름은 quotes 에 없으므로
    * **customers 를 먼저 물어** 이름이 맞는 id 를 받고 `customer_id.in.(…)` 로 넘긴다.
    * 그 수는 상한을 둔다 — 「주」 한 글자처럼 수백 곳이 맞으면 주소가 너무 길어진다.
+   *
+   * 이름이 맞는 회사 id 는 **수요처(customer_id)와 대리점(dealer_id) 둘 다**로 본다
+   * (2026-12-02). 대리점 재고 건은 수요처가 비어 있어, 대리점 이름으로 찾아도 한 건도
+   * 안 나왔다 — 그 건을 찾는 손은 대리점 이름을 친다.
+   *
+   * 검색어가 없으면 `null` — 부르는 쪽은 `.or()` 를 걸지 않는다.
    */
+  const purchaseSearchOr = async (rawTerm: string): Promise<string[] | null> => {
+    const term = rawTerm.trim()
+    if (!term) return null
+    // ilike 의 와일드카드와 or() 의 구분자를 글자 그대로 넘긴다.
+    const safe = term.replace(/[%,()]/g, ' ')
+    // 회사는 **한 함수로** 찾는다 — 회사명과 영문명을 함께 본다(lib/companySearch.ts ⓑ).
+    // 영문명 칸이 아직 없는 DB 에서는 그 칸만 빼고 다시 읽는다(lib/nameEn.ts).
+    const { data: hits } = await withNameEnFallback(useEn => supabase.from('customers')
+      .select('customer_id').or(companyPickOr(safe, useEn)).limit(SEARCH_ID_MAX))
+    const ids = (hits || []).map(h => Number(h.customer_id)).filter(n => Number.isInteger(n))
+    const parts = [`quote_number.ilike.%${safe}%`]
+    if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`, `dealer_id.in.(${ids.join(',')})`)
+    return parts
+  }
+
+  /** 「전체」면 발주에 드는 상태 전부, 아니면 그 하나. 위 셋이 함께 쓴다. */
+  const purchaseStatusIn = (status: string): readonly string[] =>
+    status === '전체' ? PURCHASE_STATUSES : [status]
+
+  /** 그 쪽의 줄만 받아 온다 — **서버에서 끊는다**(lib/pager.ts 의 range). */
   const fetchPage = async (opts: { page: number; status: string; term: string }) => {
     // **늦게 온 대답은 버린다.** 조건이 잇달아 바뀌면(검색어를 치면 쪽도 1로 돌아간다)
     // 조회가 둘 이상 날아가는데, 먼저 보낸 쪽이 늦게 오면 화면이 그 옛 결과로 덮인다
@@ -237,27 +289,11 @@ export default function PurchasePage() {
       // quotes 는 engineers 를 engineer_id(실적 귀속자)·created_by(작성자) 두 번 참조한다.
       // 관계를 지정하지 않으면 PGRST201(300 Multiple Choices)로 조회 전체가 실패한다.
       // 이 화면의 「담당자」 열과 처리 알림 수신자는 모두 실적 귀속자다.
-      .select('quote_id, quote_number, quote_date, total_supply, status, pdf_url, purchase_order_url, purchase_order_at, shipping_date, order_memo, order_request_memo, order_completed_at, order_completed_by, tax_invoice_date, tax_invoice_requested_at, tax_invoice_completed_at, tax_completed_by, delivery_info, delivery_method, engineer_id, customer_id, engineers!quotes_engineer_id_fkey(name, position)', { count: 'exact' })
-      .in('status', opts.status === '전체' ? PURCHASE_STATUSES : [opts.status])
+      .select(PURCHASE_SELECT, { count: 'exact' })
+      .in('status', purchaseStatusIn(opts.status))
 
-    const term = opts.term.trim()
-    if (term) {
-      // ilike 의 와일드카드와 or() 의 구분자를 글자 그대로 넘긴다.
-      const safe = term.replace(/[%,()]/g, ' ')
-      // 회사는 **한 함수로** 찾는다 — 회사명과 영문명을 함께 본다(lib/companySearch.ts ⓑ).
-      // 영문명 칸이 아직 없는 DB 에서는 그 칸만 빼고 다시 읽는다(lib/nameEn.ts).
-      const { data: hits } = await withNameEnFallback(useEn => supabase.from('customers')
-        .select('customer_id').or(companyPickOr(safe, useEn)).limit(SEARCH_ID_MAX))
-      const ids = (hits || []).map(h => Number(h.customer_id)).filter(n => Number.isInteger(n))
-      const parts = [`quote_number.ilike.%${safe}%`]
-      /**
-       * 이름이 맞는 회사 id 는 **수요처(customer_id)와 대리점(dealer_id) 둘 다**로 본다
-       * (2026-12-02). 대리점 재고 건은 수요처가 비어 있어, 대리점 이름으로 찾아도
-       * 한 건도 안 나왔다 — 그 건을 찾는 손은 대리점 이름을 친다.
-       */
-      if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`, `dealer_id.in.(${ids.join(',')})`)
-      q = q.or(parts.join(','))
-    }
+    const parts = await purchaseSearchOr(opts.term)
+    if (parts) q = q.or(parts.join(','))
 
     const { from, to } = pageRange(opts.page, PAGE_SIZE)
     /**
@@ -293,18 +329,10 @@ export default function PurchasePage() {
     setSelectingAll(true)
     try {
       let q = supabase.from('quotes').select('quote_id')
-        .in('status', statusFilter === '전체' ? PURCHASE_STATUSES : [statusFilter])
-      const term = debounced.trim()
-      if (term) {
-        const safe = term.replace(/[%,()]/g, ' ')
-        const { data: hits } = await withNameEnFallback(useEn => supabase.from('customers')
-          .select('customer_id').or(companyPickOr(safe, useEn)).limit(SEARCH_ID_MAX))
-        const ids = (hits || []).map(h => Number(h.customer_id)).filter(n => Number.isInteger(n))
-        const parts = [`quote_number.ilike.%${safe}%`]
-        // 위 fetchPage 와 **같은 조건**이다 — 한쪽만 고치면 「전체 고르기」가 다른 줄을 집는다.
-        if (ids.length > 0) parts.push(`customer_id.in.(${ids.join(',')})`, `dealer_id.in.(${ids.join(',')})`)
-        q = q.or(parts.join(','))
-      }
+        .in('status', purchaseStatusIn(statusFilter))
+      // 조건은 purchaseSearchOr 한 곳이다 — 쪽 조회·목록 엑셀과 같은 줄을 집는다.
+      const parts = await purchaseSearchOr(debounced)
+      if (parts) q = q.or(parts.join(','))
       const { data, error } = await q
         .order('purchase_order_at', { ascending: false })
         .limit(SELECT_ALL_MAX)
@@ -452,6 +480,71 @@ export default function PurchasePage() {
   /** 목록·팝오버가 쓰는 고객사 이름. */
   const customerName = (q: PurchaseQuote): string => custMap[q.customer_id ?? 0] ?? '-'
 
+  /**
+   * **둘째 ⬇ — 지금 걸린 조건의 목록 그대로** (2026-12-04, 야간 7부-2 [4]-6).
+   *
+   * 옆의 ⬇ 는 고른 견적의 **이익률 분석표**다(틀린 것이 아니라 다른 일이다 —
+   * lib/listExcelColumns.ts 의 그 자리 머리말). 월말에 「이번 달 발주 전부」를
+   * 받으려면 체크박스를 50개 눌러야 했다.
+   *
+   * ⚠ 이 화면은 **서버가 쪽을 끊는다** — 화면에 든 `quotes` 는 그 쪽 50건뿐이다.
+   *   그것을 그대로 내보내면 **조용히 한 쪽만** 나간다(받는 쪽은 전부인 줄 안다).
+   *   그래서 조건을 다시 물어 한꺼번에 받는다 — `/inquiries`·`/approval` 과 같은 길이다.
+   *   조건은 `purchaseSearchOr` 한 곳에서 오므로 목록과 어긋나지 않는다.
+   */
+  const exportPurchaseList = async () => {
+    if (exporting) return
+    setExporting(true)
+    try {
+      let q = supabase.from('quotes').select(PURCHASE_SELECT)
+        .in('status', purchaseStatusIn(statusFilter))
+      const parts = await purchaseSearchOr(debounced)
+      if (parts) q = q.or(parts.join(','))
+      // 숨긴 견적은 서지 않는다 — 칸이 아직 없는 DB 는 거르지 않고 한 번 더 읽는다.
+      const { data, error } = await withLiveFilter(live => {
+        const run = q.order('purchase_order_at', { ascending: false }).limit(EXPORT_MAX)
+        return live ? run.is('deleted_at', null) : run
+      })
+      if (error) {
+        console.error('[purchase] 목록 엑셀 조회 실패', error)
+        toast.error('목록을 받아오지 못했습니다')
+        return
+      }
+      const all = (data || []) as unknown as PurchaseQuote[]
+      // 이름표는 쪽마다 채워 왔다 — 엑셀은 쪽 밖의 줄까지 담으므로 모자란 이름을 더 받는다.
+      await fetchNames(all.map(r => Number(r.customer_id)))
+      const names = custMapRef.current
+      const n = await exportListXlsx({
+        base: '발주목록',
+        columns: PURCHASE_LIST_COLUMNS,
+        rows: all.map(r => {
+          const eng = r.engineers as { name?: string | null; position?: string | null } | null
+          return {
+            quoteNumber: r.quote_number,
+            // 수요처가 빈 줄은 대리점 재고 건이다 — 화면과 같은 글자를 적는다.
+            company: r.customer_id == null ? DEALER_STOCK_LABEL : (names[r.customer_id] ?? '-'),
+            owner: eng ? [eng.name, eng.position].filter(Boolean).join(' ') : '',
+            deliveryMethod: r.delivery_method ?? '',
+            deliveryInfo: r.delivery_info ?? '',
+            supply: r.total_supply,
+            orderedAt: r.purchase_order_at?.slice(0, 10) ?? null,
+            shippingDate: r.shipping_date ?? null,
+            requestMemo: r.order_request_memo ?? '',
+            salesMemo: r.order_memo ?? '',
+            status: salesStatusLabel(r.status),
+          }
+        }),
+        todayIso: todayKST(),
+        note: [statusFilter === '전체' ? '' : statusFilter, debounced.trim()].filter(Boolean).join('_'),
+      })
+      if (n === 0) { toast.error('그 조건에 받을 줄이 없습니다'); return }
+      toast.success(`${n}건을 엑셀로 받았습니다.`)
+      if (all.length >= EXPORT_MAX) toast.error(`${EXPORT_MAX}건까지만 담았습니다. 조건을 좁혀 주세요.`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const handleEditSchedule = async () => {
     if (!editScheduleModal) return
     // 미래 날짜는 보내지 않는다 — 서버도 400 으로 막지만 창에서 먼저 말해 준다.
@@ -562,6 +655,17 @@ export default function PurchasePage() {
               {selectingAll ? '고르는 중…' : sel.wide ? `선택 해제 (${sel.count}건)` : `이 조건 전체 선택 (${total}건)`}
             </button>
           )}
+          {/* ⬇ 가 **둘**이다 — 틀이 다르다(lib/listExcelColumns.ts 의 그 자리 머리말).
+              ① 지금 조건의 **목록**(쪽 밖까지 다시 묻는다)  ② 고른 견적의 **이익률 분석표**
+              생김새가 같으므로 툴팁이 서로 다른 말을 한다. */}
+          <ExcelIconButton
+            onClick={() => void exportPurchaseList()}
+            busy={exporting}
+            disabled={total === 0}
+            count={total}
+            label="목록 엑셀"
+            size={30}
+          />
           {/* 선택한 견적을 이익률 분석표 엑셀로 내보낸다. 조건 전체 선택이면 쪽 밖의 줄도 들어간다. */}
           <QuoteExcelButton
             quoteIds={sel.selected}

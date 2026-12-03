@@ -390,5 +390,89 @@ const SIX = [
 ]
 for (const [p, name] of SIX) ok(`${name} 에 ⬇ 가 있다`, /<ExcelIconButton/.test(code(p)))
 
+
+console.log('\n── ㉒ ⬇ 가 **둘인 두 화면** — /sales · /purchase ──')
+// 1부 조사가 「틀이 섞여 있다」고 적은 자리다. 결론은 **틀린 것이 아니라 다른 일** —
+// 이익률 분석표는 한 건을 품목까지 펼쳐 쓰는 표라 고르게 하는 것이 맞다. 빠진 것은
+// 「지금 조건의 목록을 그대로」였다. 그래서 ⬇ 를 **더했다**(옛 것을 바꾸지 않았다).
+const SAL_PAGE = code('app/sales/page.tsx')
+const PUR_PAGE = code('app/purchase/page.tsx')
+const QEB = code('components/quote/QuoteExcelButton.tsx')
+
+const { SALES_LIST_COLUMNS, PURCHASE_LIST_COLUMNS } = C
+eq('실적 현황의 열', SALES_LIST_COLUMNS.map(c => c.label),
+  ['견적번호', '날짜', '대리점', '고객사', '품목', '매출액', '순이익', '이익률(%)', '상태'])
+eq('발주관리의 열', PURCHASE_LIST_COLUMNS.map(c => c.label),
+  ['견적번호', '고객사', '담당자', '배송', '배송 정보', '공급가액', '발주일', '출하예정', '요청 메모', '영업관리 메모', '상태'])
+// 단추만 있는 열(「관리」·「발주서」)은 엑셀에 적지 않는다 — 눌 수 없는 이름이 빈 칸으로 남는다.
+ok('단추 열은 빼 두었다',
+  !SALES_LIST_COLUMNS.some(c => c.label === '관리') && !PURCHASE_LIST_COLUMNS.some(c => c.label === '발주서'))
+
+// 화면의 한 칸이 두 값을 품은 자리는 **두 열**이다 — 피벗은 숫자가 글자에 섞이면 못 돈다.
+const salesAoa = L.listRowsAoA(SALES_LIST_COLUMNS, [{
+  quoteNumber: 'Q-1', quoteDate: '2026-11-24', dealer: '직판', company: '가나다전자',
+  items: '본체, 옵션', supply: 490406000, profit: 120000000, profitRate: 24, status: '매출완료',
+}])
+eq('매출액·순이익은 숫자', [typeof salesAoa[1][5], typeof salesAoa[1][6]], ['number', 'number'])
+eq('이익률도 숫자(글자 % 가 아니다)', salesAoa[1][7], 24)
+ok('날짜는 Date 다', salesAoa[1][1] instanceof Date)
+// ⚠ 확정 전 줄은 **빈 칸**이다. 0 으로 적으면 「이익이 없는 건」과 구별되지 않는다.
+const salesNo = L.listRowsAoA(SALES_LIST_COLUMNS, [{
+  quoteNumber: 'Q-2', quoteDate: null, dealer: '한국대리점', company: '-',
+  items: '-', supply: 0, profit: null, profitRate: null, status: '견적중',
+}])
+eq('확정 전 순이익·이익률은 빈 칸', [salesNo[1][6], salesNo[1][7]], [null, null])
+eq('날짜가 없으면 빈 칸', salesNo[1][1], null)
+
+// 메모·주소는 여러 줄이다 — 엑셀 한 칸이 세로로 늘어나지 않게 눕힌다.
+const purAoa = L.listRowsAoA(PURCHASE_LIST_COLUMNS, [{
+  quoteNumber: 'Q-3', company: '가나다전자', owner: '홍길동 책임', deliveryMethod: '택배발송',
+  deliveryInfo: '받는분: 홍길동\n주소: 서울시 어딘가\n', supply: 1000000,
+  orderedAt: '2026-11-02', shippingDate: null, requestMemo: '급함\n\n오전 도착', salesMemo: '', status: '주문완료',
+}])
+eq('여러 줄 주소를 한 줄로 눕힌다', purAoa[1][4], '받는분: 홍길동 / 주소: 서울시 어딘가')
+eq('빈 줄은 버린다', purAoa[1][8], '급함 / 오전 도착')
+eq('출하예정이 없으면 빈 칸', purAoa[1][7], null)
+
+console.log('\n── ㉓ 두 단추가 **서로 다른 말**을 한다 ──')
+// 같은 모양 두 개가 나란히 서는데 둘 다 「엑셀 내보내기」면, 어느 쪽이 무엇인지
+// 매번 눌러 봐야 한다. 글자가 없는 단추라 **툴팁이 유일한 이름**이다.
+ok('옛 단추는 「이익률 분석표 엑셀」', /label="이익률 분석표 엑셀"/.test(QEB))
+for (const [name, src] of [['실적 현황', SAL_PAGE], ['발주관리', PUR_PAGE]]) {
+  ok(`${name} 에 목록 ⬇ 가 섰다`, /label="목록 엑셀"/.test(src))
+  ok(`${name} 의 옛 ⬇ 는 그대로다`, /<QuoteExcelButton/.test(src))
+  // ⚠ 둘은 **같은 줄에 나란히** 서야 한다. 떨어뜨리면 「엑셀은 어디 있나」가 두 군데가 된다.
+  ok(`${name} — 둘이 나란히 선다`, /label="목록 엑셀"[\s\S]{0,400}<QuoteExcelButton/.test(src))
+}
+// ⚠⚠ **캡처가 닿지 않는 자리다.** `/sales` 의 그 줄은 개인 견적 모달
+//   (EngineerQuoteModal) 안이라 카드를 눌러야 뜨고, `shot.js` 의 e2e 계정에는
+//   그 카드가 없다 — sales.png 는 바이트까지 같게 나온다(4-3 의 `/repair` 와 같은
+//   함정이다). 보이는지를 지키는 것은 **위 두 줄**과, 그 모달이 이미 쓰이고 있다는
+//   사실뿐이다. 그래서 「사람이 한 번 열어 볼 것」에 적는다.
+ok('실적 — 그 줄은 개인 견적 모달 안이다(사실을 적어 둔다)',
+  /function EngineerQuoteModal[\s\S]{0,60000}label="목록 엑셀"/.test(SAL_PAGE))
+
+console.log('\n── ㉔ ⚠ /purchase 는 **서버가 쪽을 끊는다** ──')
+// 화면에 든 줄은 그 쪽 50건뿐이다. 그대로 내보내면 **조용히 한 쪽만** 나간다.
+ok('발주 — 화면의 줄이 아니라 조건을 다시 묻는다',
+  /const exportPurchaseList[\s\S]{0,900}supabase\.from\('quotes'\)\.select\(PURCHASE_SELECT\)/.test(PUR_PAGE))
+ok('발주 — filtered(그 쪽)를 내보내지 않는다', !/rows: filtered\.map/.test(PUR_PAGE))
+ok('발주 — 상한이 있고 **잘렸다고 말한다**', /all\.length >= EXPORT_MAX/.test(PUR_PAGE))
+ok('발주 — 숨긴 견적은 서지 않는다', /const exportPurchaseList[\s\S]{0,1200}withLiveFilter/.test(PUR_PAGE))
+// ⚠ 조건이 세 벌이면 「전체 고르기」와 엑셀이 다른 줄을 집는다. 한 함수로 모았다.
+eq('발주 — 검색 조건을 적은 자리는 하나다', (PUR_PAGE.match(/quote_number\.ilike/g) || []).length, 1)
+eq('발주 — 상태 가르기를 적은 자리도 하나다', (PUR_PAGE.match(/=== '전체' \? PURCHASE_STATUSES/g) || []).length, 1)
+ok('발주 — 쪽 조회가 그 함수를 쓴다', /const parts = await purchaseSearchOr\(opts\.term\)/.test(PUR_PAGE))
+ok('발주 — 전체 고르기도 그 함수를 쓴다', /const parts = await purchaseSearchOr\(debounced\)/.test(PUR_PAGE))
+eq('발주 — 읽는 칸을 적은 자리도 하나다', (PUR_PAGE.match(/PURCHASE_SELECT/g) || []).length, 3)
+
+console.log('\n── ㉕ /sales 는 **화면 안에서** 쪽을 끊는다 ──')
+// filtered 가 조건에 맞는 전부이고 paged 는 그것을 자른 것이다 — 다시 묻지 않는다.
+ok('실적 — 쪽(paged)이 아니라 filtered 를 넘긴다',
+  /rows: filtered\.map/.test(SAL_PAGE) && !/rows: paged\.map/.test(SAL_PAGE))
+// ⚠ 품목 이름 규칙(저장된 product_name 이 먼저)을 두 벌로 베끼면 표와 파일이 어긋난다.
+eq('실적 — 품목 이름 규칙을 적은 자리는 하나다', (SAL_PAGE.match(/price_list\?\.model_jp/g) || []).length, 1)
+ok('실적 — 표도 그 함수를 쓴다', /const itemNames = quoteItemNames\(q\)/.test(SAL_PAGE))
+ok('실적 — 사명 글자도 화면과 같은 함수', /company: quoteCustomerLabel\(q\.customer_id/.test(SAL_PAGE))
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

@@ -67,9 +67,15 @@ ok('깃발을 내보낸다(화면이 글자를 바꾼다)', /clear, selectCondit
 console.log('\n── ③ 조건 전체 선택 — 화면 ──')
 ok('서버에 id 를 다시 묻는다', /const selectAllMatching = async \(\)/.test(PAGE)
   && /supabase\.from\('quotes'\)\.select\('quote_id'\)/.test(PAGE))
+// ⚠ 2026-12-04([4]-6) — 조건을 **한 함수**로 모았다(셋이 쓴다: 쪽 받기·전체 고르기·
+//   목록 엑셀). 전에는 이 자리에서 「같은 글이 적혀 있나」를 보았는데, 글을 한 벌로
+//   줄이자 깨졌다. 지킬 것은 **같은 줄을 집는가**이지 「같은 글이 두 번 적혀 있는가」가
+//   아니다 — 오히려 한 벌이 된 지금이 더 단단하다.
 ok('쪽 조회와 같은 조건을 쓴다(상태·검색어)',
-  /selectAllMatching[\s\S]{0,900}\.in\('status', statusFilter === '전체' \? PURCHASE_STATUSES : \[statusFilter\]\)/.test(PAGE)
-  && /selectAllMatching[\s\S]{0,1400}companyPickOr\(safe, useEn\)/.test(PAGE))
+  /selectAllMatching[\s\S]{0,600}\.in\('status', purchaseStatusIn\(statusFilter\)\)/.test(PAGE)
+  && /selectAllMatching[\s\S]{0,900}await purchaseSearchOr\(debounced\)/.test(PAGE))
+ok('쪽 조회도 같은 함수를 쓴다',
+  /fetchPage = async[\s\S]{0,1600}await purchaseSearchOr\(opts\.term\)/.test(PAGE))
 ok('줄이 아니라 id 만 받는다(가볍다)', !/selectAllMatching[\s\S]{0,900}total_supply/.test(PAGE))
 ok('상한이 있다', /const SELECT_ALL_MAX = 500/.test(PAGE) && /\.limit\(SELECT_ALL_MAX\)/.test(PAGE))
 ok('상한을 넘으면 알린다 — 조용히 자르지 않는다', /한 번에 \$\{SELECT_ALL_MAX\}건까지 고릅니다/.test(PAGE))

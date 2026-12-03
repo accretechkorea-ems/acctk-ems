@@ -252,3 +252,92 @@ export function approvalExcelColumns<D extends { title: string; doc_no: string }
     { label: '첨부', value: d => ctx.filesOf(d), kind: 'num' },
   ]
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 실적 현황 `/sales` · 발주관리 `/purchase` — **둘째 ⬇ 이고, 틀이 다르다**
+// (2026-12-04, 야간 7부-2 [4]-6)
+//
+//   이 두 화면에는 이미 ⬇ 가 있었다. 그런데 그것은 **고른 견적의 이익률 분석표**다
+//   (components/quote/QuoteExcelButton.tsx) — 한 건을 품목까지 펼쳐 쓰는 표라
+//   고르게 하는 것이 맞다. 1부 조사가 「틀이 섞여 있다」고 적은 자리이고, 결론은
+//   **틀린 것이 아니라 다른 일**이었다.
+//
+//   빠진 것은 「지금 걸린 조건의 **목록**을 그대로 엑셀로」다 — 월말에 「이번 달 발주
+//   전부」를 받는 손이 지금은 체크박스를 50개 눌러야 한다. 그래서 ⬇ 를 **둘** 둔다.
+//   두 단추가 나란히 서므로 **툴팁이 서로 다른 말**을 해야 한다
+//   (「이익률 분석표 엑셀」 / 「목록 엑셀」) — 같은 모양 두 개는 자리를 잃게 한다.
+//
+//   ⚠ 열은 **화면의 열**이다. 「관리」·「발주서」처럼 단추만 있는 열은 뺀다
+//     (엑셀에 눌 수 없는 단추 이름을 적어 두면 빈 칸 하나가 는다).
+//   ⚠ 화면의 한 칸이 **두 값**을 품은 자리는 두 열로 가른다 — 순이익 칸의 「₩x · n%」,
+//     배송 칸의 「방법 + 주소」, 메모 칸의 「요청 메모 + 영업관리 메모」. 피벗을
+//     돌리려면 숫자가 글자에 섞여 있지 않아야 한다.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type SalesExcelRow = {
+  quoteNumber: string
+  /** 견적일(quote_date). */
+  quoteDate: string | null
+  /** 대리점 이름 — 없으면 화면과 같이 「직판」이다. */
+  dealer: string
+  /** 화면의 quoteCustomerLabel 결과를 그대로 넘긴다(E.U 미지정·대리점 재고 글자 포함). */
+  company: string
+  /** 품목 이름들(쉼표로 이은 것) — 화면이 만든 글자 그대로. */
+  items: string
+  supply: number
+  /** 순이익 — 아직 확정 전이면 `null`(화면은 `—` 로 비워 둔다). */
+  profit: number | null
+  /** 이익률 % — 화면은 소수점을 버린다(toFixed(0)). */
+  profitRate: number | null
+  status: string
+}
+
+export const SALES_LIST_COLUMNS: ListExcelColumn<SalesExcelRow>[] = [
+  { label: '견적번호', value: r => r.quoteNumber, width: 16 },
+  { label: '날짜', value: r => r.quoteDate, kind: 'date' },
+  { label: '대리점', value: r => r.dealer, width: 14 },
+  { label: '고객사', value: r => r.company, width: 20 },
+  { label: '품목', value: r => r.items, width: 34 },
+  { label: '매출액', value: r => r.supply, kind: 'money' },
+  // ⚠ 확정 전은 **빈 칸**이다. 0 으로 적으면 「이익이 없는 건」과 구별되지 않는다.
+  { label: '순이익', value: r => r.profit, kind: 'money' },
+  { label: '이익률(%)', value: r => r.profitRate, kind: 'num' },
+  { label: '상태', value: r => r.status, width: 16 },
+]
+
+export type PurchaseExcelRow = {
+  quoteNumber: string
+  /** 화면의 수요처 칸 — 대리점 재고 건의 글자까지 화면이 만든 그대로. */
+  company: string
+  /** 담당자 「이름 직급」 — 실적 귀속자(engineer_id). */
+  owner: string
+  deliveryMethod: string
+  /** 배송 정보 — 화면은 팝오버에 여러 줄로 보여 준다. 엑셀은 한 줄로 눕힌다. */
+  deliveryInfo: string
+  supply: number
+  /** 발주일(purchase_order_at) — 화면과 같이 날짜까지만. */
+  orderedAt: string | null
+  shippingDate: string | null
+  /** 요청 메모(작성자) · 영업관리 메모 — 화면의 메모 칸이 품은 둘. */
+  requestMemo: string
+  salesMemo: string
+  status: string
+}
+
+/** 여러 줄 메모를 한 칸에 — 줄바꿈을 ` / ` 로 눕힌다(엑셀 한 칸이 세로로 늘어나지 않게). */
+const flatMemo = (v: string | null | undefined): string =>
+  String(v ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).join(' / ')
+
+export const PURCHASE_LIST_COLUMNS: ListExcelColumn<PurchaseExcelRow>[] = [
+  { label: '견적번호', value: r => r.quoteNumber, width: 16 },
+  { label: '고객사', value: r => r.company, width: 20 },
+  { label: '담당자', value: r => r.owner, width: 12 },
+  { label: '배송', value: r => r.deliveryMethod, width: 10 },
+  { label: '배송 정보', value: r => flatMemo(r.deliveryInfo), width: 34 },
+  { label: '공급가액', value: r => r.supply, kind: 'money' },
+  { label: '발주일', value: r => r.orderedAt, kind: 'date' },
+  { label: '출하예정', value: r => r.shippingDate, kind: 'date' },
+  { label: '요청 메모', value: r => flatMemo(r.requestMemo), width: 24 },
+  { label: '영업관리 메모', value: r => flatMemo(r.salesMemo), width: 24 },
+  { label: '상태', value: r => r.status, width: 16 },
+]

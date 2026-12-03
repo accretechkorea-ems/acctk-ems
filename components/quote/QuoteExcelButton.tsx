@@ -14,7 +14,12 @@ import ExcelIconButton from '@/components/common/ExcelIconButton'
  * ⚠ **생김새는 공용 ⬇ 아이콘 하나다** (2026-11-26 묶음2 E).
  *   전에는 화면마다 style 을 밖에서 받아 파란 글자 버튼(「엑셀 내보내기 (3)」)으로 섰다 —
  *   발주·실적 현황·내 견적이 각각 다른 여백·글자 크기였다. 지금은 세 자리가 같은 부품이고,
- *   고른 건수는 **툴팁**이 말한다(「엑셀 내보내기 (3건)」). 크기만 자리에 맞춘다.
+ *   고른 건수는 **툴팁**이 말한다(「이익률 분석표 엑셀 (3건)」). 크기만 자리에 맞춘다.
+ *
+ * ⚠ **툴팁이 「엑셀 내보내기」가 아니다** (2026-12-04, 야간 7부-2 [4]-6). `/sales`·
+ *   `/purchase` 에 「지금 조건의 목록」 ⬇ 가 하나 더 섰다. 같은 모양 두 개가 나란히
+ *   서는데 둘 다 「엑셀 내보내기」라고 말하면, 어느 쪽이 무엇인지 매번 눌러 봐야 한다.
+ *   이 단추가 내는 것은 **고른 견적의 이익률 분석표**이고, 이름이 그 말을 한다.
  */
 type Props = {
   quoteIds: number[]
@@ -89,6 +94,7 @@ export default function QuoteExcelButton({ quoteIds, engineerId: _engineerId, si
       disabled={quoteIds.length === 0}
       busy={loading}
       count={quoteIds.length}
+      label="이익률 분석표 엑셀"
       size={size}
     />
   )
