@@ -1,0 +1,132 @@
+// 불변 규칙을 **기계로** 지킨다 — docs/ARCHITECTURE.md 의 1·2·3·8 (2026-12-03).
+//
+//   node scripts/arch-check.js
+//
+// ── 왜 이 넷인가 ─────────────────────────────────────────────────────────────
+//   품질 평가(docs/quality-20261203.md)가 재어 본 것 — 토큰·공용 조회·공용 부품은
+//   **잘 만들어져 있는데 복제본에 밀린다**. 규칙을 글로만 두면 그 복제가 계속 는다.
+//   그래서 세는 자리를 넷만 골라 **늘지 않게** 막는다.
+//
+//     1  화면·컴포넌트의 supabase.from( 줄     → 자료 접근 계층이 없다
+//     2  DB 타입 생성본이 있나                  → 칸 이름 오타가 런타임에야 드러난다
+//     3  직접 hex 가 있는 파일                  → 토큰을 바꿔도 따라오지 않는다
+//     8  600줄 넘는 파일                        → 고칠 때 다른 구역을 깨뜨렸는지 모른다
+//
+// ── 오늘은 「늘지 않게」만이다 ───────────────────────────────────────────────
+//   0 으로 만드는 일은 규칙 1·2 를 먼저 깐 뒤에 해야 안전하다. 줄였으면
+//   `arch-baseline.json` 의 수도 **같이 내린다** — 올리는 일은 없어야 한다.
+//
+// ※ 열쇠 없이 서버 없이 돈다 — 글자만 센다.
+
+const load = module.require.bind(module)
+const fs = load('fs')
+const path = load('path')
+const ROOT = path.join(__dirname, '..')
+
+const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'arch-baseline.json'), 'utf8'))
+
+/** 그 아래의 ts·tsx 전부. node_modules·.next 는 보지 않는다. */
+function walk(dir, out = []) {
+  for (const name of fs.readdirSync(dir)) {
+    if (name === 'node_modules' || name === '.next' || name.startsWith('.')) continue
+    const p = path.join(dir, name)
+    const st = fs.statSync(p)
+    if (st.isDirectory()) walk(p, out)
+    else if (/\.tsx?$/.test(name)) out.push(p)
+  }
+  return out
+}
+
+const rel = p => path.relative(ROOT, p).split(path.sep).join('/')
+const FILES = ['app', 'components', 'lib', 'hooks']
+  .filter(d => fs.existsSync(path.join(ROOT, d)))
+  .flatMap(d => walk(path.join(ROOT, d)))
+
+/** 주석을 걷은 사본 — 설명문에 든 글자를 세지 않는다. */
+const codeOf = src => src
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+
+let fails = 0
+const rows = []
+
+/** 하나를 센다. 기준선보다 많으면 실패. */
+function gauge(key, label, count, worst) {
+  const max = Number(baseline[key])
+  const ok = Number.isFinite(max) ? count <= max : false
+  if (!ok) fails += 1
+  rows.push({ key, label, count, max, ok, worst })
+}
+
+// ── 규칙 1 — 화면·컴포넌트가 DB 를 직접 만진다 ─────────────────────────────
+//   lib·hooks 는 아직 센지 않는다(거기가 자료 계층이 될 자리다). app/api 는 라우트라 뺀다.
+{
+  let n = 0
+  const worst = []
+  for (const f of FILES) {
+    const r = rel(f)
+    if (!/^(app|components)\//.test(r)) continue
+    if (/^app\/api\//.test(r)) continue
+    const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/\bsupabase\s*\.\s*from\(/g) || []).length
+    if (hits > 0) { n += hits; worst.push([r, hits]) }
+  }
+  worst.sort((a, b) => b[1] - a[1])
+  gauge('screenFromCalls', '규칙 1 — 화면의 supabase.from(', n, worst.slice(0, 5))
+}
+
+// ── 규칙 2 — DB 타입 생성본 ────────────────────────────────────────────────
+//   `supabase gen types` 가 만든 파일이 있나. 있으면 0, 없으면 1(= 아직 빚이다).
+{
+  const CANDIDATES = ['lib/database.types.ts', 'lib/supabase/database.types.ts', 'types/database.types.ts']
+  const found = CANDIDATES.find(c => fs.existsSync(path.join(ROOT, c))) ?? null
+  gauge('missingDbTypes', '규칙 2 — DB 타입 생성본이 없다', found ? 0 : 1, found ? [[found, 1]] : [])
+}
+
+// ── 규칙 3 — 직접 hex 가 있는 파일 ─────────────────────────────────────────
+//   토큰을 **정하는** 파일은 뺀다(거기가 값이 사는 자리다).
+{
+  const TOKEN_FILES = new Set([
+    'lib/textTokens.ts', 'components/common/ui.ts', 'lib/radius.ts',
+    'lib/categoryColors.ts', 'lib/chartColors.ts',
+  ])
+  let n = 0
+  const worst = []
+  for (const f of FILES) {
+    const r = rel(f)
+    if (TOKEN_FILES.has(r)) continue
+    const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length
+    if (hits > 0) { n += 1; worst.push([r, hits]) }
+  }
+  worst.sort((a, b) => b[1] - a[1])
+  gauge('hexFiles', '규칙 3 — 직접 hex 가 있는 파일', n, worst.slice(0, 5))
+}
+
+// ── 규칙 8 — 600줄 넘는 파일 ───────────────────────────────────────────────
+{
+  const LIMIT = 600
+  const over = []
+  for (const f of FILES) {
+    const lines = fs.readFileSync(f, 'utf8').split('\n').length
+    if (lines > LIMIT) over.push([rel(f), lines])
+  }
+  over.sort((a, b) => b[1] - a[1])
+  gauge('bigFiles', `규칙 8 — ${LIMIT}줄 넘는 파일`, over.length, over.slice(0, 5))
+}
+
+// ── 적는다 ─────────────────────────────────────────────────────────────────
+console.log('불변 규칙 — 기준선 견주기 (docs/ARCHITECTURE.md)\n')
+for (const r of rows) {
+  const mark = r.ok ? 'OK  ' : 'FAIL'
+  const cmp = r.count === r.max ? '=' : r.count < r.max ? '↓' : '↑'
+  console.log(`${mark} ${r.label.padEnd(34)} ${String(r.count).padStart(5)} ${cmp} 기준선 ${r.max}`)
+  for (const [f, n] of r.worst) console.log(`       ${String(n).padStart(5)}  ${f}`)
+}
+
+const less = rows.filter(r => r.count < r.max)
+if (less.length > 0) {
+  console.log('\n줄었다 — arch-baseline.json 의 수도 **같이 내려라**:')
+  for (const r of less) console.log(`  "${r.key}": ${r.count},   (지금 ${r.max})`)
+}
+
+console.log(fails === 0 ? '\n기준선 안이다' : `\n${fails}건이 기준선을 넘었다 — 늘린 자리를 되돌려라`)
+process.exit(fails === 0 ? 0 : 1)

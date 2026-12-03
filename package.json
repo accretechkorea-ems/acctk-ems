@@ -12,8 +12,9 @@
     "ios": "node scripts/ios-overflow.js",
     "test": "node scripts/run-checks.js",
     "lint:ci": "node scripts/lint-baseline.js",
-    "check": "npx tsc --noEmit && npm run lint:ci && npm test && npm run build",
-    "backup": "node scripts/backup/run.js"
+    "check": "npx tsc --noEmit && npm run lint:ci && npm run arch && npm test && npm run build",
+    "backup": "node scripts/backup/run.js",
+    "arch": "node scripts/arch-check.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
