@@ -106,6 +106,11 @@ export type BulkLine =
   | {
     index: number; ok: false; reason: BulkReason
     card_id?: number; name?: string | null; merged_into?: number
+    /**
+     * **중복인 그 명함이 언제부터 있었나** (2026-12-03). 중복은 「같은 주인 안에서만」
+     * 이므로, 화면은 「내 명함첩에 이미 있음 — ○○○(등록일)」을 적을 수 있다.
+     */
+    dup_at?: string | null
     /** 그 면이 스스로 읽은 값 — 합침을 푸는 데 쓴다. */
     fields?: FaceFields
     usage?: { input: number; output: number }

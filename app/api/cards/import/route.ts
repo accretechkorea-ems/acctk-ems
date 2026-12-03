@@ -28,9 +28,12 @@ import {
   splitForApprove,
 } from '@/lib/cardReview'
 import { registrarFill, teamDivisionReader } from '@/lib/cardRegistrar'
+import { findDup, ownerCards, type DupCard } from '@/lib/cardDupScope'
 
 const supabaseAdmin = adminClient()
 const TAG = 'cards-import'
+/** 한 번에 다시 세어 줄 쪽 수 — 500쪽 묶음을 한 번에 받는다. */
+const MAX_DUP_CHECK = 500
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 
 export const SCHEMA_MESSAGE =
@@ -129,6 +132,51 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '검토 대기를 읽지 못했습니다' }, { status: 500 })
     }
     return NextResponse.json({ ok: true, rows: data ?? [] })
+  }
+
+  /**
+   * ── **중복 다시 세기** — 주인을 바꿨다 (2026-12-03) ──────────────────────
+   *
+   * ── 왜 ──────────────────────────────────────────────────────────────────
+   *   중복은 **그 명함의 주인 안에서만** 본다(lib/cardDupScope.ts). 그러면 화면의
+   *   「명함 주인」 드롭다운을 바꾸는 순간 **판정이 달라진다** — 권재원의 명함첩에
+   *   있던 사람이 박반도의 명함첩에는 없을 수 있다. 읽기를 다시 돌릴 수는 없으므로
+   *   (돈이 든다) 화면이 들고 있는 **열쇠만**(휴대폰·이메일) 보내 다시 묻는다.
+   *
+   * ── 무엇을 돌려주나 ─────────────────────────────────────────────────────
+   *   보낸 쪽 가운데 **그 주인의 명함첩에 이미 있는 것**만 — 쪽·명함 번호·이름·등록일.
+   *   돌아오지 않은 쪽은 중복이 아니다(화면이 대기로 올린다).
+   *
+   * ⚠ 읽은 글자는 받지 않는다 — **휴대폰·이메일만** 본다(samePerson 이 보는 것이 그것뿐).
+   */
+  if (action === 'dup_check') {
+    const owner = Number(body.owner_engineer_id) || Number(caller.engineer_id) || 0
+    const people = Array.isArray(body.people) ? body.people.slice(0, MAX_DUP_CHECK) : []
+    if (people.length === 0) return NextResponse.json({ ok: true, hits: [] })
+
+    let list: DupCard[]
+    try {
+      list = await ownerCards(supabaseAdmin, owner, { activeOnly: true })
+    } catch (err) {
+      if (missingStatus(err as { code?: string })) {
+        return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+      }
+      console.error(`[${TAG}] dup_check failed`, { owner, code: (err as { code?: string })?.code })
+      return NextResponse.json({ error: '명함첩을 읽지 못했습니다' }, { status: 500 })
+    }
+
+    const hits: { page: number; card_id: number; name: string | null; registered_at: string | null }[] = []
+    for (const raw of people) {
+      const one = raw as { page?: unknown; mobile?: unknown; email?: unknown }
+      const page = Number(one.page)
+      if (!Number.isInteger(page) || page < 0) continue
+      const got = findDup(list, {
+        mobile: one.mobile == null ? null : String(one.mobile),
+        email: one.email == null ? null : String(one.email),
+      })
+      if (got) hits.push({ page, card_id: got.card_id, name: got.name, registered_at: got.registered_at })
+    }
+    return NextResponse.json({ ok: true, hits, owner })
   }
 
   // ── 떼어 낸 면을 **제 줄로** 세운다 (2026-11-30) ───────────────────────

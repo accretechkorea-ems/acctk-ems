@@ -922,3 +922,39 @@ export function splitForApprove(
   }
   return { approve, already, skipped }
 }
+
+// ── 중복은 **그 주인의 명함첩 안에서만** (2026-12-03) ───────────────────────
+//
+// ── 왜 ───────────────────────────────────────────────────────────────────────
+//   전에는 중복 판정에 범위가 없었다 — **누가 올렸든** 같은 사람이면 등록에서 빠졌다.
+//   그런데 명함첩은 사람별 인맥 기록이다(lib/businessCardBulk.ts 의 canSeeCard —
+//   「명함은 주인의 것이다」). 같은 전시회에서 둘이 같은 사람의 명함을 받는 일은
+//   흔하고, 남이 가졌다는 까닭으로 내 기록에서 빠지면 그 기록은 틀린 것이다.
+//
+//   범위는 lib/cardDupScope.ts 가 정한다. 여기 있는 것은 **사람에게 보이는 글자**다.
+
+/**
+ * 중복 줄에 뜨는 한 줄 — 「내 명함첩에 이미 있음 — 홍길동 (2026-11-20 등록)」.
+ * 이름을 모르면 이름 자리를 비우고, 날짜를 모르면 날짜를 적지 않는다.
+ */
+export function dupNote(name: string | null | undefined, at: string | null | undefined): string {
+  const who = String(name ?? '').trim()
+  const day = String(at ?? '').slice(0, 10)
+  const tail = [who, day ? `${day} 등록` : ''].filter(Boolean).join(' · ')
+  return tail ? `내 명함첩에 이미 있음 — ${tail}` : '내 명함첩에 이미 있음'
+}
+
+/** 중복이어도 등록하겠다 — 누르면 대기로 올라간다(기본은 빠짐). */
+export const KEEP_ANYWAY_LABEL = '그래도 등록'
+export const KEEP_ANYWAY_NOTE = '같은 사람이 내 명함첩에 있어도 한 장 더 남깁니다'
+
+/**
+ * 주인을 바꿨을 때 — **다시 세어야 하는 줄**인가.
+ *
+ * 중복이던 줄과, 중복이 아니어서 대기인 줄 **둘 다**다(주인을 바꾸면 양쪽으로 움직인다).
+ * 사람이 「그래도 등록」을 누른 쪽은 빼 둔다 — 그 결정을 다시 뒤집지 않는다.
+ * 합쳐진 면·승인한 면·버린 면·실패한 면은 중복과 관계가 없다.
+ */
+export function needsDupRecheck(state: ReviewState | 'reading'): boolean {
+  return state === 'dup' || state === 'wait'
+}

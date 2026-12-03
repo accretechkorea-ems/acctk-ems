@@ -94,7 +94,11 @@ eq('이름', C.METHOD_LABEL.bulk, '여러 장 등록')
 
 console.log('\n── ④ 중복과 빈 줄 ──')
 ok('살아 있는 줄만 본다', /\.is\('deleted_at', null\)/.test(R))
-ok('같은 사람인지 한 함수가 가른다', /findPerson\(actives, row\)/.test(R) && /samePerson/.test(R))
+// 2026-12-03 — 기존 등록분과의 비교는 **그 주인의 명함첩 안에서만** 한다
+//   (lib/cardDupScope.ts 의 findDup — 열쇠는 그대로 samePerson 이다).
+//   전에는 범위가 없어 **남이 가진** 같은 명함 때문에 내 등록분이 빠졌다.
+ok('같은 사람인지 한 함수가 가른다', /findDup\(actives, row\)/.test(R)
+  && /ownerCards\(supabaseAdmin, ownerId/.test(R))
 ok('중복이면 담지 않고 기존 id 를 준다', /reason: 'dup', card_id: hit\.card_id/.test(R))
 // 검토 대기 칸이 아직 없는 DB 에서도 **방금 내가 담은 줄**에는 합친다(쪼개지 않는다).
 ok('같은 묶음 안의 같은 사람도 잡는다',

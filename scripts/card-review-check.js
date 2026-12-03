@@ -87,7 +87,10 @@ ok('목록이 active 만 담는다', PAGE.includes("String(r.status ?? STATUS_AC
 // 2026-12-03 V3 — 띠를 걷었다. 승인된 줄만 명함첩에 보이는 규칙은 그대로다
 //   (목록 조회가 status 로 거른다) — 대기를 따로 들고 있지 않는다.
 ok('승인된 줄만 명함첩에 보인다', PAGE.includes('STATUS_ACTIVE') && !PAGE.includes('setDrafts('))
-ok('중복 판정도 active 만 본다', BULK.includes("existingQuery.eq('status', STATUS_ACTIVE)"))
+// 2026-12-03 — 중복은 **그 주인의 명함첩**에서, 그중 등록된 줄만 본다.
+//   `activeOnly` 를 ownerCards 가 받는다(lib/cardDupScope.ts).
+ok('중복 판정도 active 만 본다',
+  BULK.includes('ownerCards(supabaseAdmin, ownerId, { activeOnly: asDraft })'))
 ok('읽은 줄은 draft 로 담는다',
   BULK.includes('...(asDraft ? { status: STATUS_DRAFT, import_page: page } : {})'))
 ok('칸이 없으면 종전처럼 바로 등록', BULK.includes('hasDraftColumns'))
@@ -601,7 +604,9 @@ ok('Delete 도 같은 길', /if \(!row \|\| !canDiscard\(row\.state, row\.merged
   ok('화면에 그 단추가 있다', /\{canMakePerson\(cur\.state\) && \(/.test(REVIEW) && /\{MAKE_PERSON_LABEL\}/.test(REVIEW))
   ok('누르면 대기가 된다', /const makePerson = useCallback/.test(REVIEW))
   // 되읽기가 그 대기를 다시 「없음」으로 내리지 않는다(적던 폼이 사라지지 않게).
-  ok('되읽기가 되돌리지 않는다', /old\.state === 'wait' && \(state === 'none' \|\| state === 'empty'\)/.test(REVIEW))
+  //   「그래도 등록」을 누른 중복도 같다(2026-12-03) — 사람이 한 일이라 그대로 둔다.
+  ok('되읽기가 되돌리지 않는다',
+    /old\.state === 'wait' && \(state === 'none' \|\| state === 'empty' \|\| state === 'dup'\)/.test(REVIEW))
 }
 
 // ── [3]·[4] 합치기 — 네 경우 모두 이름=한글 · 영문 이름=라틴 · 대기 ──────

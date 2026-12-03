@@ -31,12 +31,13 @@ import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { hit, newBucket, sweep, type RateRule } from '@/lib/rateLimit'
 import { registrarFill, teamDivisionReader } from '@/lib/cardRegistrar'
+import { findDup, ownerCards, type DupCard } from '@/lib/cardDupScope'
 import {
   CARD_FIELDS, EN_FIELDS, FIELD_MAX, digitsOf,
 } from '@/lib/businessCard'
 import type { OcrKey } from '@/lib/businessCardOcr'
 import { readCard } from '@/lib/cardOcrServer'
-import { STATUS_ACTIVE, STATUS_DRAFT } from '@/lib/cardReview'
+import { STATUS_DRAFT } from '@/lib/cardReview'
 import {
   BULK_METHOD, EVENT_HANGUL, EVENT_MERGED, MAX_PER_REQUEST,
   canMergeBack, fillBlanks, hasContact, isBatchId, isNoPerson, priorityPatch, samePerson,
@@ -183,8 +184,14 @@ export async function POST(req: Request) {
    *   같은 기본값이 양쪽에 있었다). 이제 판정은 lib/cardRegistrar.ts 하나다 —
    *   주인 → 담은 사람 → (전사 팀이면) 화면이 고른 값 → 없으면 400.
    */
+  /**
+   * **이 묶음의 명함 주인** (2026-12-03). 화면의 「명함 주인」 드롭다운 값이고,
+   * 주지 않으면 담은 사람이다. 두 가지가 이 한 사람을 본다 —
+   *   ① 사업부(그 사람의 팀) ② **중복 판정의 범위**(그 사람의 명함첩)
+   */
+  const ownerId = Number(form.get('owner_engineer_id')) || Number(caller.engineer_id) || null
   const fill = await registrarFill(teamDivisionReader(supabaseAdmin), caller, {
-    ownerEngineerId: Number(form.get('owner_engineer_id')) || null,
+    ownerEngineerId: ownerId,
     clientDivision: form.get('division'),
     inputMethod: INPUT_METHOD,
   })
@@ -238,16 +245,25 @@ export async function POST(req: Request) {
   const findPerson = (list: readonly Key[], row: { mobile?: string | null; email?: string | null }) =>
     list.find(c => samePerson(c, row)) ?? null
 
-  // ── ⓒ 중복을 보려고 **등록된(active)** 줄을 한 번만 읽는다 ──
-  // 검토 대기(draft)는 여기 넣지 않는다 — 아직 명함첩에 없는 줄이다.
-  let existingQuery = supabaseAdmin
-    .from('business_cards').select('card_id, name, mobile, email')
-    .is('deleted_at', null)
-  if (asDraft) existingQuery = existingQuery.eq('status', STATUS_ACTIVE)
-  const { data: existing } = await existingQuery
-  const actives: Key[] = (existing ?? []).map(r => ({
-    card_id: r.card_id, name: r.name, mobile: r.mobile, email: r.email,
-  }))
+  /**
+   * ── ⓒ 중복 — **그 주인의 명함첩**만 본다 (2026-12-03) ──────────────────
+   *
+   *   전에는 범위가 없었다(`deleted_at is null` + active 뿐). 그래서 **남이 가진**
+   *   같은 명함 때문에 내 등록분이 빠졌다. 명함첩은 사람별 인맥 기록이므로
+   *   중복은 **같은 주인 안에서만**이다(lib/cardDupScope.ts).
+   *
+   *   ⚠ 검토 대기(draft)는 여기 넣지 않는다 — 아직 명함첩에 없는 줄이다.
+   *     같은 묶음 안의 같은 명함은 아래 ⓑ(batchDrafts)가 보고, 결과는 중복이
+   *     아니라 **합침**이다 — 한 사람이 한 줄로 선다.
+   */
+  let actives: DupCard[] = []
+  try {
+    actives = await ownerCards(supabaseAdmin, ownerId, { activeOnly: asDraft })
+  } catch (e) {
+    console.error(`[${TAG}] 중복을 볼 명함첩을 읽지 못했다`, { ownerId, code: (e as { code?: string })?.code })
+    // 못 읽었으면 **중복을 말하지 않는다** — 전체로 넓히는 것보다 두 줄이 되는 편이 낫다.
+    actives = []
+  }
 
   /**
    * ── ⓑ **이번 묶음에서 내가 담은 줄** — 같은 사람이면 바로 앞 쪽이 아니어도 그 줄에 합친다 ──
@@ -428,12 +444,20 @@ export async function POST(req: Request) {
      * ── ⓒ 이미 **등록된(active)** 명함과 같은 사람 — 중복이다 ──
      * 담지 않고 기존 id 를 알려 준다. 그 줄의 **빈 칸만** 채운다(든 값은 건드리지 않는다).
      */
-    const hit = findPerson(actives, row)
+    const hit = findDup(actives, row)
     if (hit) {
       const { data: old } = await supabaseAdmin
         .from('business_cards').select('*').eq('card_id', hit.card_id).maybeSingle()
       if (old) await mergeInto(hit.card_id, old as Record<string, unknown>, row, { priority: false })
-      put({ index: i, ok: false, reason: 'dup', card_id: hit.card_id, name: hit.name, usage, page })
+      /**
+       * 중복이라고만 말하지 않는다 — **누구의 것이 언제부터 있었나**를 함께 보낸다.
+       * 화면이 「내 명함첩에 이미 있음 — ○○○(등록일)」을 적고, 「그래도 등록」을
+       * 누르면 대기로 올린다(2026-12-03).
+       */
+      put({
+        index: i, ok: false, reason: 'dup', card_id: hit.card_id, name: hit.name,
+        dup_at: hit.registered_at, usage, page,
+      })
       continue
     }
 

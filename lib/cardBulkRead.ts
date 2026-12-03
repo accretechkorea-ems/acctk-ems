@@ -218,6 +218,9 @@ export type PageResult = {
   /** 담겼으면 null, 아니면 까닭. */
   reason: BulkReason | null
   cardId: number | null
+  /** 중복이면 — **그 명함의 이름과 등록일**(2026-12-03). 그 밖에는 null. */
+  dupName: string | null
+  dupAt: string | null
   /** 합쳐 들어간 명함의 쪽(있으면). */
   mergedIntoPage: number | null
   /** 지금까지 읽은 쪽 수. */
@@ -235,13 +238,18 @@ export async function readCardPages(opts: {
   pageFrom?: number
   division: string
   batchId: string
+  /**
+   * 이 묶음의 **명함 주인** — 중복을 그 사람의 명함첩 안에서만 본다(2026-12-03).
+   * 함수로 받는다: 읽는 중에 드롭다운을 바꿀 수 있으므로 **보낼 때** 물어야 한다.
+   */
+  ownerId?: () => number | null
   onPage: (r: PageResult) => void
   onUsage?: (input: number, output: number) => void
   /** 요청이 몰려 **기다리는 중**임을 알린다 — 화면이 「잠시 대기 중…」을 띄운다. */
   onWait?: (r: { pageBase: number; waitMs: number; attempt: number }) => void
   shouldStop?: () => boolean
 }): Promise<void> {
-  const { pieces, division, batchId, onPage, onUsage, onWait, shouldStop } = opts
+  const { pieces, division, batchId, ownerId, onPage, onUsage, onWait, shouldStop } = opts
   const pageFrom = opts.pageFrom ?? 0
 
   /**
@@ -267,6 +275,11 @@ export async function readCardPages(opts: {
       const body = new FormData()
       body.append('division', division)
       body.append('import_batch_id', batchId)
+      // 보낼 때 묻는다 — 읽는 중에 주인이 바뀌면 그 뒤 요청부터 새 주인 기준이다.
+      {
+        const owner = ownerId?.()
+        if (owner) body.append('owner_engineer_id', String(owner))
+      }
       if (at.retry) body.append('retry', '1')
       body.append('page_base', String(at.pageBase))
       if (at.prevId != null && at.prevPage != null) {
@@ -335,7 +348,11 @@ export async function readCardPages(opts: {
       ? (pageOfCard.get(line.merged_into ?? line.card_id ?? -1) ?? null)
       : null
     done += 1
-    onPage({ page, line, fields, reason, cardId: id, mergedIntoPage, done })
+    onPage({
+      page, line, fields, reason, cardId: id, mergedIntoPage, done,
+      dupName: reason === 'dup' && !line.ok ? line.name ?? null : null,
+      dupAt: reason === 'dup' && !line.ok ? line.dup_at ?? null : null,
+    })
   }
 
   for (let base = 0; base < pieces.length; base += FACES_PER_REQUEST) {

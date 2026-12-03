@@ -74,6 +74,7 @@ import {
   mergeCardFaces, placeFace, rowLabel, shouldSwapOwner, stateAfterMerge,
   suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
+  dupNote, needsDupRecheck, KEEP_ANYWAY_LABEL, KEEP_ANYWAY_NOTE,
   chunkIds, progressDoneLabel, progressFailLabel, progressLabel,
   PROGRESS_CLOSE_LABEL, PROGRESS_RETRY_LABEL, PROGRESS_TITLE, stillReadingNote,
   type ProgressKind,
@@ -161,6 +162,12 @@ type Row = {
   form: Record<string, string>
   /** 사진에서 읽어 채운 칸 — 파랗게 칠한다. */
   auto: Set<string>
+  /**
+   * **중복인 그 명함** — 이름과 등록일 (2026-12-03). 중복은 「같은 주인 안에서만」
+   * 이므로 「내 명함첩에 이미 있음」이라고 말할 수 있다. 주인을 바꾸면 다시 센다.
+   */
+  dupName?: string | null
+  dupAt?: string | null
 }
 
 function Badge({ state }: { state: RowState }) {
@@ -216,6 +223,13 @@ function ImportReviewInner() {
   const supabase = useMemo(() => createClient(), [])
   const [people, setPeople] = useState<{ engineer_id: number; name: string; position: string | null }[]>([])
   const [ownerId, setOwnerId] = useState<number | null>(null)
+  /**
+   * 지금 주인 — **읽기가 보낼 때** 묻는다(2026-12-03). 읽기는 한 번 시작되면 제
+   * 클로저로 돌기 때문에 값을 그대로 넘기면 드롭다운을 바꿔도 옛 주인으로 간다.
+   */
+  const ownerRef = useRef<number | null>(null)
+  /** 사람이 「그래도 등록」을 누른 쪽 — 다시 세어도 중복으로 내리지 않는다. */
+  const keepAnyway = useRef<Set<number>>(new Set())
   /** 그 칸이 DB 에 있나 — 없으면 고르는 칸을 숨긴다. */
   const [ownerReady, setOwnerReady] = useState<boolean | null>(null)
   useEffect(() => {
@@ -278,6 +292,8 @@ function ImportReviewInner() {
       const pages = live?.pages ?? [...drafts.keys()].sort((a, b) => a - b).map(page => ({
         page, blob: null, read: true, reason: null, cardId: null,
         mergedIntoPage: null, mergedBy: null, raw: null,
+        // 세션이 없는 길(탭을 닫았다 왔다) — 중복 정보도 없다. 주인이 바뀌면 다시 센다.
+        dupName: null as string | null, dupAt: null as string | null,
       }))
 
       /** 그 면이 스스로 읽은 값 — 세션에 있으면 그것, 없으면 대기 줄에서. */
@@ -316,8 +332,9 @@ function ImportReviewInner() {
           // 승인·건너뜀은 **이 화면이 한 일**이라 그대로 들고 간다.
           //   「사람 있음으로 바꾸기」로 올린 대기도 같다 — 되읽기가 다시 「없음」으로
           //   내리면 사람이 적던 폼이 그 자리에서 사라진다(2026-12-03, 버그 2).
+          // 「그래도 등록」을 누른 중복도 **사람이 한 일**이다 — 다시 읽어도 대기로 둔다.
           const mine = old && (old.state === 'approved' || old.state === 'skipped'
-            || (old.state === 'wait' && (state === 'none' || state === 'empty')))
+            || (old.state === 'wait' && (state === 'none' || state === 'empty' || state === 'dup')))
           const keep = mine && old ? old.state : state
           /** 실패 줄의 까닭 — 다시 읽어 성공하면 사라진다. */
           const reason = keep === 'failed' ? (p.reason ?? null) : null
@@ -329,6 +346,7 @@ function ImportReviewInner() {
           const auto = new Set(Object.keys(form))
           return {
             page: p.page, state: keep, reason, cardId: ownCardId(p, draft),
+            dupName: p.dupName ?? null, dupAt: p.dupAt ?? null,
             mergedIntoPage: p.mergedIntoPage, raw,
             // 사람이 고치던 값은 **덮지 않는다** — 읽는 동안 목록을 자꾸 다시 읽기 때문이다.
             form: old ? { ...form, ...pickEdited(old) } : form,
@@ -392,12 +410,15 @@ function ImportReviewInner() {
         pageFrom: todo[0].page,
         division: live.division,
         batchId: live.batchId,
+        // 중복은 **이 주인의 명함첩 안에서만** 본다. 읽는 중에 드롭다운을 바꿀 수
+        //   있으므로 값이 아니라 **묻는 함수**를 넘긴다(보낼 때 지금 값을 읽는다).
+        ownerId: () => ownerRef.current,
         onUsage: (i, o) => addUsage(i, o),
         // 멈춤은 **묶음 사이**에서만 본다 — 보낸 요청은 끝까지 간다(이미 담겼다).
         shouldStop: () => getSession()?.paused === true,
         onPage: r => {
           const raw = r.fields ?? {}
-          markPageRead(r.page, { reason: r.reason, cardId: r.cardId, raw })
+          markPageRead(r.page, { reason: r.reason, cardId: r.cardId, raw, dupName: r.dupName, dupAt: r.dupAt })
           // 서버가 합쳤으면 그대로 받고(ocr), 아니면 두 규칙으로 제안한다.
           if (r.mergedIntoPage != null) {
             setMerge(r.page, r.mergedIntoPage, 'ocr')
@@ -470,6 +491,62 @@ function ImportReviewInner() {
     () => tallyOf(standing.map(({ r }) => (r.state === 'reading' ? 'wait' : r.state))),
     [standing],
   )
+  /**
+   * ── **주인을 바꾸면 중복을 다시 센다** (2026-12-03) ───────────────────────
+   *
+   *   중복은 「같은 주인 안에서만」이다. 그러니 드롭다운을 바꾸는 순간 판정이
+   *   달라진다 — 권재원의 명함첩에 있던 사람이 박반도의 명함첩에는 없을 수 있다.
+   *   읽기를 다시 돌리지 않는다(돈이 든다) — 들고 있는 **열쇠만**(휴대폰·이메일)
+   *   보내 다시 묻는다(/api/cards/import 의 dup_check).
+   *
+   *   양쪽으로 움직인다: 새 주인이 가졌으면 대기 → 중복, 안 가졌으면 중복 → 대기.
+   *   「그래도 등록」을 누른 쪽은 건드리지 않는다(keepAnyway).
+   */
+  useEffect(() => {
+    ownerRef.current = ownerId ?? me?.engineer_id ?? null
+  }, [ownerId, me?.engineer_id])
+  useEffect(() => {
+    const owner = ownerId ?? me?.engineer_id ?? null
+    if (!owner || !batchId || loading) return
+    const people = standing
+      .filter(({ r }) => needsDupRecheck(r.state) && !keepAnyway.current.has(r.page))
+      .map(({ r }) => ({ page: r.page, mobile: r.form.mobile ?? null, email: r.form.email ?? null }))
+      .filter(p => String(p.mobile ?? "").trim() || String(p.email ?? "").trim())
+    if (people.length === 0) return
+    let dead = false
+    void (async () => {
+      const res = await fetch('/api/cards/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'dup_check', owner_engineer_id: owner, people }),
+      }).catch(() => null)
+      if (!res || dead) return
+      const json = await res.json().catch(() => null) as {
+        ok?: boolean
+        hits?: { page: number; card_id: number; name: string | null; registered_at: string | null }[]
+      } | null
+      if (!json?.ok || dead) return
+      const hit = new Map((json.hits ?? []).map(h => [h.page, h]))
+      const asked = new Set(people.map(p => p.page))
+      setRows(prev => prev.map(r => {
+        if (!asked.has(r.page)) return r
+        const h = hit.get(r.page)
+        if (h) return { ...r, state: 'dup', cardId: null, dupName: h.name, dupAt: h.registered_at }
+        return r.state === 'dup' ? { ...r, state: 'wait', dupName: null, dupAt: null } : r
+      }))
+    })()
+    return () => { dead = true }
+    // 주인이 바뀔 때만 다시 센다 — rows 가 바뀔 때마다 묻지 않는다(읽는 중에는 매 쪽이다).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerId, me?.engineer_id, batchId, loading])
+
+  /** 「그래도 등록」 — 중복이어도 한 장 더 남긴다. 그 결정은 다시 뒤집히지 않는다. */
+  const keepDupAnyway = useCallback(() => {
+    const row = rows[at]
+    if (!row || row.state !== 'dup') return
+    keepAnyway.current.add(row.page)
+    setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'wait' } : r)))
+  }, [rows, at])
+
   const mergedCount = rows.length - standing.length
   const fileName = useMemo(
     () => session?.fileName || (batchId ? readFileName(batchId) : null) || '',
@@ -1434,6 +1511,23 @@ function ImportReviewInner() {
                 <div style={{ fontSize: 12, color: SUB }}>
                   이 쪽은 <b style={{ color: TEXT }}>{REVIEW_LABEL[cur.state]}</b> 입니다{cur.state === 'failed' ? '' : ' — 고칠 수 없습니다'}.
                 </div>
+                {/**
+                  * 중복 — **누구의 것이 언제부터 있었나**를 적고, 그래도 등록할 길을 둔다
+                  *   (2026-12-03). 중복은 「같은 주인 안에서만」이므로 「내 명함첩에」라고
+                  *   말할 수 있다. 기본은 빠짐이다.
+                  */}
+                {cur.state === 'dup' && (
+                  <>
+                    <div style={{
+                      width: '100%', boxSizing: 'border-box',
+                      fontSize: 12, color: BADGE.dup.fg, background: BADGE.dup.bg,
+                      border: `1px solid ${BADGE.dup.bg}`, borderRadius: R.control, padding: '7px 10px',
+                    }}>{dupNote(cur.dupName, cur.dupAt)}</div>
+                    <div style={{ fontSize: 11, color: MUTED }}>{KEEP_ANYWAY_NOTE}</div>
+                    <button type="button" onClick={keepDupAnyway} disabled={busy}
+                      style={{ ...btn(), color: BLUE }}>{KEEP_ANYWAY_LABEL} → 대기</button>
+                  </>
+                )}
                 {/* 읽지 못한 쪽 — **까닭과 할 일**을 적고, 그 자리에서 다시 읽는다(2026-12-03). */}
                 {cur.state === 'failed' && (
                   <>
