@@ -21,6 +21,9 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+// 담당자 담기는 **라우트**가 한다(2026-12-04 2절 ③). 칸 한 벌도 lib 한 곳이다.
+import { customerChange } from '@/lib/customerChange'
+import { contactPatch } from '@/lib/contactForm'
 
 /** 그 함수가 아직 없다. */
 export const rpcMissing = (e: { code?: string | null; message?: string | null } | null | undefined): boolean =>
@@ -279,15 +282,23 @@ async function attachNewContacts(
 ): Promise<void> {
   const fresh = (rows ?? []).filter(c => c.name.trim())
   if (fresh.length === 0 || siteId == null) return
-  const { data, error } = await sb.from('contacts').insert(fresh.map(c => ({
-    customer_id: siteId,
-    name: c.name.trim(),
-    position: c.position.trim() || null,
-    department: c.department.trim() || null,
-    mobile: c.mobile.trim() || null,
-  }))).select('contact_id')
-  if (error) { console.warn('[opportunityCreate] 담당자를 만들지 못했다', error.code); return }
-  await linkContacts(sb, opportunityId, (data ?? []).map(r => Number(r.contact_id)))
+  /**
+   * 담기는 **라우트 한 곳**이다(/api/customer-change 의 contact-add, 2026-12-04 2절 ③).
+   * 라우트는 한 번에 한 사람이라 사람 수만큼 부른다 — 그 자리에서 적는 사람은 보통
+   * 한둘이다. 한 사람이 실패해도 **나머지는 잇는다**(포캐스트는 이미 만들어졌다).
+   */
+  const made: number[] = []
+  for (const c of fresh) {
+    const r = await customerChange({
+      action: 'contact-add',
+      customerId: siteId,
+      patch: contactPatch({ name: c.name, position: c.position, department: c.department, mobile: c.mobile }),
+    })
+    if (!r.ok) { console.warn('[opportunityCreate] 담당자를 만들지 못했다', r.error); continue }
+    const id = Number((r.data as { contact_id?: number }).contact_id)
+    if (Number.isInteger(id)) made.push(id)
+  }
+  await linkContacts(sb, opportunityId, made)
 }
 
 /**

@@ -22,6 +22,9 @@ import { customerLabel } from '@/lib/customerLabel'
 import { districtOf, normalizeRegion } from '@/lib/region'
 import { AGENCY_EXISTS_MSG, COMPANY_EXISTS_MSG, companyNameKey, sameCompanyName } from '@/lib/companyNameKey'
 import { withNameEnFallback } from '@/lib/nameEn'
+// 담당자 담기는 라우트가 한다 — 칸 한 벌(contactPatch)도 lib 한 곳이다(2절 ③).
+import { customerChange } from '@/lib/customerChange'
+import { contactPatch } from '@/lib/contactForm'
 import { invalidateParents } from '@/components/customer/ParentPicker'
 import { invalidateAgencies } from '@/lib/customerAgency'
 
@@ -194,17 +197,23 @@ export async function addCustomerEntry(input: AddCustomerInput): Promise<AddCust
 
       // ③ 이 사업장의 담당자들 — 사업장 블록에서 함께 적은 사람들이다.
       const people = (site.contacts ?? []).filter(c => c.name.trim())
-      if (people.length > 0) {
-        const { error: cErr } = await supabase.from('contacts').insert(people.map(c => ({
-          customer_id: data.customer_id,
-          name: c.name.trim(),
-          position: c.position.trim() || null,
-          department: c.department.trim() || null,
-          phone: c.phone.trim() || null,
-          email: c.email.trim() || null,
-        })))
-        // 담당자 때문에 회사·사업장을 되돌리지는 않는다 — 나중에 상세에서 더할 수 있다.
-        if (cErr) console.error('[addCustomer] 담당자 저장 실패', cErr)
+      /**
+       * 담기는 **라우트 한 곳**이다(/api/customer-change 의 contact-add, 2026-12-04 2절 ③).
+       * 라우트는 한 번에 한 사람이라 사람 수만큼 부른다 — 등록 창에서 적는 사람은
+       * 보통 한둘이다.
+       * ⚠ 담당자 때문에 **회사·사업장을 되돌리지는 않는다** — 옮기기 전부터 그랬고,
+       *   나중에 상세 화면에서 더할 수 있다.
+       */
+      for (const c of people) {
+        const r = await customerChange({
+          action: 'contact-add',
+          customerId: data.customer_id,
+          patch: contactPatch({
+            name: c.name, position: c.position, department: c.department,
+            phone: c.phone, email: c.email,
+          }),
+        })
+        if (!r.ok) console.error('[addCustomer] 담당자 저장 실패', r.error)
       }
     }
 

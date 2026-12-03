@@ -8,7 +8,8 @@ import { customerChange } from '@/lib/customerChange'
 import { customerDelete } from '@/lib/customerDelete.client'
 import { useToast } from '@/components/common/Toast'
 import type { Contact, ContactForm } from '@/components/customer/types'
-import { CONTACT_FIELDS } from '@/lib/contactForm'
+// 담당자 칸 한 벌은 **lib 한 곳**이다(2026-12-04) — 네 자리가 같은 모양을 보낸다.
+import { contactPatch } from '@/lib/contactForm'
 
 /**
  * ⚠ **명함첩과의 연계는 걷었다** (2026-12-03).
@@ -30,15 +31,6 @@ type Args = {
   fetchDetail: () => Promise<boolean>
 }
 
-/** 담당자 칸 한 벌 — 추가·수정이 같은 모양을 보낸다(라우트의 흰 목록과 짝이다). */
-const contactPatch = (form: ContactForm) => {
-  const out: Record<string, string | null> = {}
-  for (const f of CONTACT_FIELDS) {
-    const v = String(form[f] ?? '').trim()
-    out[f] = f === 'name' ? v : (v || null)
-  }
-  return out
-}
 
 export function useContactCrud({ customerId, fetchDetail }: Args) {
   const toast = useToast()

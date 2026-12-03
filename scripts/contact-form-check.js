@@ -199,5 +199,49 @@ ok('고친 것이 있으면 닫기 전에 묻는다', EDIT.includes('confirmClos
 ok('라우트가 수정에도 같은 칸을 받는다',
   ROUTE.includes("action === 'contact-edit'") || ROUTE.includes("'contact-edit'"))
 
+console.log('\n── ⑧ 브라우저는 담당자를 **직접 넣지 않는다** (2026-12-04, 2절 ③) ──')
+/**
+ * 전에는 네 자리가 제각각이었다 — 상세 화면만 라우트를 지나고, 파이프라인 화면·
+ * 포캐스트 만들기 창·포캐스트 만들기 흐름은 **브라우저에서 바로 insert** 했다.
+ * 그래서 그 셋에는 흰 목록도, 없는 칸 되돌이길(contacts_fields SQL 전)도, 사건
+ * 한 줄도 없었고, 담기는 칸이 자리마다 갈렸다(phone·email vs mobile).
+ */
+{
+  const walk = (dir, out = []) => {
+    for (const name of fs.readdirSync(dir)) {
+      if (name === 'node_modules' || name === '.next' || name.startsWith('.')) continue
+      const p = path.join(dir, name)
+      if (fs.statSync(p).isDirectory()) walk(p, out)
+      else if (/\.tsx?$/.test(name)) out.push(p)
+    }
+    return out
+  }
+  const rel = p => path.relative(ROOT, p).split(path.sep).join('/')
+  const writes = src =>
+    /from\(\s*'contacts'\s*\)[\s\S]{0,300}?\.(insert|update|upsert|delete)\(/.test(codeOf(src))
+  const guilty = ['app', 'components', 'hooks', 'lib']
+    .flatMap(d => walk(path.join(ROOT, d))).map(rel)
+    .filter(r => !r.startsWith('app/api/'))
+    .filter(r => writes(read(r)))
+  eq('브라우저 코드 어디에도 contacts 쓰기가 없다', guilty, [])
+}
+// 세 자리가 모두 같은 라우트·같은 칸 모양을 쓴다.
+for (const [what, file] of [
+  ['파이프라인 화면', 'app/pipeline/page.tsx'],
+  ['포캐스트 만들기 창', 'components/forecast/OpportunityCreateModal.tsx'],
+  ['포캐스트 만들기 흐름', 'lib/opportunityCreate.ts'],
+  ['업체 등록 흐름', 'lib/addCustomer.ts'],
+]) {
+  const src = read(file)
+  ok(`${what} — 라우트로 담는다`, /action: 'contact-add'/.test(src))
+  ok(`${what} — 칸 모양은 lib 것을 쓴다`, /contactPatch\(/.test(src))
+}
+// ⚠ 칸 한 벌은 **한 곳**이다 — 훅 안에 숨어 있던 것을 lib 으로 올렸다.
+ok('칸 한 벌은 lib 에 있다', /export function contactPatch\(/.test(read('lib/contactForm.ts')))
+ok('훅은 그것을 가져다 쓴다', /import \{ contactPatch \} from '@\/lib\/contactForm'/.test(CRUD))
+eq('이름만은 빈 글자로도 보낸다(라우트가 막는 자리다)', C.contactPatch({ name: '  ' }).name, '')
+eq('나머지 빈 칸은 null', C.contactPatch({ name: '김', position: '  ' }).position, null)
+eq('칸은 아홉 그대로', Object.keys(C.contactPatch({ name: '김' })).length, C.CONTACT_FIELDS.length)
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

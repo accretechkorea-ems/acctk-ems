@@ -117,3 +117,24 @@ export function positionMatches(query: string): string[] {
   if (!q) return [...POSITION_OPTIONS]
   return POSITION_OPTIONS.filter(p => p.toLowerCase().includes(q))
 }
+
+/**
+ * 담당자 칸 한 벌 — **추가·수정이 같은 모양을 보낸다**(라우트의 흰 목록과 짝이다).
+ *
+ * 2026-12-04(2절 ③)에 여기로 옮겼다. 전에는 `hooks/customer/useContactCrud.ts` 안에만
+ * 있었고, 다른 세 자리(파이프라인 화면·포캐스트 만들기 창·포캐스트 만들기 흐름)는
+ * **제 모양을 따로 만들어** 브라우저에서 직접 `contacts` 에 넣고 있었다. 그래서
+ * 칸이 자리마다 갈렸다 — 어떤 곳은 `phone`·`email` 을, 어떤 곳은 `mobile` 만 담았다.
+ * 모양은 한 곳에 두고, 넣는 일은 라우트(`/api/customer-change` 의 `contact-add`)가 한다.
+ */
+export function contactPatch(
+  form: Partial<Record<ContactField, string | null | undefined>>,
+): Record<string, string | null> {
+  const out: Record<string, string | null> = {}
+  for (const f of CONTACT_FIELDS) {
+    const v = String(form[f] ?? '').trim()
+    // 이름은 빈 글자로라도 보낸다 — 라우트가 「이름을 입력해주세요」로 막는 자리다.
+    out[f] = f === 'name' ? v : (v || null)
+  }
+  return out
+}

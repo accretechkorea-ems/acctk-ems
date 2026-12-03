@@ -44,6 +44,9 @@ import LostModal from '@/components/forecast/LostModal'
 import DealDetailModal from '@/components/forecast/DealDetailModal'
 import { useConfirm } from '@/components/common/ConfirmDialog'
 import ContactAddModal from '@/components/customer/modals/ContactAddModal'
+// 담당자 담기는 라우트가 한다 — 칸 한 벌(contactPatch)도 lib 한 곳이다(2절 ③).
+import { customerChange } from '@/lib/customerChange'
+import { contactPatch } from '@/lib/contactForm'
 import { useDealDetail } from '@/hooks/pipeline/useDealDetail'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
 import { usePipelineData } from '@/hooks/pipeline/usePipelineData'
@@ -1110,10 +1113,13 @@ export default function PipelinePage() {
           onClose={() => setContactFor(null)}
           onSave={async form => {
             setContactSaving(true)
-            const { error } = await supabase.from('contacts')
-              .insert({ ...form, customer_id: contactFor.customer_id })
+            // 담기는 **라우트 한 곳**이다(/api/customer-change 의 contact-add, 2026-12-04 2절 ③).
+            // 전에는 폼을 그대로 넣었다 — 흰 목록도, 없는 칸 되돌이길도, 사건 한 줄도 없었다.
+            const r = await customerChange({
+              action: 'contact-add', customerId: contactFor.customer_id, patch: contactPatch(form),
+            })
             setContactSaving(false)
-            if (error) { toast.error(error.message || '담당자를 담지 못했습니다'); return }
+            if (!r.ok) { toast.error(r.error || '담당자를 담지 못했습니다'); return }
             detail.refreshAround(contactFor.opportunity_id, contactFor.customer_id)
             setContactFor(null)
             toast.success('담당자가 추가되었습니다')

@@ -42,6 +42,9 @@ import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import AddressField from '@/components/customer/modals/AddressField'
 import { useToast } from '@/components/common/Toast'
 import { createClient } from '@/lib/supabase/client'
+// 담당자 담기는 라우트가 한다 — 칸 한 벌(contactPatch)도 lib 한 곳이다(2절 ③).
+import { customerChange } from '@/lib/customerChange'
+import { contactPatch } from '@/lib/contactForm'
 import { useParents } from '@/components/home/list/useParents'
 import { useAgencies } from '@/lib/customerAgency'
 import { matchesCompanyPick } from '@/lib/companySearch'
@@ -413,15 +416,23 @@ export default function OpportunityCreateModal({
   /** 대리점 담당자는 **대리점 줄에 바로** 만든다 — 그 줄은 이미 있다. */
   const addPartnerContact = async () => {
     if (!partnerDraft || !partnerDraft.name.trim() || partnerId == null) return
-    const { data, error } = await supabase.from('contacts').insert({
-      customer_id: partnerId,
-      name: partnerDraft.name.trim(),
-      position: partnerDraft.position.trim() || null,
-      department: partnerDraft.department.trim() || null,
-      mobile: partnerDraft.mobile.trim() || null,
-    }).select('contact_id, name, position, department, mobile').maybeSingle()
-    if (error || !data) { toast.error(error?.message || '담당자를 만들지 못했습니다'); return }
-    const row = data as ContactRow
+    // 담기는 **라우트 한 곳**이다(/api/customer-change 의 contact-add, 2026-12-04 2절 ③).
+    // 라우트는 만든 번호만 돌려준다 — 화면에 세울 줄은 적은 값으로 그 자리에서 만든다.
+    const patch = contactPatch({
+      name: partnerDraft.name, position: partnerDraft.position,
+      department: partnerDraft.department, mobile: partnerDraft.mobile,
+    })
+    const r = await customerChange({ action: 'contact-add', customerId: partnerId, patch })
+    if (!r.ok) { toast.error(r.error || '담당자를 만들지 못했습니다'); return }
+    const madeId = Number((r.data as { contact_id?: number }).contact_id)
+    if (!Number.isInteger(madeId)) { toast.error('담당자를 만들지 못했습니다'); return }
+    const row: ContactRow = {
+      contact_id: madeId,
+      name: String(patch.name ?? ''),
+      position: patch.position,
+      department: patch.department,
+      mobile: patch.mobile,
+    }
     setPartnerContacts(prev => [...prev, row])
     setPartnerContactId(row.contact_id)
     setPartnerDraft(null)
