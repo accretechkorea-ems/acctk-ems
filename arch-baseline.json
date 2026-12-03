@@ -1,8 +1,8 @@
 {
-  "comment": "불변 규칙 넷의 기준선(docs/ARCHITECTURE.md · scripts/arch-check.js). 이 수를 넘으면 막는다. 줄였으면 이 값도 **같이 내린다** — 올리는 일은 없어야 한다. 2026-12-03 처음 재어 둔 값이다. ⚠ screenFromCalls 128 은 arch-check 가 센 값이고, docs/quality-20261203.md 초고에 적었던 78 보다 크다 — 그 grep 은 `supabase.from(` 만 붙여 센 것이고 arch-check 는 공백을 허용해 센다(`supabase\\s*\\.\\s*from(`). 큰 쪽이 맞다.",
+  "comment": "불변 규칙 넷의 기준선(docs/ARCHITECTURE.md · scripts/arch-check.js). 이 수를 넘으면 막는다. 줄였으면 이 값도 **같이 내린다** — 올리는 일은 없어야 한다. 2026-12-03 처음 재어 둔 값이다. ⚠ screenFromCalls 128 은 arch-check 가 센 값이고, docs/quality-20261203.md 초고에 적었던 78 보다 크다 — 그 grep 은 `supabase.from(` 만 붙여 센 것이고 arch-check 는 공백을 허용해 센다(`supabase\\s*\\.\\s*from(`). 큰 쪽이 맞다. 2026-12-03 밤: hexFiles 180 → 179 (죽은 파일 components/home/list/DeleteRequestModal.tsx 를 지웠다 — 삭제 요청 기능이 걷힌 뒤 남아 있던 창이다).",
   "screenFromCalls": 128,
   "missingDbTypes": 1,
-  "hexFiles": 180,
+  "hexFiles": 179,
   "bigFiles": 39,
   "updated": "2026-12-03"
 }

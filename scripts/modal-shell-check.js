@@ -133,7 +133,9 @@ console.log(`   남은 ${pendingNow.length}파일: ${pendingNow.join(', ')}`)
 console.log('\n── ⑥ 중첩 확인창은 확인 층(Z.confirm) ──')
 const NESTED = [
   'components/home/list/DeleteCustomerModal.tsx',
-  'components/home/list/DeleteRequestModal.tsx',
+  // 2026-12-03 — DeleteRequestModal.tsx 는 **지웠다**. 삭제 요청 기능이 걷힌 뒤
+  //   (components/home/list/ListTabs.tsx:64 「걷었다 — 미처리 요청 0건」) 창 파일만
+  //   남아 있었고 아무도 import 하지 않았다(scripts/arch-check.js 로 찾았다).
   'components/quote/QuoteReviveModal.tsx',
   'components/common/ConfirmDialog.tsx',
 ]
