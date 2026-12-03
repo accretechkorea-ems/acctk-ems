@@ -12,7 +12,7 @@ import {
   deleteAttachment, openAttachment, uploadAttachments,
 } from './attachments'
 import { R } from '@/lib/radius'
-import { FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /** 「삭제」는 두 번 눌러야 실행된다. 쇼룸·결재 회수와 같은 3초다. */
 const CONFIRM_MS = 3000
@@ -55,7 +55,7 @@ export function reportDownloadName({ visitDate, companyName, serviceType, stored
 export function AttachmentListBox({ children, maxHeight = LIST_MAX_HEIGHT }: { children: ReactNode; maxHeight?: number }) {
   return (
     <div style={{
-      border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff',
+      border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff',
       maxHeight, overflowY: 'auto', marginBottom: 8,
     }}>
       {children}
@@ -99,7 +99,7 @@ export function AttachmentRow({ badge, name, meta, title, actions, divider, onCl
   )
   const base: CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px',
-    borderBottom: divider ? '1px solid #ebebeb' : 'none',
+    borderBottom: divider ? `1px solid ${BORDER}` : 'none',
   }
   if (!onClick) return <div style={base}>{inner}</div>
   return (
@@ -117,7 +117,7 @@ const byOrder = (a: ServiceAttachment, b: ServiceAttachment) =>
   (a.sort_order - b.sort_order) || a.created_at.localeCompare(b.created_at)
 
 const rowBtn: CSSProperties = {
-  border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB,
+  border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff', color: SUB,
   fontSize: 12, fontWeight: 600, padding: '4px 9px', cursor: 'pointer', whiteSpace: 'nowrap',
 }
 /** 확정 대기 상태의 삭제 버튼 — 쇼룸과 같은 채운 danger 버튼이다. */
@@ -126,7 +126,7 @@ const dangerBtn: CSSProperties = {
   fontSize: 12, fontWeight: 700, padding: '5px 10px', cursor: 'pointer', whiteSpace: 'nowrap',
 }
 export const footerBtn: CSSProperties = {
-  border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB,
+  border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff', color: SUB,
   fontSize: 13, fontWeight: 600, padding: '7px 12px', cursor: 'pointer',
 }
 
@@ -348,7 +348,7 @@ export function ServiceFilesButton({ attachments, report, trailing }: {
             onClick={(e) => { e.stopPropagation(); setOpen(v => !v) }}
             style={{
               padding: '4px 10px', background: '#fff', color: TEXT,
-              borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer',
+              borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer',
               fontWeight: 600, fontSize: 12, flexShrink: 0, whiteSpace: 'nowrap',
             }}
           >

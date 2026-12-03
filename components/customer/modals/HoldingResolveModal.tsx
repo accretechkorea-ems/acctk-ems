@@ -13,7 +13,7 @@ import type { Holding } from '../types'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BAND_BG, BLUE, BLUE_HOVER, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BAND_BG, BLUE, BLUE_HOVER, BORDER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -26,7 +26,7 @@ type Props = {
 
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
@@ -59,7 +59,7 @@ function ResolveForm({ holding, notice, isSaving, onClose, onResolve }: Omit<Pro
         </>}
         footer={<>
           <button onClick={onClose}
-            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
           >{notice ? '나중에' : '취소'}</button>
           <button
             onClick={() => onResolve(holding.holding_id, note, resolvedAt)}
@@ -74,7 +74,7 @@ function ResolveForm({ holding, notice, isSaving, onClose, onResolve }: Omit<Pro
       >
 
         {/* 어떤 홀딩을 해제하는지 */}
-        <div style={{ padding: '10px 12px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control, marginBottom: 14 }}>
+        <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, marginBottom: 14 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: TEXT, wordBreak: 'break-all' }}>{holding.title}</div>
           <div style={{ fontSize: 11, color: MUTED, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span>{holding.devices?.device_name ?? '-'}</span>

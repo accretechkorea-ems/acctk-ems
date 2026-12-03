@@ -35,7 +35,7 @@ import {
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
 import { isSuperAdmin } from '@/lib/permissions'
-import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT, cardTitle } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT, cardTitle } from '@/components/common/ui'
 import { TEXT_DISABLED } from '@/lib/textTokens'
 import OpportunityCard from '@/components/pipeline/OpportunityCard'
 import OpportunityCreateModal from '@/components/forecast/OpportunityCreateModal'
@@ -89,7 +89,7 @@ type OwnerPick = number | 'all' | null
 
 /** 내보내기 팝오버의 선택칸 — 화면 다른 곳의 입력칸과 같은 모양이다. */
 const popSel: React.CSSProperties = {
-  padding: '7px 10px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  padding: '7px 10px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   background: '#fff', color: TEXT, fontSize: 12, fontWeight: 600,
   fontFamily: 'inherit', cursor: 'pointer', outline: 'none', width: '100%', boxSizing: 'border-box',
 }
@@ -155,7 +155,7 @@ function DroppableColumn({ stage, isOver, children }: { stage: string; isOver: b
         borderRadius: R.control, padding: 4,
         // 놓을 열 강조 — 새 색 없이 기존 중립 배경과 hover 테두리만 쓴다
         background: isOver ? NEUTRAL_BG : 'transparent',
-        outline: isOver ? '1px dashed #c7d7f8' : '1px dashed transparent',
+        outline: isOver ? `1px dashed ${BLUE_BORDER}` : '1px dashed transparent',
         transition: 'background 0.15s ease',
       }}
     >
@@ -761,7 +761,7 @@ export default function PipelinePage() {
         </div>
 
         {loading ? (
-          <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+          <div style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
             불러오는 중...
           </div>
         ) : view !== 'open' ? (
@@ -833,7 +833,7 @@ export default function PipelinePage() {
                     </div>
                     <DroppableColumn stage={col.stage} isOver={overStage === col.stage}>
                       {col.rows.length === 0
-                        ? <div style={{ border: '1px dashed #ebebeb', borderRadius: R.control, padding: '18px 0', textAlign: 'center', fontSize: 12, color: '#6b7280', flexShrink: 0 }}>
+                        ? <div style={{ border: `1px dashed ${BORDER}`, borderRadius: R.control, padding: '18px 0', textAlign: 'center', fontSize: 12, color: '#6b7280', flexShrink: 0 }}>
                             {overStage === col.stage ? '여기에 놓기' : '없음'}
                           </div>
                         : col.rows.map(cardOf)}
@@ -846,7 +846,7 @@ export default function PipelinePage() {
             {/* 「끝난 건」 묶음은 **걷었다**(2026-11-28, 야간4 4-3) — 세그먼트가 대신한다. */}
 
             {filtered.length === 0 && (
-              <div style={{ marginTop: 12, background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+              <div style={{ marginTop: 12, background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
                 조건에 맞는 포캐스트가 없습니다
               </div>
             )}
@@ -878,7 +878,7 @@ export default function PipelinePage() {
           회계연도와 (전체일 때) 팀만 고른다. 검색어는 반영하지 않는다 — 보고용 숫자는
           화면에 보이는 카드가 아니라 집계 규칙이 정한 줄에서 나온다(lib/forecast.ts). */}
       <Popover anchorRef={exportRef} open={exportOpen} onClose={() => setExportOpen(false)} align="end" width={260}
-        style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, boxShadow: '0 16px 40px rgba(0,0,0,0.18)', padding: 14 }}>
+        style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control, boxShadow: '0 16px 40px rgba(0,0,0,0.18)', padding: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>엑셀 내보내기</span>
           <span style={{ fontSize: 11, color: '#6b7280', lineHeight: 1.6 }}>

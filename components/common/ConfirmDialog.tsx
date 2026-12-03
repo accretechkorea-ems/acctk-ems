@@ -6,7 +6,7 @@ import ModalCard, { keepPads } from './ModalCard'
 import { ConfirmContext, useConfirm, type ConfirmFn, type ConfirmOptions } from './confirmContext'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
-import { BLUE, BLUE_HOVER, DANGER, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, DANGER, SUB, TEXT } from '@/components/common/ui'
 
 // 문맥·훅은 components/common/confirmContext.tsx 에 있다(순환 import 를 피한다 — 그 파일
 // 머리말 참고). 부르는 곳이 바뀌지 않게 여기서 그대로 다시 내보낸다.
@@ -83,7 +83,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
         </>}
         footer={<>
           <button ref={cancelBtnRef} onClick={() => onClose(false)}
-            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>
             {options.cancelText ?? '취소'}
           </button>
           <button ref={confirmBtnRef} onClick={() => onClose(true)}

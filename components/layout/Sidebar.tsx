@@ -663,7 +663,7 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
           style={{ width: 44, height: 44, border: 0, background: 'transparent', color: TEXT, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 21a2 2 0 0 0 4 0" /></svg>
           {unreadCount > 0 && (
-            <span style={{ position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: R.pill, background: BLUE, border: '2px solid #ffffff' }} />
+            <span style={{ position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: R.pill, background: BLUE, border: `2px solid ${CARD_BG}` }} />
           )}
         </button>
       </header>

@@ -44,7 +44,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 카카오 우편번호 서비스. 키 발급·신청이 필요 없고 무료다.
@@ -274,7 +274,7 @@ export default function AddressField({
         flexShrink: 0, width: 36, alignSelf: 'stretch',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: CARD_BG, color: MUTED,
-        border: '1px solid #ebebeb', borderRadius: R.icon,
+        border: `1px solid ${BORDER}`, borderRadius: R.icon,
         cursor: disabled ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
         transition: 'color 0.15s ease',
       }}
@@ -336,7 +336,7 @@ export default function AddressField({
             width={500}
             closeX={false}
             style={{ height: 500, maxHeight: '80vh' }}
-            headStyle={{ alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid #ebebeb' }}
+            headStyle={{ alignItems: 'center', padding: '14px 16px', borderBottom: `1px solid ${BORDER}` }}
             bodyStyle={{ padding: 0, display: 'flex', overflow: 'hidden' }}
             title={<>
               <div style={{ fontSize: 16, fontWeight: 700, color: TEXT, letterSpacing: '-0.2px' }}>주소 검색</div>

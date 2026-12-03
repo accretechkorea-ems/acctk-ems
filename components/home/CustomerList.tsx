@@ -5,7 +5,7 @@ import { type Customer, type Device } from '@/lib/home'
 import CustomerCard from './CustomerCard'
 import { R } from '@/lib/radius'
 import ScrollHints from '@/components/common/ScrollHints'
-import { CARD_BG, MUTED, SKELETON } from '@/components/common/ui'
+import { BORDER, CARD_BG, MUTED, SKELETON } from '@/components/common/ui'
 
 type Props = {
   customers: Customer[]
@@ -21,7 +21,7 @@ function SkeletonCard() {
   return (
     <div style={{
       marginBottom: 8, borderRadius: R.control,
-      border: '1px solid #ebebeb', background: CARD_BG,
+      border: `1px solid ${BORDER}`, background: CARD_BG,
       padding: '14px 16px',
       animation: 'sk-pulse 1.6s ease-in-out infinite',
     }}>

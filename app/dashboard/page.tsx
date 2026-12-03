@@ -36,7 +36,7 @@ import { buildTaskList, dueCounts, type TaskItem } from '@/lib/tasks'
 import { nowKSTParts } from '@/lib/date'
 import { countedVisitEnd } from '@/lib/serviceVisit'
 import { R } from '@/lib/radius'
-import { FAINT, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, FAINT, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 // 활동 요약에 필요한 최소 필드.
 type ServiceLink = { service_id: number }
@@ -172,7 +172,7 @@ function DashboardPageInner() {
   const actTotal = actCounts ? Object.values(actCounts).reduce((a, b) => a + b, 0) : 0
   // 월 이동 버튼 — 활동 카드의 머리 오른쪽에 놓는다(카드 안에는 넣지 않는다).
   const stepBtn = (disabled: boolean) => ({
-    width: 24, height: 24, border: '1px solid #ebebeb', borderRadius: R.icon, background: NEUTRAL_BG,
+    width: 24, height: 24, border: `1px solid ${BORDER}`, borderRadius: R.icon, background: NEUTRAL_BG,
     cursor: disabled ? 'not-allowed' : 'pointer', fontSize: 11, fontWeight: 700,
     color: disabled ? FAINT : TEXT, flexShrink: 0, padding: 0,
   })

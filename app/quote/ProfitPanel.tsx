@@ -79,7 +79,7 @@ const rateNum: React.CSSProperties = {
 const rateUnit: React.CSSProperties = { fontSize: 12, color: SUB, fontWeight: 600, letterSpacing: 0 }
 /** 환율을 손으로 고치는 칸. */
 const rateEditBox: React.CSSProperties = {
-  fontSize: 15, fontWeight: 700, color: BLUE, border: '1px solid #234ea2',
+  fontSize: 15, fontWeight: 700, color: BLUE, border: `1px solid ${BLUE}`,
   borderRadius: R.icon, padding: '1px 5px', outline: 'none',
 }
 
@@ -407,7 +407,7 @@ export default function ProfitPanel({
         })}
         {/* 합계 — 위 품목과 **같은 열 폭**이라 금액이 한 줄에 선다(ROW_GRID). 띠 밖이다. */}
         <div style={{
-          marginTop: 2, paddingTop: 7, borderTop: '2px solid #111827',
+          marginTop: 2, paddingTop: 7, borderTop: `2px solid ${TEXT}`,
           display: 'grid', gridTemplateColumns: ROW_GRID, columnGap: 8, rowGap: 5, alignItems: 'baseline',
         }}>
           <span style={{ ...labelCell, gridColumn: '1 / 3' }}>공급가 합계</span>

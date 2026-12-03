@@ -15,7 +15,7 @@
 import type { ReactNode } from 'react'
 import { R } from '@/lib/radius'
 import { Z } from '@/lib/zIndex'
-import { CARD_BG } from '@/components/common/ui'
+import { BORDER, CARD_BG } from '@/components/common/ui'
 
 /** 패널 자리 — 두 보기가 **같은 숫자**를 쓴다(여기가 정본이다). */
 export const PANEL_LEFT = 16
@@ -60,7 +60,7 @@ export default function SidePanel({ header, children, hidden }: Props) {
       }}
     >
       <div style={{
-        background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.card,
+        background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.card,
         boxShadow: '0 4px 16px rgba(0,0,0,0.12)', overflow: 'hidden', flexShrink: 0,
       }}>
         {header}

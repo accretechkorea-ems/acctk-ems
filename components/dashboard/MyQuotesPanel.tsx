@@ -59,7 +59,7 @@ import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 import StatTile from '@/components/sales/StatTile'
 import { myQuotesSummary } from '@/lib/myQuotesSummary'
 import { krwShort, krwFull } from '@/lib/forecastBoard'
-import { BAND_BG, DANGER, FAINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
+import { BAND_BG, BLUE_BORDER, DANGER, FAINT, NEUTRAL_BG, PAGE_BG } from '@/components/common/ui'
 
 // 대시보드 '내 견적' 패널. 실적 현황 EngineerQuoteModal 의 표시 + 관리 기능을 동일하게 구현한다.
 // mutation 은 lib/quoteMutations.ts 공용 함수 사용(직접 supabase.update/fetch 안 씀).
@@ -1177,7 +1177,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                         {canSubmitFor(q) && (
                           <button onClick={() => { setApprovalError(null); setApprovalQuote(q) }}
                             title="결재선을 지정해 이 견적을 결재로 올립니다"
-                            style={{ padding: '3px 7px', background: '#eff6ff', border: '1px solid #c7d7f8', borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#0369a1', whiteSpace: 'nowrap' }}>
+                            style={{ padding: '3px 7px', background: '#eff6ff', border: `1px solid ${BLUE_BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#0369a1', whiteSpace: 'nowrap' }}>
                             결재 올리기
                           </button>
                         )}

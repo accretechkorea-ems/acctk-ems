@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { R } from '@/lib/radius'
 import { COMPANY_SEARCH_PLACEHOLDER } from '@/lib/companySearch'
 import type { CustomerChip } from '@/lib/customerFilterChips'
-import { BLUE_TINT, CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
+import { BLUE_BORDER, BLUE_TINT, CARD_BG, NEUTRAL_BG } from '@/components/common/ui'
 import { TEXT_LABEL } from '@/lib/textTokens'
 
 const BORDER = '#ebebeb'
@@ -146,7 +146,7 @@ export default function PanelHeader({
           <button key={c.key} type="button" onClick={() => onDropChip(c)} title={`${c.label} 해제`}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 9px',
-              borderRadius: R.pill, border: '1px solid #c7d7f8', background: BLUE_TINT, color: BLUE,
+              borderRadius: R.pill, border: `1px solid ${BLUE_BORDER}`, background: BLUE_TINT, color: BLUE,
               fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
             }}>
             {c.label}

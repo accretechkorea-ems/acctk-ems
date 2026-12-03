@@ -10,7 +10,7 @@
 import type { CSSProperties } from 'react'
 import { Z } from '@/lib/zIndex'
 import { R } from '@/lib/radius'
-import { BLUE, BORDER, DANGER, MUTED, NEUTRAL_BG, PAGE_BG, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BORDER, DANGER, MUTED, NEUTRAL_BG, PAGE_BG, TEXT } from '@/components/common/ui'
 
 
 const LINE = BORDER
@@ -77,7 +77,7 @@ export const S: Record<string, CSSProperties> = {
     background: 'transparent', width: '100%', textAlign: 'left', display: 'block',
   },
   tplOn: {
-    padding: '8px 9px', borderRadius: R.icon, cursor: 'pointer', border: '1px solid #c7d7f8',
+    padding: '8px 9px', borderRadius: R.icon, cursor: 'pointer', border: `1px solid ${BLUE_BORDER}`,
     background: NEUTRAL_BG, width: '100%', textAlign: 'left', display: 'block',
   },
   tplName: { display: 'block', fontSize: 13, fontWeight: 600, color: INK },

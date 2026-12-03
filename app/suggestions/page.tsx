@@ -15,7 +15,7 @@ import { isSuperAdmin } from '@/lib/permissions'
 import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
-import { BAND_BG, DANGER, NEUTRAL_BG, SUB } from '@/components/common/ui'
+import { BAND_BG, BLUE_BORDER, DANGER, NEUTRAL_BG, SUB } from '@/components/common/ui'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
@@ -795,7 +795,7 @@ export default function SuggestionsPage() {
                     </div>
                   </>
                 ) : detail.admin_reply ? (
-                  <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, whiteSpace: 'pre-wrap', padding: '14px 16px', background: '#f0f4ff', border: '1px solid #c7d7f8', borderRadius: R.control }}>
+                  <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.8, whiteSpace: 'pre-wrap', padding: '14px 16px', background: '#f0f4ff', border: `1px solid ${BLUE_BORDER}`, borderRadius: R.control }}>
                     {detail.admin_reply}
                   </div>
                 ) : (

@@ -38,7 +38,7 @@ import { useEngineers } from '@/lib/appData/engineers'
 import { R } from '@/lib/radius'
 import { TITLE } from '@/lib/textTokens'
 import { DEALER_STOCK_LABEL, isDealerStock } from '@/lib/quoteEuName'
-import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   history: ServiceHistory[]
@@ -240,7 +240,7 @@ function TimelineRow({ item, first, focused, siteName }: { item: Item; first: bo
       className="tl-row"
       onClick={item.onClick}
       style={{
-        borderTop: first ? 'none' : '1px solid #ebebeb', padding: '9px 4px',
+        borderTop: first ? 'none' : `1px solid ${BORDER}`, padding: '9px 4px',
         position: 'relative',
         background: focused ? FOCUS_BG : undefined,
         cursor: clickable ? 'pointer' : 'default', transition: 'background 0.15s ease',
@@ -773,7 +773,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
           onMouseLeave={e => { e.currentTarget.style.borderColor = BORDER }}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0,
-            height: 30, padding: '0 11px', borderRadius: R.control, border: '1px solid #ebebeb',
+            height: 30, padding: '0 11px', borderRadius: R.control, border: `1px solid ${BORDER}`,
             background: CARD_BG, color: TEXT_LABEL, cursor: 'pointer', fontFamily: 'inherit',
             fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'border-color 0.15s ease',
           }}>
@@ -806,7 +806,7 @@ export default function ActivityTimeline({ history, devices, quotes, activities,
               title={`${c.label} 필터 해제`}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5, height: 24, padding: '0 9px',
-                borderRadius: R.pill, border: '1px solid #c7d7f8', background: BLUE_TINT, color: BLUE,
+                borderRadius: R.pill, border: `1px solid ${BLUE_BORDER}`, background: BLUE_TINT, color: BLUE,
                 fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}>
               {c.label}

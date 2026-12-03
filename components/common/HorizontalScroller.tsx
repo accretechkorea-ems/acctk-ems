@@ -9,7 +9,7 @@
 // - 스크롤할 것이 없으면 두 버튼 다 감춘다
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   children: ReactNode
@@ -82,7 +82,7 @@ export default function HorizontalScroller({ children, step = 312 }: Props) {
         ...(dir === -1 ? { left: 4 } : { right: 4 }),
         zIndex: 2, width: 30, height: 30, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(255,255,255,0.95)', border: '1px solid #ebebeb',
+        background: 'rgba(255,255,255,0.95)', border: `1px solid ${BORDER}`,
         boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
         cursor: 'pointer', color: SUB, padding: 0,
       }}

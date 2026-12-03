@@ -77,7 +77,7 @@ import { type RecipientSource, recipientCustomerIds } from '@/lib/quoteCustomerP
 import {
   compactYmd, differsInMonth, displayYmd, isBackdated, monthOf, safeQuoteDate,
 } from '@/lib/quoteDate'
-import { BLUE, BLUE_TINT, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, MUTED, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 
 function QuotePageInner() {
   const supabase = createClient()
@@ -1022,7 +1022,7 @@ function QuotePageInner() {
           </div>
 
           {/* 품목 */}
-          <div style={{ background: '#fff', borderRadius: R.control, padding: '20px 20px', border: '1px solid #ebebeb', position: 'relative' }}>
+          <div style={{ background: '#fff', borderRadius: R.control, padding: '20px 20px', border: `1px solid ${BORDER}`, position: 'relative' }}>
             {/* 워터마크 — 농도·크기·간격은 컴포넌트 한 곳에 있다(components/quote/Watermark.tsx). */}
             <Watermark name={engineerName} rows={14} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
@@ -1130,7 +1130,7 @@ function QuotePageInner() {
             footer={<>
               <button
                 onClick={() => { clearDraft(engineer.engineer_id); setDraftAsk(null); setDraftReady(true) }}
-                style={{ padding: '11px 20px', background: '#fff', color: SUB, border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                style={{ padding: '11px 20px', background: '#fff', color: SUB, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                 새로 쓰기
               </button>
               <button
@@ -1140,7 +1140,7 @@ function QuotePageInner() {
               </button>
             </>}
           >
-            <div style={{ background: BLUE_TINT, border: '1px solid #c7d7f8', borderRadius: R.control, padding: '12px 14px', marginBottom: 24 }}>
+            <div style={{ background: BLUE_TINT, border: `1px solid ${BLUE_BORDER}`, borderRadius: R.control, padding: '12px 14px', marginBottom: 24 }}>
               <div style={{ fontSize: 12, color: BLUE, lineHeight: 1.8 }}>
                 이어서 쓰거나, 새로 시작할 수 있습니다. <b>새로 쓰기를 고르면 저장분은 사라집니다.</b>
               </div>

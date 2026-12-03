@@ -5,7 +5,7 @@ import { getDeviceLines, type Customer, type Device } from '@/lib/home'
 import { DIRECT_SALE_LABEL } from '@/lib/customerAgency'
 import { R } from '@/lib/radius'
 import { companyHref, popupTitle, siteHref } from '@/lib/mapPopup'
-import { BLUE, BLUE_HOVER, CARD_BG, FAINT, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, CARD_BG, FAINT, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 const STATUS_COLOR: Record<string, string> = {
   '활성': '#22c55e',
@@ -53,7 +53,7 @@ export default function CustomerCard({ customer, devices, onMove, onDetailClick 
         borderRadius: R.card,
         // 테두리는 **공용 링**이 올린다(2026-11-26 묶음2 D) — hovered 는 카드 안의
         // 다른 것(단추 띄우기)에도 쓰이므로 상태는 그대로 둔다.
-        border: '1px solid #ebebeb',
+        border: `1px solid ${BORDER}`,
         background: CARD_BG,
         // 지도 위에 떠 있는 카드라 그림자로 띄운다(2026-11-20).
         // 호버에 **움직임을 주지 않는다** — 구르는 칸이 위를 잘라 맨 위 카드만 잘려 보였다.

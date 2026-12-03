@@ -47,7 +47,7 @@ const DANGER = '#ef4444' // 기존 상태 표시에서 쓰던 빨강
 const BOARD_STAGES = STAGES.filter(s => s !== '실주')
 
 const cardStyle: React.CSSProperties = {
-  background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control,
+  background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control,
   padding: '14px 16px', display: 'flex', flexDirection: 'column',
 }
 
@@ -320,7 +320,7 @@ export function Dashboard80Body() {
                 </div>
 
                 {/* 마감이 임박한 순. 건수가 모자라도 TOP_OPPS 줄만큼 자리를 차지해 카드 높이가 고정된다. */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: '10px -8px 0', paddingTop: 10, borderTop: '1px solid #ebebeb' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: '10px -8px 0', paddingTop: 10, borderTop: `1px solid ${BORDER}` }}>
                   {Array.from({ length: TOP_OPPS }).map((_, i) => {
                     const o = oppRows[i]
                     if (!o) return <div key={`opp-empty-${i}`} style={{ height: ROW_H }} />
@@ -388,7 +388,7 @@ export function Dashboard80Body() {
                   {Array.from({ length: gridSlots(holdingItems.length, TOP_HOLDINGS) }).map((_, i) => {
                     const u = holdingItems[i]
                     if (!u) {
-                      return <div key={`empty-${i}`} style={{ border: '1px dashed #ebebeb', borderRadius: R.icon }} />
+                      return <div key={`empty-${i}`} style={{ border: `1px dashed ${BORDER}`, borderRadius: R.icon }} />
                     }
                     return (
                       <button key={u.key}
@@ -396,7 +396,7 @@ export function Dashboard80Body() {
                         style={{
                           display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, overflow: 'hidden',
                           textAlign: 'left', padding: '8px 10px', background: CARD_BG,
-                          border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer',
+                          border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer',
                           transition: 'border-color 0.15s ease',
                         }}
                         onMouseEnter={e => { e.currentTarget.style.borderColor = BLUE_BORDER }}
@@ -445,14 +445,14 @@ export function Dashboard80Body() {
                   {Array.from({ length: gridSlots(upcomingVisits.length, TOP_UPCOMING) }).map((_, i) => {
                     const v = upcomingVisits[i]
                     if (!v) {
-                      return <div key={`up-empty-${i}`} style={{ border: '1px dashed #ebebeb', borderRadius: R.icon }} />
+                      return <div key={`up-empty-${i}`} style={{ border: `1px dashed ${BORDER}`, borderRadius: R.icon }} />
                     }
                     return (
                       <div key={v.serviceId}
                         style={{
                           display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, overflow: 'hidden',
                           textAlign: 'left', padding: '8px 10px', background: CARD_BG,
-                          border: '1px solid #ebebeb', borderRadius: R.icon,
+                          border: `1px solid ${BORDER}`, borderRadius: R.icon,
                         }}
                       >
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>

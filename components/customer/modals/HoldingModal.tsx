@@ -20,7 +20,7 @@ import type { Holding, HoldingForm, HoldingNote, ServiceHistory } from '../types
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BAND_BG, BLUE, BLUE_HOVER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BAND_BG, BLUE, BLUE_HOVER, BORDER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -51,7 +51,7 @@ type Props = {
 
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
@@ -87,7 +87,7 @@ function TimelineRow({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        borderTop: first ? 'none' : '1px solid #ebebeb',
+        borderTop: first ? 'none' : `1px solid ${BORDER}`,
         padding: '9px 2px', position: 'relative',
       }}
     >
@@ -117,7 +117,7 @@ function TimelineRow({
       {editing !== null ? (
         <div style={{ marginTop: 6 }}>
           <textarea value={editing} rows={3} onChange={e => onChangeEdit(e.target.value)}
-            style={{ width: '100%', padding: '9px 10px', border: '1px solid #ebebeb', borderRadius: R.icon, boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 13, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }} />
+            style={{ width: '100%', padding: '9px 10px', border: `1px solid ${BORDER}`, borderRadius: R.icon, boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 13, resize: 'vertical', lineHeight: 1.6, fontFamily: 'inherit' }} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 6 }}>
             <button onClick={onCancelEdit}
               style={{ padding: '6px 12px', background: NEUTRAL_BG, color: SUB, border: 'none', borderRadius: R.icon, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>취소</button>
@@ -227,7 +227,7 @@ export default function HoldingModal({
           머리 아래 18 · 바닥 위 18. */}
       <ModalCard
         width={520}
-        style={{ borderRadius: R.control, maxHeight: '88vh', border: '1px solid #ebebeb' }}
+        style={{ borderRadius: R.control, maxHeight: '88vh', border: `1px solid ${BORDER}` }}
         headStyle={{ padding: '24px 24px 18px', gap: 12 }}
         bodyStyle={{ padding: '0 24px', display: 'grid', gap: 14 }}
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
@@ -256,13 +256,13 @@ export default function HoldingModal({
               ? onReopen && (
                 <button
                   onClick={() => onReopen(holding)}
-                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
                 >해제 취소</button>
               )
               : (
                 <button
                   onClick={() => onRequestResolve(holding)}
-                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                  style={{ padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
                 >홀딩 해제</button>
               ))}
             {holding && canDelete && onDeleteHolding && (
@@ -277,7 +277,7 @@ export default function HoldingModal({
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >닫기</button>
             {!holding && (
               <button onClick={handleCreate} disabled={isSaving}
@@ -316,7 +316,7 @@ export default function HoldingModal({
                   style={areaStyle} />
               </div>
               {linkedService && (
-                <div style={{ padding: '10px 12px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control }}>
+                <div style={{ padding: '10px 12px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control }}>
                   <div style={{ fontSize: 11, color: MUTED, marginBottom: 3 }}>연결되는 서비스 레포트</div>
                   <div style={{ fontSize: 12, color: TEXT }}>
                     {linkedService.service_type ?? '-'}

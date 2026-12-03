@@ -9,7 +9,7 @@ import { isDisposed, disposedLabel, inUseOnly, disposedOnly, isPendingDelivery, 
 import { todayKST } from '@/lib/date'
 import { useDeviceImageUrls, type StorageImageLookup } from '@/hooks/useStorageImageUrls'
 import { R } from '@/lib/radius'
-import { BAND_BG, BLUE, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
+import { BAND_BG, BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, SUB, TEXT } from '@/components/common/ui'
 import TaskAddButton from '@/components/task/TaskAddButton'
 
 /** 카드 사진을 받을 폭(px) — 장비 카드 폭에 맞춘다. */
@@ -83,7 +83,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
       onMouseLeave={() => setHovered(false)}
       style={{
         width: '100%', background: '#fff', borderRadius: R.control, padding: '12px 14px 12px 17px',
-        border: '1px solid #ebebeb',
+        border: `1px solid ${BORDER}`,
         boxSizing: 'border-box', transition: 'border-color 0.15s ease',
         position: 'relative', overflow: 'hidden',
       }}
@@ -110,7 +110,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
             </button>
           ) : (
             <button onClick={onAddHolding} title="이 건으로 홀딩"
-              style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: 'none', border: '1px solid #ebebeb', borderRadius: R.pill, padding: '1px 8px', cursor: 'pointer', whiteSpace: 'nowrap', visibility: hovered ? 'visible' : 'hidden' }}>
+              style={{ fontSize: 11, fontWeight: 700, color: MUTED, background: 'none', border: `1px solid ${BORDER}`, borderRadius: R.pill, padding: '1px 8px', cursor: 'pointer', whiteSpace: 'nowrap', visibility: hovered ? 'visible' : 'hidden' }}>
               홀딩
             </button>
           )}
@@ -160,7 +160,7 @@ function ServiceCard({ h, companyName, onEdit, onPrint, onOpenReport, reportBusy
               disabled={reportBusy}
               style={{
                 padding: '4px 10px', background: '#fff', color: SUB,
-                borderRadius: R.icon, border: '1px solid #ebebeb',
+                borderRadius: R.icon, border: `1px solid ${BORDER}`,
                 cursor: reportBusy ? 'default' : 'pointer', fontWeight: 600, fontSize: 12,
                 flexShrink: 0, whiteSpace: 'nowrap', opacity: reportBusy ? 0.5 : 1,
               }}
@@ -221,7 +221,7 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
        그대로다 — 링은 색만 바꾸고 선 모양은 건드리지 않는다. */
     <article className="ems-pick" style={{
       width: CARD_W, display: 'flex', flexDirection: 'column', flex: '0 0 auto',
-      background: CARD_BG, border: pending ? '1px dashed #9ca3af' : '1px solid #ebebeb', borderRadius: R.card, overflow: 'hidden',
+      background: CARD_BG, border: pending ? '1px dashed #9ca3af' : `1px solid ${BORDER}`, borderRadius: R.card, overflow: 'hidden',
       position: 'relative',
       // 폐기 장비는 **지워진 것이 아니라 쓰지 않는 것**이다 — 카드를 죽여 두되 그대로 둔다
       // (지난 레포트를 열어 볼 일이 남아 있다).
@@ -254,7 +254,7 @@ function DeviceCard({ d, companyName, deviceHistory, onEditDevice, onAddService,
         width: '100%', height: PHOTO_H, boxSizing: 'border-box', overflow: 'hidden',
         ...(hasPhoto
           ? { background: NEUTRAL_BG }
-          : { margin: '10px 10px 0', width: 'auto', height: PHOTO_H - 10, border: '1px dashed #ebebeb', borderRadius: R.icon, background: PAGE_BG }),
+          : { margin: '10px 10px 0', width: 'auto', height: PHOTO_H - 10, border: `1px dashed ${BORDER}`, borderRadius: R.icon, background: PAGE_BG }),
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {hasPhoto ? (

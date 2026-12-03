@@ -13,7 +13,7 @@ import { isDisposed, disposedLabel } from '@/lib/deviceStatus'
 import EquipmentPicker from '@/components/customer/modals/EquipmentPicker'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BLUE, BLUE_HOVER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /** 사진 삭제 확정 대기 시간. */
 const IMG_CONFIRM_MS = 3000
@@ -44,7 +44,7 @@ type Props = {
 
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
@@ -191,13 +191,13 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
               onClick={disposed ? onRestore : onDispose}
               disabled={isSaving}
               title={disposed ? '상태를 「사용중」으로 되돌립니다' : '목록에서 숨기고 이력은 남깁니다'}
-              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13, opacity: isSaving ? 0.6 : 1 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13, opacity: isSaving ? 0.6 : 1 }}
             >{disposed ? '폐기 취소' : '폐기 처리'}</button>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >취소</button>
             <button
               onClick={handleSave}
@@ -348,7 +348,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
                 aria-label={shownImage ? '장비 사진 미리보기' : '등록된 사진 없음'}
                 style={{
                   width: 96, flexShrink: 0, aspectRatio: '4 / 3', borderRadius: R.icon, overflow: 'hidden',
-                  border: shownImage ? '1px solid #ebebeb' : '1px dashed #ebebeb',
+                  border: shownImage ? `1px solid ${BORDER}` : `1px dashed ${BORDER}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff',
                   backgroundImage: shownImage ? `url("${shownImage}")` : undefined,
                   backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat',
@@ -367,7 +367,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
                     disabled={imgBusy}
                     onClick={() => imageInputRef.current?.click()}
                     style={{
-                      border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff',
+                      border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff',
                       color: imgBusy ? FAINT : SUB, fontSize: 13, fontWeight: 600,
                       padding: '7px 12px', cursor: imgBusy ? 'default' : 'pointer', whiteSpace: 'nowrap',
                     }}
@@ -382,7 +382,7 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
                       onClick={() => { if (confirmRemove) void handleImageRemove(); else armRemove() }}
                       style={confirmRemove || imgRemoving
                         ? { border: 'none', borderRadius: R.icon, background: '#ef4444', color: '#fff', fontSize: 13, fontWeight: 700, padding: '8px 13px', cursor: imgRemoving ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: imgRemoving ? 0.6 : 1 }
-                        : { border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: MUTED, fontSize: 13, fontWeight: 600, padding: '7px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                        : { border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff', color: MUTED, fontSize: 13, fontWeight: 600, padding: '7px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                     >
                       {imgRemoving ? '삭제 중...' : confirmRemove ? '삭제 확인' : '사진 삭제'}
                     </button>

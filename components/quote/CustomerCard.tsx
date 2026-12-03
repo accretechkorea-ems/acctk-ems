@@ -261,7 +261,7 @@ export default function CustomerCard({ locked, errors, clearError, category, cus
       .map(k => `${TERM_LABELS[k]} 「${terms[k]}」`)
 
   return (
-  <div style={{ background: '#fff', borderRadius: R.control, padding: '14px 16px', marginBottom: 14, border: '1px solid #ebebeb' }}>
+  <div style={{ background: '#fff', borderRadius: R.control, padding: '14px 16px', marginBottom: 14, border: `1px solid ${BORDER}` }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
       <div style={{ width: 3, height: 14, background: BLUE, borderRadius: R.icon, flexShrink: 0 }} />
       <span style={{ fontWeight: 800, fontSize: 13, color: TEXT }}>기본 정보</span>

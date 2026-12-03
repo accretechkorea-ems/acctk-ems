@@ -9,7 +9,7 @@
 
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
-import { BLUE, BLUE_TINT, BORDER, CARD_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_TINT, BORDER, CARD_BG, DANGER, SUB, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 export type PickerEngineer = {
@@ -35,7 +35,7 @@ export default function EngineerPicker({ engineers, selectedIds, onChange, expan
 
   return (
     <div style={{
-      border: invalid ? '1px solid #dc2626' : `1px solid ${BORDER}`,
+      border: invalid ? `1px solid ${DANGER}` : `1px solid ${BORDER}`,
       borderRadius: R.control, padding: 14, background: '#f8f9fb',
     }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 }}>

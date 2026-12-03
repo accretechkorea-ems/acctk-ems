@@ -14,7 +14,7 @@ import { companyPickOr, COMPANY_PICK_PLACEHOLDER } from '@/lib/companySearch'
 import { createClient } from '@/lib/supabase/client'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import { NOT_AGENCY_ONLY } from '@/lib/customerAgency'
-import { BORDER, CARD_BG, TEXT, MUTED } from '@/components/common/ui'
+import { BORDER, CARD_BG, DANGER, MUTED, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 export type CustomerHit = {
@@ -66,7 +66,7 @@ export default function CustomerSearch({ value, onChange, placeholder = COMPANY_
 
   const fieldStyle = {
     width: '100%', height, padding: '0 12px',
-    border: invalid ? '1px solid #dc2626' : `1px solid ${BORDER}`,
+    border: invalid ? `1px solid ${DANGER}` : `1px solid ${BORDER}`,
     borderRadius: R.icon, boxSizing: 'border-box' as const,
     color: TEXT, background: CARD_BG, outline: 'none', fontSize: 16, fontFamily: 'inherit',
   }

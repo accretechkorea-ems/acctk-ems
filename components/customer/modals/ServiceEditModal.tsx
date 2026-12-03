@@ -17,7 +17,7 @@ import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import SnippetPicker from '@/components/common/SnippetPicker'
 import { INSERT_HINT, insertAtCursor, type SnippetCtx } from '@/lib/snippets'
-import { BLUE, BLUE_HOVER, BLUE_TINT, CARD_BG, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BLUE_TINT, BORDER, CARD_BG, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   service: ServiceHistory | null
@@ -43,20 +43,20 @@ const labelStyle = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, 
 const snippetRow: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }
 // 모바일: iOS 자동 확대 방지를 위해 입력 요소 fontSize 16, 터치 타깃 44px
 const fieldStyle: CSSProperties = {
-  width: '100%', height: 44, padding: '0 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', height: 44, padding: '0 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 16,
 }
 const dateFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
 const areaStyle: CSSProperties = {
-  width: '100%', padding: '10px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '10px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 16,
   resize: 'vertical', lineHeight: 1.5,
 }
 // 작업시간 스테퍼 UI 스타일 (계산 로직은 @/lib/workHours 공용)
 // 크기(width·height)는 .svc-step 에 있다 — 모바일에서만 키워야 해서 미디어 쿼리가 필요하고,
 // 인라인 스타일이 남아 있으면 그 쿼리를 이기지 못한다.
-const stepBtnStyle: CSSProperties = { border: '1px solid #ebebeb', borderRadius: R.icon, background: NEUTRAL_BG, cursor: 'pointer', fontSize: 13, fontWeight: 700, flexShrink: 0 }
-const timeBoxStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, background: '#fff', border: '1px solid #ebebeb', borderRadius: R.icon, padding: '0 6px', height: 44, boxSizing: 'border-box' }
+const stepBtnStyle: CSSProperties = { border: `1px solid ${BORDER}`, borderRadius: R.icon, background: NEUTRAL_BG, cursor: 'pointer', fontSize: 13, fontWeight: 700, flexShrink: 0 }
+const timeBoxStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.icon, padding: '0 6px', height: 44, boxSizing: 'border-box' }
 
 /**
  * 열었을 때의 폼 값 — 폼의 시작값이자 **변경 여부의 기준**이다(한 곳에서 만든다).
@@ -172,10 +172,10 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
       <ModalCard
         width={560}
         bodyRef={scrollBodyRef}
-        style={{ borderRadius: R.control, maxHeight: 'calc(100dvh - 32px)', border: '1px solid #ebebeb' }}
-        headStyle={{ padding: '16px 20px', borderBottom: '1px solid #ebebeb', alignItems: 'center' }}
+        style={{ borderRadius: R.control, maxHeight: 'calc(100dvh - 32px)', border: `1px solid ${BORDER}` }}
+        headStyle={{ padding: '16px 20px', borderBottom: `1px solid ${BORDER}`, alignItems: 'center' }}
         bodyStyle={{ padding: '16px 20px', display: 'grid', gap: 14, WebkitOverflowScrolling: 'touch' }}
-        footStyle={{ padding: '14px 20px', paddingBottom: 'calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid #ebebeb', justifyContent: 'flex-start' }}
+        footStyle={{ padding: '14px 20px', paddingBottom: 'calc(14px + env(safe-area-inset-bottom))', borderTop: `1px solid ${BORDER}`, justifyContent: 'flex-start' }}
         title={<>
           <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, letterSpacing: '-0.3px' }}>서비스 기록 수정</div>
           <button
@@ -194,7 +194,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
         footer={<>
           <button onClick={onDelete} disabled={isSaving} style={{ padding: '9px 16px', background: '#ef4444', color: '#fff', borderRadius: R.icon, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, opacity: isSaving ? 0.6 : 1 }}>삭제</button>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={onClose} style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
+            <button onClick={onClose} style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>취소</button>
             <button onClick={handleSave} disabled={isSaving || !timeValid}
               onMouseEnter={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = BLUE_HOVER }}
               onMouseLeave={(e) => { if (!isSaving && timeValid) e.currentTarget.style.background = BLUE }}
@@ -301,7 +301,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                     align="end"
                     gap={6}
                     width={200}
-                    style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.icon, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', padding: '8px 10px', fontSize: 12, fontWeight: 500, color: TEXT, lineHeight: 1.5 }}
+                    style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.icon, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', padding: '8px 10px', fontSize: 12, fontWeight: 500, color: TEXT, lineHeight: 1.5 }}
                   >
                     이동시간 + 작업 시간으로 기재 부탁드립니다
                   </Popover>
@@ -328,7 +328,7 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
             <InstallPrepSection serviceId={service.service_id} readOnly={prepReadOnly} />
           )}
 
-          <div style={{ border: errors.engineers ? errBorder : '1px solid #ebebeb', borderRadius: R.control, padding: 14, background: '#f8f9fb' }}>
+          <div style={{ border: errors.engineers ? errBorder : `1px solid ${BORDER}`, borderRadius: R.control, padding: 14, background: '#f8f9fb' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 7 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: SUB, marginRight: 4 }}>방문 엔지니어</span>
               {selectedEngineerIds.map(id => {
@@ -347,16 +347,16 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
                 setShowExtraEngineers(willExpand)
                 if (willExpand) requestAnimationFrame(() => { const el = scrollBodyRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) })
               }}
-                style={{ padding: '7px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: showExtraEngineers ? BLUE_TINT : '#fff', color: BLUE, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+                style={{ padding: '7px 12px', borderRadius: R.modal, border: `1px solid ${BORDER}`, background: showExtraEngineers ? BLUE_TINT : '#fff', color: BLUE, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
                 + 추가
               </button>
             </div>
             {showExtraEngineers && (
-              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, paddingTop: 10, borderTop: '1px solid #ebebeb' }}>
+              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, paddingTop: 10, borderTop: `1px solid ${BORDER}` }}>
                 {/* '+추가' 후보는 현재 재직 중(삭제 안 됨)만. 이미 배정된 직원은 이 목록엔 없고(선택칩으로 유지) 과거 기록도 그대로 보존. */}
                 {engineers.filter(e => !selectedEngineerIds.includes(e.engineer_id) && isCurrentlyEmployed(e.resigned_date, todayKST())).map(eng => (
                   <button key={eng.engineer_id} onClick={() => { setSelectedEngineerIds(p => [...p, eng.engineer_id]); setShowExtraEngineers(false); clearError('engineers') }}
-                    style={{ padding: '6px 12px', borderRadius: R.modal, border: '1px solid #ebebeb', background: '#fff', color: TEXT, fontWeight: 600, fontSize: 12, cursor: 'pointer', minWidth: 96, textAlign: 'center' }}>
+                    style={{ padding: '6px 12px', borderRadius: R.modal, border: `1px solid ${BORDER}`, background: '#fff', color: TEXT, fontWeight: 600, fontSize: 12, cursor: 'pointer', minWidth: 96, textAlign: 'center' }}>
                     {eng.name} {eng.position || ''}
                   </button>
                 ))}

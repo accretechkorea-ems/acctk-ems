@@ -32,7 +32,7 @@ import { INDUSTRIES } from '@/lib/leadOptions'
 import { addCustomerEntry, type NewContactInput, type NewSiteInput } from '@/lib/addCustomer'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BLUE_TINT, NEUTRAL_BG } from '@/components/common/ui'
+import { BLUE_BORDER, BLUE_TINT, NEUTRAL_BG } from '@/components/common/ui'
 
 const BORDER = '#ebebeb'
 const TEXT = '#111827'
@@ -252,7 +252,7 @@ export default function AddCustomerModal({ presetCompanyId, onClose, onSaved, on
         <section style={sectionStyle}>
           <div style={sectionTitle}>{isAgency ? '대리점 정보' : '업체 정보'}</div>
           {existing && (
-            <div style={{ fontSize: 11, color: BLUE, background: BLUE_TINT, border: '1px solid #c7d7f8', borderRadius: R.icon, padding: '7px 10px', marginBottom: 10 }}>
+            <div style={{ fontSize: 11, color: BLUE, background: BLUE_TINT, border: `1px solid ${BLUE_BORDER}`, borderRadius: R.icon, padding: '7px 10px', marginBottom: 10 }}>
               이미 있는 회사입니다 — 아래 사업장만 이 회사에 더합니다.
             </div>
           )}

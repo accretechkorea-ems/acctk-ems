@@ -54,7 +54,7 @@ import { R } from '@/lib/radius'
 import type { KakaoWindow } from '@/lib/loadKakaoMap'
 import LostGateModal from '@/components/dashboard/LostGateModal'
 import { useLostGate } from '@/hooks/dashboard/useLostGate'
-import { BLUE, CARD_BG } from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG } from '@/components/common/ui'
 
 
 
@@ -1204,7 +1204,7 @@ useEffect(() => {
                 onConverted={agencyId => { setListTab('agency'); openAgency(agencyId) }}
               />
             ) : (
-              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TEXT_MUTED, fontSize: 13, background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control }}>
+              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TEXT_MUTED, fontSize: 13, background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control }}>
                 왼쪽에서 회사나 사업장을 고르세요
               </div>
             )}

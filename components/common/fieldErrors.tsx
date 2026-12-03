@@ -15,7 +15,7 @@ import { DANGER } from '@/components/common/ui'
 
 // ── 스타일 토큰 ──
 export const errText: CSSProperties = { marginTop: 6, fontSize: 12, color: DANGER }
-export const errBorder = '1px solid #dc2626'
+export const errBorder = `1px solid ${DANGER}`
 
 // ── 에러 메시지 컴포넌트 ──
 export function FieldError({ message, style }: { message?: string; style?: CSSProperties }) {

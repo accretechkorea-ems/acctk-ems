@@ -8,7 +8,7 @@ import { useFieldErrors, FieldError } from '@/components/common/fieldErrors'
 import EquipmentPicker from '@/components/customer/modals/EquipmentPicker'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BLUE, BLUE_HOVER, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -20,7 +20,7 @@ type Props = {
 const emptyForm: DeviceForm = { device_name: '', device_name2: '', option: '', serial_number: '', program: 'ACCTee', install_date: '', category: '20' }
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const dateStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
@@ -53,7 +53,7 @@ export default function DeviceAddModal({ isOpen, isSaving, onClose, onSave }: Pr
         footer={<>
           <button
             onClick={handleClose}
-            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+            style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
           >취소</button>
           <button
             onClick={handleSave}

@@ -23,7 +23,7 @@ import type { OnBehalfAssignee } from '@/lib/quoteMutations'
 import { NO_INITIALS_MESSAGE } from '@/hooks/quote/useQuoteSubmit'
 import type { useToast } from '@/components/common/Toast'
 import { R } from '@/lib/radius'
-import { BLUE, CARD_BG, MUTED, NEUTRAL_BG } from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, MUTED, NEUTRAL_BG } from '@/components/common/ui'
 
 /** PDF 엔진(약 1.4MB)은 이 칸을 그릴 때 받아 온다 — /quote 첫 로드에 얹지 않는다. */
 const QuotePreviewCanvas = dynamic(() => import('./QuotePreviewCanvas'), {
@@ -89,7 +89,7 @@ export default function QuotePreviewPane({
   // PDF 미리보기 — 480px 밑으로 눌리면 글자가 읽히지 않아 그 전에 아래로 내려간다
   return (
 <div style={{ flex: '1 1 480px', minWidth: 0 }}>
-  <div style={{ background: NEUTRAL_BG, borderRadius: R.control, overflow: 'hidden', border: '1px solid #ebebeb', height: 'calc(100vh - 40px)', position: 'sticky', top: 20, display: 'flex', flexDirection: 'column' }}>
+  <div style={{ background: NEUTRAL_BG, borderRadius: R.control, overflow: 'hidden', border: `1px solid ${BORDER}`, height: 'calc(100vh - 40px)', position: 'sticky', top: 20, display: 'flex', flexDirection: 'column' }}>
 
     {/* 헤더 */}
     <div style={{ background: BLUE, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>

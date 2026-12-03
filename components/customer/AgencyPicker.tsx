@@ -22,11 +22,11 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import { COMPANY_PICK_PLACEHOLDER, matchesCompanyPick } from '@/lib/companySearch'
 import { DIRECT_SALE_LABEL, useAgencies, type AgencyOption } from '@/lib/customerAgency'
-import { NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { R } from '@/lib/radius'
 
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const ghostBtn: CSSProperties = {

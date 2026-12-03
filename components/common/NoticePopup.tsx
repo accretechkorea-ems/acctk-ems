@@ -17,7 +17,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { dismissNotice, isDismissed, noticePhase, type DismissKind, type Notice } from '@/lib/notices'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
-import { BLUE, MUTED, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, MUTED, SUB, TEXT } from '@/components/common/ui'
 
 /** 팝업을 이미 띄운 로그인 세션의 id. 화면 이동 때 저장소를 다시 읽지 않으려는 캐시다. */
 let shownFor: string | null = null
@@ -95,9 +95,9 @@ export default function NoticePopup() {
       <ModalCard
         width={640}
         style={{ maxHeight: '86vh' }}
-        headStyle={{ padding: '16px 18px 12px', borderBottom: '1px solid #ebebeb' }}
+        headStyle={{ padding: '16px 18px 12px', borderBottom: `1px solid ${BORDER}` }}
         bodyStyle={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}
-        footStyle={{ borderTop: '1px solid #ebebeb', padding: '12px 18px', flexWrap: 'wrap', justifyContent: 'flex-start' }}
+        footStyle={{ borderTop: `1px solid ${BORDER}`, padding: '12px 18px', flexWrap: 'wrap', justifyContent: 'flex-start' }}
         title={<>
           {list.length > 1 && (
             <div style={{ fontSize: 11, fontWeight: 700, color: MUTED, marginBottom: 4 }}>
@@ -132,7 +132,7 @@ export default function NoticePopup() {
             // 세로 flex 안에서는 stretch 로 폭이 늘어날 수 있어 alignSelf 로 막고 가운데 둔다.
             // eslint-disable-next-line @next/next/no-img-element
             <img key={url} src={url} alt={`공지 이미지 ${i + 1}`}
-              style={{ maxWidth: '100%', height: 'auto', alignSelf: 'center', display: 'block', borderRadius: R.control, border: '1px solid #ebebeb' }} />
+              style={{ maxWidth: '100%', height: 'auto', alignSelf: 'center', display: 'block', borderRadius: R.control, border: `1px solid ${BORDER}` }} />
           ))}
           {notice.body?.trim() && (
             <div style={{ fontSize: 13, color: TEXT, lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>

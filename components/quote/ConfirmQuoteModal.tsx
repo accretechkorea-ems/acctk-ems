@@ -14,7 +14,7 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard, { keepPads } from '@/components/common/ModalCard'
 import type { useToast } from '@/components/common/Toast'
 import { R } from '@/lib/radius'
-import { BLUE, BLUE_TINT, DANGER, DANGER_TINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, DANGER, DANGER_TINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /** 옛 카드의 여백 32 를 그대로 — 머리·바닥 간격은 본문 줄이 들고 있어 0 이다. */
 const PADS = keepPads({ x: 32, top: 32, bottom: 32 }, 0, 0)
@@ -84,11 +84,11 @@ export default function ConfirmQuoteModal({
       </div>
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 24 }}>
-      <div style={{ background: BLUE_TINT, borderRadius: R.control, padding: '12px 14px', border: '1px solid #c7d7f8', textAlign: 'center' }}>
+      <div style={{ background: BLUE_TINT, borderRadius: R.control, padding: '12px 14px', border: `1px solid ${BLUE_BORDER}`, textAlign: 'center' }}>
         <div style={{ fontSize: 10, color: SUB, marginBottom: 4, fontWeight: 500 }}>공급가</div>
         <div style={{ fontSize: 14, fontWeight: 800, color: BLUE }}>₩{numKR(totalSupply)}</div>
       </div>
-      <div style={{ background: NEUTRAL_BG, borderRadius: R.control, padding: '12px 14px', border: '1px solid #ebebeb', textAlign: 'center' }}>
+      <div style={{ background: NEUTRAL_BG, borderRadius: R.control, padding: '12px 14px', border: `1px solid ${BORDER}`, textAlign: 'center' }}>
         <div style={{ fontSize: 10, color: SUB, marginBottom: 4, fontWeight: 500 }}>원가</div>
         <div style={{ fontSize: 14, fontWeight: 800, color: TEXT }}>₩{numKR(totalCost)}</div>
       </div>

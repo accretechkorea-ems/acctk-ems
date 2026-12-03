@@ -11,7 +11,7 @@ import { useFieldErrors, FieldError, errBorder } from '@/components/common/field
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BLUE, BLUE_HOVER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BLUE_HOVER, BORDER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 /**
  * 수리품 수정 모달.
@@ -55,13 +55,13 @@ type Props = {
 
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 // 레이아웃 헬퍼: 2열 그리드 / 섹션 제목(작은 회색) / 섹션 구분선(얇은 상단선).
 const twoCol: CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }
 const threeCol: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }
-const sectionDivider: CSSProperties = { borderTop: '1px solid #ebebeb', paddingTop: 16 }
+const sectionDivider: CSSProperties = { borderTop: `1px solid ${BORDER}`, paddingTop: 16 }
 
 type PatchForm = {
   itemType: Category; receivedDate: string; customerName: string; productType: string; serialNumber: string
@@ -237,7 +237,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
           겉모양은 그대로다: 폭 640 · 여백 24 · 제목 줄 아래 18 · 바닥 위 18. */}
       <ModalCard
         width={640}
-        style={{ borderRadius: R.control, maxHeight: 'calc(100vh - 40px)', border: '1px solid #ebebeb' }}
+        style={{ borderRadius: R.control, maxHeight: 'calc(100vh - 40px)', border: `1px solid ${BORDER}` }}
         headStyle={{ padding: '24px 24px 18px', alignItems: 'center' }}
         bodyStyle={{ padding: '0 24px', display: 'grid', gap: 18 }}
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
@@ -265,7 +265,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >취소</button>
             <button
               onClick={handleSave}
@@ -286,7 +286,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
               <div style={twoCol}>
                 <div>
                   <label style={labelStyle}>구분</label>
-                  <div style={{ display: 'flex', border: '1px solid #ebebeb', borderRadius: R.icon, overflow: 'hidden' }}>
+                  <div style={{ display: 'flex', border: `1px solid ${BORDER}`, borderRadius: R.icon, overflow: 'hidden' }}>
                     {CATEGORIES.map(c => (
                       <button key={c} type="button" onClick={() => setItemType(c)}
                         style={{ flex: 1, padding: '10px 0', border: 'none', background: itemType === c ? BLUE : '#fff', color: itemType === c ? '#fff' : SUB, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
@@ -348,7 +348,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
             {/* 본사 발송/복귀 (본사수리일 때만) — max-height+opacity 로 부드럽게 펼침/접힘.
                 그리드 밖에 두고 marginTop 까지 함께 트랜지션해, 접히면 여백까지 사라져 출렁임이 없다. */}
             <div style={{ overflow: 'hidden', maxHeight: isHq ? 120 : 0, opacity: isHq ? 1 : 0, marginTop: isHq ? 12 : 0, transition: 'max-height 0.22s ease-out, opacity 0.22s ease-out, margin-top 0.22s ease-out' }}>
-              <div style={{ ...twoCol, gap: 10, padding: 10, background: '#f5f3ff', border: '1px solid #ebebeb', borderRadius: R.icon }}>
+              <div style={{ ...twoCol, gap: 10, padding: 10, background: '#f5f3ff', border: `1px solid ${BORDER}`, borderRadius: R.icon }}>
                 <div>
                   <label style={labelStyle}>본사 발송일</label>
                   <input type="date" className="date-fit" value={hqRequestedAt} onChange={e => setHqRequestedAt(e.target.value)}
@@ -392,7 +392,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
                     <div style={{ fontSize: 13, color: TEXT, marginTop: 2 }}>청구 금액 <b>₩{numKR(linkedSummary.total_supply ?? 0)}</b></div>
                   </div>
                   <button type="button" onClick={openQuotePdf} disabled={pdfBusy}
-                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
+                    style={{ padding: '7px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
                   <button type="button" onClick={unlinkQuote}
                     style={{ padding: '7px 12px', border: '1px solid #fecdd3', borderRadius: R.icon, background: '#fff', color: '#be123c', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>연결 해제</button>
                 </>
@@ -401,7 +401,7 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
                 <>
                   <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: MUTED }}>견적 #{quoteId} · 요약을 불러올 수 없습니다</div>
                   <button type="button" onClick={openQuotePdf} disabled={pdfBusy}
-                    style={{ padding: '7px 12px', border: '1px solid #ebebeb', borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
+                    style={{ padding: '7px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon, background: '#fff', color: SUB, fontSize: 13, fontWeight: 700, cursor: pdfBusy ? 'default' : 'pointer', whiteSpace: 'nowrap', opacity: pdfBusy ? 0.5 : 1 }}>{pdfBusy ? '여는 중…' : '견적서 보기'}</button>
                   <button type="button" onClick={unlinkQuote}
                     style={{ padding: '7px 12px', border: '1px solid #fecdd3', borderRadius: R.icon, background: '#fff', color: '#be123c', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>연결 해제</button>
                 </>

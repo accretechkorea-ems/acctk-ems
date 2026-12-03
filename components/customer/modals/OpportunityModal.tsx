@@ -19,7 +19,7 @@ import { salesStatusLabel } from '@/lib/categoryColors'
 import { todayKST } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
-import { BAND_BG, BLUE, BLUE_HOVER, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BAND_BG, BLUE, BLUE_HOVER, BORDER, DANGER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 type Props = {
   isOpen: boolean
@@ -43,7 +43,7 @@ type Props = {
 
 const labelStyle: CSSProperties = { fontSize: 13, fontWeight: LABEL_WEIGHT, color: TEXT_LABEL, marginBottom: 6, display: 'block' }
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const monthFieldStyle: CSSProperties = { ...fieldStyle, colorScheme: 'light' }
@@ -140,7 +140,7 @@ export default function OpportunityModal({
           머리 아래 20 · 바닥 위 18. */}
       <ModalCard
         width={520}
-        style={{ borderRadius: R.control, maxHeight: '88vh', border: '1px solid #ebebeb' }}
+        style={{ borderRadius: R.control, maxHeight: '88vh', border: `1px solid ${BORDER}` }}
         headStyle={{ padding: '24px 24px 20px', alignItems: 'center' }}
         bodyStyle={{ padding: '0 24px' }}
         footStyle={{ padding: '18px 24px 24px', justifyContent: 'flex-start' }}
@@ -163,11 +163,11 @@ export default function OpportunityModal({
             ? (
               <>
               <button onClick={onDelete} disabled={isSaving}
-                style={{ padding: '9px 14px', background: '#fff', color: DANGER, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                style={{ padding: '9px 14px', background: '#fff', color: DANGER, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
               >삭제</button>
               {onSetClosed && opportunity.stage !== '실주' && (
                 <button onClick={() => onSetClosed(opportunity, !opportunity.closed_at)} disabled={isSaving}
-                  style={{ marginLeft: 8, padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                  style={{ marginLeft: 8, padding: '9px 14px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
                   {opportunity.closed_at ? '종료 해제' : '종료'}
                 </button>
               )}
@@ -176,7 +176,7 @@ export default function OpportunityModal({
             : <span />}
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onClose}
-              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: '1px solid #ebebeb', cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
+              style={{ padding: '9px 16px', background: '#fff', color: SUB, borderRadius: R.icon, border: `1px solid ${BORDER}`, cursor: 'pointer', fontWeight: 600, fontSize: 13 }}
             >{canEdit ? '취소' : '닫기'}</button>
             {canEdit && (
               <button onClick={handleSave} disabled={isSaving}
@@ -293,7 +293,7 @@ export default function OpportunityModal({
 
           {/* 실주로 바꿨을 때만 사유를 받는다 */}
           {form.stage === '실주' && (
-            <div style={{ display: 'grid', gap: 10, padding: '12px 14px', background: BAND_BG, border: '1px solid #ebebeb', borderRadius: R.control }}>
+            <div style={{ display: 'grid', gap: 10, padding: '12px 14px', background: BAND_BG, border: `1px solid ${BORDER}`, borderRadius: R.control }}>
               <div>
                 <label style={labelStyle}>실주 사유 *</label>
                 <select value={form.lost_reason} disabled={!canEdit}
@@ -328,7 +328,7 @@ export default function OpportunityModal({
                     <button key={q.quote_id}
                       onClick={() => onOpenQuotePdf?.(q.pdf_url, q.quote_number)}
                       style={{
-                        border: '1px solid #ebebeb', borderRadius: R.icon, padding: '8px 10px', textAlign: 'left',
+                        border: `1px solid ${BORDER}`, borderRadius: R.icon, padding: '8px 10px', textAlign: 'left',
                         background: '#fff', cursor: q.pdf_url ? 'pointer' : 'default', width: '100%',
                       }}
                       /* 연파랑 테두리던 호버를 **공용 링**으로 올렸다(2026-11-26 묶음2 D). */
@@ -359,7 +359,7 @@ export default function OpportunityModal({
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {linked.map(a => (
-                    <div key={a.activity_id} style={{ border: '1px solid #ebebeb', borderRadius: R.icon, padding: '8px 10px' }}>
+                    <div key={a.activity_id} style={{ border: `1px solid ${BORDER}`, borderRadius: R.icon, padding: '8px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ fontSize: 12, fontWeight: 600, color: TEXT }}>{a.activity_type}</span>
                         <span style={{ marginLeft: 'auto', fontSize: 11, color: MUTED }}>{a.activity_date ?? '-'}</span>

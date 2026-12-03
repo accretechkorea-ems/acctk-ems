@@ -47,7 +47,7 @@ import ServiceEditModal from '@/components/customer/modals/ServiceEditModal'
 import SignModal from '@/components/customer/modals/SignModal'
 import DevicePhotoModal from '@/components/customer/modals/DevicePhotoModal'
 import { R } from '@/lib/radius'
-import { CARD_BG, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BORDER, CARD_BG, MUTED, NEUTRAL_BG, SKELETON, SUB, TEXT } from '@/components/common/ui'
 
 export type CustomerDetailBodyProps = {
   customerId: number
@@ -250,7 +250,7 @@ export default function CustomerDetailBody({
           {[{ h: 130, mb: 24 }, { h: 120, mb: 24 }, { h: 400, mb: 0 }].map(({ h, mb }, i) => (
             <div key={i} style={{
               background: CARD_BG, borderRadius: R.modal, height: h, marginBottom: mb,
-              border: '1px solid #e5e7eb',
+              border: `1px solid ${SKELETON}`,
               animation: 'sk-pulse 1.6s ease-in-out infinite',
               animationDelay: `${i * 0.15}s`,
             }} />
@@ -268,7 +268,7 @@ export default function CustomerDetailBody({
         <style jsx global>{globalCss}</style>
         <div className={wrapClass} style={wrapStyle}>
           <div style={{ maxWidth: 720, margin: '0 auto' }}>
-            <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px' }}>
+            <div style={{ background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '14px 16px' }}>
               <div style={{ fontSize: 17, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px', marginBottom: 6 }}>
                 {customer.company_name}
               </div>
@@ -277,7 +277,7 @@ export default function CustomerDetailBody({
               </div>
             </div>
 
-            <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginTop: 12 }}>
+            <div style={{ background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '14px 16px', marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: TEXT }}>사업장</span>
                 <span style={{ fontSize: 11, fontWeight: 700, color: SUB, background: NEUTRAL_BG, borderRadius: R.pill, padding: '2px 8px' }}>
@@ -296,7 +296,7 @@ export default function CustomerDetailBody({
                       style={{
                         textDecoration: 'none',
                         display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
-                        padding: '9px 8px', background: 'none', border: 'none', borderBottom: '1px solid #ebebeb',
+                        padding: '9px 8px', background: 'none', border: 'none', borderBottom: `1px solid ${BORDER}`,
                         cursor: 'pointer', fontSize: 13, color: TEXT, fontFamily: 'inherit',
                       }}
                       onMouseEnter={e => { e.currentTarget.style.background = '#fafafa' }}

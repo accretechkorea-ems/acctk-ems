@@ -1075,7 +1075,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                           {canSubmitFor(q) && (
                             <button onClick={() => { setApprovalError(null); setApprovalQuote(q) }}
                               title="결재선을 지정해 이 견적을 결재로 올립니다"
-                              style={{ padding: '3px 7px', background: '#eff6ff', border: '1px solid #c7d7f8', borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#0369a1' }}>
+                              style={{ padding: '3px 7px', background: '#eff6ff', border: `1px solid ${BLUE_BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 10, fontWeight: 700, color: '#0369a1' }}>
                               결재 올리기
                             </button>
                           )}

@@ -15,7 +15,7 @@ import { deviceLabel, elapsedDays, elapsedLabel, isHoldingDeviceDisposed } from 
 import type { Holding } from '@/components/customer/types'
 import { R } from '@/lib/radius'
 import { matchesCompany } from '@/lib/companySearch'
-import { BLUE, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, CARD_BG, FAINT, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 
 const PAGE_BG = '#f4f5f7'
 const STALE_DAYS = 30
@@ -40,7 +40,7 @@ function HoldingCard({ h, onOpen, onResolve }: { h: Holding; onOpen: () => void;
     <div
       /* 연파랑 테두리던 호버를 **공용 링**으로 올렸다(2026-11-26 묶음2 D). */
       className="ems-pick"
-      style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '12px 14px' }}
+      style={{ background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '12px 14px' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
         <button onClick={onOpen}
@@ -98,7 +98,7 @@ function HoldingCard({ h, onOpen, onResolve }: { h: Holding; onOpen: () => void;
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexShrink: 0 }}>
           {!h.resolved_at && (
             <button onClick={onResolve}
-              style={{ padding: '4px 10px', background: '#fff', color: SUB, border: '1px solid #ebebeb', borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+              style={{ padding: '4px 10px', background: '#fff', color: SUB, border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
               해제
             </button>
           )}
@@ -154,7 +154,7 @@ export default function HoldingsPage() {
           </p>
         </div>
 
-        <div style={{ background: CARD_BG, border: '1px solid #ebebeb', borderRadius: R.control, padding: '14px 16px', marginBottom: 12 }}>
+        <div style={{ background: CARD_BG, border: `1px solid ${BORDER}`, borderRadius: R.control, padding: '14px 16px', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {TABS.map(t => (
               <button key={t} onClick={() => setTab(t)}
@@ -171,7 +171,7 @@ export default function HoldingsPage() {
               onChange={e => setSearch(e.target.value)}
               placeholder="업체 / 장비 / 제목 검색"
               style={{
-                flex: 1, minWidth: 180, padding: '8px 11px', border: '1px solid #ebebeb',
+                flex: 1, minWidth: 180, padding: '8px 11px', border: `1px solid ${BORDER}`,
                 borderRadius: R.icon, background: '#fff', color: TEXT, fontSize: 13,
                 outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
               }}
@@ -180,7 +180,7 @@ export default function HoldingsPage() {
         </div>
 
         {loading ? (
-          <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
+          <div style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
             불러오는 중...
           </div>
         ) : (
@@ -194,7 +194,7 @@ export default function HoldingsPage() {
             </div>
 
             {rows.length === 0 ? (
-              <div style={{ background: '#fff', border: '1px solid #ebebeb', borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
+              <div style={{ background: '#fff', border: `1px solid ${BORDER}`, borderRadius: R.control, padding: 40, textAlign: 'center', color: MUTED, fontSize: 13 }}>
                 조건에 맞는 홀딩이 없습니다
               </div>
             ) : (

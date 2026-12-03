@@ -5,7 +5,7 @@ import { colsWithNameEn, withNameEnFallback } from '@/lib/nameEn'
 import { createClient } from '@/lib/supabase/client'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
 import { COMPANY_PICK_PLACEHOLDER, matchesCompanyPick } from '@/lib/companySearch'
-import { BLUE, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
+import { BLUE, BORDER, MUTED, NEUTRAL_BG, SUB, TEXT } from '@/components/common/ui'
 import { INDUSTRIES } from '@/lib/leadOptions'
 import { R } from '@/lib/radius'
 
@@ -111,7 +111,7 @@ export async function createParent(companyName: string, industry: string, nameEn
 }
 
 const fieldStyle: CSSProperties = {
-  width: '100%', padding: '11px 12px', border: '1px solid #ebebeb', borderRadius: R.icon,
+  width: '100%', padding: '11px 12px', border: `1px solid ${BORDER}`, borderRadius: R.icon,
   boxSizing: 'border-box', color: TEXT, background: '#fff', outline: 'none', fontSize: 14,
 }
 const ghostBtn: CSSProperties = {

@@ -20,7 +20,7 @@ import {
 } from '@/app/quote/calc'
 import { ROW_KIND_HINT, ROW_KIND_LABEL, ROW_KIND_ORDER } from '@/lib/quoteRowKinds'
 import { R } from '@/lib/radius'
-import { BLUE, MUTED, NEUTRAL_BG } from '@/components/common/ui'
+import { BLUE, BORDER, MUTED, NEUTRAL_BG } from '@/components/common/ui'
 
 export type RowAddButtonsProps = {
   setRows: React.Dispatch<React.SetStateAction<QuoteRow[]>>
@@ -89,7 +89,7 @@ export default function RowAddButtons({ setRows, serviceRow, discountRow, catego
               height: 28, padding: '0 4px', borderRadius: R.icon, flex: '1 1 auto', minWidth: 0,
               background: '#fff',
               color: locked ? MUTED : BLUE,
-              border: '1px solid #ebebeb',
+              border: `1px solid ${BORDER}`,
               fontWeight: 700, fontSize: 11, whiteSpace: 'nowrap',
               cursor: locked ? 'not-allowed' : 'pointer', transition: 'background 0.15s ease',
             }}
