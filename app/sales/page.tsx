@@ -19,20 +19,29 @@ import {
   engineerStat,
   inOrderPeriod as inOrderPeriodOf, inRevenuePeriod as inRevenuePeriodOf,
   matchPeriod as matchPeriodOf,
-  scopeEngineersOf, yearSummary, type ChartUnit,
+  scopeEngineersOf, yearSummary,
 } from '@/lib/salesStats'
 // 창·기간 글자는 공용 모듈이 만든다. 그래프 두 단과 고르는 줄로 간 것들
 // (UNIT_LABEL·WINDOW_UNITS·shiftSpan·spanTarget·isSpanClosed·spanWindow)은 여기서 들여오지 않는다.
 import {
-  currentSpan, isSpanFuture, isSpanNow, monthKeysOf,
-  spanRange, spanRangeLabel, spanTitle,
+  currentSpan, isSpanFuture, monthKeysOf,
+  spanRangeLabel, spanTitle,
   type PeriodSpan,
 } from '@/lib/salesWindow'
 import {
   forecastForScope, layerTotal, spanLayer,
   type ForecastLayer, type SalesScope,
 } from '@/lib/salesForecast'
+// calendarYearOf 는 화면에도 **한 자리** 남아 있다(periodStart) — 옮긴 함수들 안에서만
+// 쓰이는 줄 알고 걷었다가 타입 검사가 잡았다.
 import { buildForecast, calendarYearOf, type ForecastOpportunity, type ForecastQuote } from '@/lib/forecast'
+// 고른 기간 → 사람이 읽는 말. 2026-12-04(3-5)에 이 파일에서 **옮겼다**.
+// ❗ 옮긴 일곱 중 **화면이 쓰는 것은 이 하나뿐**이었다 — 나머지 여섯
+// (periodTitle·quarterStepLabel·chartUnitOf·chartMonthsOf·selectedBarKey·FY_MONTHS)은
+// 앱의 어디서도 부르지 않는다. 화면은 lib/salesWindow 의 spanTitle·spanRange 를 쓴다
+// (2026-12-02 에 그렇게 바꿨다 — 아래 2041줄 주석). 그 여섯은 **하네스만 부르고 있었다.**
+// 지우는 것은 지시받은 일이 아니라 lib 에 그대로 두었다 — docs/night-20261203.md 「3-5」.
+import { getRemainingLabel } from '@/lib/salesPeriod'
 import { FORECAST_OPP_COLUMNS } from '@/lib/forecastData'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
@@ -93,7 +102,7 @@ import { openRepairDoc } from '@/lib/repairDocFlow'
 import { isGeneral20Form } from '@/lib/quoteForms'
 import RepairInfoModal from '@/components/quote/RepairInfoModal'
 import { fetchRepairInfoStates, type RepairInfoRow, type RepairInfoState } from '@/lib/quoteRepairInfo'
-import { todayKST, daysBetween } from '@/lib/date'
+import { todayKST } from '@/lib/date'
 import { BAND_BG, BLUE_BORDER, DANGER, DANGER_TINT, NEUTRAL_BG, SUB, WIDE_MAX, WIDE_PAD } from '@/components/common/ui'
 import { isFutureOrderDate, ORDER_DATE_FUTURE } from '@/lib/quoteOrderDate'
 import { liveQuotes } from '@/lib/quoteSoftDelete'
@@ -101,8 +110,6 @@ import { R } from '@/lib/radius'
 import { isDealerStock, quoteCustomerLabel } from '@/lib/quoteEuName'
 
 // 기간 필터 모드 — 회계연도(4월 시작) 기준. h1=상반기(4~9월), h2=하반기(10~다음해 3월)
-type PeriodMode = 'year' | 'h1' | 'h2' | 'q1' | 'q2' | 'q3' | 'q4' | 'month'
-const isQuarterMode = (m: string): boolean => m === 'q1' || m === 'q2' || m === 'q3' || m === 'q4'
 
 const BLUE = '#234ea2'
 const PAGE_BG = '#f4f5f7'
@@ -219,48 +226,7 @@ type LostOppRow = {
 //   같은 변환이 화면에 셋이면(여기 · periodTitle · 창) 어느 하나가 한 해 빗나가도
 //   다른 둘이 맞아 보여서 티가 나지 않는다. 고른 칸이 그 답을 이미 들고 있다.
 
-/**
- * 제목 뒤의 「잔여 N일」 — **고른 칸이 진행 중일 때만** 적는다.
- *
- * 글자 규칙은 그대로다(30일 미만이면 「잔여 N일」, 아니면 「잔여 X개월 Y일」·월≈30일 근사).
- * 바뀐 것은 **묻는 방식**이다(2026-12-02) — 전에는 (mode, fy, month) 셋을 받아 다섯 갈래로
- * 「지금이 그 기간인가」와 「그 기간의 마지막 날」을 제 손으로 셈했다. 고른 칸이 그 둘을
- * 이미 들고 있다(isSpanNow · spanRange). 답은 전과 **한 글자도 다르지 않다** —
- * 다섯 갈래가 모두 「그 칸이 오늘을 품는가」였고, 끝날도 모두 그 칸의 마지막 달 말일이었다.
- */
-function getRemainingLabel(span: PeriodSpan, today: string): string | null {
-  if (!isSpanNow(span, today)) return null
-  const days = daysBetween(today, spanRange(span).to)
-  if (days <= 0) return '기간 종료'
-  if (days < 30) return `잔여 ${days}일`
-  const months = Math.floor(days / 30)
-  const rem = days - months * 30
-  return rem > 0 ? `잔여 ${months}개월 ${rem}일` : `잔여 ${months}개월`
-}
 
-/**
- * **제목에 적는 기간** — 「2026년 11월」·「2026년 3분기」·「2026년 H1」·「2026년 연간」
- * (2026-11-27 야간3 1-2, SalesPage 시안).
- *
- * 필터 바 옆에 적던 글자(「FY2026 Q3 (10~12월)」)를 **대신한다**. 그쪽은 회계연도 범위까지
- * 밝히는 글이었다 — 제목은 사람이 읽는 말이라 **해와 기간**만 적는다.
- * 분기는 회계분기가 아니라 **그 분기가 걸친 달력 해**를 적는다 — Q4(1~3월)는 다음 해다.
- */
-export function periodTitle(mode: PeriodMode, fy: number, month: number): string {
-  if (mode === 'month') return `${calendarYearOf(fy, month)}년 ${month}월`
-  if (mode === 'h1') return `${fy}년 H1`
-  if (mode === 'h2') return `${fy}년 H2`
-  if (mode === 'year') return `${fy}년 연간`
-  if (isQuarterMode(mode)) {
-    const q = Number(mode.slice(1))
-    return `${q === 4 ? fy + 1 : fy}년 ${q}분기`
-  }
-  return `${fy}년`
-}
-
-/** 분기 스테퍼에 적는 글자 — 「3분기」. */
-export const quarterStepLabel = (mode: PeriodMode): string =>
-  isQuarterMode(mode) ? `${mode.slice(1)}분기` : ''
 
 // getPeriodLabel(「FY2026 Q3 (10~12월)」)은 2026-11-27(야간3 1-1·1-2)에 걷었다 —
 // 필터 바 옆에 적던 글자인데, 지금은 통합 카드의 제목이 사람이 읽는 말로 말한다
@@ -317,42 +283,7 @@ const forecastQuoteOf = (q: Quote): ForecastQuote => ({
  * 그래프가 제 토글을 들고 있던 것을 걷었다 — 화면 위에서 고른 기간과 그래프가 서로
  * 다른 단위를 보고 있으면, 같은 카드 안에서 두 개의 「지금」이 생긴다.
  */
-/**
- * 가로축의 **단위** — 2026-11-27(묶음6 1-2)부터 **늘 달**이다.
- *
- * 전에는 연간·분기를 네 칸(분기)으로 그렸다. 그러면 기간을 바꿀 때마다 가로축의 **뜻이**
- * 바뀌어, 「연간에서 보던 11월 막대」를 「월별」로 옮기면 같은 것을 못 찾았다.
- * 단위를 달 하나로 두고 **보여 주는 범위만** 기간에 맞춘다(chartMonthsOf).
- */
-export function chartUnitOf(_mode: PeriodMode): ChartUnit {
-  return 'month'
-}
 
-/**
- * 그 기간에 **보여 줄 달들**(회계연도 차례: 4월 → 3월).
- *
- *   연간 · 월별  12칸 — 월별은 고른 달에 **밑줄**만 긋는다(앞뒤를 함께 봐야 한다)
- *   H1          4~9월 · H2 10~3월
- *   분기        그 석 달
- *
- * 월별에서 12칸을 다 두는 까닭: 한 칸만 그리면 「많은지 적은지」를 알 수 없다.
- */
-export const FY_MONTHS: readonly number[] = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]
-export function chartMonthsOf(mode: PeriodMode): readonly number[] {
-  if (mode === 'h1') return [4, 5, 6, 7, 8, 9]
-  if (mode === 'h2') return [10, 11, 12, 1, 2, 3]
-  if (isQuarterMode(mode)) {
-    const q = Number(mode.slice(1))            // 'q3' → 3
-    return FY_MONTHS.slice((q - 1) * 3, q * 3)
-  }
-  return FY_MONTHS                             // 연간 · 월별
-}
-
-/** 지금 고른 기간이 가로축의 **어느 칸**인가 — 그 칸만 진하게 칠한다(1-4). */
-export function selectedBarKey(mode: PeriodMode, fy: number, month: number): string | null {
-  if (mode === 'month') return `${calendarYearOf(fy, month)}-${month}`
-  return null       // 연간·H1·H2·분기는 **범위**다 — 그 안의 한 칸을 고른 것이 아니다
-}
 
 // 그래프 두 단과 ‹ 기간 › 은 **공용 부품**이다 — components/sales/SpanChart.tsx.
 //   홈의 「내 실적」 그래프가 **같은 것**을 쓴다(창 규칙·포캐스트 막대·색이 한 벌이다).

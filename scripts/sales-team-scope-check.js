@@ -95,7 +95,8 @@ ok('제목이 팀 이름과 잔여 일수를 적는다',
 
 console.log('\n── ③ 그래프 범위가 기간을 따른다 ──')
 // 단위는 늘 달이고, 기간은 **보여 주는 범위**만 바꾼다. 한 칸의 수치는 어디서 보든 같다.
-const PG = load(path.join(ROOT, 'app/sales/page.tsx'))
+// 2026-12-04(3-5) — 화면 파일이 아니라 **lib** 에서 불러온다(위 sales-page-check 와 같은 까닭).
+const PG = load(path.join(ROOT, 'lib/salesPeriod.ts'))
 eq('연간 — 열두 달', [...PG.chartMonthsOf('year')], [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3])
 eq('H1 — 4~9월', [...PG.chartMonthsOf('h1')], [4, 5, 6, 7, 8, 9])
 eq('H2 — 10~3월', [...PG.chartMonthsOf('h2')], [10, 11, 12, 1, 2, 3])

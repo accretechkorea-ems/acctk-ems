@@ -103,7 +103,14 @@ ok('달성률 칸만 막대를 얹는다', /gauge=\{total(Order)?TargetAmt > 0/.
 ok('누적 다섯 칸은 그대로다', /gridTemplateColumns: 'repeat\(5, minmax\(0, 1fr\)\)'/.test(read('components/sales/salesChart.tsx')))
 
 console.log('\n── ③ 제목 ──')
-const S = load(path.join(ROOT, 'app/sales/page.tsx'))
+// 2026-12-04(3-5) — **lib 에서 불러온다.** 전에는 화면 파일(2,185줄)을 통째로 들여와
+//   거기서 export 한 순수 함수를 꺼내 썼다. 그래서 하네스가 돌려면 화면 파일이 통째로
+//   읽혀야 했고, 화면이 쓰지도 않는 함수가 **하네스 때문에** 화면 파일에 남아 있었다.
+const S = load(path.join(ROOT, 'lib/salesPeriod.ts'))
+// 「옮겼다」를 **기계가 지킨다** — 화면 파일에 그 함수가 다시 생기면 여기서 막힌다.
+ok('기간 글자는 lib 에 있다(화면 파일이 아니다)',
+  !/export function periodTitle|export const quarterStepLabel/.test(PAGE_CODE),
+  'app/sales/page.tsx 에 다시 적혔다 — lib/salesPeriod.ts 를 쓰라')
 eq('월별', S.periodTitle('month', 2026, 11), '2026년 11월')
 eq('1월은 다음 해다(회계연도 Q4)', S.periodTitle('month', 2026, 1), '2027년 1월')
 eq('분기', S.periodTitle('q3', 2026, 11), '2026년 3분기')
