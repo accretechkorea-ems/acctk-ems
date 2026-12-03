@@ -1031,11 +1031,14 @@ export default function PipelinePage() {
 
       {/* 실주·종료 사유 — **한 벌인 창**이다(components/forecast/LostModal.tsx).
           사유를 적고 나면 그 자리에서 단계가 바뀐다(실주) 또는 접힌다(종료).
-          칸이 아직 없으면 사유 글자와 메모만 옛 칸에 들어간다(markLost 의 42703 폴백). */}
+          칸이 아직 없으면 사유 글자와 메모만 옛 칸에 들어간다(markLost 의 42703 폴백).
+          만료일(expiry)을 함께 넘긴다 — 기준일(2026-12-04) 뒤 건이면 실주 사유가
+          **필수**다(lib/lostReasonPolicy.ts). */}
       {lostTarget && (
         <LostModal
           title={`${lostTarget.opp.customers?.company_name ?? ''} · ${lostTarget.opp.title}`.replace(/^ · /, '')}
           what={lostTarget.what}
+          expiry={lostTarget.opp.expected_close ?? null}
           busy={lostBusy}
           onClose={() => setLostTarget(null)}
           onSave={async patch => {

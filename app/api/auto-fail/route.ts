@@ -16,8 +16,9 @@ import { adminClient } from '@/lib/supabase/admin'
 import { loadCaller } from '@/lib/apiCaller'
 import { NextResponse } from 'next/server'
 import { todayKST } from '@/lib/date'
-import { AUTO_FAIL_REASON, FAIL_STATUS, PENDING_STATUS, isExpired } from '@/lib/quoteStatus'
+import { AUTO_FAIL_REASON, FAIL_STATUS, PENDING_STATUS, isExpired, quoteExpiry } from '@/lib/quoteStatus'
 import { expiryBase } from '@/lib/quoteRevive'
+import { enforcedDate } from '@/lib/lostReasonPolicy'
 
 const supabaseAdmin = adminClient()
 
@@ -25,6 +26,12 @@ const supabaseAdmin = adminClient()
 const SKIP_QUOTE_TYPE = 'repair_domestic'
 
 type SweepResult = { updated: number; checked: number; ids: number[] }
+
+/** 그 견적의 만료일 — 기준일과 견주려면 날짜가 필요하다(기준일 판정은 날짜로 한다). */
+const quoteExpiryOf = (q: { quote_date: string | null; revived_at?: string | null }): string => {
+  const base = expiryBase(q)
+  return base ? quoteExpiry(base) : ''
+}
 
 /**
  * 되돌리기 칸(revived_at)이 표에 있나 — db/quote_revive_20261125.sql 전일 수 있다.
@@ -64,7 +71,26 @@ async function sweep(): Promise<SweepResult> {
   if (error) throw error
 
   const rows = (data ?? []) as unknown as { quote_id: number; quote_date: string | null; revived_at?: string | null }[]
-  const ids = rows.filter(q => isExpired(expiryBase(q), today)).map(q => q.quote_id)
+  /**
+ * ── **기준일 뒤 건은 실패로 바꾸지 않는다** (2026-12-03) ───────────────────
+ *
+ *   전에는 유효기간이 지나면 모두 status='실패' + fail_reason='유효기간 만료' 로
+ *   바꿨다. 그 글자는 **사유가 아니다**(lib/lostReason.ts 의 NOT_A_REASON) — 그래서
+ *   실주 분석에 쓸 값이 하나도 쌓이지 않았다(238건 중 2건).
+ *
+ *   이제 기준일(2026-12-04) 뒤에 만료되는 건은 **'견적중' 으로 그대로 둔다.**
+ *   그러면 「유효기간 지남 + 견적중」이 곧 **「만료·사유 대기」**이고, 홈의 만료 건
+ *   처리 창이 그것을 받아 사람에게 사유를 묻는다(app/api/lost-gate · lib/homeLostGate).
+ *   **새 상태값을 만들지 않았다** — status 의 CHECK 를 건드리지 않는 길이다.
+ *
+ *   기준일 **전**에 만료된 건은 종전 그대로 자동 실패다(소급하지 않는다).
+ */
+  const expired = rows.filter(q => isExpired(expiryBase(q), today))
+  const waiting = expired.filter(q => enforcedDate(quoteExpiryOf(q)))
+  const ids = expired.filter(q => !enforcedDate(quoteExpiryOf(q))).map(q => q.quote_id)
+  if (waiting.length > 0) {
+    console.log(`[auto-fail] 기준일 뒤 만료 — 사유 대기로 둔다`, { 건수: waiting.length })
+  }
   if (ids.length === 0) return { updated: 0, checked: rows.length, ids }
 
   // 그사이 누군가 상태를 바꿨으면 건드리지 않는다(조건부 UPDATE).

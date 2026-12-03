@@ -24,7 +24,7 @@ import { BLUE, BLUE_BORDER, BLUE_TINT, BORDER, CARD_BG, DANGER, TEXT, btnDanger,
 import { LABEL_WEIGHT, TEXT_LABEL, TEXT_NOTE } from '@/lib/textTokens'
 import { loadLostReasons } from '@/lib/lostReasonList'
 import {
-  FALLBACK_REASONS, LOST_SCHEMA_NOTE, emptyLostForm, lostBlockedReason, lostPatch,
+  FALLBACK_REASONS, LOST_SCHEMA_NOTE, emptyLostForm, lostPatch, lostSaveBlocked,
   needsCompetitor, needsNote, type LostForm, type LostReason,
 } from '@/lib/lostReason'
 import { todayKST } from '@/lib/date'
@@ -40,11 +40,18 @@ const labelStyle: CSSProperties = {
 
 export type LostSave = ReturnType<typeof lostPatch>
 
-export default function LostModal({ title, what = '실주', busy, onClose, onSave }: {
+export default function LostModal({ title, what = '실주', expiry, busy, onClose, onSave }: {
   /** 무엇을 실주 처리하는지 — 「세현정밀(주) » 본사 · 조도계 교체」. */
   title: string
   /** 창 머리와 단추의 글자. 견적에서는 「실패」다. */
   what?: '실주' | '실패' | '종료'
+  /**
+   * 그 건의 **만료일** — 견적 유효기간 또는 포캐스트 마감일 (2026-12-03).
+   * 기준일(2026-12-04) 뒤 건이면 표에 있는 사유가 **반드시** 붙어야 저장된다
+   * (lib/lostReasonPolicy.ts). 주지 않아도 「지금 실주 처리」라서 강제된다 —
+   * 주는 값은 「옛 건을 지금 정리하는」 경우를 가리는 데 쓰인다.
+   */
+  expiry?: string | null
   busy?: boolean
   onClose: () => void
   /** 고른 값. 표가 없으면 lost_reason_id 가 null 이고 글자만 들어 있다. */
@@ -66,7 +73,17 @@ export default function LostModal({ title, what = '실주', busy, onClose, onSav
     return () => { cancelled = true }
   }, [])
 
-  const blocked = lostBlockedReason(form, reasons)
+  /**
+   * ── **이 창이 문턱이다** (2026-12-03) ──────────────────────────────────
+   *
+   *   실주를 적는 길 넷(칸반 실주·칸반 종료·견적 실패·상세 모달)이 **이 창 하나**를
+   *   쓴다. 그 넷은 저장을 **브라우저에서 직접** 한다(사이에 라우트가 없어 400 을
+   *   둘 자리가 없다) — 그래서 막는 자리를 여기 둔다.
+   *
+   *   `lostSaveBlocked` 는 종전 규칙(사유·설명·경쟁사·실주일) 위에 **기준일**을
+   *   얹은 것이다. 표가 아직 없는 DB 에서는 글자만으로 넘어간다.
+   */
+  const blocked = lostSaveBlocked(form, reasons, { expiry: expiry ?? null, changingNow: true })
   const dirty = !!form.label || !!form.note.trim() || !!form.competitor.trim()
   const askNote = needsNote(reasons, form.label)
   const askCompetitor = needsCompetitor(reasons, form.label)

@@ -115,7 +115,14 @@ ok('공용 부품을 쓴다(ModalCard·SearchSelect)', /<ModalCard/.test(MODAL) 
 ok('닫을 때 묻는다', /confirmClose dirty=\{dirty\}/.test(MODAL))
 ok('경쟁사 칸은 그 사유일 때만 뜬다', /\{askCompetitor && \(/.test(MODAL))
 ok('모자란 것은 눌러 본 뒤 한 줄로', /\{tried && blocked && <div/.test(MODAL))
-ok('판정은 lib 가 한다', /lostBlockedReason\(form, reasons\)/.test(MODAL))
+/**
+ * 2026-12-03 — 판정이 `lostSaveBlocked` 로 바뀌었다. 종전 규칙(사유·설명·경쟁사·
+ *   실주일) 위에 **기준일**을 얹은 함수다(lib/lostReasonPolicy.ts) — 기준일(2026-12-04)
+ *   뒤에 만료·실주되는 건은 표에 있는 사유가 **반드시** 붙어야 저장된다.
+ *   ⚠ 이 창이 문턱인 까닭: 실주를 적는 길 넷이 저장을 **브라우저에서 직접** 한다
+ *     (사이에 라우트가 없어 400 을 둘 자리가 없다). scripts/lost-gate-check.js ⑨절.
+ */
+ok('판정은 lib 가 한다', /lostSaveBlocked\(form, reasons, \{ expiry/.test(MODAL))
 // 2026-11-30 — 실주·종료를 **상세 모달 푸터**에서 부른다(카드 하단 줄이 걷혔다).
 //   창은 여전히 한 벌이다 — 부르는 자리만 바뀌었다.
 ok('포캐스트 실주가 이 창을 쓴다', /setLostTarget\(\{ opp: d, what: '실주' \}\)/.test(BOARD))

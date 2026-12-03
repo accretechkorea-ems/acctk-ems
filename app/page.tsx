@@ -52,6 +52,8 @@ import {
 } from '@/lib/home'
 import { R } from '@/lib/radius'
 import type { KakaoWindow } from '@/lib/loadKakaoMap'
+import LostGateModal from '@/components/dashboard/LostGateModal'
+import { useLostGate } from '@/hooks/dashboard/useLostGate'
 
 
 
@@ -60,6 +62,12 @@ import type { KakaoWindow } from '@/lib/loadKakaoMap'
 
 export default function HomePage() {
   const { engineer: me, loading: guardLoading, authorized } = usePageGuard()
+  /**
+   * **만료 건 처리 창** (2026-12-03) — 기준일(2026-12-04) 뒤에 만료·실주된 내 건이
+   *   하나라도 있으면 홈을 덮는다. 다른 화면은 그대로 쓴다(사이드바는 살아 있다).
+   *   까닭은 docs/analytics-data-20261203.md — 실주 사유가 238건 중 2건뿐이었다.
+   */
+  const gate = useLostGate(me?.engineer_id ?? null)
   // 엑셀 내보내기는 관리자만 — 팀 관리·목표 관리 버튼과 같은 판정(permission_level).
   const canExportExcel = isSuperAdmin(me)
   /** 숨긴 줄을 되살리는 사람 — 관리 메뉴(+슈퍼관리자). 라우트와 같은 판정이다. */
@@ -938,6 +946,11 @@ useEffect(() => {
 
   return (
     <>
+      {/* 만료 건이 있으면 **홈을 덮는다**. 전부 처리하면 스스로 닫힌다. */}
+      {gate.rows.length > 0 && (
+        <LostGateModal rows={gate.rows} reasons={gate.reasons}
+          onAnswer={gate.answer} onClosed={gate.clear} />
+      )}
 
       <style jsx global>{`
         /* filter: invert(1) 은 지웠다 — lib/home.ts 의 colorScheme: 'dark' 와 짝이던

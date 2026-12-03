@@ -16,6 +16,8 @@
 // 옛 건 수백 개를 한꺼번에 떠안기지 않고, 다른 화면은 그대로 쓸 수 있다.
 // 기준일 **전** 건은 종전 그대로 — 「사유 대기」를 한 줄로 **안내만** 한다.
 
+import { REASON_REQUIRED, enforcedFor } from '@/lib/lostReasonPolicy'
+
 /** lost_reasons 한 줄. */
 export type LostReason = {
   reason_id: number
@@ -134,4 +136,36 @@ export function reasonLabelOf(row: {
   }
   const text = (row.lost_reason ?? row.fail_reason ?? '').trim()
   return row.competitor ? `${text} · ${row.competitor}` : text
+}
+
+/**
+ * ── **저장을 막는다** — 기준일 뒤 건은 사유 없이 못 넘어간다 (2026-12-03) ────
+ *
+ * `lostBlockedReason` 은 「창에서 고르고 있을 때」의 규칙이다. 이것은 그 위에
+ * **기준일**을 얹은 것이다(lib/lostReasonPolicy.ts) —
+ *
+ *   ① 종전 규칙을 먼저 본다(사유·설명·경쟁사·실주일).
+ *   ② 기준일 뒤 건인데 **표에 있는 사유가 안 붙었으면** 막는다.
+ *      표가 아직 없는 DB(reason_id 가 모두 0)에서는 글자만으로 넘어간다 —
+ *      적용 전에 일을 막지 않는다.
+ *
+ * ⚠ **왜 라우트가 아니라 여기인가.** 실주를 적는 길 넷(견적 상태 바꾸기·포캐스트
+ *   실주·칸반·상세 모달)은 **브라우저가 `supabase.from(...).update` 로 직접 쓴다** —
+ *   그 사이에 라우트가 없어서 400 을 둘 자리가 없다. 그래서 그 넷이 **함께 쓰는
+ *   이 함수**가 문턱이다. 서버 쪽 길 둘(/api/lost-gate · /api/auto-fail)은 각자
+ *   제 자리에서 다시 본다. 네 길을 라우트 뒤로 옮기는 일은 따로 해야 한다.
+ */
+export function lostSaveBlocked(
+  form: LostForm,
+  reasons: readonly LostReason[],
+  when: { expiry?: string | null; changingNow?: boolean } = { changingNow: true },
+  now?: string | number | Date,
+): string | null {
+  const basic = lostBlockedReason(form, reasons)
+  if (basic) return basic
+  if (!enforcedFor(when, now)) return null
+  // 표가 아직 없으면(모든 reason_id 가 0) 글자만으로 넘어간다.
+  const hasTable = reasons.some(r => r.reason_id > 0)
+  if (!hasTable) return null
+  return lostPatch(form, reasons).lost_reason_id == null ? REASON_REQUIRED : null
 }
