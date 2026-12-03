@@ -27,10 +27,10 @@ import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
 import PeriodNav from '@/components/showroom/PeriodNav'
 import { periodRange, type Period } from '@/lib/showroom'
-import { todayKST } from '@/lib/date'
 import { canViewMenu, isSuperAdmin } from '@/lib/permissions'
 import { BLUE, BORDER, CARD_BG, DANGER, FAINT, MUTED, NEUTRAL_BG, PAGE_BG, PULSE_KEYFRAMES, SUB, TEXT, btnGhost, cardHeader, cardStyle, cardTitle, countBadge, inputStyle, rowStyle, skeletonBlock } from '@/components/common/ui'
 import DocDetail, { type ApprovalDoc } from '@/components/approval/DocDetail'
+import { useToast } from '@/components/common/Toast'
 import { prefetchPanel } from '@/components/approval/panels'
 import DelegationModal from '@/components/approval/DelegationModal'
 import type { ProgressPerson } from '@/components/approval/ApprovalTable'
@@ -45,6 +45,11 @@ import {
 import { useApprovalInbox } from '@/lib/appData/approvalInbox'
 import { PAGE_SIZE, clampPage, pageRange, pageWindow, totalPages } from '@/lib/paging'
 import { openApprovalDoc } from '@/lib/approval/docWindow'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { approvalExcelColumns } from '@/lib/listExcelColumns'
+import { PAGE_SIZE_MAX } from '@/lib/paging'
+import { todayKST } from '@/lib/date'
 import { listenDocSignal } from '@/lib/approval/docSignal'
 import { isMobileViewport } from '@/lib/viewport'
 import { R } from '@/lib/radius'
@@ -287,6 +292,7 @@ async function fetchList(url: string): Promise<ListResult> {
 
 function ApprovalPageInner() {
   const router = useRouter()
+  const toast = useToast()
   const params = useSearchParams()
   const { engineer: me, loading: guardLoading, authorized } = usePageGuard()
   // 결재 화면은 전원 공개다(4단계). 남의 문서까지 보는 「전체」 함만 approvals 권한으로 잠근다 —
@@ -470,6 +476,65 @@ function ApprovalPageInner() {
   const docs = filterDocs(raw ?? [], {
     source, scope, query, from: range.from, to: range.to, myId, people, desc, docType,
   })
+
+  /**
+   * 엑셀 — 「월말 결재 건수 집계」가 이 화면에 묻는 말이다(1부 조사).
+   *
+   * ⚠ **기결문서(종결) 함만 서버가 쪽을 끊는다**(한 벌로 받으면 상한에 걸려서다 —
+   *   components/approval/boxes.ts 의 SERVER_FILTERED). 그 함에서는 보고 있는 쪽만
+   *   내보내면 「50건 받았는데 총 320건이라 쓰여 있다」가 된다. 그래서 그 함일 때만
+   *   **쪽을 돌며 전부 받아** 합친다. 나머지 함은 이미 한 벌이라 그대로 쓴다.
+   *
+   * 거르기는 **화면과 같은 함수**(filterDocs)에 맡긴다 — 검색어·기간·종류·차례가
+   * 화면의 줄과 한 글자도 다르지 않아야 한다.
+   */
+  const [exporting, setExporting] = useState(false)
+  /** 쪽을 도는 상한. 100건 × 20쪽 = 2,000건. */
+  const EXPORT_PAGES = 20
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      let all: ApprovalDoc[] = raw ?? []
+      if (serverSide) {
+        all = []
+        for (let p = 1; p <= EXPORT_PAGES; p++) {
+          const r = await fetchList(listUrl('done', 'closed', {
+            from: range.from, to: range.to, docType, page: p, size: PAGE_SIZE_MAX,
+          }))
+          all.push(...r.documents)
+          if (r.documents.length < PAGE_SIZE_MAX) break
+          // 말없이 자르면 숫자가 틀린 파일이 돌아다닌다.
+          if (p === EXPORT_PAGES) toast.error(`${EXPORT_PAGES * PAGE_SIZE_MAX}건까지만 담았습니다. 기간을 좁혀 주세요.`)
+        }
+      }
+      const rows = filterDocs(all, {
+        source, scope, query, from: range.from, to: range.to, myId, people, desc, docType,
+      })
+      if (rows.length === 0) { toast.error('조건에 맞는 문서가 없습니다.'); return }
+      const n = await exportListXlsx({
+        base: '결재목록',
+        columns: approvalExcelColumns<ApprovalDoc>({
+          // 첫 열의 **이름과 값이 함에 따라 바뀐다** — 화면과 같은 함수를 넘긴다.
+          dateLabel: dateColumnLabel(source),
+          dateOf: d => approvalDate(d, source, myId, scope),
+          typeLabel: d => DOC_TYPES[d.doc_type]?.label ?? d.doc_type,
+          statusOf: d => statusText(d, people),
+          requesterOf: d => ({
+            name: people[d.requester_id]?.name ?? `#${d.requester_id}`,
+            teams: people[d.requester_id]?.teams?.trim() || '',
+          }),
+          filesOf: d => attachmentCount(d.summary),
+        }),
+        rows,
+        todayIso: todayKST(),
+        note: [here.label, `${range.from}~${range.to}`,
+          docType ? DOC_TYPES[docType]?.label ?? docType : '', query].filter(Boolean).join('_'),
+      })
+      toast.success(`${n}건을 엑셀로 받았습니다.`)
+    } finally {
+      setExporting(false)
+    }
+  }
   // 「전체」는 권한자에게만 보인다 — 라우트의 box=all 잠금과 같은 판정이다.
   const groups = BOX_GROUPS
     .map(g => ({ ...g, items: g.items.filter(i => i.source !== 'all' || canSeeAll) }))
@@ -595,6 +660,12 @@ function ApprovalPageInner() {
                     placeholder="문서번호 · 제목 · 상신자 검색"
                     style={{ ...inputStyle, width: 240, fontSize: 13 }}
                   />
+                  {/* 엑셀 — 검색칸 옆. 기결문서(종결) 함에서는 쪽을 돌며 전부 받는다. */}
+                  <ExcelIconButton
+                    busy={exporting}
+                    disabled={listLoading || docs.length === 0}
+                    count={serverSide && serverTotal !== null ? serverTotal : docs.length}
+                    onClick={() => void exportExcel()} />
                 </span>
               </div>
 

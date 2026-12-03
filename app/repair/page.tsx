@@ -33,6 +33,9 @@ import { todayKST, nowKSTParts } from '@/lib/date'
 import { R } from '@/lib/radius'
 import { LABEL_WEIGHT, TEXT_LABEL } from '@/lib/textTokens'
 import { DANGER, DANGER_TINT, NEUTRAL_BG, SUB } from '@/components/common/ui'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { repairExcelColumns } from '@/lib/listExcelColumns'
 
 // ── 색상 (기존 페이지 컨벤션과 동일) ──
 const BLUE = '#234ea2'
@@ -915,6 +918,30 @@ export default function RepairPage() {
                   <span style={{ position: 'absolute', top: 2, right: 2, width: 6, height: 6, borderRadius: '50%', background: BLUE }} />
                 )}
               </button>
+
+              {/* 엑셀 — ⚠ **검색칸 옆이 아니라 검색 단추 옆**이다.
+                  이 화면의 검색칸은 접혀 있다(searchOpen 일 때만 펼쳐진다). 그 안에 두면
+                  ⬇ 가 기본 상태에서 **보이지 않는다** — 캡처가 그것을 잡아 주었다
+                  (repair.png 가 바이트까지 같았다). 늘 보이는 이 줄로 옮긴다.
+                  내보내는 것은 걸러진 전부(filteredRepairs)이고 **쪽 나눔은 무시한다** —
+                  화면은 50개씩 끊어 보여 주지만 조건에 맞는 것은 그보다 많다.
+                  ⚠ 금액은 수리 기록에 없다. 연결된 견적서가 유일한 출처라 quoteMap 에서 찾는다. */}
+              <ExcelIconButton
+                disabled={loading || filteredRepairs.length === 0}
+                count={filteredRepairs.length}
+                onClick={() => void exportListXlsx({
+                  base: '수리목록',
+                  columns: repairExcelColumns(
+                    r => seqMap.get(r.repair_id) ?? null,
+                    r => (r.quote_id != null ? quoteMap[r.quote_id] : undefined),
+                  ),
+                  rows: filteredRepairs,
+                  todayIso: todayKST(),
+                  note: [statusFilter === '전체' ? '' : statusFilter,
+                    categoryFilter === '전체' ? '' : categoryFilter,
+                    dateMonth ? `${dateBasis === 'received' ? '입고' : '출고'}${dateMonth}` : '',
+                    search.trim()].filter(Boolean).join('_'),
+                })} />
             </div>
           </div>
 
@@ -963,6 +990,7 @@ export default function RepairPage() {
                 style={{ height: 32, boxSizing: 'border-box', padding: '0 13px', borderRadius: R.icon, border: `1px solid ${BORDER}`, background: '#fff', color: GRAY, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
                 초기화
               </button>
+
             </div>
           </div>
           </div>

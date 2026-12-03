@@ -272,5 +272,123 @@ ok('의뢰 — 상한에 닿으면 잘렸다고 말한다', /all\.length >= EXPO
 ok('의뢰 — 내용·회신 조회가 실패해도 목록은 나간다',
   /if \(ex\.error\) console\.error/.test(INQ_PAGE))
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 남은 셋 — /repair · /inventory · /approval (4-3)
+// ═══════════════════════════════════════════════════════════════════════════
+
+console.log('\n── ⑯ 수리 — 금액은 **견적서에서** 온다 ──')
+const QUOTES = { 7: { quote_number: 'Q-26-0345', total_supply: 1200000 } }
+const REP = C.repairExcelColumns(
+  r => ({ 1: 362, 2: 361 })[r.repair_id] ?? null,
+  r => (r.quote_id != null ? QUOTES[r.quote_id] : undefined),
+)
+eq('열 차례', labels(REP),
+  ['순번', '구분', '입고일', '회사명', '제품 구분', '시리얼번호', '출고일',
+    '견적번호', '청구금액', '상태', '특이사항', '메모'])
+const rp = {
+  repair_id: 1, received_date: '2026-11-02', customer_name: '가나다전자',
+  product_type: 'E-TS-4182-P6', serial_number: 'SN-9001', item_type: '게이지',
+  status: '출고완료', shipped_date: '2026-11-18', special_type: null,
+  repair_content: '센서 교체', quote_id: 7,
+}
+eq('순번은 화면이 준 값이다', cell(REP, rp, '순번'), 362)
+eq('청구금액은 견적서의 공급가다', cell(REP, rp, '청구금액'), 1200000)
+ok('입고일은 날짜 칸', cell(REP, rp, '입고일') instanceof Date)
+// ⚠ 견적이 없는 건을 0 으로 적으면 「0원에 고쳤다」로 읽힌다.
+const rp2 = { ...rp, repair_id: 9, quote_id: null, shipped_date: null, special_type: '수리불가' }
+eq('견적이 없으면 금액은 빈 칸(0 이 아니다)', cell(REP, rp2, '청구금액'), null)
+eq('견적번호도 빈 글자', cell(REP, rp2, '견적번호'), '')
+eq('미출고면 출고일은 빈 칸', cell(REP, rp2, '출고일'), null)
+eq('특이사항은 글자 그대로', cell(REP, rp2, '특이사항'), '수리불가')
+eq('순번을 모르면 빈 칸', cell(REP, rp2, '순번'), null)
+
+console.log('\n── ⑰ 재고 — 수량 0 은 0 이다 ──')
+eq('열 차례', labels(C.INVENTORY_COLUMNS),
+  ['재고번호', '부품코드', '품명', 'PO번호', '제번', '수량', '보관장소', '매입일자'])
+const iv = {
+  item_no: 'INV-0012', part_code: 'A-77-1', item_name: '앰프 보드', po_no: 'PO-2211',
+  lot_no: 'L-3', quantity: 0, location: '1층', received_date: '2026-10-05',
+}
+// 「0개 남았다」와 「세지 않았다」는 다른 말이다.
+eq('수량 0 은 0 으로 간다', cell(C.INVENTORY_COLUMNS, iv, '수량'), 0)
+ok('매입일자는 날짜 칸', cell(C.INVENTORY_COLUMNS, iv, '매입일자') instanceof Date)
+eq('매입일자가 없으면 빈 칸',
+  cell(C.INVENTORY_COLUMNS, { ...iv, received_date: null }, '매입일자'), null)
+
+console.log('\n── ⑱ 결재함 — 첫 열의 **이름과 값이 함에 따라 바뀐다** ──')
+// ⚠ 화면이 그렇다(dateColumnLabel·approvalDate). 엑셀만 늘 「기안일」로 적으면
+//   기결함에서 **다른 날짜에 다른 이름**이 붙는다.
+const ctx = {
+  dateLabel: '결재일',
+  dateOf: d => d.acted,
+  typeLabel: d => ({ showroom_use: '쇼룸 사용 신청' })[d.doc_type] ?? d.doc_type,
+  statusOf: () => '종결(이상철 사장)',
+  requesterOf: () => ({ name: '홍길동', teams: '영업1팀' }),
+  filesOf: d => d.files,
+}
+const APR = C.approvalExcelColumns(ctx)
+eq('첫 열 이름은 넘겨받은 것', labels(APR)[0], '결재일')
+eq('열 차례', labels(APR).slice(1),
+  ['제목', '문서 종류', '문서번호', '기안자', '기안부서', '결재상태', '첨부'])
+const ap = {
+  title: '11월 쇼룸 사용', doc_no: 'SR-26-0031', doc_type: 'showroom_use',
+  acted: '2026-11-30', files: 2,
+}
+ok('결재일은 날짜 칸', cell(APR, ap, '결재일') instanceof Date)
+eq('문서 종류는 등록표의 이름', cell(APR, ap, '문서 종류'), '쇼룸 사용 신청')
+eq('결재상태는 한 덩어리다', cell(APR, ap, '결재상태'), '종결(이상철 사장)')
+eq('첨부는 수', cell(APR, ap, '첨부'), 2)
+const APR2 = C.approvalExcelColumns({ ...ctx, dateLabel: '기안일', dateOf: () => null })
+eq('함이 바뀌면 첫 열 이름도 바뀐다', labels(APR2)[0], '기안일')
+eq('날짜가 없으면 빈 칸', cell(APR2, ap, '기안일'), null)
+
+const REP_PAGE = code('app/repair/page.tsx')
+const INV_PAGE = code('app/inventory/page.tsx')
+const APR_PAGE = code('app/approval/page.tsx')
+
+console.log('\n── ⑲ 남은 셋도 같은 부품·같은 틀이다 ──')
+for (const [name, src] of [['수리', REP_PAGE], ['재고', INV_PAGE], ['결재', APR_PAGE]]) {
+  ok(`${name} — 공용 ⬇ 단추다`, /<ExcelIconButton/.test(src))
+  ok(`${name} — 공용 내보내기 함수를 쓴다`, /exportListXlsx\(\{/.test(src))
+  ok(`${name} — 열은 lib 에서 온다`, /from '@\/lib\/listExcelColumns'/.test(src))
+}
+// ⚠ 수리는 화면이 50개씩 끊어 보여 준다 — 그 쪽(pagedRepairs)이 아니라 걸러진 전부다.
+ok('수리 — 쪽(pagedRepairs)이 아니라 걸러진 전부를 넘긴다',
+  /rows: filteredRepairs,/.test(REP_PAGE) && !/rows: pagedRepairs/.test(REP_PAGE))
+ok('수리 — 금액은 견적 표에서 찾는다', /quoteMap\[r\.quote_id\]/.test(REP_PAGE))
+ok('수리 — 순번도 화면 것 그대로', /seqMap\.get\(r\.repair_id\)/.test(REP_PAGE))
+// ⚠ 캡처가 잡아 준 실수다. 이 화면의 **검색칸은 접혀 있다**(searchOpen 일 때만
+//   펼쳐진다). 처음에 ⬇ 를 그 안에 두었더니 기본 상태에서 보이지 않아 repair.png 가
+//   바이트까지 같았다. 「검색칸 옆」이 아니라 **늘 보이는 검색 단추 옆**이다.
+ok('수리 — ⬇ 가 접히는 칸 안에 있지 않다',
+  !/maxHeight: searchOpen[\s\S]{0,2600}<ExcelIconButton/.test(REP_PAGE),
+  '접히는 칸(searchOpen) 안에 두면 기본 상태에서 보이지 않는다')
+ok('수리 — 검색 토글 단추 옆에 선다', /searchActive && \([\s\S]{0,400}<\/button>[\s\S]{0,700}<ExcelIconButton/.test(REP_PAGE))
+ok('재고 — 검색·보관장소가 걸린 목록', /rows: filteredItems,/.test(INV_PAGE))
+
+console.log('\n── ⑳ ⚠ 결재함도 쪽을 나누는 함이 하나 있다 ──')
+// 기결문서(종결)만 서버가 끊는다(SERVER_FILTERED). 그 함에서만 쪽을 돌며 전부 받는다.
+ok('결재 — 그 함일 때만 쪽을 돈다', /if \(serverSide\) \{[\s\S]{0,400}for \(let p = 1; p <= EXPORT_PAGES/.test(APR_PAGE))
+ok('결재 — 한 쪽이 덜 차면 멈춘다', /if \(r\.documents\.length < PAGE_SIZE_MAX\) break/.test(APR_PAGE))
+ok('결재 — 상한에 닿으면 말한다', /p === EXPORT_PAGES/.test(APR_PAGE))
+ok('결재 — 나머지 함은 이미 한 벌이라 그대로 쓴다', /let all: ApprovalDoc\[\] = raw \?\? \[\]/.test(APR_PAGE))
+// 거르기를 두 벌로 베끼면 화면의 줄과 파일의 줄이 어긋난다.
+ok('결재 — 거르기는 화면과 **같은 함수**(filterDocs)', /const rows = filterDocs\(all, \{/.test(APR_PAGE))
+ok('결재 — 첫 열 이름도 화면과 같은 함수', /dateLabel: dateColumnLabel\(source\)/.test(APR_PAGE))
+ok('결재 — 날짜도 화면과 같은 함수', /dateOf: d => approvalDate\(d, source, myId, scope\)/.test(APR_PAGE))
+ok('결재 — 결재상태도 화면과 같은 함수', /statusOf: d => statusText\(d, people\)/.test(APR_PAGE))
+
+console.log('\n── ㉑ 여섯 자리가 다 찼다 ──')
+// 1부가 꼽은 「넣을 자리 여섯」(docs/excel-survey-20261203.md).
+const SIX = [
+  ['app/activity/page.tsx', '활동 현황'],
+  ['app/inquiries/page.tsx', '의뢰'],
+  ['app/repair/page.tsx', '수리'],
+  ['app/inventory/page.tsx', '재고'],
+  ['app/holdings/page.tsx', '홀딩'],
+  ['app/approval/page.tsx', '결재함'],
+]
+for (const [p, name] of SIX) ok(`${name} 에 ⬇ 가 있다`, /<ExcelIconButton/.test(code(p)))
+
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

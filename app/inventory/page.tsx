@@ -16,6 +16,10 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { R } from '@/lib/radius'
 import { BAND_BG, BLUE_BORDER, BLUE_TINT, DANGER, DANGER_TINT, NEUTRAL_BG, SKELETON, SUB } from '@/components/common/ui'
+import ExcelIconButton from '@/components/common/ExcelIconButton'
+import { exportListXlsx } from '@/lib/listExcel'
+import { INVENTORY_COLUMNS } from '@/lib/listExcelColumns'
+import { todayKST } from '@/lib/date'
 
 const BLUE = '#234ea2'
 const ORANGE = '#d97706'
@@ -721,6 +725,21 @@ function InventoryPage() {
                 <span style={{ fontSize: 12, color: MUTED, whiteSpace: 'nowrap', fontWeight: 500 }}>
                   {filteredItems.length}개 품목
                 </span>
+
+                {/* 엑셀 — 검색칸 옆. 내보내는 것은 **지금 검색·보관장소가 걸린 목록 그대로**다.
+                    이 표는 쪽을 나누지 않으므로 화면의 줄이 곧 조건에 맞는 전부다.
+                    ⚠ 이 ⬇ 는 **재고 목록 탭**의 것이다 — 입출고 기록·출고 요청 탭은 다른 표다. */}
+                <ExcelIconButton
+                  disabled={loading || filteredItems.length === 0}
+                  count={filteredItems.length}
+                  onClick={() => void exportListXlsx({
+                    base: '재고목록',
+                    columns: INVENTORY_COLUMNS,
+                    rows: filteredItems,
+                    todayIso: todayKST(),
+                    note: [locationFilter === '전체' ? '' : locationFilter, search.trim()]
+                      .filter(Boolean).join('_'),
+                  })} />
 
                 {isManager && (
                   <button onClick={() => { setShowExcelModal(true); setExcelRows([]); setExcelResults(null); setExcelFileName('') }}

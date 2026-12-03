@@ -130,3 +130,125 @@ export function inquiryExcelColumns(
   ]
 }
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 수리 `/repair`
+//
+//   1부가 꼽은 까닭 — 「들여오기(엑셀 일괄 등록)는 있는데 **내보내기가 없다**.
+//   짝이 맞지 않는다」. 362건이다.
+//
+//   ⚠ 금액은 **수리 기록에 없다.** 연결된 견적서(quotes.total_supply)가 유일한 출처다
+//     (Repair 타입의 quote_id 주석이 그렇게 적었다). 그래서 견적을 찾아 주는 함수를
+//     받는다 — 여기서 DB 를 읽지 않는다(이 파일은 순수해야 하네스가 돌린다).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type RepairExcelRow = {
+  repair_id: number
+  received_date: string
+  customer_name: string | null
+  product_type: string | null
+  serial_number: string | null
+  item_type: string | null
+  status: string
+  shipped_date: string | null
+  special_type: string | null
+  repair_content: string | null
+  quote_id: number | null
+}
+
+export type RepairExcelQuote = { quote_number: string; total_supply: number | null }
+
+export function repairExcelColumns(
+  /** 화면과 **같은 순번**을 준다(입고일 내림차순 목록에서 최신이 큰 번호). */
+  seqOf: (r: RepairExcelRow) => number | null | undefined,
+  quoteOf: (r: RepairExcelRow) => RepairExcelQuote | undefined,
+): ListExcelColumn<RepairExcelRow>[] {
+  return [
+    { label: '순번', value: r => seqOf(r) ?? null, kind: 'num' },
+    { label: '구분', value: r => r.item_type ?? '', width: 8 },
+    { label: '입고일', value: r => r.received_date, kind: 'date' },
+    { label: '회사명', value: r => r.customer_name ?? '', width: 20 },
+    { label: '제품 구분', value: r => r.product_type ?? '', width: 18 },
+    { label: '시리얼번호', value: r => r.serial_number ?? '', width: 16 },
+    { label: '출고일', value: r => r.shipped_date ?? null, kind: 'date' },
+    { label: '견적번호', value: r => quoteOf(r)?.quote_number ?? '', width: 16 },
+    // 견적이 없으면 **빈 칸**이다 — 0 으로 적으면 「0원에 고쳤다」로 읽힌다.
+    { label: '청구금액', value: r => quoteOf(r)?.total_supply ?? null, kind: 'money' },
+    { label: '상태', value: r => r.status, width: 10 },
+    { label: '특이사항', value: r => r.special_type ?? '', width: 12 },
+    { label: '메모', value: r => r.repair_content ?? '', width: 30 },
+  ]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 재고 `/inventory` — 재고 목록 탭
+//
+//   수리와 같은 까닭이다(들여오기만 있었다). 열은 화면의 표 그대로다.
+//   ⚠ 이 ⬇ 는 **재고 목록 탭**의 것이다. 입출고 기록·출고 요청 탭은 다른 표라서
+//     열이 다르다 — 이 절에서는 넣지 않았다(「남은 것」에 적는다).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type InventoryExcelRow = {
+  item_no: string | null
+  part_code: string | null
+  item_name: string | null
+  po_no: string | null
+  lot_no: string | null
+  quantity: number
+  location: string | null
+  received_date: string | null
+}
+
+export const INVENTORY_COLUMNS: readonly ListExcelColumn<InventoryExcelRow>[] = [
+  { label: '재고번호', value: r => r.item_no ?? '', width: 12 },
+  { label: '부품코드', value: r => r.part_code ?? '', width: 18 },
+  { label: '품명', value: r => r.item_name ?? '', width: 26 },
+  { label: 'PO번호', value: r => r.po_no ?? '', width: 16 },
+  { label: '제번', value: r => r.lot_no ?? '', width: 14 },
+  // 수량 0 은 **0 으로 쓴다** — 「0개 남았다」와 「세지 않았다」는 다른 말이다.
+  { label: '수량', value: r => r.quantity, kind: 'num' },
+  { label: '보관장소', value: r => r.location ?? '', width: 10 },
+  { label: '매입일자', value: r => r.received_date ?? null, kind: 'date' },
+]
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 결재함 `/approval`
+//
+//   1부가 꼽은 까닭 — 「월말 결재 건수 집계」.
+//
+//   ⚠ 첫 열의 **이름과 값이 함에 따라 바뀐다**(기안일 / 결재일). 화면이 그렇다
+//     (components/approval/boxes.ts 의 dateColumnLabel·approvalDate). 엑셀만 늘
+//     「기안일」로 적으면 기결함에서 **다른 날짜에 다른 이름이 붙는다**.
+//   ⚠ 결재상태는 「종결(이상철 사장)」·「진행(3/5)」처럼 한 덩어리다 — 화면과 **같은
+//     함수**(statusText)를 쓴다. 두 벌로 베끼면 한쪽만 고쳐진다.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type ApprovalExcelCtx<D> = {
+  /** 첫 열 이름 — 「기안일」 또는 「결재일」. 화면의 dateColumnLabel 을 그대로 넘긴다. */
+  dateLabel: string
+  /** 그 함에서 쓰는 날짜. 화면의 approvalDate 를 그대로 넘긴다. */
+  dateOf: (d: D) => string | null
+  /** 문서 종류 이름. 등록표(DOC_TYPES)에서 온다 — 여기에 유형 이름을 적지 않는다. */
+  typeLabel: (d: D) => string
+  /** 결재상태 한 덩어리. 화면의 statusText 를 그대로 넘긴다. */
+  statusOf: (d: D) => string
+  /** 기안자 이름·부서. */
+  requesterOf: (d: D) => { name: string; teams: string }
+  /** 첨부 수. 화면의 attachmentCount 를 그대로 넘긴다. */
+  filesOf: (d: D) => number
+}
+
+export function approvalExcelColumns<D extends { title: string; doc_no: string }>(
+  ctx: ApprovalExcelCtx<D>,
+): ListExcelColumn<D>[] {
+  return [
+    { label: ctx.dateLabel, value: d => ctx.dateOf(d), kind: 'date' },
+    { label: '제목', value: d => d.title, width: 36 },
+    { label: '문서 종류', value: d => ctx.typeLabel(d), width: 14 },
+    { label: '문서번호', value: d => d.doc_no, width: 18 },
+    { label: '기안자', value: d => ctx.requesterOf(d).name, width: 12 },
+    { label: '기안부서', value: d => ctx.requesterOf(d).teams, width: 14 },
+    { label: '결재상태', value: d => ctx.statusOf(d), width: 20 },
+    { label: '첨부', value: d => ctx.filesOf(d), kind: 'num' },
+  ]
+}
