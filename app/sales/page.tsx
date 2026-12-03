@@ -66,6 +66,10 @@ import {
   STATUS_FILTER_TABS, editStatusesFor, REJECTED_STATUS,
 } from '@/lib/quoteStatus'
 import SegmentedControl from '@/components/common/SegmentedControl'
+import AnalyticsPanel from '@/components/sales/analytics/AnalyticsPanel'
+// 분류 이름은 **등록표**에서 온다(관리 화면에서 고친 글자) — 화면에 적어 두지 않는다.
+import { useQuoteCategories, categoryLabel } from '@/lib/quoteCategories'
+import { ANALYTICS_BASELINE, afterBaseline } from '@/lib/salesAnalytics'
 // 금액 축약은 **칸반과 같은 함수**다(지시) — 한 벌만 둔다.
 import { krwFull, krwShort } from '@/lib/forecastBoard'
 import QuoteExcelButton from '@/components/quote/QuoteExcelButton'
@@ -187,6 +191,18 @@ const POSITION_ORDER: Record<string, number> = {
 
 const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
 const PAGE_SIZE = 20
+
+/** 실적 현황의 두 탭. 「실적」은 목표 대비, 「분석」은 **왜 그렇게 됐나**다. */
+const SALES_TABS = ['실적', '분석'] as const
+type SalesTab = (typeof SALES_TABS)[number]
+
+/** 분석 탭의 실주 카드가 세는 만큼만. 포캐스트 응답에서 갈라 쓴다. */
+type LostOppRow = {
+  engineer_id: number | null
+  lost_at?: string | null
+  lost_reason_id?: number | null
+  competitor?: string | null
+}
 
 // 회계연도 판정은 lib/salesStats.ts 가 정본이다(이 화면과 개인 대시보드가 같이 쓴다).
 // 「지금이 어느 기간인가」는 lib/salesWindow.ts 의 currentSpan·isSpanNow 하나를 지난다.
@@ -1586,6 +1602,10 @@ export default function SalesPage() {
   const mode = span.mode
   const month = span.month
   const [teamFilter, setTeamFilter] = useState<string | null>(null)
+  /** 「실적 | 분석」 — 필터(기간·팀)는 **둘이 함께 쓴다**(2026-12-04, [5]-1). */
+  const [tab, setTab] = useState<SalesTab>('실적')
+  const [lostOpps, setLostOpps] = useState<LostOppRow[]>([])
+  const { categories } = useQuoteCategories()
   /**
    * 차트 창에 띄울 사람 — **그 창이 받는 그 타입**이다(아래 EngineerQuoteModal 의 engineer).
    * 실적 수치가 함께 붙어 있어 Engineer 만으로는 모자란다.
@@ -1620,7 +1640,12 @@ export default function SalesPage() {
       supabase.from('sales_targets').select('*'),
       supabase.from('customers').select('customer_id, company_name'),
       // 영업기회 — 칸 목록은 포캐스트 쪽과 **같은 글자**를 쓴다(lib/forecastData.ts).
-      supabase.from('sales_opportunities').select(FORECAST_OPP_COLUMNS),
+      //
+      // ⚠ 분석 탭의 실주 카드가 **얼마나 비었는지**를 세려면 세 칸이 더 필요하다
+      //   (2026-12-04, [5]-1). 공용 목록을 늘리지 않고 **이 화면에서만** 덧붙인다 —
+      //   포캐스트 집계는 그 칸을 보지 않으므로 더 와도 달라지는 것이 없다.
+      //   세 칸 다 운영에 있다(lib/db.types.ts 로 확인 — 42703 폴백이 필요 없다).
+      supabase.from('sales_opportunities').select(`${FORECAST_OPP_COLUMNS}, lost_at, lost_reason_id, competitor`),
     ])
     // 조회가 실패해도 빈 배열이 되던 자리다. 실적이 0 인 것과 못 읽은 것은 다르므로 구분해 알린다.
     if (qErr) console.error('[sales] 견적 조회 실패', qErr)
@@ -1644,6 +1669,8 @@ export default function SalesPage() {
     //   추론한다(칸 목록을 글자 그대로 적었을 때만 제 타입이 나온다). 공용 목록을 쓰는 값이라
     //   unknown 을 한 번 거쳐 못 박는다 — 다른 화면들도 같은 방식이다.
     setOpps((oRes.data ?? []) as unknown as ForecastOpportunity[])
+    // 실주 카드가 세는 줄 — 포캐스트와 **같은 응답**에서 갈라 둔다(조회를 더 내지 않는다).
+    setLostOpps((oRes.data ?? []) as unknown as LostOppRow[])
     setCurrentEngineer(await withTeamPerm(meData as Engineer | null))
     setLoading(false)
   }
@@ -1779,6 +1806,26 @@ const visibleEngineers = sortedEngineers.filter(e => {
    *
    * 권한은 visibleEngineers 가 이미 담고 있다 — superadmin 이면 전원, 그 밖이면 자기.
    */
+  /**
+   * 실주 카드의 「자료 쌓이는 중 — N/M건」.
+   *
+   * ⚠ 분모는 **기준일 이후** 실주 건이다(lib/salesAnalytics.ts 의 ANALYTICS_BASELINE).
+   *   12-04 전 건은 비어 있는 것이 정상이라 「덜 적었다」로 세면 영영 0.8% 다.
+   * ⚠ 팀 필터를 그대로 탄다 — 분석 탭이 실적 탭과 **같은 범위**를 봐야 한다.
+   */
+  // ⚠ `useMemo` 로 두지 않는다. 의존성에 `filteredEngineerIds`(매 렌더 새로 만들어지는
+  //   배열)가 들어가야 하는데, 그러면 React Compiler 가 「이 컴포넌트는 최적화를 건너뛴다」로
+  //   **오류**를 낸다(react-hooks/preserve-manual-memoization). 세는 줄은 수백 건이고
+  //   한 번 도는 비용이 메모를 지키려 애쓰는 값보다 싸다 — 바로 센다.
+  const lostCountRows = lostOpps.filter(o =>
+    afterBaseline(o.lost_at, ANALYTICS_BASELINE)
+    && (teamFilter ? (o.engineer_id != null && filteredEngineerIds.includes(o.engineer_id)) : true))
+  const lostCounts = {
+    reason: lostCountRows.filter(o => o.lost_reason_id != null).length,
+    competitor: lostCountRows.filter(o => String(o.competitor ?? '').trim() !== '').length,
+    total: lostCountRows.length,
+  }
+
   const scopeEngineers = scopeEngineersOf(teamFilter, visibleEngineers)
   const scopeIds = scopeEngineers.map(e => e.engineer_id)
   const sumQuotes = quotes.filter(q => matchPeriod(q.quote_date, fy) && scopeIds.includes(q.engineer_id))
@@ -1886,6 +1933,25 @@ const visibleEngineers = sortedEngineers.filter(e => {
           </div>
         )}
 
+        {/* ── 「실적 | 분석」 두 탭 (2026-12-04, 야간 7부-2 [5]-1) ──────────────
+            실적 현황은 「목표 대비 얼마나 했나」를 본다. 「**왜** 그렇게 됐나」는 다른
+            물음이라 같은 화면에 섞으면 둘 다 흐려진다. 탭으로 가르되 **필터는 공유**한다 —
+            보는 범위가 다르면 두 탭의 수가 어긋나고, 그러면 둘 다 못 믿는다.
+            필터 바 **위**에 둔다(필터 바는 따라 내려오고 이 줄은 머리에 남는다). */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginBottom: 10 }}>
+          {SALES_TABS.map(t => (
+            <button key={t} type="button" onClick={() => setTab(t)}
+              style={{
+                padding: '7px 16px', border: 'none', background: 'transparent', cursor: 'pointer',
+                fontSize: 13, fontWeight: 800, letterSpacing: '-0.2px',
+                color: tab === t ? TEXT : MUTED,
+                borderBottom: `2px solid ${tab === t ? BLUE : 'transparent'}`,
+              }}>
+              {t}
+            </button>
+          ))}
+        </div>
+
         {/* ── 필터 바 (2026-11-27 야간3 1-1, SalesPage 시안) ────────────────────
             한 줄 46px. 좌 — FY ▾ · 기간 세그먼트 · (월별·분기면) ‹ 스테퍼 ›
             우 — 「팀」 + 팀 세그먼트.
@@ -1912,6 +1978,9 @@ const visibleEngineers = sortedEngineers.filter(e => {
           </div>
         </div>
 
+        {/* 아래 셋(통합 카드 · 팀별 · 개인)이 **실적 탭의 본문**이다. 한 줄도 바꾸지 않았다 —
+            탭 하나로 감쌌을 뿐이다(2026-12-04, [5]-1). */}
+        {tab === '실적' ? <>
         {/* ── 통합 카드 **하나** (2026-11-27 야간3 1-2·1-3·1-4·1-5, SalesPage 시안) ──
             전에는 요약 카드와 추이 차트가 **따로 선 두 박스**였고, 차트는 「실적 추이」
             단추로 펴야 보였다. 같은 기간의 같은 수를 둘로 나눠 담으면서 머리글만 두 번
@@ -2017,6 +2086,15 @@ const visibleEngineers = sortedEngineers.filter(e => {
             ))}
           </div>
         </div>
+        </> : (
+          /* 분석 탭 — 받는 줄은 **실적 탭이 보는 그 줄**이다(기간·팀이 걸려 있다).
+             거르기를 다시 하지 않는다 — 두 탭이 다른 줄을 세면 수가 어긋난다. */
+          <AnalyticsPanel
+            orderQuotes={scopedOrderQuotes}
+            categoryLabel={code => categoryLabel(categories, code)}
+            lostCounts={lostCounts}
+          />
+        )}
       </div>
 
       {selectedEngineer && (

@@ -567,8 +567,14 @@ ok('창 안에서 다시 고른다(같은 부품)', /<SpanPicker span=\{span\} o
 
 console.log('\n── ⑪ 속도 — 창·선택을 바꿔도 다시 읽지 않는다 ──')
 // 영업기회는 **한 번** 읽는다(칸 목록은 포캐스트 쪽과 같은 글자다).
-ok('영업기회를 한 번 읽는다', /from\('sales_opportunities'\)\.select\(FORECAST_OPP_COLUMNS\)/.test(PAGE)
-  && (PAGE.match(/from\('sales_opportunities'\)/g) || []).length === 1)
+//
+// ⚠ 2026-12-04([5]-1) — 분석 탭의 실주 카드가 세 칸을 더 쓴다
+//   (lost_at·lost_reason_id·competitor). 공용 목록을 늘리지 않고 **이 화면에서만**
+//   덧붙였다. 지킬 것은 「조회가 **한 번**인가」와 「칸 목록을 공용에서 받는가」이지
+//   「글자가 딱 그것뿐인가」가 아니다 — 뒤쪽으로 지키면 칸 하나 늘 때마다 깨진다.
+ok('영업기회를 한 번 읽는다', (PAGE.match(/from\('sales_opportunities'\)/g) || []).length === 1)
+ok('칸 목록은 공용(FORECAST_OPP_COLUMNS)에서 받는다',
+  /from\('sales_opportunities'\)\.select\(`?\$?\{?FORECAST_OPP_COLUMNS/.test(PAGE))
 // 본체의 효과는 **빈 의존성** 하나다 — 고른 칸이 바뀌어도 조회가 다시 돌지 않는다.
 ok('효과는 첫 조회 하나, 의존성은 빈 칸', /useEffect\(\(\) => \{ fetchAll\(\) \}, \[\]\)/.test(PAGE_CODE))
 ok('고른 칸을 바꾸는 손길은 조회를 부르지 않는다', !/setSpan\([\s\S]{0,240}?fetchAll/.test(PAGE_CODE))
