@@ -368,71 +368,187 @@ export function isLatinText(v: string | null | undefined): boolean {
  * 나중에 한글 면을 합칠 때도 그 사람을 못 찾는다(이름 칸이 이미 차 있어 안 채워진다).
  * 회사도 같다.
  */
+/**
+ * ⚠ **영문 칸이 이미 차 있어도** 이름 칸에서 뺀다 (2026-12-03, 버그 4).
+ *
+ *   모델이 영문 면을 읽을 때 `name` 과 `name_en` 에 **같은 글자를 둘 다** 적는 일이 있다
+ *   (「JD Kim」). 전에는 `!has(out.name_en)` 때문에 그 면의 name 이 그대로 남았고,
+ *   아래 primaryFace 가 그 면을 주 면으로 골라 **한글 이름(김종덕)이 사라졌다**.
+ *   로마자뿐인 글자는 어느 경우에도 이름 칸의 주인이 아니다.
+ */
 export function placeFace(face: FaceRaw): FaceRaw {
   const out: FaceRaw = { ...face }
-  if (isLatinText(out.name) && !has(out.name_en)) {
-    out.name_en = out.name
+  if (isLatinText(out.name)) {
+    if (!has(out.name_en)) out.name_en = out.name
     delete out.name
   }
-  if (isLatinText(out.company) && !has(out.company_en)) {
-    out.company_en = out.company
+  if (isLatinText(out.company)) {
+    if (!has(out.company_en)) out.company_en = out.company
     delete out.company
   }
   return out
 }
 
+/** 한글·한자·가나가 **하나라도** 있나 — 「김종덕」·「株式会社XYZ」는 참, 「JD Kim」은 거짓. */
+export function hasCjkText(v: string | null | undefined): boolean {
+  return /[가-힣ㄱ-ㅎㅏ-ㅣ\u3040-\u30ff\u3400-\u9fff]/.test(String(v ?? ''))
+}
+
+/**
+ * 그 면에 **사람이 있나** — 이름이 한글이든 로마자든 있으면 그렇다.
+ *
+ * `isFaceless` 와 다르다. 그쪽은 **읽힌 날것**(name 칸)만 보므로 영문 면을 사람 없는
+ * 면으로 센다. 면을 제 칸에 놓은 뒤(placeFace)에는 이 함수로 본다.
+ */
+export function hasPerson(f: FaceRaw): boolean {
+  return has(f.name) || has(f.name_en)
+}
+
+/**
+ * 여러 면 가운데 **주 면**(2026-12-03).
+ *
+ *   ① 한글 이름을 든 면 → ② 이름이라도 있는 면 → ③ 영문 이름이라도 있는 면 → ④ 첫 면.
+ *
+ * 전에는 ②뿐이었다(`placed.find(f => has(f.name))`). 그래서 영문 면이 name 칸을 쥐고
+ * 있으면 그 면이 주인이 되어 한글 면의 이름·직급·부서가 버려졌다.
+ */
+export function primaryFace(placed: readonly FaceRaw[]): FaceRaw {
+  return placed.find(f => hasCjkText(f.name))
+    ?? placed.find(f => has(f.name))
+    ?? placed.find(f => has(f.name_en))
+    ?? placed[0] ?? {}
+}
+
 /** 사람이 읽는 칸 — 한 명함 안에서 **비라틴 면이 주인**인 칸들. */
 const KO_FIELDS = ['name', 'position', 'department', 'company', 'address'] as const
+/** 로마자 면에서 오는 칸. */
+const EN_FIELDS = ['name_en', 'company_en'] as const
+/** 연락할 길 — 두 면에 다 있으면 **주 면** 값을 쓴다(2026-12-03). */
+const CONTACT_FIELDS = ['mobile', 'phone', 'fax', 'email', 'website'] as const
 
 /**
  * 여러 면을 **한 명함으로** 합친다 — 받는 차례가 곧 **읽은 차례**(쪽 순서)다.
  *
- * ── 규칙 ───────────────────────────────────────────────────────────────
- *   이름·직급·부서·회사·주소  **비라틴 면이 먼저**다. 한글 면이 있으면 그 값이 선다.
- *   영문 이름·영문 회사명      로마자 면의 이름·회사가 이리로 간다.
- *   전화·휴대폰·팩스·이메일·홈페이지  **먼저 읽힌 값**을 지킨다(두 면이 같은 값을 적는다).
+ * ── 규칙 — **칸마다 다르다** (2026-12-03 보정) ─────────────────────────
+ *   이름·직급·부서·회사·주소  **주 면**(한글 이름을 든 면)의 값. 비어 있으면 다른 면 값.
+ *   영문 이름·영문 회사명      **로마자뿐인** 면의 값이 먼저다.
+ *   전화·휴대폰·팩스·이메일·홈페이지  주 면 값이 있으면 그것, 없으면 다른 면 값.
+ *   메모                      **주 면 값만**. 두 면의 메모를 이어 붙이지 않는다.
  *
  * 그래서 **면의 차례가 바뀌어도**(영문 면이 앞에 와도) 결과가 같다 — 분리했다 다시
  * 합쳐도 같은 자리에 같은 값이 선다.
+ *
+ * ⚠ 연락할 길이 「먼저 읽힌 값」에서 「주 면 값」으로 바뀌었다(2026-12-03). 회사 소개
+ *   면이 앞에 오는 명함(KSTA)에서 **대표 메일 info@ 가 그 사람의 메일을 덮었다**.
  */
 export function mergeCardFaces(faces: readonly FaceRaw[]): FaceRaw {
   const placed = faces.map(placeFace)
+  /** 주 면 — 한글 이름을 든 면이 먼저다(primaryFace). */
+  const main = primaryFace(placed)
   const out: FaceRaw = {}
   /** 그 칸의 **먼저 읽힌** 값. */
   const first = (key: string): string => {
     for (const f of placed) if (has(f[key])) return f[key]
     return ''
   }
-  // ① 사람이 읽는 칸 — 한글 이름을 가진 면이 주인이다.
-  const ko = placed.find(f => has(f.name)) ?? placed[0] ?? {}
+  /** 주 면 값이 있으면 그것 — 없을 때만 다른 면 값. */
+  const fromMain = (key: string): string => (has(main[key]) ? main[key] : first(key))
+  // ① 사람이 읽는 칸 — 주 면이 주인이다.
   for (const k of KO_FIELDS) {
-    const v = has(ko[k]) ? ko[k] : first(k)
+    const v = fromMain(k)
     if (has(v)) out[k] = v
   }
-  // ② 영문 칸 — 로마자 면에서 온다.
-  for (const k of ['name_en', 'company_en']) {
-    const v = first(k)
+  // ② 영문 칸 — **로마자뿐인** 면의 값이 먼저다.
+  for (const k of EN_FIELDS) {
+    let v = ''
+    for (const f of placed) {
+      if (has(f[k]) && isLatinText(f[k])) { v = f[k]; break }
+    }
+    if (!has(v)) v = first(k)
     if (has(v)) out[k] = v
   }
-  // ③ 연락할 길과 메모 — 먼저 읽힌 값을 지킨다.
-  for (const k of ['mobile', 'phone', 'fax', 'email', 'website', 'memo']) {
-    const v = first(k)
+  // ③ 연락할 길 — 둘 다 있으면 주 면 값(그 사람의 번호가 회사 대표 번호보다 낫다).
+  for (const k of CONTACT_FIELDS) {
+    const v = fromMain(k)
     if (has(v)) out[k] = v
   }
-  // ④ 그 밖에 읽힌 칸이 있으면 떨어뜨리지 않는다.
+  // ④ 메모 — 주 면 값만.
+  if (has(main.memo)) out.memo = main.memo
+  // ⑤ 그 밖에 읽힌 칸이 있으면 떨어뜨리지 않는다(메모는 ④에서 끝냈다).
   for (const f of placed) {
-    for (const [k, v] of Object.entries(f)) if (!has(out[k]) && has(v)) out[k] = v
+    for (const [k, v] of Object.entries(f)) {
+      if (k === 'memo') continue
+      if (!has(out[k]) && has(v)) out[k] = v
+    }
   }
   return out
 }
 
 /**
- * 한 명함으로 합친 값 — 주인 면과 뒷면들.
- * 차례는 **읽은 차례**로 주고, 어느 면이 사람 이름을 들고 있는지는 규칙이 가린다
- * (mergeCardFaces). 앞면이 로마자뿐이어도 한글 면이 이름 칸을 가져간다.
+ * **두 면**을 한 명함으로 — 순수 함수 (2026-12-03).
+ *
+ * 차례는 **읽은 차례**(쪽 순서)로 주면 된다. 어느 면이 주인인지는 규칙이 가리므로
+ * (primaryFace) `mergeFaces(a, b)` 와 `mergeFaces(b, a)` 는 **같은 값**이다.
+ * 셋 이상이면 mergeCardFaces 를 쓴다.
  */
-export function mergeFaces(front: FaceRaw, backs: readonly FaceRaw[]): FaceRaw {
-  return mergeCardFaces([front, ...backs])
+export function mergeFaces(a: FaceRaw, b: FaceRaw): FaceRaw {
+  return mergeCardFaces([a, b])
+}
+
+/**
+ * 두 줄을 합칠 때 **주인을 바꿔야 하나** (2026-12-03, 버그 3).
+ *
+ *   사람 없는 줄(5쪽)에 사람 있는 줄(6쪽 정두현)을 밀어 넣으면 결과가 「사람 없는 면 ·
+ *   없음」이 되어 **그 사람이 목록에서 사라졌다**. 사람이 어느 쪽을 눌렀든, 사람이
+ *   있는 면이 주인이 된다. 둘 다 있거나 둘 다 없으면 누른 그대로 둔다.
+ */
+export function shouldSwapOwner(child: FaceRaw, parent: FaceRaw): boolean {
+  const c = placeFace(child)
+  const p = placeFace(parent)
+  return hasPerson(c) && !hasPerson(p)
+}
+
+/**
+ * 합친 뒤 **주인 줄의 상태** — 사람 없던 줄에 사람이 들어오면 「대기」가 된다.
+ * (사람이 승인할 수 있어야 한다. draft 가 없는 줄이면 승인할 때 세운다.)
+ *
+ * 화면의 줄 상태에는 **읽는 중**이 하나 더 있다(RowState) — 그 값도 그대로 돌려준다.
+ */
+export function stateAfterMerge<T extends string>(state: T, form: FaceRaw): T | 'wait' {
+  if ((state === 'none' || state === 'empty') && hasPerson(form)) return 'wait'
+  return state
+}
+
+/**
+ * 이 줄을 **버릴 수 있나** (2026-12-03, 버그 1).
+ *
+ *   전에는 「대기」만 버릴 수 있었다. 그래서 사람 없는 면·빈 면·중복 줄에서 「버리기」를
+ *   눌러도 **아무 일도 일어나지 않았다** — 눌리는 단추가 거짓말을 한 셈이다.
+ *   버리기는 지우는 일이 아니라 「등록하지 않기로 표시」이므로 어느 줄에나 뜻이 있다.
+ *
+ * 뺀 것 — 읽는 중(reading)·이미 승인(approved)·이미 버림(skipped, 그쪽은 되살리기)·
+ *         다른 줄에 합쳐진 면(merged, 그 줄은 주인 줄에 딸려 간다).
+ */
+export const DISCARDABLE: readonly ReviewState[] = ['wait', 'none', 'empty', 'dup']
+
+/** 상태는 글자로 받는다 — 화면에는 **읽는 중**이 하나 더 있다(그 값은 버릴 수 없다). */
+export function canDiscard(state: string, merged: boolean): boolean {
+  return !merged && (DISCARDABLE as readonly string[]).includes(state)
+}
+
+/**
+ * **「사람 있음으로 바꾸기」** (2026-12-03, 버그 2 뒤풀이).
+ *
+ * 읽기가 「사람 없는 면」으로 잘못 가린 쪽에서, 사람이 그 판정을 뒤집는 길이다. 전에는
+ * 오른쪽에 「고칠 수 없습니다」만 떠서 **고칠 길이 아예 없었다**. 누르면 빈 입력 폼이
+ * 열리고(대기), 읽힌 값이 있으면 그대로 들고 있다.
+ */
+export const MAKE_PERSON_LABEL = '사람 있음으로 바꾸기'
+export const MAKE_PERSON_NOTE = '이 쪽에 사람이 있다면 직접 적을 수 있습니다'
+
+/** 그 상태에서 「사람 있음으로 바꾸기」가 뜨나 — 사람 없는 면·빈 면만. */
+export function canMakePerson(state: string): boolean {
+  return state === 'none' || state === 'empty'
 }
 
 /**

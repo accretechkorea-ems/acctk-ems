@@ -23,7 +23,8 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import {
-  OCR_KEYS, backSideFromJson, fieldsFromJson, parseOcrJson, upsideDownFromJson, type OcrKey,
+  OCR_KEYS, backSideFromJson, fieldsFromJson, parseOcrJson, personFromJson,
+  upsideDownFromJson, type OcrKey,
 } from '@/lib/businessCardOcr'
 
 /** 받는 파일의 한도. */
@@ -53,7 +54,18 @@ export function kindOf(type: string | null | undefined): 'image' | 'pdf' | null 
 /** 화면이 파일 고르기에 적을 값 — 사진과 PDF 둘 다. */
 export const ACCEPT = 'image/*,application/pdf'
 
-const SYSTEM = '명함 이미지에서 정보를 추출해 JSON 만 반환한다. 추측하지 말고 없는 값은 null.'
+/**
+ * ⚠ **보이는 글자만**을 맨 앞에 둔다 (2026-12-03, 버그 2).
+ *
+ * 글자가 거의 없는 면(로고·안내문만)에 **사진에 없는 이름**이 들어오는 일이 있었다.
+ * 「추측하지 말고」 한 마디로는 모자랐다 — 사람 이름이 없을 때 **그렇다고 말할 칸**
+ * (person)을 주고, 그 말을 코드가 받아 이름 칸을 비운다.
+ */
+const SYSTEM = [
+  '명함 이미지에서 정보를 추출해 JSON 만 반환한다.',
+  '**사진에 보이는 글자만** 적는다. 보이지 않는 값은 추측·보완하지 않고 null 로 둔다.',
+  '사람 이름이 보이지 않으면 person 을 false 로 답하고 name·name_en 을 null 로 둔다.',
+].join(' ')
 
 const ASK = [
   '이 명함에서 아래 칸을 읽어 JSON 하나로만 답하라. 설명·머리말·코드펜스 없이 JSON 만.',
@@ -71,16 +83,25 @@ const ASK = [
   '  "email": "이메일",',
   '  "address": "주소",',
   '  "website": "홈페이지",',
+  '  "person": true,',
   '  "is_back_side": false,',
   '  "text_upside_down": false',
   '}',
   '',
+  '**사진에 보이는 글자만 적는다** — 이것이 첫 규칙이다',
+  '· 모든 칸은 사진에서 **눈으로 읽은 글자**만 옮긴다. 읽히지 않으면 null 이다.',
+  '· 글자가 거의 없는 면(로고·슬로건·안내문만)에 이름·회사명을 **지어내지 않는다**.',
+  '  그럴듯한 값을 채우는 것보다 null 이 **언제나 낫다**.',
+  '· 사람 이름이 보이지 않으면 person 을 false 로, name·name_en 을 null 로 둔다.',
+  '· 이 지시문에 적힌 보기 글자는 **답이 아니다** — 사진에 없으면 어느 칸에도 쓰지 않는다.',
+  '',
   '인쇄된 글자 그대로 — **번역·음차·로마자화·한글화 금지**',
   '· 모든 칸은 명함에 **인쇄된 글자를 그 문자 그대로** 옮긴다.',
   '· 영문만 있으면 **영문 그대로**, 일본어만 있으면 **일본어 그대로** 적는다.',
-  '· 명함에 **없는 글자를 만들면 안 된다.** 아래는 모두 틀린 답이다 —',
-  '  高橋秀明 → 「고교시」 · ACCRETECH KOREA → 「아크리테크코리아」 ·',
-  '  JD Kim → 「김재동」 · Auditor → 「심사원」.',
+  '· 명함에 **없는 글자를 만들면 안 된다.** 아래 세 꼴이 모두 틀린 답이다 —',
+  '  한자 이름을 한글 음차로 · 로마자 이름을 한글 음차로 · 영문 상호를 한글 음차로.',
+  '  (한자는 **한자 그대로**, 로마자는 **로마자 그대로** 적는다. 회사명도 같다.)',
+  '  ⚠ 보기로 든 **글자 자체**를 답으로 쓰지 않는다 — 사진에 그 글자가 없으면 쓰면 안 된다.',
   '· 직함(Manager·Auditor·CEO 등)도 **번역하지 않는다** — 인쇄된 그대로 적는다.',
   '',
   '어느 칸에 넣나',
@@ -105,6 +126,11 @@ const ASK = [
   '· 「예금주 홍길동」·「대표 홍길동」의 홍길동은 그 면의 주인이 아닐 수 있다 —',
   '  명함의 주인으로 적힌 이름이 아니면 name 에 넣지 않는다.',
   '· 계좌번호·사업자등록번호·법인번호는 **어떤 칸에도 넣지 않는다**(전화·팩스에도 아니다).',
+  '',
+  'person — 이 면에 **사람 이름이 보이는가**',
+  '· false: 사람 이름이 보이지 않는 면(로고·회사 소개·광고·빈 면). name·name_en 은 null.',
+  '· true: 사람 이름이 **사진에 인쇄되어 있는** 면.',
+  '· 확신이 없으면 false 다 — 지어낸 이름이 들어가는 쪽이 더 나쁘다.',
   '',
   'is_back_side — 이 면이 **명함의 뒷면·보조면**인가',
   '· true: 사람 이름도 휴대폰도 이메일도 없고, 로고·슬로건·본사 주소·계좌번호·예금주·',
@@ -172,9 +198,23 @@ export async function readCard(file: unknown, apiKey: string): Promise<ReadResul
       usage.output += res.usage.output_tokens
       const json = parseOcrJson(textOf(res))
       if (json) {
+        const fields = fieldsFromJson(json)
+        /**
+         * 모델이 「사람 이름이 없다」고 했으면 **이름 칸을 비운다** (2026-12-03, 버그 2).
+         * 사진에 없는 이름이 들어오던 자리다. 뒷면으로도 함께 보아 묶음 라우트가 그 쪽을
+         * 「사람 없는 면」으로 세게 한다(isNoPerson 은 back 이 참이면 바로 참이다).
+         *
+         * ⚠ 응답에 **읽은 글자 원문(raw·lines)이 없다**. 그래서 「그 이름이 원문에 있나」로
+         *   견주는 검증은 할 수 없다 — 모델에게 따로 묻는 이 길이 그 대신이다.
+         */
+        const person = personFromJson(json)
+        if (!person) {
+          fields.name = ''
+          fields.name_en = ''
+        }
         return {
-          ok: true, fields: fieldsFromJson(json),
-          back: backSideFromJson(json), upsideDown: upsideDownFromJson(json), usage,
+          ok: true, fields,
+          back: backSideFromJson(json) || !person, upsideDown: upsideDownFromJson(json), usage,
         }
       }
       console.warn('[cards-ocr] JSON 으로 읽지 못했다', { attempt, kind })

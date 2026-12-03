@@ -121,6 +121,26 @@ export function backSideFromJson(json: Record<string, unknown>): boolean {
 }
 
 /**
+ * 모델이 「이 면에 **사람 이름이 보인다**」고 했나 (2026-12-03, 버그 2).
+ *
+ * ── 왜 생겼나 ──────────────────────────────────────────────────────────
+ *   글자가 거의 없는 면(로고·안내문만)에 **사진에 없는 이름**이 들어왔다. 판정을
+ *   이름 칸이 비었는지로만 하면(isNoPerson) 모델이 이름을 지어낸 순간 막을 길이 없다.
+ *   그래서 모델에게 **따로 묻는다** — 「사람 이름이 보이지 않으면 person: false」.
+ *
+ * 모르면 **true** 로 본다(칸이 없는 옛 응답도 종전처럼 돌아야 한다). 거짓일 때만
+ * 이름 칸을 비운다 — 멀쩡한 명함을 버리는 쪽이 더 아프다.
+ */
+export function personFromJson(json: Record<string, unknown>): boolean {
+  if (!('person' in json)) return true
+  const v = json.person
+  if (typeof v === 'boolean') return v
+  const t = String(v ?? '').trim().toLowerCase()
+  if (t === '') return true
+  return t !== 'false'
+}
+
+/**
  * 모델이 「글자가 거꾸로 보인다」고 했나 (2026-11-25).
  * **이때만** 180° 돌려 다시 읽는다 — 뒷면이나 빈 면은 돌려도 달라지지 않는다.
  */

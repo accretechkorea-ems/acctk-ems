@@ -281,7 +281,7 @@ eq('칩 글자', V.REVIEW_LABEL.skipped, '버림')
 eq('단추 글자 둘', [V.DISCARD_ONE_LABEL, V.RESTORE_ONE_LABEL], ['버리기', '되살리기'])
 // 오른쪽 아래는 **단추 셋**이다 — 이전 · 버리기 · 승인.
 ok('단추 셋', REVIEW.includes('‹ 이전') && REVIEW.includes('{DISCARD_ONE_LABEL}') && REVIEW.includes('승인 → 다음'))
-ok('버리기는 빨간 글자', /\{ \.\.\.btn\(\), color: DANGER \}[\s\S]{0,200}DISCARD_ONE_LABEL/.test(REVIEW))
+ok('버리기는 빨간 글자', /\{ \.\.\.btn\(\), color: DANGER \}[\s\S]{0,320}DISCARD_ONE_LABEL/.test(REVIEW))
 ok('묻지 않는다', !/confirm\([\s\S]{0,120}DISCARD_ONE_LABEL/.test(REVIEW))
 ok('버리면 다음 장으로', /const discardOne = useCallback\(\(\) => \{[\s\S]{0,260}goNext\(\)/.test(REVIEW))
 ok('되살릴 수 있다', /const restoreOne = useCallback/.test(REVIEW) && /state: 'wait'/.test(REVIEW))
@@ -322,18 +322,25 @@ eqObj('차례가 바뀌어도 같다', V.mergeCardFaces([K8, K7]), V.mergeCardFa
 // 좌 목록의 이름도 그 규칙을 따른다(「Sin-Ae Kwon」이 아니라 「권신애」).
 eq('목록 글자', V.rowLabel({ state: 'wait', name: V.mergeCardFaces([K7, K8]).name, company: V.mergeCardFaces([K7, K8]).company }),
   '권신애 · (주)아크레텍코리아')
-// 연락할 길은 **먼저 읽힌 값**을 지킨다(두 면이 다른 번호를 적는 일이 있다).
-eq('먼저 읽힌 전화', V.mergeCardFaces([
+// 연락할 길은 **주 면**(한글 면) 값이다 — 2026-12-03 에 「먼저 읽힌 값」에서 바꿨다.
+//   회사 소개 면이 앞에 오는 명함에서 대표 번호·info@ 가 그 사람의 번호를 덮었다.
+eq('연락할 길은 주 면 값', V.mergeCardFaces([
   { name: 'Kim', mobile: '010-1111-1111' },
   { name: '김철수', mobile: '010-2222-2222' },
+]).mobile, '010-2222-2222')
+// 주 면에 없으면 다른 면 값을 쓴다(떨어뜨리지 않는다).
+eq('주 면에 없으면 다른 면', V.mergeCardFaces([
+  { name: 'Kim', mobile: '010-1111-1111' },
+  { name: '김철수' },
 ]).mobile, '010-1111-1111')
 
 // ── KSTA 케이스(5·6) — 사람 없는 면이 **앞**에 온다 ──
 const K5 = { company: 'KSTA', website: 'https://ksta.co.kr', email: 'info@ksta.co.kr' }
 const K6 = { name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr' }
 eqObj('사람 있는 면이 주인', V.mergeCardFaces([K5, K6]), {
-  name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr',
-  website: 'https://ksta.co.kr', company_en: 'KSTA', email: 'info@ksta.co.kr',
+  name: '홍길동', position: '차장', company: '(주)KSTA', company_en: 'KSTA',
+  // 대표 메일(info@)이 **그 사람의 메일을 덮지 않는다** — 2026-12-03 에 고쳤다.
+  email: 'gd.hong@ksta.co.kr', website: 'https://ksta.co.kr',
 })
 eq('칩은 쪽 순서 그대로', V.mergeChipLabel([5, 4]), '5·6')
 
@@ -386,14 +393,14 @@ eq('한 요청에 한 면', READ_LIB_FACES, 1)
 ok('그 수로 끊어 보낸다', /base \+= FACES_PER_REQUEST/.test(READ) && /slice\(base, base \+ FACES_PER_REQUEST\)/.test(READ))
 // 섞임을 막는 두 번째 자리 — 합칠 때도 **앞면 값을 덮지 않는다**.
 eq('뒷면이 앞면 이름을 덮지 않는다',
-  V.mergeFaces({ name: '김준희', company: '가나정밀' }, [{ name: 'Junhee Kim', name_en: 'Junhee Kim' }]),
+  V.mergeFaces({ name: '김준희', company: '가나정밀' }, { name: 'Junhee Kim', name_en: 'Junhee Kim' }),
   { name: '김준희', company: '가나정밀', name_en: 'Junhee Kim' })
 
 // ── (a) 일본어 면 + 영문 면, 이메일이 같으면 한 명함 ──
 const JP = { name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678' }
 const EN = { name_en: 'Taro Yamada', company_en: 'XYZ Corp.', email: 't.yamada@XYZ.co.jp', fax: '03-1111-2222' }
 ok('이메일이 같으면 한 사람으로 본다(대소문자 무시)', V.suggestMerge(JP, EN))
-eqObj('합치면 제 칸에 선다', V.mergeFaces(JP, [EN]), {
+eqObj('합치면 제 칸에 선다', V.mergeFaces(JP, EN), {
   name: '山田太郎', company: '株式会社XYZ', email: 'T.Yamada@xyz.co.jp', mobile: '090-1234-5678',
   name_en: 'Taro Yamada', company_en: 'XYZ Corp.', fax: '03-1111-2222',
 })
@@ -423,7 +430,7 @@ ok('사람 없는 면이 **앞**에 와도 한 명함으로 본다', V.suggestBa
 ok('뒤에 와도 그대로', V.suggestBackBetween(KSTA_FRONT, KSTA_BACK))
 ok('남의 면은 아니다', !V.suggestBackBetween(KSTA_BACK, { name: '김철수', company: '다라정밀', email: 'kim@dara.co.kr' }))
 // 그 둘을 합치면 **사람 있는 면이 주인**이고, 뒷면은 빈 칸만 채운다.
-eqObj('합친 값', V.mergeFaces(KSTA_FRONT, [KSTA_BACK]), {
+eqObj('합친 값', V.mergeFaces(KSTA_FRONT, KSTA_BACK), {
   name: '홍길동', position: '차장', company: '(주)KSTA', email: 'gd.hong@ksta.co.kr',
   website: 'https://ksta.co.kr', company_en: 'KSTA',
 })
@@ -503,6 +510,99 @@ ok('「원본으로」가 있다', /onClick=\{\(\) => \{ const row = rows\[at\];
 ok('고친 칸이 없으면 눌리지 않는다', /disabled=\{!hasEdits\}/.test(REVIEW))
 ok('되돌리면 읽힌 값이다', /const resetRow = \(page: number\) => \{/.test(REVIEW)
   && /const form = faces\.length > 1 \? mergeCardFaces\(faces\) : placeFace\(r\.raw\)/.test(REVIEW))
+
+console.log('\n── ⑥ 검토 V2 버그 넷 (2026-12-03) ──')
+
+// ── [1] 사람 없는 면에서도 **버릴 수 있다** ──────────────────────────────
+//   전에는 「대기」만 버려졌다. 사람 없는 면에서 단추는 눌리는데 아무 일도 없었다.
+ok('대기는 버린다', V.canDiscard('wait', false))
+ok('사람 없는 면도 버린다', V.canDiscard('none', false))
+ok('빈 면도 버린다', V.canDiscard('empty', false))
+ok('중복도 버린다', V.canDiscard('dup', false))
+ok('읽는 중은 못 버린다', !V.canDiscard('reading', false))
+ok('이미 승인한 줄은 못 버린다', !V.canDiscard('approved', false))
+ok('이미 버린 줄은 되살리기다', !V.canDiscard('skipped', false))
+ok('남의 줄에 합쳐진 면은 못 버린다', !V.canDiscard('wait', true))
+// 화면도 그 함수로 가린다 — 단추와 Delete 가 같은 길을 쓴다.
+ok('단추가 canDiscard 로 막힌다', /disabled=\{busy \|\| !cur \|\| !canDiscard\(cur\.state, cur\.mergedIntoPage != null\)\}/.test(REVIEW))
+ok('Delete 도 같은 길', /if \(!row \|\| !canDiscard\(row\.state, row\.mergedIntoPage != null\)\) return/.test(REVIEW))
+
+// ── [2] 지어낸 이름을 막는다 ────────────────────────────────────────────
+{
+  const OCR = read('lib/cardOcrServer.ts')
+  const JSONLIB = load(path.join(ROOT, 'lib/businessCardOcr.ts'))
+  // ⓐ 프롬프트 — 「보이는 글자만」과 person 칸.
+  ok('보이는 글자만 적으라고 **먼저** 말한다', /\*\*사진에 보이는 글자만\*\*/.test(OCR))
+  ok('이름이 없으면 person: false', /person 을 false 로/.test(OCR) && /"person": true/.test(OCR))
+  ok('지어내지 말라고 못 박는다', /지어내지 않는다/.test(OCR) && /null 이 \*\*언제나 낫다\*\*/.test(OCR))
+  // 지시문의 **보기 이름**이 그대로 답으로 나오던 자리 — 사람 이름 보기를 걷었다.
+  ok('지시문에 지어낼 이름 보기를 두지 않는다', !/김재동|고교시/.test(OCR))
+  ok('보기 글자는 답이 아니라고 적는다', /보기 글자는 \*\*답이 아니다\*\*/.test(OCR))
+  // ⓑ 코드 — 모델이 아니라고 하면 이름 칸을 비운다.
+  ok('없다고 하면 이름 칸을 비운다', /const person = personFromJson\(json\)/.test(OCR)
+    && /if \(!person\) \{[\s\S]{0,90}fields\.name = ''[\s\S]{0,60}fields\.name_en = ''/.test(OCR))
+  ok('사람 없는 면으로도 센다', /back: backSideFromJson\(json\) \|\| !person/.test(OCR))
+  ok('칸이 없는 옛 응답은 종전대로', JSONLIB.personFromJson({}) === true)
+  ok('false 면 거짓', JSONLIB.personFromJson({ person: false }) === false)
+  ok('글자 \'false\' 도 거짓', JSONLIB.personFromJson({ person: 'false' }) === false)
+  ok('true 면 참', JSONLIB.personFromJson({ person: true }) === true)
+  // ⓒ 판정이 틀렸을 때 **사람이 뒤집는 길** — 전에는 「고칠 수 없습니다」뿐이었다.
+  eq('단추 글자', V.MAKE_PERSON_LABEL, '사람 있음으로 바꾸기')
+  ok('사람 없는 면·빈 면에만 뜬다', V.canMakePerson('none') && V.canMakePerson('empty')
+    && !V.canMakePerson('wait') && !V.canMakePerson('approved') && !V.canMakePerson('dup'))
+  ok('화면에 그 단추가 있다', /\{canMakePerson\(cur\.state\) && \(/.test(REVIEW) && /\{MAKE_PERSON_LABEL\}/.test(REVIEW))
+  ok('누르면 대기가 된다', /const makePerson = useCallback/.test(REVIEW))
+  // 되읽기가 그 대기를 다시 「없음」으로 내리지 않는다(적던 폼이 사라지지 않게).
+  ok('되읽기가 되돌리지 않는다', /old\.state === 'wait' && \(state === 'none' \|\| state === 'empty'\)/.test(REVIEW))
+}
+
+// ── [3]·[4] 합치기 — 네 경우 모두 이름=한글 · 영문 이름=라틴 · 대기 ──────
+//   [3] 5쪽(없음) + 6쪽(정두현)을 합치면 결과가 「사람 없는 면 · 없음」이 됐다.
+//   [4] 9쪽(JD Kim) + 10쪽(김종덕)을 합치면 이름·영문 이름이 둘 다 JD Kim 이 됐다
+//       (모델이 영문 면의 name 과 name_en 에 **같은 글자를 둘 다** 적는다).
+const F_NONE = { company: '산업보건협회', website: 'https://kiha21.or.kr' }
+const F_KO = { name: '정두현', name_en: 'Doo-Hyun Jung', company: '산업보건협회', mobile: '010-3333-4444' }
+const F_EN = { name: 'JD Kim', name_en: 'JD Kim', company: 'ACCRETECH', company_en: 'ACCRETECH' }
+const F_KO2 = { name: '김종덕', company: '아크레텍코리아', mobile: '010-1111-2222' }
+const CASES = [
+  ['없음 + 사람', V.mergeFaces(F_NONE, F_KO), '정두현', 'Doo-Hyun Jung'],
+  ['사람 + 없음', V.mergeFaces(F_KO, F_NONE), '정두현', 'Doo-Hyun Jung'],
+  ['영문면 + 한글면', V.mergeFaces(F_EN, F_KO2), '김종덕', 'JD Kim'],
+  ['한글면 + 영문면', V.mergeFaces(F_KO2, F_EN), '김종덕', 'JD Kim'],
+]
+for (const [label, got, name, nameEn] of CASES) {
+  eq(`${label} — 이름은 한글`, got.name, name)
+  eq(`${label} — 영문 이름은 라틴`, got.name_en, nameEn)
+  eq(`${label} — 상태는 대기`, V.stateAfterMerge('none', got), 'wait')
+}
+// 영문 면만 둘이면 이름 칸은 비고 영문 칸만 선다(종전 규칙).
+eq('영문 면뿐이면 이름 칸은 비운다', V.mergeFaces(F_EN, { company_en: 'ACCRETECH' }).name, undefined)
+// 주인은 **사람이 있는 면**이다 — 사람이 어느 쪽을 눌렀든.
+ok('사람 없는 줄이 주인이면 바꾼다', V.shouldSwapOwner(F_KO, F_NONE))
+ok('영문 면도 사람이다', V.shouldSwapOwner(F_EN, F_NONE))
+ok('둘 다 사람이면 누른 그대로', !V.shouldSwapOwner(F_KO, F_KO2))
+ok('둘 다 없으면 누른 그대로', !V.shouldSwapOwner(F_NONE, { company: 'KSTA' }))
+ok('사람 줄에 없음 줄을 넣는 것은 그대로', !V.shouldSwapOwner(F_NONE, F_KO))
+ok('화면이 방향을 바로잡는다', /const swap = shouldSwapOwner\(childRow\.raw, parentRow\.raw\)/.test(REVIEW)
+  && /setAt\(swap \? childIndex : parentIndex\)/.test(REVIEW))
+ok('주인 줄은 대기가 된다', /state: stateAfterMerge\(r\.state, form\)/.test(REVIEW))
+// 사람 있는 면에서 온 값은 **덮이지 않는다** — 직급·부서·회사도 주 면 것이다.
+eqObj('주 면의 칸을 지킨다', V.mergeFaces(
+  { name: 'JD Kim', name_en: 'JD Kim', position: 'Manager', company_en: 'ACCRETECH' },
+  { name: '김종덕', position: '부장', department: '영업팀', company: '아크레텍코리아' },
+), {
+  name: '김종덕', name_en: 'JD Kim', position: '부장', department: '영업팀',
+  company: '아크레텍코리아', company_en: 'ACCRETECH',
+})
+// 메모는 **주 면 것만** — 두 면의 메모를 이어 붙이지 않는다.
+eq('메모는 주 면 것만', V.mergeFaces(
+  { company: 'KSTA', memo: '뒷면 광고' },
+  { name: '홍길동', memo: '전시회에서 받음' },
+).memo, '전시회에서 받음')
+eq('주 면에 메모가 없으면 비운다', V.mergeFaces(
+  { company: 'KSTA', memo: '뒷면 광고' },
+  { name: '홍길동' },
+).memo, undefined)
 
 console.log('\n── 팩스 (3절 3-1 · 이미 되어 있었다) ──')
 // 2026-11-26 지시로 이미 들어가 있던 둘을 **못 박아 둔다** — 되돌아가지 않게.

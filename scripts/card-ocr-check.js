@@ -58,7 +58,12 @@ ok('temperature 를 보내지 않는다', !/temperature/.test(noComment(S)),
 ok('사고는 꺼 둔다(600 토큰을 JSON 에 쓴다)', /thinking: \{ type: 'disabled' \}/.test(S))
 
 console.log('\n── ② JSON 으로 받는다 ──')
-ok('안내문은 지시대로', S.includes('명함 이미지에서 정보를 추출해 JSON 만 반환한다. 추측하지 말고 없는 값은 null.'))
+// 2026-12-03 — 안내문 첫머리를 **「보이는 글자만」**으로 바꿨다(버그 2). 글자가 거의 없는
+//   면에 사진에 없는 이름이 들어오던 자리다. 「추측하지 말고」 한 마디로는 모자랐다.
+ok('안내문은 지시대로', S.includes('명함 이미지에서 정보를 추출해 JSON 만 반환한다.')
+  && S.includes('**사진에 보이는 글자만** 적는다. 보이지 않는 값은 추측·보완하지 않고 null 로 둔다.'))
+ok('이름이 안 보이면 person: false 라고 안내문에도 적는다',
+  S.includes('사람 이름이 보이지 않으면 person 을 false 로 답하고 name·name_en 을 null 로 둔다.'))
 ok('칸 이름은 한 군데서(lib/businessCardOcr.ts)', /OCR_KEYS/.test(S))
 ok('펜스를 벗겨 파싱한다', /parseOcrJson/.test(S))
 ok('한 번만 더 묻는다', /attempt <= 2/.test(S))

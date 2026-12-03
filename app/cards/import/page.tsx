@@ -63,7 +63,9 @@ import {
   tallyLabel, tallyOf,
   mergeChipLabel, pageLabel, readFileName, readingLabel, registerLabel, registerQuestion,
   LOST_SOURCE_NOTE, PAUSE_LABEL, RESUME_LABEL, pausedLabel,
-  mergeCardFaces, placeFace, rowLabel, suggestBackBetween, suggestCompany, suggestMerge,
+  canDiscard, canMakePerson, MAKE_PERSON_LABEL, MAKE_PERSON_NOTE,
+  mergeCardFaces, placeFace, rowLabel, shouldSwapOwner, stateAfterMerge,
+  suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
 } from '@/lib/cardReview'
 
@@ -286,7 +288,11 @@ function ImportReviewInner() {
                     : p.reason === 'no_person' ? 'none'
                       : 'approved'
           // 승인·건너뜀은 **이 화면이 한 일**이라 그대로 들고 간다.
-          const keep = old && (old.state === 'approved' || old.state === 'skipped') ? old.state : state
+          //   「사람 있음으로 바꾸기」로 올린 대기도 같다 — 되읽기가 다시 「없음」으로
+          //   내리면 사람이 적던 폼이 그 자리에서 사라진다(2026-12-03, 버그 2).
+          const mine = old && (old.state === 'approved' || old.state === 'skipped'
+            || (old.state === 'wait' && (state === 'none' || state === 'empty')))
+          const keep = mine && old ? old.state : state
           const raw = rawOf(p.page)
           // 면은 **쪽 순서**로 넘긴다 — 「먼저 읽힌 값」이 그 차례를 뜻한다(lib/cardReview.ts).
           const groupPages = [p.page, ...pages.filter(k => k.mergedIntoPage === p.page).map(k => k.page)]
@@ -488,13 +494,26 @@ function ImportReviewInner() {
    * 묻지 않는다. 지우는 것이 아니라 **등록하지 않기로 표시하는 것**이라, 좌 목록에서
    * 그 줄을 다시 눌러 되살릴 수 있다. 서버에는 아무것도 보내지 않는다 — 그 draft 는
    * 그대로 남아 다음에 다시 볼 수 있다(묶음을 통째로 버리는 길은 하단 링크다).
+   *
+   * ⚠ **대기만 버릴 수 있던 것을 고쳤다** (2026-12-03, 버그 1). 사람 없는 면에서 단추가
+   *   눌리는데 아무 일도 일어나지 않았다 — 버릴 수 있는 상태는 canDiscard 가 가린다.
    */
   const discardOne = useCallback(() => {
     const row = rows[at]
-    if (!row || row.state !== 'wait') return
+    if (!row || !canDiscard(row.state, row.mergedIntoPage != null)) return
     setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'skipped' } : r)))
     goNext()
   }, [rows, at, goNext])
+
+  /**
+   * **사람 있음으로 바꾼다** (2026-12-03, 버그 2) — 읽기가 「사람 없는 면」으로 잘못
+   * 가린 쪽에서 사람이 그 판정을 뒤집는다. 읽힌 값(회사명 따위)은 그대로 들고 간다.
+   */
+  const makePerson = useCallback(() => {
+    const row = rows[at]
+    if (!row || !canMakePerson(row.state)) return
+    setRows(prev => prev.map((r, i) => (i === at ? { ...r, state: 'wait' } : r)))
+  }, [rows, at])
 
   /** 되살린다 — 버린 줄을 다시 대기로. */
   const restoreOne = useCallback(() => {
@@ -547,11 +566,18 @@ function ImportReviewInner() {
   /**
    * 두 줄을 **한 명함으로** 묶는다 — 이웃끼리만(떨어진 두 쪽은 잇지 않는다).
    * childIndex 가 뒷면이 되고 parentIndex 가 주인이다.
+   *
+   * ⚠ **사람이 있는 면이 늘 주인**이다 (2026-12-03, 버그 3). 사람 없는 줄에 사람 있는
+   *   줄을 밀어 넣으면 결과가 「사람 없는 면 · 없음」이 되어 그 사람이 목록에서
+   *   사라졌다. 사람이 어느 쪽을 눌렀든 shouldSwapOwner 가 방향을 바로잡는다.
    */
   const joinRows = useCallback((childIndex: number, parentIndex: number) => {
-    const page = rows[childIndex]?.page
-    const parent = rows[parentIndex]?.page
-    if (page == null || parent == null || page === parent) return
+    const childRow = rows[childIndex]
+    const parentRow = rows[parentIndex]
+    if (!childRow || !parentRow || childRow.page === parentRow.page) return
+    const swap = shouldSwapOwner(childRow.raw, parentRow.raw)
+    const page = swap ? parentRow.page : childRow.page
+    const parent = swap ? childRow.page : parentRow.page
     setMerge(page, parent, 'user')
     setRows(prev => {
       const faces = prev
@@ -563,10 +589,11 @@ function ImportReviewInner() {
         if (r.page !== parent) return r
         // 손으로 고친 칸은 **덮지 않는다**(3절 3-2) — 되돌리려면 「원본으로」를 누른다.
         const form = { ...mergeCardFaces(faces), ...pickEdited(r) }
-        return { ...r, form, auto: autoOf(form, r) }
+        // 사람 없던 줄이 주인이 됐다면(둘 다 사람이 없던 경우) 사람이 들어온 만큼 대기로.
+        return { ...r, form, auto: autoOf(form, r), state: stateAfterMerge(r.state, form) }
       })
     })
-    setAt(parentIndex)
+    setAt(swap ? childIndex : parentIndex)
   }, [rows])
 
   /**
@@ -972,8 +999,18 @@ function ImportReviewInner() {
             {!cur && <div style={{ fontSize: 13, color: SUB }}>검토할 쪽이 없습니다.</div>}
             {cur && cur.state === 'reading' && <div style={{ fontSize: 13, color: SUB }}>이 쪽을 읽는 중입니다…</div>}
             {cur && cur.state !== 'wait' && cur.state !== 'reading' && (
-              <div style={{ fontSize: 12, color: SUB }}>
-                이 쪽은 <b style={{ color: TEXT }}>{REVIEW_LABEL[cur.state]}</b> 입니다 — 고칠 수 없습니다.
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+                <div style={{ fontSize: 12, color: SUB }}>
+                  이 쪽은 <b style={{ color: TEXT }}>{REVIEW_LABEL[cur.state]}</b> 입니다 — 고칠 수 없습니다.
+                </div>
+                {/* 읽기가 사람을 못 본 쪽 — **사람이 그 판정을 뒤집는 길**(2026-12-03). */}
+                {canMakePerson(cur.state) && (
+                  <>
+                    <button type="button" onClick={makePerson} style={{ ...btn(), color: BLUE }}
+                      title={MAKE_PERSON_NOTE}>{MAKE_PERSON_LABEL}</button>
+                    <span style={{ fontSize: 11, color: MUTED }}>{MAKE_PERSON_NOTE}</span>
+                  </>
+                )}
               </div>
             )}
             {cur && cur.state === 'wait' && (
@@ -1024,8 +1061,10 @@ function ImportReviewInner() {
                 {RESTORE_ONE_LABEL}
               </button>
             ) : (
-              <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy || cur?.state !== 'wait'}
-                title="이 명함을 등록에서 뺍니다 (Delete) — 좌 목록에서 되살릴 수 있습니다"
+              /* 대기만이 아니다 — 사람 없는 면·빈 면·중복도 버린다(2026-12-03, 버그 1). */
+              <button type="button" style={{ ...btn(), color: DANGER }}
+                disabled={busy || !cur || !canDiscard(cur.state, cur.mergedIntoPage != null)}
+                title="이 쪽을 등록에서 뺍니다 (Delete) — 좌 목록에서 되살릴 수 있습니다"
                 onClick={discardOne}>
                 {DISCARD_ONE_LABEL}
               </button>
