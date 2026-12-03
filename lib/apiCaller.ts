@@ -31,6 +31,7 @@
 //   보이지만, 열람 판정이 실패를 허용으로 떨어뜨리는 것보다 낫다
 //   (lib/approval/docAccess.ts 가 같은 규칙을 쓴다).
 
+import { timingSafeEqual } from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { adminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
@@ -215,6 +216,28 @@ export function meetsNeed(need: Need, caller: Caller): boolean {
 }
 
 /**
+ * 두 비밀값이 **같은가** — 길이와 내용을 **상수 시간**으로 (2026-12-03, 보안 하-2).
+ *
+ * ── 왜 ───────────────────────────────────────────────────────────────────
+ *   전에는 `given !== \`Bearer ${secret}\`` 였다. `!==` 는 **첫 다른 글자에서 멈춘다** —
+ *   그 시간 차로 한 글자씩 맞춰 가는 공격(타이밍 공격)이 이론상 가능하다.
+ *   망 너머에서 32바이트를 그렇게 맞추는 일은 현실적이지 않아 **「하」로 적혀 있던**
+ *   항목이지만, 고치는 값이 한 줄이라 고친다.
+ *
+ * ── 길이가 다를 때 ───────────────────────────────────────────────────────
+ *   `timingSafeEqual` 은 길이가 다르면 **던진다**. 그래서 먼저 길이를 보고 false 를
+ *   돌려준다 — 길이는 그 자체로 비밀이 아니다(헤더 길이는 어차피 보인다).
+ *
+ * ⚠ 새 패키지를 쓰지 않는다 — node 의 `crypto` 다.
+ */
+function sameSecret(given: string | null | undefined, want: string): boolean {
+  const a = Buffer.from(String(given ?? ''), 'utf8')
+  const b = Buffer.from(want, 'utf8')
+  if (a.length !== b.length) return false
+  return timingSafeEqual(a, b)
+}
+
+/**
  * 호출자 확인 한 벌.
  *
  *   const { error, caller, sb } = await loadCaller({ kind: 'menu', keys: ['showroom'] }, { tag: TAG, req })
@@ -242,7 +265,7 @@ export async function loadCaller<N extends Need>(
       return out(fail(NextResponse.json({ error: 'Not configured' }, { status: 503 })))
     }
     const given = opts.req?.headers.get('authorization')
-    if (given !== `Bearer ${secret}`) return out(fail(unauthorized()))
+    if (!sameSecret(given, `Bearer ${secret}`)) return out(fail(unauthorized()))
     return out({ error: null, caller: null, sb: deps.admin() } as LoadCron)
   }
 
