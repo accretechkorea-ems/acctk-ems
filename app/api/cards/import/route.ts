@@ -21,10 +21,13 @@
 
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
-import { isDivision } from '@/lib/division'
 import { CARD_FIELDS, EN_FIELDS, FIELD_MAX, MEMO_MAX, cardBlockedReason } from '@/lib/businessCard'
-import { isBatchId } from '@/lib/businessCardBulk'
-import { EVENT_APPROVED, EVENT_SKIPPED, STATUS_ACTIVE, STATUS_DRAFT } from '@/lib/cardReview'
+import { BULK_METHOD, isBatchId } from '@/lib/businessCardBulk'
+import {
+  APPROVE_CHUNK, EVENT_APPROVED, EVENT_SKIPPED, STATUS_ACTIVE, STATUS_DRAFT,
+  splitForApprove,
+} from '@/lib/cardReview'
+import { registrarFill, teamDivisionReader } from '@/lib/cardRegistrar'
 
 const supabaseAdmin = adminClient()
 const TAG = 'cards-import'
@@ -69,12 +72,14 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return bad('요청을 읽지 못했습니다')
   const action = String(body.action ?? '')
+  /** 팀 사업부를 읽는 길 — 한 요청 안에서 같은 사람은 한 번만 묻는다. */
+  const divisionReader = teamDivisionReader(supabaseAdmin)
 
   /** 그 줄이 **내 검토 대기**인가 — 아니면 손대지 않는다. */
   const myDraft = async (cardId: number) => {
     const { data, error } = await supabaseAdmin
       .from('business_cards')
-      .select('card_id, name, engineer_id, status, import_batch_id')
+      .select('card_id, name, engineer_id, status, import_batch_id, division')
       .eq('card_id', cardId).maybeSingle()
     if (error) return { row: null, schema: missingStatus(error) }
     if (!data) return { row: null, schema: false }
@@ -83,16 +88,28 @@ export async function POST(req: Request) {
     return { row: data, schema: false }
   }
 
-  /** 자국 한 줄. 실패해도 일을 되돌리지 않는다. */
-  const logEvent = async (cardId: number, type: string, payload: Record<string, unknown>) => {
-    const { error } = await supabaseAdmin.from('business_card_events').insert({
-      card_id: cardId, event_type: type, occurred_at: new Date().toISOString(),
-      actor_engineer_id: caller.engineer_id, payload,
-    })
+  /**
+   * 자국 — **여러 줄을 한 번에**. 실패해도 일을 되돌리지 않는다.
+   *
+   * ⚠ 전에는 승인 400건에 `for … await logEvent` 로 **400번** 넣었다(요청 하나가
+   *   몇십 초가 된 까닭의 절반이다). insert 는 배열을 받는다 — 한 번이면 된다.
+   */
+  const logEvents = async (
+    list: readonly { cardId: number; type: string; payload: Record<string, unknown> }[],
+  ) => {
+    if (list.length === 0) return
+    const now = new Date().toISOString()
+    const { error } = await supabaseAdmin.from('business_card_events').insert(list.map(e => ({
+      card_id: e.cardId, event_type: e.type, occurred_at: now,
+      actor_engineer_id: caller.engineer_id, payload: e.payload,
+    })))
     if (error && error.code !== '42P01' && error.code !== 'PGRST205') {
-      console.error(`[${TAG}] 자국을 남기지 못했다`, { cardId, type, code: error.code })
+      console.error(`[${TAG}] 자국을 남기지 못했다`, { 건수: list.length, code: error.code })
     }
   }
+  /** 한 줄짜리 — 위를 그대로 쓴다. */
+  const logEvent = (cardId: number, type: string, payload: Record<string, unknown>) =>
+    logEvents([{ cardId, type, payload }])
 
   // ── 대기 줄 읽기 ───────────────────────────────────────────────────────
   if (action === 'list') {
@@ -144,14 +161,27 @@ export async function POST(req: Request) {
     const fields = await pickFields(body.patch)
     const name = String(fields.name ?? '').trim()
     if (!name) return bad('이름을 적어주세요')
+    /**
+     * ⚠ **2026-12-03 — 여기가 「등록자가 비고 사업부가 계측」의 자리였다.**
+     *   전에는 `engineer_id` 하나만 적었다. `registered_name`·`registered_team`·
+     *   `registered_div` 는 null 이 되고(목록의 등록자 칸이 `-` 가 된다), `division`
+     *   과 `input_method` 는 DB 기본값(`계측`·`manual`)이 됐다. 400쪽 묶음에서 이
+     *   길로 올라온 **4건만** 그랬다 — 담는 길이 둘인데 적는 칸이 달랐기 때문이다.
+     *   이제 담는 길과 승인하는 길이 lib/cardRegistrar.ts **하나**를 지난다.
+     */
+    const fill = await registrarFill(divisionReader, caller, {
+      ownerEngineerId: Number(body.owner_engineer_id) || null,
+      clientDivision: body.division,
+      inputMethod: BULK_METHOD,
+    })
+    if ('error' in fill) return bad(fill.error)
     const insert: Record<string, unknown> = {
       ...fields,
       status: STATUS_DRAFT,
-      engineer_id: caller.engineer_id,
       import_batch_id: batchId,
       import_page: page,
+      ...fill.fill,
     }
-    if (isDivision(body.division)) insert.division = body.division
     const { data, error } = await supabaseAdmin
       .from('business_cards').insert(insert).select('card_id').maybeSingle()
     if (error) {
@@ -175,8 +205,16 @@ export async function POST(req: Request) {
     const blocked = cardBlockedReason({ name, memo: fields.memo ?? '' })
     if (blocked) return bad(blocked)
 
-    const patch: Record<string, unknown> = { ...fields, status: STATUS_ACTIVE }
-    if (isDivision(body.division)) patch.division = body.division
+    /**
+     * 승인하는 순간 **등록자 네 칸을 다시 적는다** (2026-12-03).
+     *   그 줄은 이미 「내 검토 대기」로 확인했으므로(myDraft) 등록자는 나다. 담을 때
+     *   비어 있었더라도 여기서 채워진다 — **등록자가 빈 active 줄은 생길 수 없다.**
+     *   사업부는 **그 줄의 값을 그대로 둔다**(rowDivision) — 담을 때 정한 것을
+     *   승인이 덮어쓰면 사람이 고른 사업부가 사라진다.
+     */
+    const fill = await registrarFill(divisionReader, caller, { rowDivision: row.division })
+    if ('error' in fill) return bad(fill.error)
+    const patch: Record<string, unknown> = { ...fields, status: STATUS_ACTIVE, ...fill.fill }
     const { error } = await supabaseAdmin.from('business_cards').update(patch).eq('card_id', cardId)
     if (error) {
       console.error(`[${TAG}] approve failed`, { cardId, code: error.code })
@@ -252,33 +290,109 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, reverted: ids.length, card_ids: ids })
   }
 
-  // ── 남은 대기 전부 승인 — 읽힌 값 그대로 ──────────────────────────────
+  /**
+   * ── 대기 승인 — **묶어서, 그리고 다시 불러도 같게** (2026-12-03) ────────
+   *
+   * ── 전에는 ────────────────────────────────────────────────────────────
+   *   `import_batch_id` 하나만 받아 **그 묶음의 대기 전부**를 승인했다. 두 가지가
+   *   틀어졌다 —
+   *     · 화면에서 **버린 줄**까지 되살아난다(그래서 화면은 버린 줄이 하나라도 있으면
+   *       이 길을 못 쓰고 한 줄씩 400번 보냈다).
+   *     · 자국 400줄을 `for … await` 로 **차례로** 넣어 요청 하나가 몇십 초였다.
+   *       화면에는 아무 표시가 없었다.
+   *
+   * ── 이제 ──────────────────────────────────────────────────────────────
+   *   화면이 **승인할 번호를 100개씩** 보낸다(card_ids). 무엇을 승인하는지 부르는
+   *   쪽이 정하므로 버린 줄이 섞이지 않고, 묶음마다 끝나므로 진행을 셀 수 있다.
+   *   자국은 **한 번에** 넣는다(400줄 400번 → 묶음마다 한 번).
+   *
+   * ── 두 번 와도 같다 ──────────────────────────────────────────────────
+   *   고르는 조건이 `status = draft` 다. 이미 승인된 번호는 `already` 로 세어 돌려주고
+   *   아무것도 바꾸지 않는다. 내 것이 아닌 번호는 `skipped` 다 — 조용히 빼고 수를 말한다.
+   *
+   * ⚠ `card_ids` 를 주지 않으면 **종전처럼 그 묶음의 대기 전부**다(되돌리기의 짝).
+   */
   if (action === 'approve_all') {
     const batchId = String(body.import_batch_id ?? '')
     if (!isBatchId(batchId)) return bad('가져오기 묶음을 찾지 못했습니다')
-    const { data, error } = await supabaseAdmin
+    const asked = Array.isArray(body.card_ids)
+      ? body.card_ids.map(Number).filter(n => Number.isInteger(n) && n > 0)
+      : null
+    if (asked && asked.length > APPROVE_CHUNK) {
+      return bad(`한 번에 ${APPROVE_CHUNK}건까지 보낼 수 있습니다`)
+    }
+
+    // 그 번호들이 **무엇인지** 먼저 읽는다 — 상태를 보고 갈라야 두 번 와도 같아진다.
+    let q = supabaseAdmin
       .from('business_cards')
-      .select('card_id, name')
-      .eq('status', STATUS_DRAFT)
+      .select('card_id, name, status, division')
       .eq('import_batch_id', batchId)
       .eq('engineer_id', caller.engineer_id)
       .is('deleted_at', null)
+    q = asked ? q.in('card_id', asked) : q.eq('status', STATUS_DRAFT)
+    const { data, error } = await q
     if (error) {
       if (missingStatus(error)) return NextResponse.json({ error: SCHEMA_MESSAGE }, { status: 503 })
+      console.error(`[${TAG}] approve_all read failed`, { code: error.code })
       return NextResponse.json({ error: '검토 대기를 읽지 못했습니다' }, { status: 500 })
     }
-    const ids = (data ?? []).map(r => r.card_id)
-    if (ids.length > 0) {
-      const { error: upErr } = await supabaseAdmin
-        .from('business_cards').update({ status: STATUS_ACTIVE }).in('card_id', ids)
-      if (upErr) {
-        console.error(`[${TAG}] approve_all failed`, { code: upErr.code })
-        return NextResponse.json({ error: '등록하지 못했습니다' }, { status: 500 })
+    const rows = data ?? []
+    /**
+     * 가르는 규칙은 **순수 함수 하나**다(lib/cardReview.ts 의 splitForApprove).
+     * 하네스가 그 함수를 두 번 돌려 「두 번 와도 같다」를 실제로 증명한다
+     * (scripts/card-approve-all-check.js).
+     */
+    const asked2 = asked ?? rows.map(r => Number(r.card_id))
+    const split = splitForApprove(asked2, rows)
+    const draftIds = new Set(split.approve)
+    const drafts = rows.filter(r => draftIds.has(Number(r.card_id)))
+    const already = split.already.length
+    const skipped = split.skipped.length
+
+    if (drafts.length > 0) {
+      const fill = await registrarFill(divisionReader, caller, {})
+      if ('error' in fill) return bad(fill.error)
+      /**
+       * 사업부는 **줄마다 제 값을 지킨다** — 한 묶음 안에서도 다를 수 있다(전사 팀이
+       * 담았거나 주인이 바뀐 경우). 그래서 사업부별로 갈라 적는다. 보통은 한 묶음이다.
+       * `registered_div` 가 그 줄의 `division` 과 어긋나지 않게 하는 자리다.
+       */
+      const byDivision = new Map<string, number[]>()
+      for (const r of drafts) {
+        const key = String(r.division ?? '')
+        const list = byDivision.get(key)
+        if (list) list.push(Number(r.card_id))
+        else byDivision.set(key, [Number(r.card_id)])
       }
-      for (const r of data ?? []) await logEvent(r.card_id, EVENT_APPROVED, { name: r.name, how: 'all' })
+      for (const [div, ids] of byDivision) {
+        const one = await registrarFill(divisionReader, caller, { rowDivision: div })
+        const patch = 'error' in one ? fill.fill : one.fill
+        const { error: upErr } = await supabaseAdmin
+          .from('business_cards')
+          .update({ status: STATUS_ACTIVE, ...patch })
+          .in('card_id', ids)
+          .eq('status', STATUS_DRAFT)
+        if (upErr) {
+          console.error(`[${TAG}] approve_all failed`, { code: upErr.code })
+          return NextResponse.json({ error: '등록하지 못했습니다' }, { status: 500 })
+        }
+      }
+      // 자국 — **한 번에**. 실패해도 승인은 되돌리지 않는다(기록이 일을 막지 않는다).
+      await logEvents(drafts.map(r => ({
+        cardId: Number(r.card_id), type: EVENT_APPROVED, payload: { name: r.name, how: 'all' },
+      })))
     }
-    console.log(`[${TAG}] approve_all`, { 건수: ids.length, by: caller.email })
-    return NextResponse.json({ ok: true, approved: ids.length, card_ids: ids })
+
+    console.log(`[${TAG}] approve_all`, {
+      건수: drafts.length, 이미: already, 빠짐: skipped, by: caller.email,
+    })
+    return NextResponse.json({
+      ok: true,
+      approved: drafts.length,
+      already,
+      skipped,
+      card_ids: drafts.map(r => Number(r.card_id)),
+    })
   }
 
   // ── 건너뛰기 — 그 draft 를 지운다 ─────────────────────────────────────

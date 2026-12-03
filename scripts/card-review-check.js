@@ -101,7 +101,11 @@ ok('POST · 로그인 필수', /export async function POST\(/.test(R) && /loadCa
 ok('내 대기 줄만 만진다',
   R.includes("if (data.status !== STATUS_DRAFT) return { row: null, schema: false }")
   && R.includes('Number(data.engineer_id ?? 0) !== Number(caller.engineer_id)'))
-ok('승인이 status 를 바꾼다', R.includes('{ ...fields, status: STATUS_ACTIVE }'))
+// 2026-12-03 — 승인은 status 와 **등록자 네 칸**을 함께 적는다(lib/cardRegistrar.ts).
+//   전에는 status 만 바꿔서, 담을 때 등록자가 비어 있던 줄이 그대로 active 가 됐다.
+ok('승인이 status 와 등록자를 함께 적는다',
+  R.includes('{ ...fields, status: STATUS_ACTIVE, ...fill.fill }')
+  && R.includes('registrarFill(divisionReader, caller, { rowDivision: row.division })'))
 ok('승인 사건을 남긴다', R.includes('EVENT_APPROVED'))
 ok('건너뛰기는 그 줄을 지운다', R.includes("action === 'skip'") && /\.delete\(\)\.eq\('card_id', cardId\)/.test(R))
 ok('지우기 전에 사건을 먼저 남긴다',
@@ -323,8 +327,13 @@ ok('Delete 키로도 버린다', /e\.key === 'Delete'[\s\S]{0,60}discardOne\(\)/
 ok('좌 목록은 회색 취소선', /textDecoration: r\.state === 'skipped' \? 'line-through'/.test(REVIEW))
 // 등록에서 빠진다 — 서버에는 아무것도 보내지 않으므로 그 줄은 draft 로 남는다.
 ok('버린 줄은 서버로 가지 않는다', !/action: 'skip', card_id: r\.cardId/.test(REVIEW) || /kids/.test(REVIEW))
-ok('전부 승인에서도 빠진다', /const dropped = rows\.some\(r => r\.state === 'skipped'\)/.test(REVIEW)
-  && /r\.state === 'wait' && r\.mergedIntoPage == null && r\.cardId/.test(REVIEW))
+// 2026-12-03 — 버린 줄을 빼는 길이 바뀌었다. 전에는 「버린 줄이 있으면 한 줄씩」
+//   이었는데, 그 길의 필터에 `r.cardId` 가 있어 draft 줄이 없는 대기가 **조용히
+//   빠졌다**(400쪽에서 4건). 이제 화면이 **승인할 번호를 골라** 보내므로 버린 줄은
+//   애초에 들지 않는다 — 조건은 상태 하나다(scripts/card-approve-all-check.js).
+ok('전부 승인에서도 빠진다',
+  /r\.state === 'wait' && r\.mergedIntoPage == null && \(pick == null \|\| pick\.has\(r\.page\)\)/.test(REVIEW)
+  && !/const dropped = rows\.some/.test(REVIEW))
 // 대기 확인창의 N 은 **대기만** 센다(버린 줄은 대기가 아니다).
 eq('버린 줄은 대기에 들지 않는다', V.tallyOf(['wait', 'skipped', 'skipped']).wait, 1)
 eq('버림은 따로 센다', V.tallyOf(['wait', 'skipped', 'skipped']).skipped, 2)

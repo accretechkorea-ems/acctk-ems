@@ -57,6 +57,11 @@ export type BulkReason =
    * 그냥 「담는 중 오류」로 두면 무엇을 해야 하는지 알 수 없어 따로 뗀다.
    */
   | 'schema'
+  /**
+   * **등록자·사업부를 정하지 못했다** (2026-12-03). 팀이 없는 사람이거나 세션이 끊겼다.
+   * 조용히 「계측」으로 떨어뜨리던 자리다 — 이제 담지 않고 말한다(lib/cardRegistrar.ts).
+   */
+  | 'registrar'
 
 /** 적용해야 하는 파일 — 화면이 그대로 보여 준다. */
 export const BULK_SQL_FILE = 'db/business_cards_bulk_20261124.sql'
@@ -78,6 +83,7 @@ export const BULK_REASON_LABEL: Record<BulkReason, string> = {
   too_many: '한 번에 너무 많이 보냈습니다',
   save: '담는 중 오류',
   schema: `표 손질이 먼저 필요합니다 — ${BULK_SQL_FILE}`,
+  registrar: '등록자·사업부를 정하지 못했습니다',
 }
 
 /**

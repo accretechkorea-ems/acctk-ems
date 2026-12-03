@@ -924,3 +924,9 @@ tr:has(+ tr.ems-pick[data-on='true']) > td {
 .tl-row:focus-within .row-act {
   opacity: 1;
 }
+
+/* ══ **돌아가는 동그라미** — 일하는 중인 단추가 스스로 말한다 (2026-12-03) ══
+   명함 검토의 「전부 승인」·「등록」이 쓴다. 400건은 몇십 초가 걸리므로, 눌렸는지
+   아닌지를 단추가 먼저 말해야 한다(진행 창은 그 바로 뒤에 뜬다). */
+@keyframes ems-spin { to { transform: rotate(360deg); } }
+.ems-spin { animation: ems-spin 0.8s linear infinite; transform-origin: 50% 50%; }

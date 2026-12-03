@@ -109,6 +109,9 @@ ok("폴백 'approved' 가 사라졌다", !/: 'approved'\s*$/m.test(PAGE),
   '사다리 끝의 그 한 줄이 이번 버그였다')
 eq('실패 까닭 묶음', [...V.FAIL_REASONS], [
   'no_key', 'no_file', 'too_big', 'bad_type', 'parse', 'api', 'save', 'schema', 'rate', 'too_many',
+  // 2026-12-03 — 등록자·사업부를 정하지 못했다. 조용히 「계측」으로 떨어뜨리던
+  //   자리를 400 으로 바꿨다(lib/cardRegistrar.ts).
+  'registrar',
 ])
 ok('그 까닭들이 BulkReason 에 다 있다',
   V.FAIL_REASONS.every(r => typeof B.BULK_REASON_LABEL[r] === 'string' && B.BULK_REASON_LABEL[r].length > 0),
@@ -141,7 +144,12 @@ console.log('\n── ③ 등록 대상에서 빠진다 ──')
  * 실패 줄은 **담긴 적이 없다**(draft 가 없다). 그래도 코드로 못 박아 둔다 —
  * 「승인 전부」와 「등록」이 보는 묶음에 실패가 섞이지 않는지.
  */
-ok("전부 승인은 'wait' 만 고른다", /rows\.filter\(r => r\.state === 'wait' && r\.mergedIntoPage == null && r\.cardId\)/.test(PAGE))
+// 2026-12-03 — `&& r.cardId` 가 **빠졌다**. 그 조건이 draft 줄 없는 대기를 조용히
+//   빼먹었다(「사람 있음으로 바꾸기」·「합침 풀기」로 올라온 면 — 400쪽에서 4건).
+//   그 면은 이제 승인할 때 제 줄을 먼저 세운다(makeDraft).
+ok("전부 승인은 'wait' 만 고른다",
+  /r\.state === 'wait' && r\.mergedIntoPage == null && \(pick == null/.test(PAGE)
+  && !/r\.mergedIntoPage == null && r\.cardId\)/.test(PAGE))
 ok('승인 단추는 대기에서만 눌린다', /disabled=\{busy \|\| cur\?\.state !== 'wait'\} onClick=\{\(\) => void approve\(\)\}/.test(PAGE))
 ok("승인 함수도 대기만 받는다", /if \(!row \|\| row\.state !== 'wait' \|\| busy\) return/.test(PAGE))
 ok('라우트의 전부 승인은 draft 만 본다', /\.eq\('status', STATUS_DRAFT\)/.test(IMP))

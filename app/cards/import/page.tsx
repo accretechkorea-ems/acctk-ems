@@ -74,7 +74,13 @@ import {
   mergeCardFaces, placeFace, rowLabel, shouldSwapOwner, stateAfterMerge,
   suggestBackBetween, suggestCompany, suggestMerge,
   type FaceRaw, type ReviewState,
+  chunkIds, progressDoneLabel, progressFailLabel, progressLabel,
+  PROGRESS_CLOSE_LABEL, PROGRESS_RETRY_LABEL, PROGRESS_TITLE, stillReadingNote,
+  type ProgressKind,
 } from '@/lib/cardReview'
+import ModalOverlay from '@/components/common/ModalOverlay'
+import ModalCard from '@/components/common/ModalCard'
+import { Z } from '@/lib/zIndex'
 
 /** 뱃지 색 — 상태색은 고객사 규칙과 같은 값. */
 const BADGE: Record<ReviewState, { bg: string; fg: string }> = {
@@ -322,7 +328,7 @@ function ImportReviewInner() {
           const form = mergeCardFaces(groupPages.map(rawOf))
           const auto = new Set(Object.keys(form))
           return {
-            page: p.page, state: keep, reason, cardId: draft?.card_id ?? p.cardId ?? null,
+            page: p.page, state: keep, reason, cardId: ownCardId(p, draft),
             mergedIntoPage: p.mergedIntoPage, raw,
             // 사람이 고치던 값은 **덮지 않는다** — 읽는 동안 목록을 자꾸 다시 읽기 때문이다.
             form: old ? { ...form, ...pickEdited(old) } : form,
@@ -506,6 +512,9 @@ function ImportReviewInner() {
           method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             action: 'create_draft', import_batch_id: batchId, import_page: row.page, patch: row.form,
+            // 사업부는 **주인의 팀**을 따른다 — 서버가 그 사람의 팀을 읽어 정한다
+            //   (lib/cardRegistrar.ts). 보낸 값이 그대로 들어가는 것이 아니다.
+            owner_engineer_id: ownerId ?? me?.engineer_id ?? null,
           }),
         })
         const got = await made.json() as { ok?: boolean; card_id?: number; error?: string }
@@ -535,7 +544,7 @@ function ImportReviewInner() {
     } finally {
       setBusy(false)
     }
-  }, [rows, at, busy, toast, goNext, batchId])
+  }, [rows, at, busy, toast, goNext, batchId, ownerId, me?.engineer_id])
 
   /**
    * **이 한 장을 버린다** (2026-12-01) — 등록에서 빼고 다음 장으로 간다.
@@ -656,45 +665,111 @@ function ImportReviewInner() {
   }, [rows, at])
 
   /**
-   * 남은 대기를 전부 승인한다 — **버린 줄은 빼고**.
+   * ── **대기 전부 승인** — 100건씩 묶어 보낸다 (2026-12-03) ─────────────────
    *
-   * 버린 줄이 없으면 라우트의 approve_all 한 번으로 끝낸다(그 쪽이 훨씬 빠르다).
-   * 하나라도 버렸으면 그 길을 쓸 수 없다 — 그 길은 **그 묶음의 대기를 전부** 승인하므로
-   * 버린 줄까지 되살아난다. 그때만 남은 줄을 하나씩 보낸다.
+   * ── 무엇이 틀어져 있었나 ──────────────────────────────────────────────────
+   *   ⓐ 묶음 경로(`approve_all` 에 묶음 id 만)는 **DB 의 draft 줄만** 승인한다. 그런데
+   *     「사람 있음으로 바꾸기」·「합침 풀기」로 올라온 대기는 **제 draft 줄이 없다** —
+   *     그 줄은 영원히 승인되지 않는데, 화면은 `wait → approved` 를 **전부** 찍어
+   *     빠진 것조차 보이지 않았다.
+   *   ⓑ 버린 줄이 하나라도 있으면 한 줄씩 보내는 길로 갔고, 그 길의 필터에 `r.cardId`
+   *     가 있어 같은 줄들이 **조용히 빠졌다**. 400쪽 묶음에서 4건이 대기로 남은 자리다.
+   *   ⓒ 진행 표시가 없고, `busy` 는 닫힌 값이라 같은 틱의 두 번째 클릭이 통과했다.
+   *
+   * ── 이제 길이 하나다 ──────────────────────────────────────────────────────
+   *   ① 누른 **그때의 대기**를 센다(읽는 중은 들지 않는다 — 담기지도 않았다).
+   *   ② draft 줄이 없는 면은 **먼저 세운다**(create_draft).
+   *   ③ 번호를 100개씩 묶어 보낸다 — 진행이 묶음마다 올라간다.
+   *   ④ **승인된 쪽만** 찍는다. 실패한 쪽은 대기로 남고 창 안에서 다시 시도한다.
    */
-  const approveAll = async () => {
-    if (busy || tally.wait === 0) return
+  const [progress, setProgress] = useState<Progress | null>(null)
+  /** 두 번 눌려도 한 번만 간다 — `busy` 는 닫힌 값이라 같은 틱을 못 막는다. */
+  const runningRef = useRef(false)
+
+  /** 그 면의 draft 줄을 세운다(없을 때만). 못 세우면 null. */
+  const makeDraft = useCallback(async (row: Row): Promise<number | null> => {
+    const res = await fetch('/api/cards/import', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create_draft', import_batch_id: batchId, import_page: row.page, patch: row.form,
+        owner_engineer_id: ownerId ?? me?.engineer_id ?? null,
+      }),
+    })
+    const got = await res.json().catch(() => null) as { ok?: boolean; card_id?: number } | null
+    return got?.ok && got.card_id ? Number(got.card_id) : null
+  }, [batchId, ownerId, me?.engineer_id])
+
+  /** 고른 줄들을 승인한다 — 진행 창을 띄우고 100건씩 보낸다. */
+  const runApprove = useCallback(async (targets: readonly Row[]) => {
+    const total = targets.length
+    setProgress({ kind: 'approve', done: 0, total, failed: 0, finished: false, retryPages: [] })
+    const pageOf = new Map<number, number>()
+    const failedPages: number[] = []
+    let done = 0
+    const bump = () => setProgress(p => (p ? { ...p, done, failed: failedPages.length } : p))
+
+    // ② draft 줄이 없는 면을 먼저 세운다.
+    for (const r of targets) {
+      const id = r.cardId ?? await makeDraft(r)
+      if (id == null) { failedPages.push(r.page); bump(); continue }
+      pageOf.set(id, r.page)
+    }
+
+    // ③ 100건씩. 같은 번호를 두 번 보내도 결과가 같다(라우트가 draft 만 고른다).
+    const okPages = new Set<number>()
+    for (const chunk of chunkIds([...pageOf.keys()])) {
+      const res = await fetch('/api/cards/import', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'approve_all', import_batch_id: batchId, card_ids: chunk }),
+      })
+      const json = await res.json().catch(() => null) as
+        { ok?: boolean; approved?: number; already?: number; error?: string } | null
+      if (json?.ok) {
+        // 이미 승인돼 있던 것도 **끝난 것**이다(두 번 눌렀을 때 숫자가 줄지 않게).
+        done += Number(json.approved ?? 0) + Number(json.already ?? 0)
+        for (const id of chunk) { const pg = pageOf.get(id); if (pg != null) okPages.add(pg) }
+      } else {
+        for (const id of chunk) { const pg = pageOf.get(id); if (pg != null) failedPages.push(pg) }
+        if (json?.error) toast.error(json.error)
+      }
+      bump()
+    }
+
+    // ④ **승인된 쪽만** 찍는다. 번호도 함께 들려 둔다(승인 취소가 그 번호를 쓴다).
+    const idOf = new Map<number, number>()
+    for (const [id, pg] of pageOf) idOf.set(pg, id)
+    setRows(prev => prev.map(r => (okPages.has(r.page)
+      ? { ...r, state: 'approved', cardId: idOf.get(r.page) ?? r.cardId }
+      : r)))
+    setProgress({
+      kind: 'approve', done, total, failed: failedPages.length, finished: true, retryPages: failedPages,
+    })
+    return failedPages
+  }, [batchId, makeDraft, toast])
+
+  const approveAll = useCallback(async (only?: readonly number[]) => {
+    if (runningRef.current) return
+    const pick = only ? new Set(only) : null
+    const targets = rows.filter(r => (
+      r.state === 'wait' && r.mergedIntoPage == null && (pick == null || pick.has(r.page))
+    ))
+    if (targets.length === 0) return
+    // 읽는 중인 쪽은 아직 담기지도 않았다 — 승인할 줄이 없다. 한 줄 알리고 대기분만 간다.
+    if (!only) {
+      const left = standing.filter(({ r }) => r.state === 'reading').length
+      if (left > 0) toast.error(stillReadingNote(left))
+    }
+    runningRef.current = true
     setBusy(true)
     try {
-      const dropped = rows.some(r => r.state === 'skipped')
-      if (!dropped) {
-        const res = await fetch('/api/cards/import', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'approve_all', import_batch_id: batchId }),
-        })
-        const json = await res.json() as { ok?: boolean; approved?: number; error?: string }
-        if (!json?.ok) { toast.error(json?.error ?? '등록하지 못했습니다'); return }
-        setRows(prev => prev.map(r => (r.state === 'wait' ? { ...r, state: 'approved' } : r)))
-        toast.success(`${json.approved ?? 0}건을 등록했습니다`)
-        return
-      }
-      const waiting = rows.filter(r => r.state === 'wait' && r.mergedIntoPage == null && r.cardId)
-      let done = 0
-      for (const r of waiting) {
-        const res = await fetch('/api/cards/import', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'approve', card_id: r.cardId, patch: r.form }),
-        })
-        const json = await res.json() as { ok?: boolean }
-        if (json?.ok) done += 1
-      }
-      const okPages = new Set(waiting.map(r => r.page))
-      setRows(prev => prev.map(r => (okPages.has(r.page) ? { ...r, state: 'approved' } : r)))
-      toast.success(`${done}건을 등록했습니다 — 버린 건은 빠집니다`)
+      const failed = await runApprove(targets)
+      // 실패가 없으면 창이 스스로 닫힌다 — 「N건 승인」을 잠깐 보여 준 뒤다.
+      if (failed.length === 0) window.setTimeout(() => setProgress(null), 900)
     } finally {
+      runningRef.current = false
       setBusy(false)
     }
-  }
+  }, [rows, standing, runApprove, toast])
 
   /**
    * 두 줄을 **한 명함으로** 묶는다 — 이웃끼리만(떨어진 두 쪽은 잇지 않는다).
@@ -914,6 +989,8 @@ function ImportReviewInner() {
    * 옮긴다. 담은 사람은 그대로 남는다 — 둘은 다른 것을 센다.
    */
   const register = async () => {
+    // ⚠ 전에는 **아무 잠금이 없었다** — 두 번 누르면 주인 옮기기와 떠나기가 두 벌 갔다.
+    if (runningRef.current) return
     if (tally.wait > 0) {
       const ok = await confirm({
         title: '등록을 끝낼까요?',
@@ -931,13 +1008,35 @@ function ImportReviewInner() {
         confirmText: '등록', cancelText: '그만두기',
       })
       if (!yes) return
-      const res = await fetch('/api/cards/owner', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ import_batch_id: batchId, owner_engineer_id: ownerId }),
-      })
-      const json = await res.json() as { ok?: boolean; moved?: number; error?: string }
-      if (!json?.ok) { toast.error(json?.error ?? '주인을 옮기지 못했습니다'); return }
-      toast.success(`${json.moved ?? 0}건을 ${who} 이름으로 등록했습니다`)
+      /**
+       * 주인 옮기기는 **요청 한 번**이다(묶음 전체). 그래도 진행 창을 띄운다 —
+       * 400건이면 몇 초가 걸리고, 그 사이 단추가 다시 눌리면 두 벌이 간다.
+       * 사업부도 이때 주인의 팀을 따라간다(lib/cardRegistrar.ts).
+       */
+      runningRef.current = true
+      setBusy(true)
+      const n = tally.approved
+      setProgress({ kind: 'register', done: 0, total: n, failed: 0, finished: false, retryPages: [] })
+      try {
+        const res = await fetch('/api/cards/owner', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ import_batch_id: batchId, owner_engineer_id: ownerId }),
+        })
+        const json = await res.json().catch(() => null) as
+          { ok?: boolean; moved?: number; error?: string } | null
+        if (!json?.ok) {
+          setProgress({ kind: 'register', done: 0, total: n, failed: n, finished: true, retryPages: [] })
+          toast.error(json?.error ?? '주인을 옮기지 못했습니다')
+          return
+        }
+        const moved = Number(json.moved ?? 0)
+        setProgress({ kind: 'register', done: moved, total: n, failed: 0, finished: true, retryPages: [] })
+        window.setTimeout(() => setProgress(null), 900)
+        toast.success(`${moved}건을 ${who} 이름으로 등록했습니다`)
+      } finally {
+        runningRef.current = false
+        setBusy(false)
+      }
     }
     // 등록을 끝냈다 — **묻지 않고** 떠난다(위에서 이미 물었다). 남은 대기는 치운다.
     await leave({ ask: false })
@@ -1094,8 +1193,13 @@ function ImportReviewInner() {
           <button type="button" style={{ ...btn(), color: DANGER }} disabled={busy}
             onClick={() => void unapproveAll()}>{UNAPPROVE_ALL_LABEL}</button>
         )}
-        <button type="button" style={btn()} disabled={busy || tally.wait === 0}
-          onClick={() => void approveAll()}>{approveAllLabel(tally.wait)}</button>
+        <button type="button"
+          style={{ ...btn(), display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          disabled={busy || tally.wait === 0}
+          onClick={() => void approveAll()}>
+          {busy && progress?.kind === 'approve' && <Spinner />}
+          {approveAllLabel(tally.wait)}
+        </button>
         {/* **명함 주인** — 이 묶음 전체에 걸린다. 등록 단추 **왼쪽**이다(V3). */}
         {ownerReady !== false && people.length > 0 && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: SUB, whiteSpace: 'nowrap' }}>
@@ -1114,9 +1218,24 @@ function ImportReviewInner() {
             </select>
           </label>
         )}
-        <button type="button" style={btn('primary')} disabled={busy}
-          onClick={() => void register()}>{registerLabel(tally.approved)}</button>
+        <button type="button"
+          style={{ ...btn('primary'), display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          disabled={busy}
+          onClick={() => void register()}>
+          {busy && progress?.kind === 'register' && <Spinner />}
+          {registerLabel(tally.approved)}
+        </button>
       </div>
+
+      {/**
+        * 진행 창 — 묶어 보내는 동안 떠 있다. 뒤 화면·단추는 이 창에 덮인다.
+        * 실패가 있으면 창 안에서 **그 쪽만** 다시 보낸다.
+        */}
+      {progress && (
+        <ProgressWindow p={progress}
+          onRetry={() => { const pages = progress.retryPages; setProgress(null); void approveAll(pages) }}
+          onClose={() => setProgress(null)} />
+      )}
 
       {/* 본문 3단 */}
       <div style={{ display: 'flex', gap: 12, flex: 1, minHeight: 0 }}>
@@ -1550,6 +1669,101 @@ function LockedFields({ row }: { row: Row }) {
         </div>
       ) : null}
     </>
+  )
+}
+
+/**
+ * **그 쪽이 제 줄로 들고 있는 명함 번호** (2026-12-03).
+ *
+ * ⚠ 전에는 `draft?.card_id ?? p.cardId` 였다. 그런데 합침(`merged`)·중복(`dup`) 쪽의
+ *   `p.cardId` 는 **남의 줄 번호**다 — 합침은 앞 명함의 번호, 중복은 이미 있던 명함의
+ *   번호다(라우트가 「어디에 합쳤는지」를 알려 주려고 함께 보낸다). 합침을 풀면 그 면이
+ *   대기가 되는데, 그 번호를 그대로 들고 승인하면 **앞 명함을 뒷면 값으로 덮어썼다.**
+ *   그 두 까닭일 때는 번호를 들지 않는다 — 승인이 create_draft 로 **제 줄을 세운다**.
+ */
+function ownCardId(
+  p: { reason?: string | null; cardId?: number | null },
+  draft: { card_id?: number | null } | undefined,
+): number | null {
+  if (draft?.card_id != null) return Number(draft.card_id)
+  if (p.reason === 'merged' || p.reason === 'dup') return null
+  return p.cardId ?? null
+}
+
+/** 일하는 중인 단추 안에 서는 동그라미(lucide loader-2). 글자 옆 13px. */
+function Spinner() {
+  return (
+    <svg className="ems-spin" width={13} height={13} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
+  )
+}
+
+/** 묶어 보내는 동안 떠 있는 창이 들고 있는 것. */
+type Progress = {
+  kind: ProgressKind
+  /** 끝낸 건수 / 보낼 건수. */
+  done: number
+  total: number
+  /** 실패한 건수(0 이면 바닥줄이 없다). */
+  failed: number
+  /** 다 보냈나 — 그때만 바닥줄이 선다. */
+  finished: boolean
+  /** 실패한 쪽 — 창 안의 「다시 시도」가 **이것만** 다시 보낸다. */
+  retryPages: readonly number[]
+}
+
+/**
+ * **진행 창** — 「승인 중 132 / 400」 (2026-12-03).
+ *
+ * ── 왜 ──────────────────────────────────────────────────────────────────────
+ *   400건 승인은 몇십 초다. 전에는 그 동안 **아무 표시가 없었다** — 눌렸는지도
+ *   모르니 사람이 한 번 더 누르고, 그러면 같은 일이 두 벌 갔다.
+ *
+ * ── 닫히지 않는다 ───────────────────────────────────────────────────────────
+ *   `closeOn='none'` — Esc·바깥 클릭이 막힌다. 뒤 화면과 단추는 창에 덮인다.
+ *   끝나고 실패가 없으면 **스스로 닫힌다**. 실패가 있으면 그때만 바닥줄이 선다.
+ */
+function ProgressWindow({ p, onRetry, onClose }: {
+  p: Progress
+  onRetry: () => void
+  onClose: () => void
+}) {
+  const pct = p.total > 0 ? Math.round((p.done / p.total) * 100) : 0
+  const bad = p.finished && p.failed > 0
+  return (
+    <ModalOverlay onClose={() => undefined} closeOn="none" style={{ zIndex: Z.notice }}>
+      <ModalCard
+        title={p.finished ? progressDoneLabel(p.kind, p.done) : `${PROGRESS_TITLE[p.kind]} 중`}
+        width={380}
+        closeX={false}
+        footer={bad ? (
+          <>
+            <button type="button" style={btn()} onClick={onClose}>{PROGRESS_CLOSE_LABEL}</button>
+            <button type="button" style={btn('primary')} onClick={onRetry}>{PROGRESS_RETRY_LABEL}</button>
+          </>
+        ) : undefined}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 13, color: TEXT, fontWeight: 700 }}>
+            {progressLabel(p.kind, p.done, p.total)}
+          </div>
+          {/* 막대 — 머리줄의 읽기 막대와 **같은 모양**이다(새 값을 만들지 않는다). */}
+          <div style={{ height: 6, background: NEUTRAL_BG, borderRadius: R.pill, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', background: BLUE, borderRadius: R.pill,
+              width: `${pct}%`, transition: 'width 0.15s ease',
+            }} />
+          </div>
+          {bad ? (
+            <div style={{ fontSize: 12, color: DANGER }}>{progressFailLabel(p.failed)}</div>
+          ) : (
+            <div style={{ fontSize: 12, color: SUB }}>창을 닫지 마세요 — 끝나면 저절로 닫힙니다.</div>
+          )}
+        </div>
+      </ModalCard>
+    </ModalOverlay>
   )
 }
 

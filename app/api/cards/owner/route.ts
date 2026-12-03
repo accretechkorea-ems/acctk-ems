@@ -21,6 +21,7 @@ import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { EVENT_OWNER, canChangeCardOwner, isBatchId } from '@/lib/businessCardBulk'
 import { ownerColumnMissing } from '@/lib/businessCard'
+import { teamDivisionFor, teamDivisionReader } from '@/lib/cardRegistrar'
 
 const supabaseAdmin = adminClient()
 const TAG = 'cards-owner'
@@ -74,9 +75,24 @@ export async function POST(req: Request) {
   const targets = mine.map(r => Number(r.card_id))
   if (targets.length === 0) return NextResponse.json({ ok: true, moved: 0, skipped })
 
+  /**
+   * **사업부는 주인을 따라간다** (2026-12-03).
+   *
+   *   전에는 주인만 옮기고 `division` 은 그대로 뒀다. 그래서 반도체(SEM) 사람에게
+   *   옮긴 명함이 계측 사업부에 남아 있었다 — 그 사람의 명함첩에서는 보이지 않는다.
+   *   판정은 `lib/cardRegistrar.ts` 하나가 한다(담을 때·승인할 때와 같은 함수).
+   *
+   * ⚠ 주인의 팀이 **전사(ALL)** 이거나 팀이 없으면 **손대지 않는다** — 그 사람의
+   *   사업부는 한쪽이 아니므로, 지금 적혀 있는 값이 더 많이 안다.
+   */
+  const nextDivision = await teamDivisionFor(teamDivisionReader(supabaseAdmin), owner)
   const { error } = await supabaseAdmin
     .from('business_cards')
-    .update({ owner_engineer_id: owner, updated_at: new Date().toISOString() })
+    .update({
+      owner_engineer_id: owner,
+      ...(nextDivision ? { division: nextDivision } : {}),
+      updated_at: new Date().toISOString(),
+    })
     .in('card_id', targets)
   if (error) {
     if (ownerColumnMissing(error)) return NextResponse.json({ error: OWNER_SCHEMA_MESSAGE }, { status: 503 })
@@ -97,6 +113,6 @@ export async function POST(req: Request) {
     console.error(`[${TAG}] 자국을 남기지 못했다`, { code: evErr.code })
   }
 
-  console.log(`[${TAG}] move`, { moved: targets.length, skipped, owner, by: caller.email })
+  console.log(`[${TAG}] move`, { moved: targets.length, skipped, owner, division: nextDivision, by: caller.email })
   return NextResponse.json({ ok: true, moved: targets.length, skipped })
 }

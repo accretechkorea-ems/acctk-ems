@@ -696,6 +696,8 @@ export function companySuggestLabel(name: string): string {
 export const FAIL_REASONS = [
   'no_key', 'no_file', 'too_big', 'bad_type', 'parse', 'api', 'save', 'schema',
   'rate', 'too_many',
+  // 등록자·사업부를 정하지 못했다 (2026-12-03) — 팀이 없거나 세션이 끊겼다.
+  'registrar',
 ] as const
 
 /** 그 까닭이 **읽기 실패**인가 — 아는 까닭(중복·빈 면·합침·사람 없음)은 실패가 아니다. */
@@ -746,6 +748,7 @@ export const FAIL_HINT: Readonly<Record<string, string>> = {
   no_key: 'OCR 설정이 없습니다 — 관리자에게 알려 주세요',
   no_file: '파일을 받지 못했습니다 — 다시 읽기',
   schema: '표 손질이 먼저 필요합니다',
+  registrar: '등록자·사업부를 정하지 못했습니다 — 팀 지정을 확인해 주세요',
 }
 
 /** 그 줄에 뜨는 한 마디. 모르는 까닭이면 일반 문구. */
@@ -840,3 +843,82 @@ export function leaveQuestion(pending: number): string {
 }
 export const LEAVE_CONFIRM_LABEL = '나가기'
 export const LEAVE_CANCEL_LABEL = '검토 계속'
+
+// ── 전부 승인 — 묶어 보내기와 진행 표시 (2026-12-03) ────────────────────────
+//
+// ── 왜 ───────────────────────────────────────────────────────────────────────
+//   400건을 요청 **한 번**으로 승인했다. 라우트가 그 안에서 자국 400줄을 차례로 넣어
+//   몇십 초가 걸렸고, 화면에는 **아무 표시가 없었다.** 그래서 100건씩 나눠 보내고
+//   「승인 중 132 / 400」을 보여 준다 — 묶음마다 끝나므로 중간에 죽어도 앞은 남는다.
+//
+//   ⚠ 100 이라는 수는 `.in('card_id', ids)` 한 번이 넉넉히 받는 크기다(URL 길이).
+
+/** 한 요청에 보내는 명함 수. */
+export const APPROVE_CHUNK = 100
+
+/** 번호를 100개씩 자른다. 빈 배열이면 묶음도 없다. */
+export function chunkIds(ids: readonly number[], size = APPROVE_CHUNK): number[][] {
+  const out: number[][] = []
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
+  return out
+}
+
+/** 몇 번 부르게 되나 — 하네스와 화면이 같은 식을 쓴다. */
+export const chunkCount = (total: number, size = APPROVE_CHUNK) =>
+  total <= 0 ? 0 : Math.ceil(total / size)
+
+/**
+ * 진행 창의 한 줄 — 「승인 중 132 / 400」. 끝나면 「400건 승인」.
+ * 등록도 같은 창을 쓴다(말만 다르다).
+ */
+export type ProgressKind = 'approve' | 'register'
+export const PROGRESS_TITLE: Readonly<Record<ProgressKind, string>> = {
+  approve: '승인', register: '등록',
+}
+export function progressLabel(kind: ProgressKind, done: number, total: number): string {
+  return `${PROGRESS_TITLE[kind]} 중 ${done} / ${total}`
+}
+export function progressDoneLabel(kind: ProgressKind, done: number): string {
+  return `${done}건 ${PROGRESS_TITLE[kind]}`
+}
+/** 몇 건이 실패했다 — 창 안에서 다시 시도한다. */
+export function progressFailLabel(failed: number): string {
+  return `${failed}건 실패`
+}
+export const PROGRESS_RETRY_LABEL = '다시 시도'
+export const PROGRESS_CLOSE_LABEL = '닫기'
+
+/**
+ * 「읽는 중」이 남아 있을 때 전부 승인을 누르면 — **대기분만** 승인하고 한 줄 알린다.
+ * 읽는 중인 쪽은 아직 담기지도 않았다(승인할 줄이 없다).
+ */
+export function stillReadingNote(reading: number): string {
+  return `읽는 중 ${reading}건은 끝난 뒤 다시 눌러 주세요`
+}
+
+/**
+ * 보낸 번호들을 **상태로 가른다** — 두 번 와도 같아지는 규칙 그 자체 (2026-12-03).
+ *
+ *   approve  아직 검토 대기(draft) — 이번에 승인한다
+ *   already  이미 승인(active) — **아무것도 하지 않는다**(끝난 것으로 센다)
+ *   skipped  읽어 오지 못한 번호 — 내 것이 아니거나 지워졌다(조용히 빼고 수를 말한다)
+ *
+ * 라우트와 하네스가 **같은 함수**를 본다. 같은 요청을 두 번 보내면 두 번째는
+ * approve 가 비고 already 가 그만큼 찬다 — 결과(승인된 줄)는 같다.
+ */
+export function splitForApprove(
+  asked: readonly number[],
+  rows: readonly { card_id: number; status?: string | null }[],
+): { approve: number[]; already: number[]; skipped: number[] } {
+  const byId = new Map(rows.map(r => [Number(r.card_id), String(r.status ?? '')]))
+  const approve: number[] = []
+  const already: number[] = []
+  const skipped: number[] = []
+  for (const id of asked) {
+    const status = byId.get(Number(id))
+    if (status === STATUS_DRAFT) approve.push(Number(id))
+    else if (status === STATUS_ACTIVE) already.push(Number(id))
+    else skipped.push(Number(id))
+  }
+  return { approve, already, skipped }
+}

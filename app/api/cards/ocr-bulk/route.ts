@@ -30,9 +30,9 @@
 import { NextResponse } from 'next/server'
 import { adminClient, loadCaller } from '@/lib/apiCaller'
 import { hit, newBucket, sweep, type RateRule } from '@/lib/rateLimit'
-import { isDivision } from '@/lib/division'
+import { registrarFill, teamDivisionReader } from '@/lib/cardRegistrar'
 import {
-  CARD_FIELDS, EN_FIELDS, FIELD_MAX, digitsOf, snapshotOf,
+  CARD_FIELDS, EN_FIELDS, FIELD_MAX, digitsOf,
 } from '@/lib/businessCard'
 import type { OcrKey } from '@/lib/businessCardOcr'
 import { readCard } from '@/lib/cardOcrServer'
@@ -174,8 +174,24 @@ export async function POST(req: Request) {
     )
   }
 
-  const division = isDivision(form.get('division')) ? String(form.get('division')) : '계측'
-  const snap = snapshotOf(caller, division)
+  /**
+   * ── 등록자·사업부 — **서버가 정한다** (2026-12-03) ────────────────────
+   *
+   *   전에는 `isDivision(form.get('division')) ? … : '계측'` 이었다. 화면이 값을
+   *   못 보내면 **조용히 계측**이 됐다 — 400쪽 묶음에서 4건이 그렇게 들어갔다
+   *   (그 4건은 이 길이 아니라 /api/cards/import 의 create_draft 로 들어왔지만,
+   *   같은 기본값이 양쪽에 있었다). 이제 판정은 lib/cardRegistrar.ts 하나다 —
+   *   주인 → 담은 사람 → (전사 팀이면) 화면이 고른 값 → 없으면 400.
+   */
+  const fill = await registrarFill(teamDivisionReader(supabaseAdmin), caller, {
+    ownerEngineerId: Number(form.get('owner_engineer_id')) || null,
+    clientDivision: form.get('division'),
+    inputMethod: INPUT_METHOD,
+  })
+  if ('error' in fill) {
+    return NextResponse.json({ ok: false, reason: 'registrar' as const, error: fill.error }, { status: 400 })
+  }
+  const snap = fill.fill
   const now = new Date().toISOString()
   const enabled = await hasEnColumns()
 
@@ -426,8 +442,7 @@ export async function POST(req: Request) {
       .from('business_cards')
       .insert({
         ...row,
-        division,
-        input_method: INPUT_METHOD,
+        // 사업부·담은 방식·등록자 네 칸은 **모두 snap 이 들고 있다**(lib/cardRegistrar.ts).
         registered_at: now,
         ...(batchId ? { import_batch_id: batchId } : {}),
         // 검토 대기로 담는다 — 사람이 승인해야 명함첩에 나온다.
