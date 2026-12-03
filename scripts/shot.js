@@ -85,7 +85,27 @@ const main = async () => {
   const ref = new URL(SB).hostname.split('.')[0]
 
   const browser = await chromium.launch()
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+  /**
+   * ⚠ **움직임을 끈다**(`reducedMotion: reduce`, 2026-12-04).
+   *
+   *   2절 ② 의 비교에서 `repair-dashboard.png` 가 0.127% 로 문턱(0.08%)을 넘었다.
+   *   그 화면은 내가 손댄 코드와 닿지 않는데, **같은 빌드로 두 번 떠도 0.099%** 였다 —
+   *   `hooks/useCountUp.ts` 의 카운트업(900ms)이 아래 1,200ms 대기 **뒤에도** 돌고
+   *   있었다(조회가 끝난 다음에 시작하므로 늦게 끝난다).
+   *
+   *   그 훅은 `prefers-reduced-motion: reduce` 를 보면 **즉시 최종값**을 낸다 —
+   *   이미 그 길이 있다. 그래서 **화면 코드를 하나도 바꾸지 않고** 캡처 쪽에서만
+   *   켠다. recharts 의 등장 애니메이션도 같이 가라앉는다.
+   *
+   * ⚠ 이것은 **사람이 보는 모양이 아니다**(사람에게는 숫자가 올라간다). 캡처 비교는
+   *   「끝난 뒤의 모양」만 견준다 — 움직이는 중간을 견주면 아무것도 말할 수 없다.
+   *
+   * ⚠ 이 줄을 켜면 **옛 기준선은 못 쓴다**(움직임이 있던 때 찍은 것이다).
+   *   켠 뒤 처음 한 번은 기준선을 다시 떠야 한다.
+   */
+  const ctx = await browser.newContext({
+    viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce',
+  })
   /**
    * @supabase/ssr 가 읽는 쿠키 꼴 — `base64-` 를 머리에 붙인 JSON 한 덩어리다.
    * 길면 `.0`·`.1` 로 쪼개 넣지만, 토큰 한 벌은 한 쿠키에 들어간다.

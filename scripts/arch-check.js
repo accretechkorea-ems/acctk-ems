@@ -75,10 +75,22 @@ function gauge(key, label, count, worst) {
   const worst = []
   for (const f of FILES) {
     const r = rel(f)
-    // 2026-12-04 — **훅도 센다.** 훅은 화면 쪽 코드다. 빠져 있던 동안
-    //   hooks/customer/useOpportunityCrud.ts 가 아홉 자리에서 직접 쓰고 있었는데
-    //   이 수가 꿈쩍하지 않았다(그 자리를 라우트로 옮겨도 128 그대로였다).
-    if (!/^(app|components|hooks)\//.test(r)) continue
+    /**
+     * ⚠ **세는 범위를 두 번 고쳤다.** 같은 구멍을 두 번 만났다 —
+     *
+     *   2026-12-04 ① hooks/ 가 빠져 있었다. useOpportunityCrud.ts 가 아홉 자리에서
+     *     직접 쓰고 있었는데 그 자리를 라우트로 옮겨도 이 수가 **128 그대로**였다.
+     *   2026-12-04 ② lib/ 도 빠져 있었다. lib/quoteMutations.ts 의 쓰기를 라우트로
+     *     옮겼는데 이번에도 수가 **꿈쩍하지 않았다**(219 그대로).
+     *
+     *   둘 다 「옮겼는데 수가 안 변한다」로 드러났다 — **측정이 일을 못 보고 있다는
+     *   표**다. 수가 안 변하면 코드를 보기 전에 **세는 자리를 먼저 의심한다**.
+     *
+     * 이제 브라우저에서 도는 코드가 사는 곳 넷을 다 센다. `app/api/` 는 서버라 뺀다.
+     * (lib/ 중 서버 전용 파일은 `sb.from(` 꼴을 쓰므로 이 패턴에 걸리지 않는다 —
+     *  세는 것은 **브라우저 클라이언트**를 가리키는 `supabase.from(` 뿐이다.)
+     */
+    if (!/^(app|components|hooks|lib)\//.test(r)) continue
     if (/^app\/api\//.test(r)) continue
     const hits = (codeOf(fs.readFileSync(f, 'utf8')).match(/\bsupabase\s*\.\s*from\(/g) || []).length
     if (hits > 0) { n += hits; worst.push([r, hits]) }
