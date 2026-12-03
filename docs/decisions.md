@@ -159,5 +159,13 @@ lib 파일이 여럿이었다(업체·담당자를 만드는 쓰기 여섯 자�
   그 전까지는 `lint-baseline.json` 의 `byRule`(규칙별 천장)이 **늘지 않게만** 막는다.
   ⚠ 「한 건 고치면 한 건 준다」가 아니다 — 2026-12-04 에 효과 한 줄을 옮기니 경고가
   `immutability` → `set-state-in-effect` 로 **이름만 바꾸고 합은 108 그대로**였다.
+- **죽은 기간 함수 여섯을 지울 것인가** — `lib/salesPeriod.ts` 의 `periodTitle` ·
+  `quarterStepLabel` · `chartUnitOf` · `chartMonthsOf` · `selectedBarKey` · `FY_MONTHS` 는
+  **앱의 어디서도 부르지 않는다**(2026-12-04, 3-5 에서 확인). 화면은 `lib/salesWindow` 의
+  `spanTitle`·`spanRange` 를 쓴다 — 2026-12-02 에 그렇게 바꾸면서 **쓰는 쪽만 고치고**
+  함수는 남겼고, 하네스 둘이 그것을 계속 불러 통과하니 죽은 줄 몰랐다.
+  지우면 그 하네스의 검사 열다섯 줄도 함께 걷어야 한다 — 그 열다섯 줄이 지키던 규칙
+  (「Q4 는 다음 해다」·「월별은 열두 칸을 다 둔다」)은 지금 `lib/salesWindow` 가 지는 일이니,
+  **그쪽에 같은 검사가 있는지 확인한 뒤** 지우는 것이 맞다.
 - **마이그레이션을 Supabase CLI 로 옮길 것인가** — 손으로 적는 방식이라 이번에 기록이
   **네 건** 어긋났다(지난번 일곱). `db push` 는 적용 기록을 DB 안에 남긴다.
