@@ -1000,7 +1000,9 @@ export type Database = {
           device_name2: string | null
           disposed_at: string | null
           image_url: string | null
+          install_at: string | null
           install_date: string | null
+          install_day_known: boolean | null
           install_due_month: string | null
           install_engineer: string | null
           install_year: string | null
@@ -1026,7 +1028,9 @@ export type Database = {
           device_name2?: string | null
           disposed_at?: string | null
           image_url?: string | null
+          install_at?: string | null
           install_date?: string | null
+          install_day_known?: boolean | null
           install_due_month?: string | null
           install_engineer?: string | null
           install_year?: string | null
@@ -1051,7 +1055,9 @@ export type Database = {
           device_name2?: string | null
           disposed_at?: string | null
           image_url?: string | null
+          install_at?: string | null
           install_date?: string | null
+          install_day_known?: boolean | null
           install_due_month?: string | null
           install_engineer?: string | null
           install_year?: string | null
@@ -3013,6 +3019,7 @@ export type Database = {
           created_by: number
           customer_id: number | null
           dealer_id: number | null
+          dealer_stock: boolean
           delete_reason: string | null
           deleted_at: string | null
           deleted_by: number | null
@@ -3068,6 +3075,7 @@ export type Database = {
           created_by: number
           customer_id?: number | null
           dealer_id?: number | null
+          dealer_stock?: boolean
           delete_reason?: string | null
           deleted_at?: string | null
           deleted_by?: number | null
@@ -3122,6 +3130,7 @@ export type Database = {
           created_by?: number
           customer_id?: number | null
           dealer_id?: number | null
+          dealer_stock?: boolean
           delete_reason?: string | null
           deleted_at?: string | null
           deleted_by?: number | null
