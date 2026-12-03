@@ -108,9 +108,24 @@ ok('하루 상한은 로그를 남긴다', /console\.error\('\[lead\] 속도 제
     // 주석에 적힌 이름에 걸리지 않게 **부르는 꼴**로 본다(lead 의 머리말이 loadCaller 를 말한다).
     .filter(f => !/(loadCaller|loadApiCaller|getUser)\s*\(/.test(stripComments(fs.readFileSync(f, 'utf8'))))
     .map(f => f.replace(/\\/g, '/').replace(/.*app\/api\//, '').replace('/route.ts', ''))
-  // lead-delete 는 410 Gone 만 돌려준다(2026-11-23 에 기능을 걷었다).
-  eq('인증 없는 라우트는 둘뿐이다(하나는 410)', open.sort(), ['lead', 'lead-delete'])
+  /**
+   * ── 인증 없이 열려 있어도 되는 **셋** ──────────────────────────────────────
+   *
+   *   lead         공개 리드 폼. 주소마다 속도 제한이 있다(2026-12-03 상-1 에서 넣었다).
+   *   lead-delete  410 Gone 만 돌려준다(2026-11-23 에 기능을 걷었다).
+   *   login        **로그인 그 자체**다 — 인증을 받기 전에 부르는 길이라 문턱을 둘 수
+   *                없다. 그 대신 계정 5회/1분 · 주소 20회/1분 으로 센다
+   *                (2026-12-03 보안 2-2, app/api/login/route.ts).
+   *
+   * ⚠ **이 목록이 늘면 이 하네스가 막는다.** 2026-12-03 에 실제로 막았다 —
+   *   /api/login 을 더하자 「둘뿐이다」가 깨졌다. 그것이 이 줄이 하는 일이다.
+   */
+  eq('인증 없는 라우트는 셋뿐이다', open.sort(), ['lead', 'lead-delete', 'login'])
   ok('lead-delete 는 410 만 돌려준다', /410/.test(read('app/api/lead-delete/route.ts')))
+  // 셋 다 **속도 제한**이 있어야 한다 — 인증이 없으면 그것이 유일한 문턱이다.
+  ok('공개 리드 폼에 속도 제한이 있다', /rateLimit|newBucket|hit\(/.test(read('app/api/lead/route.ts')))
+  ok('로그인에 속도 제한이 있다',
+    /PER_EMAIL/.test(read('app/api/login/route.ts')) && /PER_IP/.test(read('app/api/login/route.ts')))
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
