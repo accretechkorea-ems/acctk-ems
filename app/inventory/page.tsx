@@ -177,9 +177,6 @@ function InventoryPage() {
   useEffect(() => { rejErr.setErrors({}) }, [rejectingRequest])
   const [isProcessing, setIsProcessing] = useState(false)
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchAll() }, [])
-
   const fetchAll = async () => {
     setLoading(true)
     // 본인·직원 목록은 공통 층에서(조회 0회). 나머지는 종전처럼 동시에 쏜다.
@@ -212,6 +209,18 @@ function InventoryPage() {
     }
     setLoading(false)
   }
+
+  /**
+   * 첫 조회. **`fetchAll` 아래**에 둔다 (2026-12-04, 3-7).
+   *
+   * 전에는 위에 있었다 — 효과는 그려진 뒤에 돌므로 돌기는 했지만, 검사기가
+   * 「선언되기 전의 변수를 쓴다」고 짚었다(react-hooks/immutability).
+   * 사이에 있던 것은 `fetchAll` 선언 **하나뿐**이라 — 훅이 아니다 —
+   * **훅 순서가 바뀌지 않는다.** 아래 useMemo 들보다 여전히 먼저 선다.
+   * 그래서 돌아가는 모양이 그대로다(경고 하나만 줄었다).
+   */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchAll() }, [])
 
   // ── 파생 상태 ──
   const isManager = canViewSalesMgmt(currentEngineer)
