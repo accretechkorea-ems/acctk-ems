@@ -71,7 +71,17 @@ export const SCREENS: ScreenSpec[] = [
     label: '홈', group: '주 메뉴', path: '/dashboard',
     modals: [
       { label: '내 견적 (전체 탭)', open: [{ kind: 'clickText', text: '내 견적' }], expect: '내 견적' },
-      { label: '내 실적 → 월별 그래프', open: [{ kind: 'clickText', text: '내 실적' }], expect: '월별 실적' },
+      /**
+       * ⚠ 기다리는 글자를 **「목표 수주」로 바꿨다** (2026-12-04, 3-8).
+       *
+       * 전에는 「월별 실적」을 기다렸다. 그런데 2026-12-02 에 그 머리줄이
+       * 「FY2026 월별 실적 …」 에서 `{spanTitle(span)} 실적` 로 바뀌었다 —
+       * 기간을 고를 수 있게 되면서 늘 「월별」이라 적을 수 없게 된 것이다
+       * (components/sales/EngineerChartModal.tsx). 화면은 멀쩡한데 **재는 자가**
+       * 그 글자를 못 찾아 「열리지 않음」으로 적혔다.
+       * 「목표 수주」는 기간을 어떻게 고르든 늘 그 줄에 있다.
+       */
+      { label: '내 실적 → 월별 그래프', open: [{ kind: 'clickText', text: '내 실적' }], expect: '목표 수주' },
     ],
   },
   { label: '알림', group: '주 메뉴', path: '/notifications',
@@ -123,7 +133,9 @@ export const SCREENS: ScreenSpec[] = [
   {
     label: '실적 현황', group: '관리', path: '/sales',
     modals: [
-      { label: '담당자 → 월별 그래프', open: [{ kind: 'clickFirst', selector: 'button[title="월별 실적 차트"]' }], expect: '월별 실적' },
+      // 기다리는 글자는 위 홈 쪽과 **같은 까닭**으로 「목표 수주」다(2026-12-04, 3-8).
+      // 누르는 단추의 title 「월별 실적 차트」는 그대로다 — 바뀐 것은 **머리줄**이다.
+      { label: '담당자 → 월별 그래프', open: [{ kind: 'clickFirst', selector: 'button[title="월별 실적 차트"]' }], expect: '목표 수주' },
     ],
   },
   { label: '관리', group: '관리', path: '/admin' },

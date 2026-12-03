@@ -1,6 +1,6 @@
-# 브라우저 실측 — 2026-10-23 09:16
+# 브라우저 실측 — 2026-12-04 06:26
 
-모드 **start (next start)** · 주소 http://localhost:3100 · 브라우저 Chromium(playwright ^1.64.1)
+모드 **start (next start)** · 주소 http://localhost:3107 · 브라우저 Chromium(playwright ^1.64.1)
 
 재는 값: ① 문서 TTFB ② 새로 받은 JS ③ 자료 요청 수(supabase+/api)와 중복 ④ 가장 느린 요청
 ⑤ 자료 요청 첫 시작→마지막 끝 ⑥ 직렬(앞 요청이 끝난 뒤 시작한 것) 수.
@@ -13,27 +13,27 @@
 
 | 묶음 | 화면 | 경로 | TTFB | 새 JS | 자료 요청 | 중복 | 네트워크 완료 | 직렬 | 가장 느린 요청 |
 |---|---|---|---|---|---|---|---|---|---|
-| 주 메뉴 | 홈 | `/dashboard` | 277ms | 0KB | 11 | — | 1,048ms | 5 | /api/approval ?box 401ms |
-| 주 메뉴 | 알림 | `/notifications` | 180ms | 6KB | 6 | — | 1,015ms | 4 | /api/approval ?box 337ms |
-| 주 메뉴 | 전자결재 | `/approval` | 128ms | 37KB | 9 | — | 1,473ms | 4 | /api/approval/done ?scope 900ms |
-| 대시보드 | 20 대시보드 | `/repair/dashboard` | 142ms | 148KB | 8 | — | 1,607ms | 3 | /api/repair-quotes ?revenue 1026ms |
-| 대시보드 | 80 대시보드 | `/dashboard/80` | 108ms | 26KB | 14 | — | 736ms | 2 | holdings(*,customers(company_name…) ?order 453ms |
-| 대시보드 | 활동 현황 | `/activity` | 118ms | 21KB | 10 | — | 957ms | 6 | sales_activities(activity_id,engineer_id,…) ?activity_date&activity_date 202ms |
-| 고객 | 고객사 목록 | `/` | 128ms | 26KB | 9 | — | 530ms | 3 | devices(device_id,customer_id,de…) ?deleted_at&limit&offset 341ms |
-| 고객 | 20 수리 | `/repair` | 162ms | 0KB | 8 | — | 959ms | 3 | /api/repair-quotes ?quote_ids 681ms |
-| 고객 | 쇼룸 | `/showroom` | 147ms | 50KB | 19 | — | 1,705ms | 5 | /storage/v1/render/image/public/device-images/default_SNEX200.jpg ?quality&resize&width 782ms |
-| 고객 | 의뢰서 | `/inquiries` | 132ms | 33KB | 12 | — | 967ms | 5 | /api/inquiry 642ms |
-| 영업 | 리드 | `/leads` | 111ms | 21KB | 9 | — | 559ms | 4 | /api/approval ?box 195ms |
-| 영업 | 포캐스트 | `/pipeline` | 229ms | 37KB | 11 | — | 639ms | 3 | /api/approval ?box 257ms |
-| 영업 | 견적서 | `/quote` | 182ms | 528KB | 10 | — | 648ms | 4 | /api/approval ?box 240ms |
-| 영업 | 접촉 보고서 ⚠ | `/contact/semi` | 134ms | 12KB | 6 | — | 545ms | 4 | /api/approval ?box 204ms |
-| 주문 | 발주 | `/purchase` | 96ms | 12KB | 9 | — | 765ms | 3 | customers(customer_id,company_name) 301ms |
-| 주문 | 재고 | `/inventory` | 136ms | 15KB | 10 | — | 4,236ms | 3 | inventory_items(*) ?order 2967ms |
-| 하단 | 건의사항 | `/suggestions` | 177ms | 9KB | 7 | — | 847ms | 3 | /api/approval ?box 293ms |
-| 관리 | 실적 현황 | `/sales` | 112ms | 24KB | 11 | — | 891ms | 4 | /api/auto-fail 474ms |
-| 관리 | 관리 | `/admin` | 151ms | 41KB | 6 | — | 538ms | 4 | /api/approval ?box 170ms |
-| 고객 | 고객사 상세 (목록 첫 줄) | `/customer/880` | 253ms | 68KB | 15 | — | 777ms | 2 | devices(*) ?customer_id&deleted_at&order 304ms |
-| 고객 | 의뢰서 상세 (목록 첫 줄) | `/inquiries/4b46d5c2-7682-4a49-a47c-25d2c72be800` | —ms | 18KB | 3 | — | 188ms | 0 | inquiries(id,inquiry_no,inquiry_ty…) ?id 184ms |
+| 주 메뉴 | 홈 | `/dashboard` | 224ms | 0KB | 18 | — | 736ms | 4 | /api/snippets 579ms |
+| 주 메뉴 | 알림 | `/notifications` | 242ms | 5KB | 5 | — | 372ms | 2 | /api/approval ?box 299ms |
+| 주 메뉴 | 전자결재 | `/approval` | 244ms | 42KB | 8 | — | 734ms | 2 | /api/approval/done ?scope 556ms |
+| 대시보드 | 20 대시보드 | `/repair/dashboard` | 268ms | 167KB | 7 | — | 555ms | 2 | /api/repair-quotes ?revenue 352ms |
+| 대시보드 | 80 대시보드 | `/dashboard/80` | 267ms | 41KB | 18 | — | 880ms | 4 | /api/task 593ms |
+| 대시보드 | 활동 현황 | `/activity` | 245ms | 27KB | 10 | — | 485ms | 5 | /api/approval ?box 290ms |
+| 고객 | 고객사 목록 | `/` | 187ms | 152KB | 18 | — | 1,013ms | 2 | /api/lost-gate 523ms |
+| 고객 | 20 수리 | `/repair` | 144ms | 0KB | 8 | — | 882ms | 2 | /api/quote-repair-info 661ms |
+| 고객 | 쇼룸 | `/showroom` | 120ms | 53KB | 19 | — | 1,082ms | 4 | /storage/v1/render/image/sign/device-images/default_SNEX100.png ?token 486ms |
+| 고객 | 의뢰서 | `/inquiries` | 125ms | 42KB | 11 | — | 572ms | 3 | /api/inquiry 497ms |
+| 영업 | 리드 | `/leads` | 125ms | 31KB | 8 | — | 251ms | 2 | /api/approval ?box 183ms |
+| 영업 | 포캐스트 | `/pipeline` | 215ms | 84KB | 16 | — | 540ms | 1 | /api/task 540ms |
+| 영업 | 견적서 | `/quote` | 173ms | 551KB | 11 | — | 518ms | 2 | /api/approval ?box 326ms |
+| 영업 | 접촉 보고서 | `/contact/semi` | 269ms | 14KB | 6 | — | 577ms | 2 | /api/semi-contact/projects 499ms |
+| 주문 | 발주 | `/purchase` | 116ms | 29KB | 8 | — | 243ms | 2 | /api/approval ?box 176ms |
+| 주문 | 재고 | `/inventory` | 208ms | 20KB | 9 | — | 464ms | 2 | /api/approval ?box 277ms |
+| 하단 | 건의사항 | `/suggestions` | 243ms | 9KB | 6 | — | 449ms | 1 | /api/approval ?box 298ms |
+| 관리 | 실적 현황 | `/sales` | 119ms | 60KB | 12 | — | 299ms | 1 | quotes(*,engineers!quotes_engin…) ?order 197ms |
+| 관리 | 관리 | `/admin` | 225ms | 47KB | 5 | — | 565ms | 1 | /api/approval ?box 484ms |
+| 고객 | 고객사 상세 (목록 첫 줄) ⚠ | `/` | —ms | 0KB | 0 | — | 0ms | 0 | — |
+| 고객 | 의뢰서 상세 (목록 첫 줄) | `/inquiries/3a96bb5e-ce8a-44aa-8786-173f5a9922b7` | —ms | 25KB | 3 | — | 88ms | 0 | inquiries(id,inquiry_no,inquiry_ty…) ?id 86ms |
 
 ## 탭 전환
 
@@ -43,16 +43,16 @@
 | 알림 | 탭: 전체 | 요청 없음(화면에서만 거른다) | 0 | — | 0ms |  |
 | 전자결재 | 탭: 기결 | 요청 없음(화면에서만 거른다) | 0 | — | 0ms |  |
 | 전자결재 | 탭: 상신 | 요청 없음(화면에서만 거른다) | 0 | — | 0ms | 금지어 「상신」 — 누르지 않는다 |
-| 전자결재 | 탭: 참조 | 4728ms | 1 | — | 2,252ms |  |
-| 전자결재 | 탭: 미결 | 4097ms | 1 | — | 1,116ms |  |
+| 전자결재 | 탭: 참조 | 4090ms | 1 | — | 255ms |  |
+| 전자결재 | 탭: 미결 | 4101ms | 1 | — | 301ms |  |
 
 ## 모달
 
 | 화면 | 모달 | 열리기까지 | 자료 요청 | 중복 | 네트워크 | 비고 |
 |---|---|---|---|---|---|---|
-| 홈 | 내 견적 (전체 탭) | 83ms | 2 | — | 401ms |  |
-| 홈 | 내 실적 → 월별 그래프 | 79ms | 0 | — | 0ms |  |
-| 실적 현황 | 담당자 → 월별 그래프 | 139ms | 0 | — | 0ms |  |
+| 홈 | 내 견적 (전체 탭) | 62ms | 4 | — | 577ms |  |
+| 홈 | 내 실적 → 월별 그래프 | 4ms | 0 | — | 0ms | 화면에 없다 |
+| 실적 현황 | 담당자 → 월별 그래프 | 3ms | 0 | — | 0ms | 화면에 없다 |
 
 ## 중복 요청 (같은 URL·메서드가 한 화면에서 두 번 이상)
 
@@ -62,16 +62,16 @@
 
 | 화면 | 요청 | 시간 | 종류 |
 |---|---|---|---|
-| 재고 | inventory_items(*) ?order | 2967ms | supabase |
-| 재고 | inventory_logs(*,inventory_items(item_n…) ?order | 2966ms | supabase |
-| 재고 | inventory_requests(*,inventory_items(item_n…) ?order | 2760ms | supabase |
-| 재고 | engineers(engineer_id,name,positio…) ?email | 1733ms | supabase |
-| 재고 | engineers(engineer_id,name,positio…) ?order | 1627ms | supabase |
-| 재고 | teams(id,name,division,team_pe…) | 1094ms | supabase |
-| 재고 | /api/approval ?box | 1052ms | api |
-| 20 대시보드 | /api/repair-quotes ?revenue | 1026ms | api |
-| 전자결재 | /api/approval/done ?scope | 900ms | api |
-| 쇼룸 | /storage/v1/render/image/public/device-images/default_SNEX200.jpg ?quality&resize&width | 782ms | supabase |
+| 20 수리 | /api/quote-repair-info | 661ms | api |
+| 80 대시보드 | /api/task | 593ms | api |
+| 80 대시보드 | /api/snippets | 592ms | api |
+| 홈 | /api/snippets | 579ms | api |
+| 20 수리 | /api/repair-quotes ?quote_ids | 560ms | api |
+| 전자결재 | /api/approval/done ?scope | 556ms | api |
+| 포캐스트 | /api/task | 540ms | api |
+| 고객사 목록 | /api/lost-gate | 523ms | api |
+| 홈 | /api/task | 512ms | api |
+| 접촉 보고서 | /api/semi-contact/projects | 499ms | api |
 
 ## 일부러 열지 않은 모달 (읽기 전용 규칙)
 
