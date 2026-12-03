@@ -201,13 +201,26 @@ ok('수주는 초록 토큰', /const WIN = 'var\(--color-success\)'/.test(read('
 ok('닫힌 건은 다시 열기 하나', /\{closed/.test(read('components/forecast/DealDetailModal.tsx')) && />다시 열기<\/button>/.test(read('components/forecast/DealDetailModal.tsx')))
 ok('닫혔는지는 닫은 자국으로 본다', /const closed = String\(deal\.closed_at \?\? ''\)\.trim\(\) !== ''/.test(read('components/forecast/DealDetailModal.tsx')))
 // 다시 열기 — 단계를 되돌리고 종료 사유를 비우고 사건 한 줄을 남긴다.
+/**
+ * ⚠ 2026-12-04 — **보는 파일이 바뀌었다. 규칙은 하나도 바뀌지 않았다.**
+ *
+ *   다시 열기가 `hooks/pipeline/useDealDetail.ts` 에서 `/api/opportunity` 로 갔다
+ *   (보안 2-1 ①). 다섯 약속은 그대로고, 그 중 **하나는 더 세졌다** —
+ *   되돌릴 단계를 전에는 화면이 골라 보냈는데(콘솔에서 아무 단계나 꽂을 수 있었다)
+ *   이제 **서버가 단계 이력을 읽어** 정한다.
+ */
 {
+  const ROUTE = read('app/api/opportunity/route.ts')
   const HOOK = read('hooks/pipeline/useDealDetail.ts')
-  ok('닫은 자국을 비운다', /closed_at: null, lost_at: null, stage: back/.test(HOOK))
-  ok('종료 사유를 비운다', /lost_reason: null, lost_note: null, competitor: null/.test(HOOK))
-  ok('단계는 닫기 전으로', /\[\.\.\.stages\]\.reverse\(\)\.find/.test(HOOK) && /\|\| '협상'/.test(HOOK))
-  ok('사건을 남긴다', /type: 'forecast_reopened'/.test(HOOK))
-  ok('사유 칸이 없으면 빼고 쓴다', /columnMissing\(error\)/.test(HOOK) && /put\(base\)/.test(HOOK))
+  ok('닫은 자국을 비운다', /closed_at: null, lost_at: null, stage: back/.test(ROUTE))
+  ok('종료 사유를 비운다', /lost_reason: null, lost_note: null, competitor: null/.test(ROUTE))
+  ok('단계는 닫기 전으로', /\]\.reverse\(\)/.test(ROUTE) && /\|\| '협상'/.test(ROUTE))
+  ok('그 단계를 **서버가** 읽는다', /from\('opportunity_stage_history'\)/.test(ROUTE))
+  ok('화면은 단계를 보내지 않는다', /action: 'reopen', opportunity_id: o\.opportunity_id \}\)/.test(HOOK))
+  ok('사건을 남긴다', /type: 'forecast_reopened'/.test(ROUTE))
+  ok('사유 칸이 없으면 빼고 쓴다', /missingColumn\(error\)/.test(ROUTE) && /put\(base\)/.test(ROUTE))
+  // 화면에는 그 길이 **남아 있지 않다** — 두 길이 갈리면 한쪽이 느슨해진다.
+  ok('화면이 직접 쓰지 않는다', !/from\('sales_opportunities'\)[\s\S]{0,200}?\.update\(/.test(HOOK))
 }
 ok('푸터 단추는 넷뿐이다', (html.match(/<\/button>/g) || []).length >= 4)
 // 「종료」였던 단추는 **이름만** 수주로 바뀌었다 — 노출 조건은 그대로다.

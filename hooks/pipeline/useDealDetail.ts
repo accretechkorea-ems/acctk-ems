@@ -8,24 +8,37 @@
  * 가 또 길어지고, 같은 모달을 다른 화면에서 열 때 그 조회를 다시 적게 된다.
  * **여는 쪽은 open(o) 하나만** 안다.
  *
- * 읽기는 브라우저에서 바로 한다(이 저장소의 읽기 규칙 그대로). **할 일 쓰기만** 라우트를
- * 지난다(/api/task) — 그 표는 처음부터 그렇게 만들었다.
+ * 읽기는 브라우저에서 바로 한다(이 저장소의 읽기 규칙 그대로).
+ *
+ * **쓰기는 라우트를 지난다**(2026-12-04, 보안 2-1 ①) —
+ *   포캐스트 칸 저장·다시 열기 → `/api/opportunity`   할 일 → `/api/task`
+ * 남은 직접 쓰기는 **활동 한 줄**(`sales_activities`)뿐이고, 그 표는 2절 ③ 에서 옮긴다.
+ *
+ * ⚠ 라우트를 거치면 `error.code` 가 사라진다. 그런데 이 훅은 **42703 을 보고**
+ *   메모·사업 줄을 읽기 전용으로 접어야 한다. 그래서 라우트가 코드 대신
+ *   **칸 이름**(`missing_column`)을 돌려준다 — 그 약속이 이 훅의 손잡이다.
  */
 
 import { useCallback, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/components/common/Toast'
 import { fetchStageHistories, type StageHistoryRow } from '@/lib/opportunityStageHistory'
-import { logCustomerEvent } from '@/lib/customerEventLog'
 import { useActivityTypes, activityTypeLabels } from '@/lib/activityTypes'
 import { todayKST } from '@/lib/date'
 import { isPlanDate, planToActivity, type DealPlan } from '@/lib/dealPlan'
 import type { DealContact, DealField, DealLead } from '@/components/forecast/DealDetailModal'
 import type { SalesOpportunity } from '@/components/customer/types'
 
-/** 그 칸이 아직 없다(42703 / PGRST204). */
-const columnMissing = (e: { code?: string | null } | null | undefined): boolean =>
-  e?.code === '42703' || e?.code === 'PGRST204'
+/**
+ * 라우트가 「그 칸이 아직 없다」고 한 것인가 — 그렇다면 **어느 칸인지** 돌려준다.
+ *
+ * 전에는 브라우저가 직접 썼으므로 `error.code === '42703'` 를 그대로 봤다.
+ * 이제 라우트가 `{ missing_column: 'memo' }` 꼴로 알려 준다(`app/api/opportunity`).
+ */
+const missingColumnOf = (json: unknown): string | null => {
+  const v = (json as { missing_column?: unknown } | null)?.missing_column
+  return typeof v === 'string' && v ? v : null
+}
 
 /** 메모·종류를 담는 칸 — 둘이 같은 SQL 로 생기므로 하나로 센다. */
 const SCHEMA_FIELDS: readonly DealField[] = ['memo', 'kind']
@@ -136,23 +149,41 @@ export function useDealDetail({ engineerId, reload }: {
    */
   const patch = async (o: SalesOpportunity, field: DealField, value: string | number | null): Promise<boolean> => {
     setBusy(true)
-    const body: Record<string, unknown> = { [field]: value, updated_at: new Date().toISOString() }
-    const { error } = await supabase.from('sales_opportunities').update(body).eq('opportunity_id', o.opportunity_id)
-    setBusy(false)
-    if (error) {
+    /**
+     * 담당자는 **칸이 아니라 권한 값**이다(규칙 6) — 흰 목록에 없고, 라우트가 따로 받아
+     * 「넘길 사람이 일하는 사람인가」를 보고 자국도 남긴다. 그래서 한 칸만 가른다.
+     */
+    const body = field === 'engineer_id'
+      ? { action: 'update', opportunity_id: o.opportunity_id, engineer_id: Number(value) || 0 }
+      : { action: 'update', opportunity_id: o.opportunity_id, patch: { [field]: value } }
+    let json: unknown = null
+    let ok = false
+    try {
+      const res = await fetch('/api/opportunity', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      json = await res.json().catch(() => null)
+      ok = res.ok
+    } catch (e) {
+      console.error('[dealDetail] patch 를 보내지 못했다', e)
+    } finally {
+      setBusy(false)
+    }
+    if (!ok) {
       // 사업 칸이 아직 없다 — 그 줄을 접고 무엇을 적용해야 하는지 알린다(2026-12-02).
-      if (columnMissing(error) && field === 'business') {
+      const gone = missingColumnOf(json)
+      if (gone === 'business') {
         setHasBusinessColumn(false)
         toast.error('사업 칸이 아직 없습니다 — db/opportunity_business_20261202.sql 을 먼저 적용해주세요')
         return false
       }
-      if (columnMissing(error) && SCHEMA_FIELDS.includes(field)) {
+      if (gone && SCHEMA_FIELDS.includes(gone as DealField)) {
         setHasMemoColumn(false)
         toast.error('메모·종류 칸이 아직 없습니다 — db/opportunity_memo_20261130.sql 을 먼저 적용해주세요')
         return false
       }
-      console.error('[dealDetail] patch failed', { field, error })
-      toast.error(error.message || '저장하지 못했습니다')
+      console.error('[dealDetail] patch failed', { field, json })
+      toast.error((json as { error?: string } | null)?.error ?? '저장하지 못했습니다')
       return false
     }
     await reload()
@@ -177,30 +208,31 @@ export function useDealDetail({ engineerId, reload }: {
    */
   const reopen = async (o: SalesOpportunity): Promise<boolean> => {
     setBusy(true)
-    // 닫기 전 단계 — 마지막으로 **수주·실주로 옮긴** 줄의 from 이다.
-    const closing = [...stages].reverse().find(s => ['수주', '실주'].includes(String(s.to_stage ?? '').trim()))
-    const back = String(closing?.from_stage ?? '').trim() || '협상'
-    const base = { closed_at: null, lost_at: null, stage: back, updated_at: new Date().toISOString() }
-    const why = { lost_reason: null, lost_note: null, competitor: null }
-    const put = (body: Record<string, unknown>) => supabase.from('sales_opportunities')
-      .update(body).eq('opportunity_id', o.opportunity_id)
-    let { error } = await put({ ...base, ...why })
-    if (error && columnMissing(error)) {
-      console.warn('[dealDetail] 종료 사유 칸이 아직 없다 — 그 칸들을 빼고 다시 연다')
-      ;({ error } = await put(base))
+    /**
+     * ⚠ **되돌릴 단계를 화면이 고르지 않는다**(2026-12-04). 전에는 이 훅이 들고 있는
+     *   단계 이력(`stages`)에서 골라 보냈다 — 그러면 보낸 값이 그대로 들어가므로
+     *   콘솔에서 아무 단계나 꽂을 수 있었다. 이제 **라우트가 이력을 읽어** 정한다.
+     *   사유 비우기·42703 폴백·자국 둘도 모두 거기 있다.
+     */
+    let ok = false
+    let json: unknown = null
+    try {
+      const res = await fetch('/api/opportunity', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reopen', opportunity_id: o.opportunity_id }),
+      })
+      json = await res.json().catch(() => null)
+      ok = res.ok
+    } catch (e) {
+      console.error('[dealDetail] reopen 을 보내지 못했다', e)
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
-    if (error) {
-      console.error('[dealDetail] reopen failed', error)
-      toast.error(error.message || '다시 열지 못했습니다')
+    if (!ok) {
+      console.error('[dealDetail] reopen failed', json)
+      toast.error((json as { error?: string } | null)?.error ?? '다시 열지 못했습니다')
       return false
     }
-    // 자국 — 실패해도 다시 연 일은 되돌리지 않는다(기록이 일을 막지 않는다).
-    void logCustomerEvent({
-      customerId: Number(o.customer_id ?? 0),
-      type: 'forecast_reopened',
-      payload: { title: o.title ?? null, to_stage: back, reason: '닫은 건을 다시 열었습니다' },
-    })
     await reload()
     return true
   }

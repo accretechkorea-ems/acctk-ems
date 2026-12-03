@@ -154,6 +154,15 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
   /**
    * **새 포캐스트 한 건** — 견적을 쓰다가 그 자리에서 만든다(2026-11-26).
    * 제목·예상월만 받는다(나머지는 포캐스트 화면에서 채운다). 만들면 바로 연결한다.
+   *
+   * 2026-12-04 — **라우트를 지난다**(`/api/opportunity`, 보안 2-1 ①). 전에는 이 자리가
+   * `sales_opportunities` 에 직접 insert 했고, 그래서 **첫 단계 이력과 고객 이력이
+   * 남지 않았다** — 견적에서 만든 건은 포캐스트 화면에서 만든 건과 자국이 달랐다.
+   * 이제 두 길이 같은 라우트를 지나므로 자국도 같다.
+   *
+   * ⚠ 담당자는 보낸 값이 아니라 **서버가 정한다**(규칙 6). `engineerId` 는 그대로
+   *   보내지만, super_admin 이 아니면 라우트가 **로그인한 나**로 바꾼다. 견적을 쓰는
+   *   사람이 곧 담당자라 종전과 같은 결과다.
    */
   const createOpportunity = async (args: { title: string; month: string; engineerId: number }):
     Promise<{ ok: true } | { ok: false; error: string }> => {
@@ -161,12 +170,27 @@ export function useQuoteCustomer({ supabase, clearError }: UseQuoteCustomerArgs)
     if (!cid) return { ok: false, error: '업체를 먼저 고르세요' }
     const title = args.title.trim()
     if (!title) return { ok: false, error: '제목을 적어주세요' }
-    const { data, error } = await supabase.from('sales_opportunities').insert({
-      customer_id: cid, engineer_id: args.engineerId, stage: '상담', title,
-      expected_amount: 0, expected_close: monthToDate(args.month) ?? null,
-    }).select('*').single()
-    if (error) { console.error('[quote] 포캐스트 만들기 실패', error); return { ok: false, error: error.message } }
-    const made = data as SalesOpportunity
+    let json: { row?: unknown; error?: string } | null = null
+    let ok = false
+    try {
+      const res = await fetch('/api/opportunity', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create', customer_id: cid, engineer_id: args.engineerId,
+          patch: { title, stage: '상담', expected_amount: 0, expected_close: monthToDate(args.month) ?? null },
+        }),
+      })
+      json = await res.json().catch(() => null)
+      ok = res.ok
+    } catch (e) {
+      console.error('[quote] 포캐스트 만들기를 보내지 못했다', e)
+    }
+    if (!ok || !json?.row) {
+      console.error('[quote] 포캐스트 만들기 실패', json)
+      return { ok: false, error: json?.error ?? '포캐스트를 만들지 못했습니다' }
+    }
+    // 라우트가 **만든 줄을 그대로** 돌려준다 — 그 자리에서 목록에 꽂고 연결한다.
+    const made = json.row as SalesOpportunity
     setOpportunities(prev => [made, ...prev])
     setOpportunityId(made.opportunity_id)
     return { ok: true }

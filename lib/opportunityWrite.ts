@@ -36,6 +36,37 @@ export function canWriteOpportunity(
   return me > 0 && Number(row.engineer_id ?? 0) === me
 }
 
+/** 넘길 사람이 **일하는 사람이 아닐** 때. */
+export const OPP_BAD_OWNER = '넘길 담당자를 찾지 못했습니다'
+
+/**
+ * **담당자를 넘길 수 있나** (2026-12-04).
+ *
+ * ⚠ 이 함수는 내가 낸 실수를 고치려고 생겼다. 쓰기를 라우트로 옮길 때 담당자
+ *   바꾸기를 `super_admin` 전용으로 좁혔는데, **옮기기 전에는 담당자 본인도
+ *   넘길 수 있었다**(`hooks/customer/useOpportunityCrud.ts` 가 `engineer_id` 를
+ *   그대로 보냈다). 포캐스트 인수인계는 실제로 쓰는 기능이고, 「기존 기능 삭제는
+ *   명시분만」이다 — 좁힌 것을 되돌린다.
+ *
+ * 그래도 **아무 숫자나** 꽂히지는 않는다. 쓸 수 있는 사람인지(`canWriteOpportunity`)
+ * 보고, 넘길 대상이 **일하는 engineer 줄**인지는 라우트가 조회로 확인한다.
+ */
+export function canHandOverOpportunity(
+  actor: { me: number | null; superAdmin: boolean },
+  row: { engineer_id?: number | null } | null | undefined,
+): boolean {
+  return canWriteOpportunity(actor, row)
+}
+
+/**
+ * 그 칸이 **아직 없다**는 뜻인가 — 42703(칸 없음)·PGRST204(스키마 캐시에 없음).
+ *
+ * 라우트와 화면이 **같은 눈**으로 본다. 라우트는 이 코드를 보고 400 +
+ * `missing_column` 을 돌려주고, 화면은 그 칸의 줄을 읽기 전용으로 접는다.
+ */
+export const oppMissingColumn = (e: { code?: string | null } | null | undefined) =>
+  e?.code === '42703' || e?.code === 'PGRST204'
+
 /**
  * 보낸 값에서 **흰 목록의 칸만** 꺼낸다.
  *
