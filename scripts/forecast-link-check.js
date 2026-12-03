@@ -92,14 +92,24 @@ eq('연결이 없으면 손 값을 그대로 둔다',
 
 console.log('\n── ⑤ 부르는 자리 ──')
 const CHANGE = read('app/api/customer-change/route.ts')
-const MUT = read('lib/quoteMutations.ts')
 const PO = read('app/api/purchase-order/route.ts')
+/**
+ * ⚠ **상태 바꾸기는 2026-12-03(2절 ②)에 `/api/quote-status` 로 옮겨 갔다.**
+ *   이 두 줄은 `lib/quoteMutations.ts` 안의 글자를 외우고 있었고, 옮긴 날
+ *   **조용히 FAIL 로 바뀌었다** — 이 하네스가 실패해도 종료 코드를 내지 않아
+ *   `npm run check` 가 그것을 못 봤다(아래 마지막 줄에서 함께 고쳤다).
+ *   지키려는 것은 「상태를 바꾸면 포캐스트를 맞추는가」이지 어느 파일인가가 아니다 —
+ *   **지금 그 일을 하는 파일**을 본다.
+ */
+const STATUS = read('app/api/quote-status/route.ts')
 ok('라우트에 forecast-sync 가 있다', /action === 'forecast-sync'/.test(CHANGE))
-ok('상태를 바꾸면 맞춘다', /action: 'forecast-sync', quoteId: params\.quoteId/.test(MUT))
+ok('상태를 바꾸면 맞춘다', /await syncForecastOf\(supabaseAdmin, quoteId\)/.test(STATUS))
 ok('발주서 등록 뒤에도 맞춘다', /await syncForecastOf\(supabaseAdmin, Number\(quoteId\)\)/.test(PO))
 ok('규칙은 한 곳이다', /forecastPatch\(/.test(CHANGE) && /forecastPatch\(/.test(read('lib/forecastSync.ts')))
 ok('맞추기가 실패해도 본 일을 막지 않는다',
-  /forecast sync failed/.test(MUT) && !/throw/.test(MUT.split('forecast sync failed')[1].slice(0, 120)))
+  /forecast sync failed/.test(STATUS) && !/throw/.test(STATUS.split('forecast sync failed')[1].slice(0, 120)))
+// 옮긴 자리에는 남아 있지 않다 — 두 벌이 되면 같은 일을 두 번 한다.
+ok('옛 자리에는 남아 있지 않다', !/forecast-sync/.test(read('lib/quoteMutations.ts')))
 
 console.log('\n── ⑥ 견적 화면의 칸 ──')
 const CARD = read('components/quote/CustomerCard.tsx')
@@ -126,3 +136,10 @@ ok('진행 중인 것만 고른다', LINK.includes('!isClosed(o) || o.opportunit
 ok('내 견적 목록에 그 단추가 있다', /<ForecastLink/.test(PANEL) && /opportunity_id/.test(PANEL))
 
 console.log(fails === 0 ? String.fromCharCode(10) + '전부 통과' : String.fromCharCode(10) + fails + '건 실패')
+/**
+ * ⚠ **종료 코드를 내지 않고 있었다**(2026-12-04에 발견).
+ *   실패를 글자로만 적고 0 으로 끝나서, `scripts/run-checks.js` 는 이 하네스를
+ *   **늘 통과로 셌다**. 그래서 2절 ②가 깨뜨린 두 줄이 하루를 들키지 않고 지났다.
+ *   검사가 실패를 말하지 못하면 그것은 검사가 아니다.
+ */
+process.exit(fails === 0 ? 0 : 1)
