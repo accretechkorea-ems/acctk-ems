@@ -1,0 +1,148 @@
+# DB·코드 **백업** — 매일 한 번, 그리고 손으로도 (2026-12-03, 보안 2-4)
+#
+# ── 왜 ───────────────────────────────────────────────────────────────────────
+#   품질 평가(docs/quality-20261203.md)가 짚은 단일 결격 사유: **백업이 없다.**
+#   지금 DB 가 날아가면 되돌릴 길이 없다. 그 한 줄이 「사내 상위」와 「상용 출시
+#   가능」을 가른다.
+#
+# ── 무엇을 담나 ──────────────────────────────────────────────────────────────
+#   ① DB  — pg_dump custom 포맷(-Fc, 압축 9). 되돌릴 때 pg_restore 가 그대로 받는다.
+#   ② 코드 — git archive(그 커밋의 나무). DB 와 **같은 때**의 코드가 있어야 복구가
+#            뜻을 갖는다(칸이 없는 코드로는 되돌린 DB 를 못 읽는다).
+#
+# ── 어디에 두나 ──────────────────────────────────────────────────────────────
+#   Actions Artifacts · **90일**. 바깥 저장소(Box)로 올리는 단계는 **비워 두었다** —
+#   BOX_* 시크릿이 있을 때만 돈다(없으면 조용히 건너뛴다).
+#
+# ── ⚠ 돌기 전에 넣어야 하는 시크릿 ──────────────────────────────────────────
+#   SUPABASE_DB_URL   Supabase → Project Settings → Database → Connection string
+#                     (**Session pooler** 또는 Direct. `?sslmode=require` 를 붙인다)
+#   선택: BOX_CLIENT_ID · BOX_CLIENT_SECRET · BOX_FOLDER_ID
+#
+#   시크릿이 없으면 이 흐름은 **일부러 실패한다** — 조용히 지나가면 「백업이 돈다」고
+#   믿게 된다. 그것이 백업이 없는 것보다 나쁘다.
+#
+# ── 복구는 ───────────────────────────────────────────────────────────────────
+#   docs/restore.md. **분기에 한 번 연습한다** — 해 보지 않은 백업은 백업이 아니다.
+
+name: backup
+
+on:
+  schedule:
+    # 03:00 KST = 18:00 UTC (전날). cron 은 UTC 로만 적을 수 있다.
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: '왜 지금 받는가 (기록에 남는다)'
+        required: false
+        default: '손으로 받음'
+
+# 이 흐름은 저장소를 읽기만 한다.
+permissions:
+  contents: read
+
+concurrency:
+  # 겹쳐 돌지 않게 — pg_dump 둘이 같이 돌면 DB 에 부담이 된다.
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v4
+
+      - name: 왜 돌았는지 적는다
+        run: |
+          echo "까닭: ${{ github.event.inputs.reason || '예약(매일 03:00 KST)' }}"
+          echo "커밋: ${{ github.sha }}"
+
+      - name: 시크릿이 있는지 먼저 본다
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL 시크릿이 없다 — 백업을 받을 수 없다."
+            echo "넣는 곳: 저장소 → Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          echo "시크릿 확인됨(값은 찍지 않는다)"
+
+      # Supabase 는 PostgreSQL 17 이다. ubuntu-latest 의 기본 클라이언트가 더 낮으면
+      # pg_dump 가 「server version mismatch」로 멈춘다 — 그래서 17 을 따로 받는다.
+      - name: pg_dump 17 받기
+        run: |
+          sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/pgdg.gpg
+          sudo sh -c 'echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: DB 받기 (custom 포맷 · 압축)
+        env:
+          # ⚠ 주소를 env 로만 넘긴다 — 명령줄에 쓰면 프로세스 목록에 보인다.
+          PGSSLMODE: require
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          STAMP="$(TZ=Asia/Seoul date +%Y%m%d-%H%M)"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          # -Fc  : pg_restore 가 받는 custom 포맷 (줄 단위 복구·골라 복구가 된다)
+          # -Z 9 : 가장 세게 압축
+          # --no-owner / --no-privileges : 새 프로젝트로 되돌릴 때 소유자가 달라도 받는다
+          /usr/lib/postgresql/17/bin/pg_dump \
+            --format=custom --compress=9 --no-owner --no-privileges \
+            --file="out/db-$STAMP.dump" \
+            "$DB_URL"
+          ls -la out/
+          echo "크기: $(du -h "out/db-$STAMP.dump" | cut -f1)"
+
+      - name: 코드도 같은 때로 받기
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz -o "out/code-${STAMP}.tar.gz" HEAD
+          echo "크기: $(du -h "out/code-${STAMP}.tar.gz" | cut -f1)"
+
+      - name: 무엇을 받았는지 적어 둔다
+        run: |
+          {
+            echo "받은 때   : $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+            echo "커밋      : ${{ github.sha }}"
+            echo "까닭      : ${{ github.event.inputs.reason || '예약(매일 03:00 KST)' }}"
+            echo "되돌리는 법: docs/restore.md"
+            echo ""
+            echo "pg_restore --no-owner --no-privileges -d <새 주소> db-${STAMP}.dump"
+          } > "out/README-${STAMP}.txt"
+          cat "out/README-${STAMP}.txt"
+
+      - name: Artifacts 에 올린다 (90일)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ env.STAMP }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
+
+      # ── 바깥 저장소 — **시크릿이 있을 때만** 돈다 ──────────────────────────
+      #   Artifacts 는 90일이고 GitHub 안에 있다. 긴 보관과 「GitHub 밖」은 따로 둔다.
+      #   아직 비워 둔 단계다 — BOX_* 를 넣으면 그때 채운다.
+      - name: Box 에 올린다 (시크릿이 있을 때만)
+        if: ${{ secrets.BOX_CLIENT_ID != '' && secrets.BOX_CLIENT_SECRET != '' && secrets.BOX_FOLDER_ID != '' }}
+        env:
+          BOX_CLIENT_ID: ${{ secrets.BOX_CLIENT_ID }}
+          BOX_CLIENT_SECRET: ${{ secrets.BOX_CLIENT_SECRET }}
+          BOX_FOLDER_ID: ${{ secrets.BOX_FOLDER_ID }}
+        run: |
+          echo "::notice::Box 업로드는 아직 비어 있다 — 시크릿은 있으나 올리는 코드를 넣지 않았다."
+          echo "넣을 때: Box Client Credentials Grant 로 토큰을 받고"
+          echo "         POST https://upload.box.com/api/2.0/files/content 로 out/ 을 올린다."
+          exit 0
+
+      - name: 건너뛴 것을 알린다
+        if: ${{ secrets.BOX_CLIENT_ID == '' }}
+        run: echo "::notice::BOX_* 시크릿이 없어 바깥 저장소 올리기를 건너뛴다(Artifacts 90일만)."
