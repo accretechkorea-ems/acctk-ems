@@ -30,6 +30,10 @@ export const ADMIN_ACTIONS = [
   // 숨긴 견적을 **되살렸다** (2026-12-03, 2절 2-1). 견적은 이제 지우지 않고 숨기므로,
   //   되살리는 일이 생겼다 — 그 일은 admin 이상만 할 수 있고 여기 한 줄로 남는다.
   'quote_restored',
+  // **본인이** 비밀번호를 바꿨다 (2026-12-03). password_reset(관리자가 초기화)의 짝이다 —
+  //   초기화한 뒤 그 사람이 실제로 바꿨는지를 이 줄로 본다.
+  //   ⚠ 값은 적지 않는다(scrubDetail 이 한 번 더 턴다).
+  'password_changed',
 ] as const
 export type AdminAction = (typeof ADMIN_ACTIONS)[number]
 

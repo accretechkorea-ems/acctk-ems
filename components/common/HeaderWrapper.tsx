@@ -31,6 +31,7 @@ import { usePathname } from 'next/navigation'
 import Sidebar, { COLLAPSE_EASE, COLLAPSE_MS, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH } from '@/components/layout/Sidebar'
 import NoticePopup from '@/components/common/NoticePopup'
 import { isPublicPath } from '@/lib/publicPaths'
+import { CHANGE_PASSWORD_PATH } from '@/lib/accountRules'
 
 /** 폭 경계. 이 아래는 상단 바 + 드로어, 위는 고정 사이드바. */
 const MOBILE_MAX = 768
@@ -123,7 +124,13 @@ export default function HeaderWrapper({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineerId, shown])
 
-  if (isPublicPath(pathname)) return <>{children}</>
+  /**
+   * 비밀번호 변경 화면은 **사이드바도 앱바도 없이** 단독으로 그린다 (2026-12-03).
+   *
+   * 깃발이 켜진 사람이 갈 수 있는 화면은 그 한 장뿐인데(미들웨어), 거기에 메뉴가
+   * 그려지면 **눌러도 되돌아오는 메뉴**를 보여 주는 셈이다. 공지 팝업도 뜨지 않는다.
+   */
+  if (isPublicPath(pathname) || pathname === CHANGE_PASSWORD_PATH) return <>{children}</>
 
   // 공지 팝업도 여기에 둔다 — 로그인 영역에서만 렌더되고, 레이아웃에 붙어 있어
   // 화면을 옮겨 다녀도 다시 마운트되지 않는다(팝업이 매번 뜨지 않게 하는 조건).

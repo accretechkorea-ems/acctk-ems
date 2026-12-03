@@ -134,8 +134,18 @@ const PAGE = read('app/account/change-password/page.tsx')
 eq('그 화면 주소는 한 곳에 적는다', A.CHANGE_PASSWORD_PATH, '/account/change-password')
 ok('미들웨어가 표식을 읽는다', /select\('resigned_date, must_change_password'\)/.test(MW))
 ok('표식이 켜져 있으면 그리로 보낸다',
-  /if \(mustChange && pathname !== CHANGE_PASSWORD_PATH\)/.test(MW))
-ok('그 화면 자신은 보내지 않는다(무한 이동 금지)', /pathname !== CHANGE_PASSWORD_PATH/.test(MW))
+  /if \(mustChangePassword\(data\) && !isAllowedWhileMustChange\(pathname\)\)/.test(MW))
+// 지날 수 있는 페이지는 **둘**이다 — 그 화면 자신(무한 이동 금지)과 로그인(= 로그아웃할 길).
+eq('지날 수 있는 페이지', [...A.MUST_CHANGE_PAGES], ['/account/change-password', '/login'])
+ok('그 화면 자신은 보내지 않는다', A.isAllowedWhileMustChange(A.CHANGE_PASSWORD_PATH))
+ok('로그아웃 길은 열어 둔다', A.isAllowedWhileMustChange('/login'))
+ok('그 밖은 전부 막는다', !A.isAllowedWhileMustChange('/dashboard') && !A.isAllowedWhileMustChange('/account')
+  && !A.isAllowedWhileMustChange('/quote') && !A.isAllowedWhileMustChange('/admin'))
+// 판정은 **한 함수**다(미들웨어·라우트 문턱이 같은 것을 쓴다).
+ok('참일 때만 막는다', A.mustChangePassword({ must_change_password: true }))
+ok('꺼져 있으면 지난다', !A.mustChangePassword({ must_change_password: false }))
+ok('칸이 없으면 막지 않는다', !A.mustChangePassword({}) && !A.mustChangePassword(null)
+  && !A.mustChangePassword(undefined))
 ok('칸이 없으면 떠밀지 않는다(42703 폴백)',
   /error\.code === '42703'/.test(MW) && /resigned_date'\)/.test(MW))
 ok('재직 판정은 그대로다', /isResigned\(data\)/.test(MW))
@@ -160,21 +170,24 @@ eq('끄는 자리는 한 곳에 적는다', A.CLEAR_FLAG_PATH, '/api/account/pas
 ok('화면은 더 이상 그 칸을 직접 고치지 않는다', !/\.update\(\{ must_change_password/.test(PAGE))
 ok('라우트가 service role 로 끈다',
   /update\(\{ must_change_password: false \}\)/.test(CLEAR)
-  && /loadCaller\(\{ kind: 'login' \}/.test(CLEAR))
-// 남의 표식을 끄는 길을 열지 않는다 — 몸통에서 번호를 받지 않는다.
+  && /\{ kind: 'login' \},/.test(CLEAR))
+/**
+ * 남의 표식을 끄는 길을 열지 않는다 — 몸통에서 **번호를 받지 않는다**.
+ * 2026-12-03부터 몸통을 읽기는 한다(비밀번호가 온다). 받는 열쇠는 그 하나뿐이다.
+ */
 ok('본인 행만 끈다', /\.eq\('engineer_id', caller\.engineer_id\)/.test(CLEAR)
-  && !/req\.json\(\)/.test(CLEAR))
+  && !/body as \{ engineer_id/.test(CLEAR) && !/engineer_id\?: unknown/.test(CLEAR))
 ok('칸이 없으면 성공으로 돌려준다(끌 것이 없다)',
   /schemaMissing\(error\.code\)/.test(CLEAR) && /cleared: false/.test(CLEAR))
 ok('그 밖의 실패는 500 으로 알린다', /status: 500/.test(CLEAR))
 // 순서 — 끄기 → 새 토큰 → 이동. 글자가 놓인 차례로 본다.
 {
   const iClear = PAGE.indexOf(`fetch(CLEAR_FLAG_PATH`)
-  const iCheck = PAGE.indexOf(`if (!cleared)`)
+  const iCheck = PAGE.indexOf(`json?.ok !== true`)
   const iFresh = PAGE.indexOf(`refreshSession()`)
   const iGo = PAGE.indexOf(`window.location.replace('/dashboard')`)
   ok('넷이 다 있다', [iClear, iCheck, iFresh, iGo].every(i => i > 0))
-  ok('끄기 → 확인 → 새 토큰 → 이동 순서다', iClear < iCheck && iCheck < iFresh && iFresh < iGo)
+  ok('바꾸기 → 응답 확인 → 새 토큰 → 이동 순서다', iClear < iCheck && iCheck < iFresh && iFresh < iGo)
 }
 // 화면 안 이동이 아니라 **통째로** 옮긴다 — 미들웨어가 되돌려보낼 때 멈춘 것처럼 보인다.
 ok('통째로 옮긴다(router.replace 가 아니다)',
@@ -195,6 +208,124 @@ ok('실패하면 로그인 화면으로 보낸다',
 ok('멈추지 않는다(끝까지 가는 길이 둘 다 있다)',
   /window\.location\.replace\('\/dashboard'\)/.test(PAGE)
   && /window\.location\.replace\('\/login'\)/.test(PAGE))
+
+console.log('\n── ⑦ 바꾸기 전에는 아무것도 못 쓴다 (2026-12-03) ──')
+/**
+ * ── 무엇이 열려 있었나 ─────────────────────────────────────────────────
+ *   미들웨어는 `/api/*` 를 **그냥 지난다**(각 핸들러가 본다는 규칙이다). 그래서 깃발이
+ *   켜진 사람은 **화면만** 막혀 있었다 — 임시 비밀번호로 들어와 주소만 알면 라우트
+ *   53개를 그대로 썼다. 그리고 표식을 끄는 라우트를 **그냥 부르면** 비밀번호를 바꾸지
+ *   않고도 깃발이 꺼졌다(문턱을 통째로 건너뛰는 길이었다).
+ *
+ * ── 지금 지키는 것 ─────────────────────────────────────────────────────
+ *   ① 문턱은 **공용 서버 가드**에 있다(lib/apiCaller.ts) — 라우트 하나하나가 아니라
+ *      한 자리에서 전부 닫힌다. 기본은 **닫힘**이고 여는 라우트는 하나다.
+ *   ② 바꾸는 일과 끄는 일이 **한 걸음**이다. 규칙을 통과한 비밀번호만 세우고, 세운
+ *      그 자리에서 끈다.
+ *   ③ 초기 비밀번호 비교는 **서버에서만** 한다. 값은 환경변수에 있고 코드에는 이름만.
+ */
+{
+  const CALLER = read('lib/apiCaller.ts')
+  // ⓐ 공용 가드가 막는다 — 글자는 accountRules 한 곳에서.
+  eq('글자는 한 곳에서', A.MUST_CHANGE_MESSAGE, '비밀번호를 먼저 바꿔 주세요')
+  ok('공용 가드가 깃발을 본다', /if \(!opts\.allowMustChange && mustChangePassword\(row\)\)/.test(CALLER))
+  ok('403 으로 돌려준다', /const mustChangeOut = \(\): NextResponse =>/.test(CALLER)
+    && /MUST_CHANGE_MESSAGE \}, \{ status: 403 \}/.test(CALLER))
+  // 기본이 **닫힘**이다 — 라우트가 적지 않으면 막힌다.
+  ok('기본은 닫힘(opt-in 이다)', /allowMustChange\?: boolean/.test(CALLER)
+    && !/allowMustChange = true/.test(CALLER))
+  // 깃발을 **판정 자료로 읽어 온다** — 칸이 없는 DB 에서도 재직 판정을 잃지 않게 세 단이다.
+  ok('깃발 칸을 함께 읽는다', /CALLER_COLUMNS_FLAG = `\$\{CALLER_COLUMNS_BASE\}, must_change_password`/.test(CALLER))
+  ok('한 칸씩 내려간다(42703 세 단)',
+    (CALLER.match(/if \(error && colMissing\(error\)\) \{/g) || []).length === 2
+    && /readCaller\(CALLER_COLUMNS_FLAG\)/.test(CALLER)
+    && /readCaller\(CALLER_COLUMNS_BASE\)/.test(CALLER))
+  // 퇴사 판정보다 **뒤**다 — 퇴사자는 401 로 먼저 끊긴다(계정이 끝난 쪽이 먼저다).
+  {
+    const iResigned = CALLER.indexOf('if (isResigned(row)) return out(fail(resignedOut()))')
+    const iMust = CALLER.indexOf('mustChangePassword(row)')
+    ok('퇴사 판정 뒤에 본다', iResigned > 0 && iMust > iResigned)
+  }
+
+  // ⓑ 여는 라우트는 **하나뿐**이다 — 저장소 전체를 센다.
+  {
+    const dir = path.join(ROOT, 'app/api')
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (
+      e.isDirectory() ? walk(path.join(d, e.name)) : (e.name === 'route.ts' ? [path.join(d, e.name)] : [])
+    ))
+    const opened = walk(dir)
+      .filter(f => /allowMustChange:\s*true/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(ROOT, f).replace(/\\/g, '/'))
+    eq('문턱을 여는 라우트는 하나다', opened, ['app/api/account/password-changed/route.ts'])
+  }
+
+  // ⓒ 바꾸기와 끄기가 한 걸음 — 비밀번호 없이 부르면 400 이다.
+  ok('비밀번호를 받는다', /const password = String\(\(body as \{ password\?: unknown \}\)\.password \?\? ''\)/.test(CLEAR))
+  ok('길이 규칙을 서버가 본다', /isPasswordLongEnough\(password\)/.test(CLEAR)
+    && /PASSWORD_SHORT_MESSAGE \}, \{ status: 400 \}/.test(CLEAR))
+  ok('초기값과 같으면 거절한다', /isSameAsInitial\(password, process\.env\[INITIAL_PASSWORD_ENV\]\)/.test(CLEAR)
+    && /SAME_AS_INITIAL_MESSAGE \}, \{ status: 400 \}/.test(CLEAR))
+  ok('서버가 세운다', /auth\.admin\.updateUserById\(user\.id, \{ password \}\)/.test(CLEAR))
+  ok('본인 계정만 찾는다', /caller\.email\.toLowerCase\(\)/.test(CLEAR)
+    && !/body as \{ engineer_id/.test(CLEAR))
+  // 세운 **뒤에** 끈다 — 차례가 뒤집히면 「안 바꾸고 꺼지는」 틈이 생긴다.
+  {
+    const iRule = CLEAR.indexOf('isSameAsInitial(')
+    const iSet = CLEAR.indexOf('updateUserById(')
+    const iClear2 = CLEAR.indexOf('must_change_password: false')
+    ok('규칙 → 세우기 → 끄기 순서다', iRule > 0 && iRule < iSet && iSet < iClear2)
+  }
+
+  // ⓓ 값은 **어디에도** 남지 않는다.
+  {
+    const logs = [...CLEAR.matchAll(/console\.(log|warn|error)\([\s\S]{0,300}?\)\n/g)].map(m => m[0])
+    ok(`로그 ${logs.length}줄에 비밀번호가 없다`, logs.length > 0
+      && logs.every(l => !/\bpassword\b(?!_)/.test(l.replace(/must_change_password/g, ''))))
+  }
+  {
+    const replies = [...CLEAR.matchAll(/NextResponse\.json\(([\s\S]{0,160}?)\)\n/g)].map(m => m[1])
+    ok(`응답 ${replies.length}줄에 비밀번호가 없다`, replies.length > 0
+      && replies.every(r => !/\bpassword\b/.test(r.replace(/must_change_password/g, ''))))
+  }
+  ok('사건 기록에도 값이 없다', /action: 'password_changed'/.test(CLEAR)
+    && /detail: \{ cleared \}/.test(CLEAR))
+  ok('사건 이름이 목록에 있다', load(path.join(ROOT, 'lib/adminEvents.ts')).ADMIN_ACTIONS.includes('password_changed'))
+
+  // ⓔ 초기 비밀번호 — **이름만** 코드에 있다.
+  eq('환경변수 이름', A.INITIAL_PASSWORD_ENV, 'INITIAL_PASSWORD')
+  ok('브라우저에 내려가지 않는다(NEXT_PUBLIC 아니다)', !/NEXT_PUBLIC_INITIAL/.test(CLEAR + read('lib/accountRules.ts')))
+  ok('.env.example 에 이름만 있다', fs.existsSync(path.join(ROOT, '.env.example'))
+    && /^INITIAL_PASSWORD=\s*$/m.test(read('.env.example')))
+  // 비교 규칙 — 순수 함수라 값 없이 그대로 시험한다.
+  ok('같으면 참', A.isSameAsInitial('acc1234!', 'acc1234!'))
+  ok('앞뒤 공백은 턴다', A.isSameAsInitial('  acc1234! ', 'acc1234!'))
+  ok('다르면 거짓', !A.isSameAsInitial('myOwnPass9', 'acc1234!'))
+  ok('초기값이 없으면 막지 않는다', !A.isSameAsInitial('acc1234!', '') && !A.isSameAsInitial('acc1234!', null)
+    && !A.isSameAsInitial('acc1234!', '   '))
+
+  // ⓕ 변경 화면은 **단독**이다 — 사이드바·앱바·공지가 없다.
+  {
+    const WRAP = read('components/common/HeaderWrapper.tsx')
+    ok('껍데기를 그리지 않는다', /isPublicPath\(pathname\) \|\| pathname === CHANGE_PASSWORD_PATH\) return <>\{children\}<\/>/.test(WRAP))
+  }
+  // 갇히지 않게 — 그 화면에 로그아웃이 있다.
+  ok('로그아웃 길이 있다', /signOutAndLeave\(supabase\)/.test(PAGE) && /로그아웃/.test(PAGE))
+}
+
+console.log('\n── ⑦-ⓑ 전원에게 켜는 SQL (2026-12-03) ──')
+{
+  const F = read('db/force_password_change_20261203.sql')
+  ok('재직자만 켠다', /where resigned_date is null/.test(F))
+  ok('super_admin 둘은 뺀다', /jwkwon@/.test(F) && /sclee@/.test(F) && /not in \(/.test(F))
+  ok('이미 켜진 줄은 건드리지 않는다(재실행 안전)', /coalesce\(must_change_password, false\) = false/.test(F))
+  ok('[0단계] 조회가 있다', /\[0단계\]/.test(F) && (F.match(/^select /gm) || []).length >= 4)
+  ok('칸이 없을 때를 적어 두었다', /42703/.test(F) && /must_change_password_20261126\.sql/.test(F))
+  ok('되돌리는 길이 있다', /\[3단계\]/.test(F) && /must_change_password = false where must_change_password/.test(F))
+  ok('auth 스키마를 건드리지 않는다', !/auth\.users/.test(F.replace(/^--.*$/gm, '')))
+  ok('환경변수 할 일을 적어 두었다', /INITIAL_PASSWORD/.test(F))
+  ok('스키마를 깨운다', /notify pgrst, 'reload schema'/.test(F))
+  ok('APPLIED.md 에 적어 두었다', /force_password_change_20261203\.sql/.test(read('db/APPLIED.md')))
+}
 
 console.log('\n── ⑤ SQL ──')
 const SQL = read('db/must_change_password_20261126.sql')

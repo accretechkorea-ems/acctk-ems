@@ -35,7 +35,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { adminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { canViewMenu, type EngineerLike } from '@/lib/permissions'
-import { RESIGNED_MESSAGE, isResigned } from '@/lib/accountRules'
+import {
+  MUST_CHANGE_MESSAGE, RESIGNED_MESSAGE, isResigned, mustChangePassword,
+} from '@/lib/accountRules'
 import { canAccessSemiContact } from '@/lib/division'
 import { isSuperAdminGate } from './roles'
 import { sessionEmailForRead } from '@/lib/sessionEmail'
@@ -70,17 +72,30 @@ export type Caller = EngineerLike & {
   position: string | null
   email: string
   resigned_date: string | null
+  /**
+   * 비밀번호를 먼저 바꿔야 하나 (2026-12-03). 칸이 아직 없는 DB 에서는 **없다**
+   * (조회 사다리가 그 칸을 빼고 한 번 더 묻는다) — 그래서 느슨하게 둔다.
+   */
+  must_change_password?: boolean | null
 }
 
 /** 호출자 행에서 읽는 칸 — 판정에 필요한 것만. */
 export const CALLER_COLUMNS_BASE =
   'engineer_id, name, position, email, permission_level, teams, resigned_date'
 /**
- * 역할 칸까지 — **이것을 먼저 쓴다**(2026-12-02). 역할이 깃발보다 먼저이므로
- * 판정 자료에 role 이 빠지면 super admin 이 admin 으로 떨어진다. 그 칸이 아직 없는
- * DB 에서는 42703 으로 조회 전체가 거절되므로 아래 짧은 것으로 한 번 내려간다.
+ * **강제 변경 깃발까지** (2026-12-03). 비밀번호를 안 바꾼 사람은 라우트 전부에서
+ * 막히므로 판정 자료에 이 칸이 있어야 한다.
  */
-export const CALLER_COLUMNS = `${CALLER_COLUMNS_BASE}, role`
+export const CALLER_COLUMNS_FLAG = `${CALLER_COLUMNS_BASE}, must_change_password`
+/**
+ * 역할 칸까지 — **이것을 먼저 쓴다**(2026-12-02). 역할이 깃발보다 먼저이므로
+ * 판정 자료에 role 이 빠지면 super admin 이 admin 으로 떨어진다.
+ *
+ * 칸이 없는 DB 에서는 42703 으로 조회 **전체**가 거절되므로 **한 칸씩 내려간다**
+ * (2026-12-03) — 역할까지 → 깃발까지 → 종전. 둘 중 하나만 없는 DB 에서 나머지
+ * 하나까지 함께 잃지 않으려고 세 단이다.
+ */
+export const CALLER_COLUMNS = `${CALLER_COLUMNS_FLAG}, role`
 
 /** 최소한의 요청 모양 — NextRequest 를 그대로 넘기면 된다(시험에서는 가짜를 넘긴다). */
 export type RequestLike = {
@@ -116,6 +131,14 @@ export type LoadOptions = {
    * 걸러내지 못한다(lib/sessionEmail.ts). 쓰기 메서드와 함께 오면 **무시하고** 경고를 남긴다.
    */
   readOnly?: boolean
+  /**
+   * 비밀번호를 **아직 안 바꾼 사람도** 부를 수 있는 라우트인가 (2026-12-03).
+   *
+   * 기본은 거짓 — **라우트 전부가 막힌다**(fail-closed). 켜는 자리는 비밀번호를
+   * 바꾸는 그 라우트 하나뿐이다. 새 라우트를 만들며 이것을 켤 일은 거의 없다:
+   * 켜면 비밀번호를 안 바꾼 사람이 그 길로 일을 할 수 있다는 뜻이다.
+   */
+  allowMustChange?: boolean
   /** 요청. need 가 'cron' 이면 **반드시** 넘긴다(헤더를 본다). 그 밖에는 메서드를 읽는 데만 쓴다. */
   req?: RequestLike
   /** req 를 넘기지 않는 라우트가 메서드만 알려줄 때. */
@@ -137,6 +160,15 @@ const unauthorized = (): NextResponse => NextResponse.json({ error: 'Unauthorize
  */
 const resignedOut = (): NextResponse => NextResponse.json({ error: RESIGNED_MESSAGE }, { status: 401 })
 const forbidden = (): NextResponse => NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+/**
+ * 비밀번호를 **아직 안 바꾼 사람** — 403 이다 (2026-12-03).
+ *
+ * 401 로 두지 않는다: 계정은 멀쩡하고 세션도 살아 있다(로그인으로 돌려보낼 일이
+ * 아니다). 할 수 없는 일이 있을 뿐이다 — 그 한 가지를 하면 바로 풀린다.
+ * 글자는 lib/accountRules.ts 하나에서 온다(화면·미들웨어와 같은 말).
+ */
+const mustChangeOut = (): NextResponse =>
+  NextResponse.json({ error: MUST_CHANGE_MESSAGE }, { status: 403 })
 
 /** 읽기만 하는 메서드 — 이때만 팀 권한 캐시를 쓴다. */
 const READ_METHODS = ['GET', 'HEAD', 'OPTIONS']
@@ -231,8 +263,16 @@ export async function loadCaller<N extends Need>(
     .select(cols)
     .eq('email', email)
     .maybeSingle()
+  const colMissing = (e: unknown): boolean => {
+    const code = (e as { code?: string } | null)?.code
+    return code === '42703' || code === 'PGRST204'
+  }
+  // 한 칸씩 내려간다 — 역할까지 → 깃발까지 → 종전(위 CALLER_COLUMNS 설명).
   let { data, error } = await readCaller(CALLER_COLUMNS)
-  if (error && ((error as { code?: string }).code === '42703' || (error as { code?: string }).code === 'PGRST204')) {
+  if (error && colMissing(error)) {
+    ;({ data, error } = await readCaller(CALLER_COLUMNS_FLAG))
+  }
+  if (error && colMissing(error)) {
     ;({ data, error } = await readCaller(CALLER_COLUMNS_BASE))
   }
   if (error) {
@@ -245,6 +285,17 @@ export async function loadCaller<N extends Need>(
   // 퇴사자는 막는다. 퇴사 처리가 email 을 지우므로 보통은 위에서 이미 비지만,
   // 그것은 우연히 안전한 것이라 여기서 규칙으로 둔다.
   if (isResigned(row)) return out(fail(resignedOut()))
+  /**
+   * 비밀번호를 **아직 안 바꾼 사람은 아무 라우트도 쓰지 못한다** (2026-12-03).
+   *
+   * 미들웨어는 /api 를 그냥 지난다(각 핸들러가 본다는 규칙이다) — 그래서 화면만
+   * 떠밀면 **라우트는 그대로 열려 있었다**. 임시 비밀번호로 들어온 사람이 주소만
+   * 알면 견적을 읽고 쓸 수 있었다. 문턱을 여기 둬야 라우트 53개가 한꺼번에 닫힌다.
+   */
+  if (!opts.allowMustChange && mustChangePassword(row)) {
+    console.warn(`[${opts.tag}] 비밀번호를 바꾸기 전에는 쓸 수 없다`, { engineerId: row.engineer_id })
+    return out(fail(mustChangeOut()))
+  }
 
   const caller = await deps.withTeamPerm(row, { fresh })
   if (!caller) return out(fail(forbidden()))

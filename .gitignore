@@ -35,6 +35,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# .env.example 만 올린다 — **이름만** 적힌 파일이다(값은 한 줄도 없다, 2026-12-03).
+!.env.example
 
 # vercel
 .vercel

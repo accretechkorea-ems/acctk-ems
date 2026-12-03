@@ -1,7 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isPublicPath, isPublicAsset } from '@/lib/publicPaths'
-import { CHANGE_PASSWORD_PATH, RESIGNED_REASON, isResigned } from '@/lib/accountRules'
+import {
+  CHANGE_PASSWORD_PATH, RESIGNED_REASON, isAllowedWhileMustChange, isResigned, mustChangePassword,
+} from '@/lib/accountRules'
 
 /**
  * 누구인지 못 물어봤을 때 **쉬었다 한 번 더** 묻는 사이(ms).
@@ -127,8 +129,12 @@ export async function middleware(request: NextRequest) {
       url.search = `?reason=${RESIGNED_REASON}`
       return NextResponse.redirect(url)
     }
-    const mustChange = (data as { must_change_password?: boolean } | null)?.must_change_password === true
-    if (mustChange && pathname !== CHANGE_PASSWORD_PATH) {
+    /**
+     * 깃발이 켜져 있으면 **지날 수 있는 페이지가 둘뿐**이다 (2026-12-03) —
+     * 비밀번호 변경 화면과 로그인 화면(= 로그아웃할 길). 판정과 목록은
+     * lib/accountRules.ts 한 곳이다(라우트 문턱도 같은 함수를 쓴다).
+     */
+    if (mustChangePassword(data) && !isAllowedWhileMustChange(pathname)) {
       const url = request.nextUrl.clone()
       url.pathname = CHANGE_PASSWORD_PATH
       url.search = ''

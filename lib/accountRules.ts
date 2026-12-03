@@ -35,6 +35,36 @@ export const CHANGE_PASSWORD_PATH = '/account/change-password'
  */
 export const CLEAR_FLAG_PATH = '/api/account/password-changed'
 
+/**
+ * 비밀번호를 **아직 안 바꾼** 사람에게 돌려주는 한 마디 (2026-12-03).
+ * 라우트(403)·미들웨어·화면이 같은 글자를 쓴다.
+ */
+export const MUST_CHANGE_MESSAGE = '비밀번호를 먼저 바꿔 주세요'
+
+/**
+ * 깃발이 켜진 사람이 지날 수 있는 **페이지** — 둘뿐이다 (2026-12-03).
+ *   · 비밀번호 변경 화면
+ *   · 로그인 화면 — **로그아웃할 길**이다. 끊고 나가는 것은 늘 열려 있어야 한다
+ *     (그 화면은 로그인 안 한 사람에게도 열린 공개 경로다).
+ */
+export const MUST_CHANGE_PAGES = [CHANGE_PASSWORD_PATH, '/login'] as const
+
+export function isAllowedWhileMustChange(pathname: string): boolean {
+  return (MUST_CHANGE_PAGES as readonly string[]).includes(pathname)
+}
+
+/**
+ * 초기 비밀번호를 **어느 환경변수에서 읽나** (2026-12-03).
+ *
+ * ⚠ 값은 **코드에도 커밋에도 로그에도 적지 않는다.** 이름만 둔다. 서버에서만 읽고
+ *   (브라우저 번들에 들어가지 않게 NEXT_PUBLIC_ 접두사를 쓰지 않는다), 비교 결과
+ *   참·거짓만 바깥으로 나간다.
+ */
+export const INITIAL_PASSWORD_ENV = 'INITIAL_PASSWORD'
+
+/** 초기 비밀번호를 그대로 다시 쓰려 할 때. */
+export const SAME_AS_INITIAL_MESSAGE = '초기 비밀번호와 다른 값으로 정해 주세요.'
+
 /** 비밀번호 최소 길이 — 만들 때도 바꿀 때도 같다. */
 export const PASSWORD_MIN = 8
 
@@ -58,4 +88,37 @@ export function isResigned(row: ResignedLike): boolean {
 /** 비밀번호가 쓸 수 있는 길이인가. 앞뒤 공백은 지우지 않는다(비밀번호의 공백도 글자다). */
 export function isPasswordLongEnough(value: string | null | undefined): boolean {
   return (value ?? '').length >= PASSWORD_MIN
+}
+
+/** 판정에 쓰는 최소 모양 — engineers 한 행을 그대로 넘긴다. */
+export type MustChangeLike = { must_change_password?: boolean | null } | null | undefined
+
+/**
+ * **비밀번호를 먼저 바꿔야 하는 계정인가** (2026-12-03).
+ *
+ * 참일 때만 막는다 — 칸이 아직 없거나(undefined) 못 읽었으면 **막지 않는다**. 판정
+ * 자료를 못 읽었다고 멀쩡한 사람을 비밀번호 화면에 가두지 않는다(퇴사 판정과 같은
+ * 쪽으로 기울인다). 쓰기는 어차피 그 사람이 비밀번호를 바꿔야 풀린다.
+ */
+export function mustChangePassword(row: MustChangeLike): boolean {
+  return row?.must_change_password === true
+}
+
+/**
+ * 새 비밀번호가 **초기 비밀번호와 같은가** (2026-12-03).
+ *
+ * 순수 함수다 — 환경변수는 부르는 쪽(서버)이 읽어 넘긴다. 그래서 하네스가 값 없이
+ * 이 규칙을 그대로 시험할 수 있고, 이 파일에는 어떤 값도 적히지 않는다.
+ *
+ * ⚠ 초기값이 **비어 있으면 거짓**이다(막지 않는다). 환경변수를 넣지 않은 서버에서
+ *   빈 글자와 견주어 아무 비밀번호나 거절하면 **아무도 못 바꾼다** — 그쪽이 더 나쁘다.
+ *   앞뒤 공백은 턴 뒤에 견준다(사람이 복사해 붙이는 값이다).
+ */
+export function isSameAsInitial(
+  value: string | null | undefined,
+  initial: string | null | undefined,
+): boolean {
+  const want = (initial ?? '').trim()
+  if (want === '') return false
+  return (value ?? '').trim() === want
 }

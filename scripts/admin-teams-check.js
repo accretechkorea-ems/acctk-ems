@@ -127,7 +127,9 @@ eq('role=super_admin 이면 깃발과 무관하게 super admin 칩',
 ok('사람을 읽는 자리마다 role 을 싣는다',
   /COLUMNS}, role/.test(read('lib/appData/me.ts'))
   && /COLUMNS}, role/.test(read('lib/appData/engineers.ts'))
-  && /CALLER_COLUMNS_BASE}, role/.test(read('lib/apiCaller.ts'))
+  // 2026-12-03 — apiCaller 의 사다리가 세 단이 됐다(깃발 칸이 가운데 들어왔다).
+  //   맨 위 단에 role 이 실려 있는지를 본다 — 이름이 CALLER_COLUMNS_FLAG 로 바뀌었다.
+  && /CALLER_COLUMNS_FLAG}, role/.test(read('lib/apiCaller.ts'))
   && /ENGINEER_BASE \+ ', role'/.test(ADMIN)
   && /\{ role, permission_level/.test(read('components/layout/Sidebar.tsx')))
 
