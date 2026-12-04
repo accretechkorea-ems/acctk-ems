@@ -50,6 +50,8 @@ const eq = (name, got, want) => {
 const A = load(path.join(ROOT, 'lib/salesAnalytics.ts'))
 const PAGE = code('app/sales/page.tsx')
 const PANEL = code('components/sales/analytics/AnalyticsPanel.tsx')
+// 탭 목록은 2026-12-04(낮 6부)에 옆 모듈로 옮겼다 — 화면이 아니라 그쪽을 본다.
+const SHARED = code('app/sales/salesShared.ts')
 const CARD = code('components/sales/analytics/AnalyticsCard.tsx')
 const BARS = code('components/sales/analytics/RankBars.tsx')
 const LOAD = code('lib/salesAnalyticsLoad.ts')
@@ -153,7 +155,7 @@ console.log('\n── ④ 화면 — 두 탭이 **같은 줄**을 본다 ──'
 // ⚠ 분석 탭이 따로 거르면 같은 기간에 두 수가 뜬다. 받는 줄은 실적 탭이 보는 그 줄이다.
 ok('분석 탭은 scopedOrderQuotes 를 그대로 받는다', /orderQuotes=\{scopedOrderQuotes\}/.test(PAGE))
 ok('분석 탭이 따로 거르지 않는다', !/AnalyticsPanel[\s\S]{0,300}\.filter\(/.test(PAGE))
-ok('탭이 둘이다', /const SALES_TABS = \['실적', '분석'\] as const/.test(PAGE))
+ok('탭이 둘이다', /export const SALES_TABS = \['실적', '분석'\] as const/.test(SHARED))
 ok('처음에는 실적 탭', /useState<SalesTab>\('실적'\)/.test(PAGE))
 // 필터 바는 **두 탭이 함께** 쓴다 — 탭 안에 들어가면 분석 탭에서 기간을 못 고른다.
 ok('필터 바는 탭 바깥이다', PAGE.indexOf('<SpanPicker') < PAGE.indexOf("{tab === '실적' ?"))
