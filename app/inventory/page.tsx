@@ -117,6 +117,41 @@ const LOC_STYLE: Record<string, { bg: string; color: string }> = {
 }
 
 
+/**
+ * 작은 부품 셋 — **화면 함수 밖**에 둔다 (2026-12-04, 낮 3부).
+ *
+ * 전에는 InventoryPage 안에서 만들었다. 그러면 이 화면이 다시 그려질 때마다
+ * **새 컴포넌트 종류**가 되어 React 가 앞의 것을 버리고 다시 붙인다(가진 상태가
+ * 있으면 날아가고, 없어도 헛일이다) — `react-hooks/static-components` 가 짚던 6건이다.
+ *
+ * 셋 다 모듈 상수만 바라보고 **상태·props 를 닫아 쥐지 않는다**. 그래서 밖으로
+ * 옮기는 것은 자리만 바뀌는 일이고, 그려지는 결과는 글자 하나까지 같다.
+ */
+const CloseBtn = ({ onClick }: { onClick: () => void }) => (
+  <button onClick={onClick} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f4f5f7', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: GRAY, flexShrink: 0, transition: 'background 0.15s ease' }}
+    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = SKELETON }}
+    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f4f5f7' }}>
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/>
+    </svg>
+  </button>
+)
+
+const ModalHeader = ({ title, accentColor, onClose }: { title: string; accentColor: string; onClose: () => void }) => (
+  <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BORDER}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ width: 3, height: 18, background: accentColor, borderRadius: R.tag }} />
+      <span style={{ fontSize: 17, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>{title}</span>
+    </div>
+    <CloseBtn onClick={onClose} />
+  </div>
+)
+
+const PartTag = ({ code }: { code: string | null }) =>
+  code
+    ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: R.tag, background: BLUE_TINT, color: BLUE, letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>{code}</span>
+    : <span style={{ color: MUTED }}>-</span>
+
 function InventoryPage() {
   const supabase = createClient()
   const { loading: guardLoading, authorized } = usePageGuard()
@@ -499,34 +534,6 @@ function InventoryPage() {
       </div>
     </div>
   )
-
-  // ── 공용 닫기 버튼 ──
-  const CloseBtn = ({ onClick }: { onClick: () => void }) => (
-    <button onClick={onClick} style={{ width: 32, height: 32, borderRadius: '50%', background: '#f4f5f7', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: GRAY, flexShrink: 0, transition: 'background 0.15s ease' }}
-      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = SKELETON }}
-      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f4f5f7' }}>
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/>
-      </svg>
-    </button>
-  )
-
-  // ── 모달 헤더 ──
-  const ModalHeader = ({ title, accentColor, onClose }: { title: string; accentColor: string; onClose: () => void }) => (
-    <div style={{ padding: '20px 24px', borderBottom: `1px solid ${BORDER}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ width: 3, height: 18, background: accentColor, borderRadius: R.tag }} />
-        <span style={{ fontSize: 17, fontWeight: 800, color: TEXT, letterSpacing: '-0.3px' }}>{title}</span>
-      </div>
-      <CloseBtn onClick={onClose} />
-    </div>
-  )
-
-  // ── 부품코드 태그 ──
-  const PartTag = ({ code }: { code: string | null }) =>
-    code
-      ? <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: R.tag, background: BLUE_TINT, color: BLUE, letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>{code}</span>
-      : <span style={{ color: MUTED }}>-</span>
 
   if (!authorized) return <AccessGate loading={guardLoading} />
 

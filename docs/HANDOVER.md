@@ -117,7 +117,7 @@
 | 2 | 브라우저가 직접 쓰는 DB 를 라우트로 옮긴다 | **18개 표 · 64곳** (`node scripts/browser-writes-check.js`) | 콘솔로 남의 자료를 고치는 길이다. 0 이 된 표부터 `revoke` SQL 을 쓴다 |
 | 3 | 브라우저가 부르는 **RPC 여섯**의 권한을 확인한다 | `create_opportunity_full`·`create_quote`·`search_inquiries`·`count_inquiries_by_type`·`inquiry_list_extras`·`mark_log_restocked` | 둘은 **쓰기**인데 구조 검사가 `.rpc(` 를 **세지 않는다**. 함수 안에서 권한을 보는지는 SQL 을 읽어야 안다 |
 | 4 | 바깥 저장소(Box) 백업을 채운다 | 단계만 있고 **코드가 비어 있다** | Artifacts 는 90일이고 GitHub **안**에 있다 |
-| 5 | lint 경고를 줄인다 | **108** (`set-state-in-effect` 77 · `exhaustive-deps` 22 · `static-components` 6 · `immutability` 3) | 네 규칙 모두 **효과가 도는 때**를 바꿔야 0 이 된다 — 기능·모양 불변 아래서는 0 으로 못 간다 |
+| 5 | lint 경고를 줄인다 | **102** (`set-state-in-effect` 77 · `exhaustive-deps` 22 · `immutability` 3) | 네 규칙 모두 **효과가 도는 때**를 바꿔야 0 이 된다 — 기능·모양 불변 아래서는 0 으로 못 간다 |
 | 6 | 600줄 넘는 파일을 쪼갠다 | **39개** (`arch-baseline.json`) | 고칠 때마다 전부를 읽어야 한다 |
 | 7 | 토큰 아닌 색이 남은 파일 | **156개** (인쇄용 PDF·메일 HTML 은 예외) | 색을 한 번에 바꿀 수 없다 |
 | 8 | 손수 만든 모달 | **6개** — 사이드바 드로어·뷰어 둘·인쇄용·지도 필터 — 모두 **까닭이 있다** | 0 으로 만들 것이 아니라 **늘지 않게** 막는 값이다 |
