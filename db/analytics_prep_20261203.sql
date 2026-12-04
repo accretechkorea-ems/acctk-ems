@@ -315,6 +315,13 @@ select quote_id, quote_number, count(*) as 후보수,
 --     수주 = purchase_order_at        85/238 (35.7%)   발주를 받은 때
 --     매출 = order_completed_at       66/238 (27.7%)   주문이 끝난 때
 --
+--   ⚠⚠ **2026-12-04 정정 — 매출은 `tax_invoice_completed_at`(세금계산서 발행일)이다.**
+--     위의 「매출 = order_completed_at」은 **틀렸다.** 코드는 그때도
+--     tax_invoice_completed_at 으로 세고 있었다(lib/salesStats.ts 의 inRevenuePeriod) —
+--     이 글이 코드를 따라오지 못한 것이고, Kevin 이 코드 쪽이 맞다고 정했다.
+--     (docs/decisions.md 2026-12-04 · lib/salesWindow.ts 머리말)
+--     위 숫자(27.7%)는 2026-12-03 실측 그대로 남겨 둔다 — **그때 센 것**이기 때문이다.
+--
 --   코드도 그 칸을 본다(lib/forecast.ts · lib/salesWindow.ts 주석).
 --   분석 페이지도 **같은 칸**을 써야 「실적 현황 12억 vs 분석 11억」이 생기지 않는다.
 --

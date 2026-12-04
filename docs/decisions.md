@@ -7,6 +7,20 @@
 
 ---
 
+## 2026-12-04
+
+**매출은 `quotes.tax_invoice_completed_at`(세금계산서 발행일)로 센다.** 수주는
+`purchase_order_at` 그대로다. `order_completed_at` 은 **매출 기준이 아니다** —
+주문 처리 화면(/purchase)이 제 일로 쓰는 칸이다. **이유**: 돈이 잡히는 때는 계산서를
+끊은 때다. 그리고 **코드가 이미 그렇게 세고 있었다**(`lib/salesStats.ts` 의
+`inRevenuePeriod`) — 2026-12-03 에 이 문서와 `lib/salesWindow.ts` 머리말이
+「매출 = `order_completed_at`」이라 적은 것이 **글자 쪽의 잘못**이었고, 그 어긋남이
+분석 탭 머리말에 「판단 필요」로 남아 있었다. 코드는 **한 줄도 바꾸지 않았다** —
+글자를 코드에 맞췄다. (`lib/salesWindow.ts` · `components/sales/analytics/AnalyticsPanel.tsx`
+· `db/analytics_prep_20261203.sql` 의 [날짜 규칙])
+
+---
+
 ## 2026-12-03
 
 **장비 납입일은 「달만」이 정상이다** — `devices.install_date` 의 1,101줄은 **1~12**,
@@ -23,6 +37,8 @@
 (`.github/workflows/backup.yml` · `docs/restore.md`)
 
 **수주 = `purchase_order_at` · 매출 = `order_completed_at`** 으로 못 박는다.
+⚠ **뒤의 반쪽은 2026-12-04 에 뒤집혔다 — 매출은 `tax_invoice_completed_at` 이다**(위 참고).
+아래 「0%라서 쓰지 않는다」는 그대로 선다.
 `order_date`·`revenue_date` 는 **쓰지 않는다**. **이유**: 둘 다 **0/238** 이다(실측).
 칸은 있지만 아무도 채우지 않으므로 그것으로 집계하면 모든 숫자가 0이 된다. 칸을
 지우지는 않았다 — 읽지 않는 것으로 충분하고, 지우는 판단은 따로다.
@@ -134,9 +150,6 @@ lib 파일이 여럿이었다(업체·담당자를 만드는 쓰기 여섯 자�
 - **옛 칸을 지울 것인가** — `order_date`·`revenue_date`·`install_date`·`install_year` ·
   `customers` 의 죽은 칸 넷 · `business_cards.verified_at`.
   전부 「읽는 코드가 정말 없나」를 센 뒤에 정한다(`docs/sql-pending-20261203.md`).
-- **매출은 어느 날짜로 세나** — 지시는 `order_completed_at` 인데 실적 탭은
-  `tax_invoice_completed_at` 을 쓴다(`lib/salesStats.ts`). 분석 탭은 **같은 함수**를
-  쓰도록 두었다(두 탭이 어긋나지 않게) — 그 함수를 바꾸면 **둘 다** 바뀐다.
 - **영업 활동 고치기·지우기의 권한을 어느 쪽으로 통일하나** — 고치기는
   「내 글 ‖ 슈퍼관리자」, 지우기는 「내 글 ‖ 관리 메뉴」다.
 - **브라우저가 부르는 RPC 여섯은 누가 막나** — 규칙 1 은 `.rpc(` 를 **세지 않는다**.

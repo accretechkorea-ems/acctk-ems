@@ -26,10 +26,18 @@
  *
  * 순수 모듈이다 — 조회도 화면도 모른다(하네스가 그대로 돌린다).
  *
- * ── ⚠ **수주·매출을 어느 칸으로 세나** (2026-12-03 — 글자로 못 박아 둔다) ──
+ * ── ⚠ **수주·매출을 어느 칸으로 세나** (2026-12-04 — Kevin 결정) ──────────
  *
- *     수주 = `quotes.purchase_order_at`     발주를 받은 때
- *     매출 = `quotes.order_completed_at`    주문이 끝난 때
+ *     수주 = `quotes.purchase_order_at`          발주를 받은 때
+ *     매출 = `quotes.tax_invoice_completed_at`   **세금계산서 발행일**
+ *
+ *   ⚠ `order_completed_at` 은 **매출 기준이 아니다.** 2026-12-03 에 이 자리에
+ *     그렇게 적어 두었는데(「주문이 끝난 때」), 코드는 그때도
+ *     `tax_invoice_completed_at` 으로 세고 있었다(lib/salesStats.ts 의
+ *     `inRevenuePeriod`). **글자가 코드를 따라오지 못한 것**이고, 2026-12-04 에
+ *     Kevin 이 코드 쪽이 맞다고 정했다 — 돈이 잡히는 때는 계산서를 끊은 때다.
+ *     그래서 **코드는 한 줄도 바꾸지 않았다**(docs/decisions.md 2026-12-04).
+ *     `order_completed_at` 은 주문 처리 화면(/purchase)이 제 일로 쓴다 — 지우지 않는다.
  *
  *   `order_date` · `revenue_date` 는 **쓰지 않는다.** 둘 다 **0%** 다 —
  *   2026-12-03 실측 0/238 (docs/analytics-data-20261203.md). 칸은 있지만 아무도
