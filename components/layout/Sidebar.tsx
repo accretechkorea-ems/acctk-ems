@@ -463,10 +463,18 @@ export default function Sidebar({ collapsed, onToggle, onEngineerId }: Props) {
    */
   const currentLabel = MENU_PERMS.find(i => i.path === activePath)?.label ?? screenTitleOf(pathname) ?? ''
 
-  // '/' 는 홈 상태 초기화 + 하드 내비게이션이 필요하므로 별도 처리한다.
+  /**
+   * '/' 는 홈 상태 초기화 + 하드 내비게이션이 필요하므로 별도 처리한다.
+   *
+   * ⚠ `location.href = '/'` 가 아니라 `location.assign('/')` 이다 (2026-12-04, 낮 3-2).
+   *   **둘은 같은 일을 한다** — 주소로 옮기고 역사에 한 칸을 남긴다(`replace` 와 다르다).
+   *   앞의 꼴은 「바깥 변수에 대입한다」로 걸렸고(`react-hooks/immutability`), 검사기가
+   *   권하는 「효과로 옮겨라」는 여기서 틀린 답이다 — 이것은 **단추를 누른 순간**의 일이지
+   *   그리는 중의 일이 아니다. 뜻을 바꾸지 않고 규칙을 지키는 쪽을 골랐다.
+   */
   const navigate = (path: string) => {
     setDrawerOpen(false)
-    if (path === '/') { sessionStorage.removeItem(HOME_STATE_KEY); window.location.href = '/'; return }
+    if (path === '/') { sessionStorage.removeItem(HOME_STATE_KEY); window.location.assign('/'); return }
     router.push(path)
   }
 

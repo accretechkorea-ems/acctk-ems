@@ -257,8 +257,15 @@ export default function SuggestionsPage() {
   }
 
   // ── 스크린샷 ──
-  /** 고른 파일을 줄여 대기 목록에 넣는다. 파일 선택과 붙여넣기가 함께 쓴다. */
-  const addScreenshots = async (files: File[]) => {
+  /**
+   * 고른 파일을 줄여 대기 목록에 넣는다. 파일 선택과 붙여넣기가 함께 쓴다.
+   *
+   * ⚠ `const` 가 아니라 **함수 선언**이다 (2026-12-04, 낮 3-2). 위의 붙여넣기 효과가
+   *   이 함수를 부르는데, `const` 였을 때는 「선언 전에 쓴다」고 걸렸다
+   *   (`react-hooks/immutability`). 함수 선언은 올려 세워지므로 그 말이 없어진다 —
+   *   **효과의 자리를 옮기지 않아도** 되는 쪽을 골랐다(옮기면 효과가 도는 순서가 바뀐다).
+   */
+  async function addScreenshots(files: File[]) {
     if (files.length === 0) return
     const room = MAX_IMAGES - existingImages.length - formImages.length
     if (room <= 0) { toast.error(`스크린샷은 ${MAX_IMAGES}장까지 올릴 수 있습니다`); return }

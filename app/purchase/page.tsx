@@ -369,21 +369,6 @@ export default function PurchasePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, statusFilter, debounced])
 
-  /**
-   * 조건이 바뀌면 **1쪽으로**. 보던 쪽에 머물면 빈 화면이 뜬다.
-   * **처음 한 번은 건너뛴다** — 주소로 들어온 ?page=2 를 그 자리에서 1 로 돌려놓으면
-   * 새로고침·뒤로가기가 늘 첫 쪽으로 떨어진다(2026-11-26 실측에서 그랬다).
-   */
-  const firstRun = useRef(true)
-  useEffect(() => {
-    if (firstRun.current) { firstRun.current = false; return }
-    setPage(1)
-    // 「이 조건 전체 선택」은 **그 조건**의 목록이다 — 조건이 바뀌면 버린다(지시 O).
-    // 쪽 넘김과 조건 변경을 가릴 수 있는 것은 이 화면뿐이다(훅에서는 둘이 똑같이 보인다).
-    sel.clear()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, debounced])
-
   /** 주소에 쪽을 남긴다 — 새로고침·뒤로가기로 그 쪽이 그대로 열린다. */
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -404,6 +389,21 @@ export default function PurchasePage() {
   const visibleIds = filtered.map(q => q.quote_id)
   const sel = useQuoteSelection(visibleIds)
   const allSelected = visibleIds.length > 0 && visibleIds.every(id => sel.isSelected(id))
+
+  /**
+   * 조건이 바뀌면 **1쪽으로**. 보던 쪽에 머물면 빈 화면이 뜬다.
+   * **처음 한 번은 건너뛴다** — 주소로 들어온 ?page=2 를 그 자리에서 1 로 돌려놓으면
+   * 새로고침·뒤로가기가 늘 첫 쪽으로 떨어진다(2026-11-26 실측에서 그랬다).
+   */
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return }
+    setPage(1)
+    // 「이 조건 전체 선택」은 **그 조건**의 목록이다 — 조건이 바뀌면 버린다(지시 O).
+    // 쪽 넘김과 조건 변경을 가릴 수 있는 것은 이 화면뿐이다(훅에서는 둘이 똑같이 보인다).
+    sel.clear()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, debounced])
 
   const fmtTaxDate = (s: string | null) => {
     if (!s) return ''
