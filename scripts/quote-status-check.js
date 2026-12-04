@@ -27,7 +27,8 @@
 //   ④ 모르는 상태 글자는 받지 않는다(「유령 상태」를 만들지 않는다).
 //   ⑤ 사유는 **고른 글자**로 받아 서버가 번호를 찾는다(보낸 번호를 믿지 않는다).
 //   ⑥ 만료일은 **작성일에서 센다** — 보낸 만료일로 기준일 문턱을 넘지 못한다.
-//   ⑦ 42703(사유 칸 없음)이면 글자만 적고 **끝까지 간다**.
+//   ⑦ 실주 사유 문턱이 **켜져 있다**(ENFORCE_HERE) — 화면 둘이 같은 함수로 먼저 막는다.
+//   ⑧ 42703(사유 칸 없음)이면 글자만 적고 **끝까지 간다**.
 //
 // ※ 열쇠 없이 서버 없이 돈다.
 
@@ -163,27 +164,72 @@ eq('그 셈은 공용 함수다', R.quoteExpiry('2026-12-04'), '2027-01-03')
 eq('기준일', POL.ENFORCE_FROM_DATE, '2026-12-04')
 ok('기준일 판정은 공용 함수', /enforcedFor\(when\)/.test(ROUTE))
 
-console.log('\n── ⑦ ⚠ 문턱은 아직 전면이 아니다 — 켤 수 없는 화면이 있다 ──')
+console.log('\n── ⑦ 문턱을 켰다 — 실주 경로 **다섯**이 한 창을 지난다 (2026-12-04) ──')
 /**
- * ⚠⚠ `app/sales/page.tsx`(실적 현황)에는 **사유 고르는 창이 없다**. 지금 켜면
- *   2026-12-04 이후 작성된 견적을 그 화면에서 실패로 **못 바꾼다**.
- *   12-03 의 「실주 경로 전부 400」이 그 화면에는 닿지 않았고, 이 일에서 드러났다.
- *   창을 붙이는 커밋에서 `ENFORCE_HERE` 를 `true` 로 바꾼다.
+ * 켜지 못하게 막고 있던 것은 `app/sales/page.tsx`(실적 현황)에 **사유 고르는 창이
+ * 없다**는 것이었다 — 켜면 그 화면에서 실패 처리가 죽는다. 같은 커밋에서 그 화면에
+ * **같은 창**(components/forecast/LostModal.tsx)을 붙이고 켰다.
  *
- * ※ 이 검사는 **스위치가 있다는 것**과 **왜 꺼져 있는지 적혀 있는 것**을 지킨다.
- *   `true` 로 바뀌어도 통과한다 — 그때는 아래 「창이 없다」 줄이 실패해 알려 준다.
+ * ⚠ **창과 스위치는 함께 움직인다.** 어느 한쪽만 되돌리면 아래 줄이 잡는다 —
+ *   창을 지우고 스위치를 두면 그 화면의 실패 처리가 죽고, 스위치를 끄고 창만 두면
+ *   사유 없는 실패가 다시 샌다.
  */
 ok('스위치가 한 줄로 있다', /const ENFORCE_HERE = (false|true)/.test(ROUTE))
-ok('왜 꺼져 있는지 적었다', /실적 현황/.test(ROUTE_RAW) && /사유 고르는 창이 없/.test(ROUTE_RAW))
-ok('사유를 보낸 요청은 **지금도** 막힌다', /if \(sent \|\| \(ENFORCE_HERE && enforcedFor\(when\)\)\)/.test(ROUTE))
+ok('켜져 있다', /const ENFORCE_HERE = true/.test(ROUTE))
+ok('사유를 보낸 요청은 **끄나 켜나** 막힌다', /if \(sent \|\| \(ENFORCE_HERE && enforcedFor\(when\)\)\)/.test(ROUTE))
+// 기준일 **전** 건은 건드리지 않는다 — 켠 것은 enforcedFor 가 가르는 범위뿐이다.
+ok('기준일로 가른다', /enforcedFor\(when\)/.test(ROUTE) && /changingNow: true/.test(ROUTE))
 {
-  // 그 화면에 창이 생기면 이 줄이 실패한다 — 그때 스위치를 켜라는 신호다.
   const SALES = read('app/sales/page.tsx')
   const hasModal = /LostModal/.test(SALES)
   const on = /const ENFORCE_HERE = true/.test(ROUTE)
-  ok('창이 없으면 스위치도 꺼져 있다', hasModal === on,
-    hasModal ? 'app/sales 에 창이 생겼다 — ENFORCE_HERE 를 true 로 켜라'
+  ok('창과 스위치가 함께 간다', hasModal === on,
+    hasModal ? 'app/sales 에 창이 있는데 ENFORCE_HERE 가 꺼졌다 — 사유 없는 실패가 샌다'
       : 'ENFORCE_HERE 가 켜졌는데 app/sales 에는 창이 없다 — 그 화면의 실패 처리가 죽는다')
+}
+
+console.log('\n── ⑦-2 화면이 **먼저** 막는다 — 라우트와 같은 함수로 ──')
+/**
+ * 화면이 느슨하면 사람이 단추를 누르고 나서야 400 을 본다. 그래서 두 화면과
+ * 라우트가 `lib/lostReasonPolicy.ts` 의 같은 판정을 쓴다.
+ *
+ * ⚠ **만료일은 보낸 값이 아니라 작성일에서 센다**(quoteExpiry) — 화면도 라우트와
+ *   같은 자로 재야 「화면은 통과인데 서버는 400」이 생기지 않는다.
+ */
+const POLICY = load(path.join(ROOT, 'lib/lostReasonPolicy.ts'))
+// 세 가지 — 기준일 **뒤** 건은 사유 없이 막히고, 고르면 풀리고, 기준일 **전** 건은 통과한다.
+ok('기준일 뒤 건은 사유 없이 막힌다',
+  POLICY.quoteLostBlocked({ expiry: '2026-12-31', picked: false }, '2026-12-04T10:00:00+09:00'))
+ok('사유를 고르면 풀린다',
+  !POLICY.quoteLostBlocked({ expiry: '2026-12-31', picked: true }, '2026-12-04T10:00:00+09:00'))
+// ⚠ 「지금 실주로 바꾸는 중」이라 **기준일 뒤에 누르면** 옛 건도 막힌다 — 12-03 정책 그대로다.
+ok('기준일 전에 누른 옛 건은 통과한다',
+  !POLICY.quoteLostBlocked({ expiry: '2026-11-01', picked: false }, '2026-12-03T10:00:00+09:00'))
+ok('만료일을 몰라도 기준일 전이면 통과한다',
+  !POLICY.quoteLostBlocked({ expiry: null, picked: false }, '2026-12-03T10:00:00+09:00'))
+// 글자도 갈린다 — 「비워 두어도 처리됩니다」는 기준일 전 건에만 참이다.
+ok('막힐 때는 다른 글자를 낸다', POLICY.pickReasonHint(true) !== POLICY.pickReasonHint(false))
+ok('막힐 때 「비워 두어도」라 하지 않는다', !/비워 두어도/.test(POLICY.pickReasonHint(true)))
+{
+  const SALES = read('app/sales/page.tsx')
+  const MINE = read('components/dashboard/MyQuotesPanel.tsx')
+  for (const [who, src] of [['실적 현황', SALES], ['내 견적 목록', MINE]]) {
+    ok(`${who} 가 같은 함수로 막는다`, /quoteLostBlocked\(\{ expiry: quoteExpiry\(/.test(src))
+    ok(`${who} 가 고른 값을 그대로 보낸다`, /lost_reason: patch\.lost_reason/.test(src))
+    ok(`${who} 가 왜 막히는지 적어 준다`, /ENFORCE_NOTE/.test(src))
+  }
+  // 두 화면이 **같은 꼴**을 들고 간다 — 칸 하나가 조용히 빠지지 않게 타입이 한 곳이다.
+  ok('고른 값의 꼴이 한 곳이다', /export type LostPicked/.test(read('lib/quoteMutations.ts'))
+    && /LostPicked/.test(SALES) && /LostPicked/.test(MINE))
+  /**
+   * ⚠ **홈 게이트와 같은 칸을 쓴다.** 실적 현황에서 사유를 적었는데 홈이 계속
+   *   「사유 입력 필요」라고 하면 사람은 같은 일을 두 번 한다. 게이트가 보는 것은
+   *   `status === 실패 && lost_reason_id == null` 이고(app/api/lost-gate),
+   *   이 라우트가 적는 것이 바로 그 `lost_reason_id` 다 — 저장하면 목록에서 빠진다.
+   */
+  const GATE = read('app/api/lost-gate/route.ts')
+  ok('홈 게이트는 lost_reason_id 로 센다', /row\.status === FAIL_STATUS && row\.lost_reason_id == null/.test(GATE))
+  ok('이 라우트가 그 칸을 채운다', /lost_reason_id: p\.lost_reason_id/.test(ROUTE))
 }
 
 console.log('\n── ⑧ 사유 칸이 아직 없는 DB 에서도 끝까지 간다 ──')

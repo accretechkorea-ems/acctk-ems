@@ -85,3 +85,27 @@ export function enforcedFor(
 
 /** 강제 대상인데 사유가 비었을 때 라우트가 돌려주는 말. 화면이 그대로 띄운다. */
 export const REASON_REQUIRED = '실주 사유를 먼저 골라 주세요'
+
+/**
+ * 견적을 **실패로 바꾸는 창**이 저장을 막아야 하나 (2026-12-04).
+ *
+ * `/api/quote-status` 의 `ENFORCE_HERE` 와 **같은 조건**이다 — 화면이 느슨하면
+ * 사람이 단추를 누르고 나서야 400 을 본다. 두 자리가 같은 함수를 부른다.
+ *
+ * ⚠ 기준일 **전** 견적은 사유 없이도 넘어간다(12-03 정책). 막는 것은 기준일 뒤
+ *   만료되는 건, 그리고 「지금」 실주로 바꾸는 건이다.
+ *
+ * @param expiry 그 견적의 유효기간('YYYY-MM-DD', lib/quoteStatus.ts 의 quoteExpiry).
+ * @param picked 창에서 사유를 골랐나.
+ */
+export function quoteLostBlocked(
+  input: { expiry: string | null | undefined; picked: boolean },
+  now?: string | number | Date,
+): boolean {
+  if (input.picked) return false
+  return enforcedFor({ expiry: input.expiry ?? null, changingNow: true }, now)
+}
+
+/** 아직 사유를 고르지 않았을 때 창이 적어 두는 안내. 강제 여부로 글자가 갈린다. */
+export const pickReasonHint = (blocked: boolean): string =>
+  blocked ? '사유를 골라야 처리됩니다' : '사유를 고르세요 (비워 두어도 처리됩니다)'

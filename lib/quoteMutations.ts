@@ -11,6 +11,21 @@ import type { LineInput } from '@/lib/approval/types'
 
 export type MutationResult = { ok: boolean; error?: string }
 
+/**
+ * 실주 사유 창(components/forecast/LostModal.tsx)이 고른 값 **한 벌**.
+ *
+ * 화면 둘(실적 현황·내 견적 목록)이 이 꼴로 들고 있다가 상태 변경과 **함께** 보낸다.
+ * 꼴을 여기 한 번만 적는다 — 화면마다 다시 적으면 칸 하나가 조용히 빠진다
+ * (실제로 `lost_reason` 글자가 빠져 라우트가 번호를 못 찾은 일이 있다).
+ */
+export type LostPicked = {
+  lost_reason: string
+  lost_reason_id: number | null
+  lost_note: string | null
+  competitor: string | null
+  lost_at: string
+}
+
 export type UpdateQuoteStatusParams = {
   quoteId: number
   status: string

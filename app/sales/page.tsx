@@ -72,8 +72,12 @@ import {
 import { approvalDocPath, type LineInput } from '@/lib/approval/types'
 import {
   isAutoFailed, REVERT_NOTICE, AUTO_FAIL_NOTICE,
-  STATUS_FILTER_TABS, editStatusesFor, REJECTED_STATUS,
+  STATUS_FILTER_TABS, editStatusesFor, REJECTED_STATUS, FAIL_STATUS, quoteExpiry,
 } from '@/lib/quoteStatus'
+// 실주 사유 창은 **포캐스트·내 견적과 같은 한 벌**이다(새 창을 만들지 않는다).
+import LostModal from '@/components/forecast/LostModal'
+import { ENFORCE_NOTE, pickReasonHint, quoteLostBlocked } from '@/lib/lostReasonPolicy'
+import type { LostPicked } from '@/lib/quoteMutations'
 import SegmentedControl from '@/components/common/SegmentedControl'
 import AnalyticsPanel from '@/components/sales/analytics/AnalyticsPanel'
 // 분류 이름은 **등록표**에서 온다(관리 화면에서 고친 글자) — 화면에 적어 두지 않는다.
@@ -396,7 +400,11 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
   /** 지금 로그인한 사람 — 되돌리기 단추를 둘지 가른다(관리 메뉴 + superadmin). */
   me: Engineer | null
   onClose: () => void
-  onStatusSave: (q: Quote, status: string, failReason: string) => Promise<void>
+  /**
+   * 상태 저장. `lost` 는 **실패로 바꿀 때 창에서 고른 사유**다(2026-12-04) —
+   * 없이 보내면 기준일 뒤 건은 라우트가 400 으로 막는다(/api/quote-status).
+   */
+  onStatusSave: (q: Quote, status: string, failReason: string, lost?: LostPicked) => Promise<void>
   /** 본인 삭제로 견적이 사라진 뒤 목록을 다시 읽는다. */
   onDeleted: () => Promise<void>
   /** 되돌린 뒤 목록을 다시 읽는다. */
@@ -418,6 +426,13 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
   const pdfBusyRef = useRef(false)
 
   const [editFailReason, setEditFailReason] = useState('')
+  /**
+   * 실패로 바꿀 때 **창에서 고른 사유** (2026-12-04). 내 견적 목록과 같은 꼴이다
+   * (components/dashboard/MyQuotesPanel.tsx) — 창이 만든 값을 **그대로** 들고
+   * 간다. 골라 낸 칸만 보내면 라우트가 번호를 찾을 글자가 사라진다.
+   */
+  const [failPicked, setFailPicked] = useState<LostPicked | null>(null)
+  const [failPickOpen, setFailPickOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   // 삭제 요청은 결재로 올라간다 — 사유를 받은 뒤 이 모달에서 결재선을 지정한다.
   const [lineOpen, setLineOpen] = useState(false)
@@ -574,7 +589,14 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
   const inp: React.CSSProperties ={ padding: '6px 10px', border: `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', background: '#fff', boxSizing: 'border-box' }
   // 삭제는 사유가 있어야 한다 — 본인 삭제든 결재든 왜 지웠는지가 남아야 한다.
   const reasonRequired = editStatus === '취소요청'
-  const reasonMissing = reasonRequired && !editFailReason.trim()
+  /**
+   * 실주 사유 문턱 — **라우트와 같은 함수**다(lib/lostReasonPolicy.ts 의
+   * `quoteLostBlocked`). 화면이 느슨하면 사람이 단추를 누르고 나서야 400 을 본다.
+   * 만료일은 보낸 값이 아니라 **작성일에서 센다**(quoteExpiry) — 라우트와 같다.
+   */
+  const lostBlocked = editQuote != null && editStatus === FAIL_STATUS
+    && quoteLostBlocked({ expiry: quoteExpiry(String(editQuote.quote_date ?? '').slice(0, 10)), picked: failPicked != null })
+  const reasonMissing = (reasonRequired && !editFailReason.trim()) || lostBlocked
   /**
    * 본인 삭제 판정 — **서버(/api/quote-delete 의 self)와 같은 함수**다(lib/quoteDeletePolicy.ts).
    * 상태만으로는 가를 수 없다: 승인 뒤 '견적중' 으로 돌아온 견적도, 반려로 끝난 견적도
@@ -680,7 +702,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
     setSaving(true)
     // 되돌릴 때는 미수주 사유를 지운다(빈 문자열 → 공용 함수가 null 로 저장한다).
     const reason = editStatus === '견적중' ? '' : editFailReason
-    await onStatusSave(editQuote, editStatus, reason)
+    await onStatusSave(editQuote, editStatus, reason,
+      editStatus === FAIL_STATUS && failPicked ? failPicked : undefined)
     setSaving(false)
     setEditQuote(null)
   }
@@ -1128,7 +1151,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                               style={{ fontSize: 10, fontWeight: 700, color: MUTED, whiteSpace: 'nowrap' }}>결재 중</span>
                           ) : (
                             <button
-                              onClick={() => { setEditQuote(q); setEditStatus('취소요청'); setEditFailReason(q.fail_reason || '') }}
+                              onClick={() => { setEditQuote(q); setEditStatus('취소요청'); setEditFailReason(q.fail_reason || ''); setFailPicked(null) }}
                               style={{ width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: `1px solid ${BORDER}`, borderRadius: R.icon, cursor: 'pointer', fontSize: 13, color: MUTED, lineHeight: 1, flexShrink: 0 }}
                               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = DANGER_TINT; (e.currentTarget as HTMLButtonElement).style.borderColor = '#fecdd3'; (e.currentTarget as HTMLButtonElement).style.color = '#be123c' }}
                               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.borderColor = BORDER; (e.currentTarget as HTMLButtonElement).style.color = MUTED }}
@@ -1345,7 +1368,7 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                   반려 견적은 삭제 요청만 남는다 — 기록을 남겨야 한다. */}
               <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
                 {editStatusesFor(editQuote.status, isAutoFailed(editQuote.status, editQuote.fail_reason)).map(s => (
-                  <button key={s} onClick={() => setEditStatus(s)}
+                  <button key={s} onClick={() => { setEditStatus(s); setFailPicked(null) }}
                     style={{ flex: 1, padding: '9px 0', borderRadius: R.control, border: `1.5px solid ${editStatus === s ? getCategoryColor(SALES_STATUS_COLORS, s).text : BORDER}`, cursor: 'pointer', fontWeight: 700, fontSize: 13, background: editStatus === s ? getCategoryColor(SALES_STATUS_COLORS, s).bg : '#f9fafb', color: editStatus === s ? getCategoryColor(SALES_STATUS_COLORS, s).text : GRAY, transition: 'all 0.12s' }}>
                     {s === '취소요청' ? '삭제' : salesStatusLabel(s)}
                   </button>
@@ -1369,10 +1392,39 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
                     <div style={{ fontSize: 11, color: GRAY, marginBottom: 5, fontWeight: 600 }}>
                       {editStatus === '취소요청' ? '삭제 사유' : '미수주 사유'}
                     </div>
-                    <textarea value={editFailReason} onChange={e => setEditFailReason(e.target.value)} rows={3}
-                      placeholder={editStatus === '취소요청' ? '삭제 요청 사유를 입력하세요' : '미수주 사유를 입력하세요'}
-                      style={{ width: '100%', padding: '8px 10px', border: reasonMissing ? errBorder : `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', resize: 'vertical', lineHeight: 1.5, boxSizing: 'border-box' }} />
-                    <FieldError message={reasonMissing ? '삭제 사유를 입력해주세요' : undefined} />
+                    {/* 실패는 **고르는 사유**다(2026-12-04) — 전에는 이 화면만 자유 입력이라
+                        같은 뜻이 「가격」·「가격 차이」·「단가」로 흩어졌고, 라우트의 문턱도
+                        이 화면 때문에 켤 수 없었다. 창은 포캐스트·내 견적과 **같은 창**이다.
+                        삭제 사유는 그대로 자유 입력이다 — 그것은 분류할 일이 아니라 결재에
+                        적어 보내는 글이다. */}
+                    {editStatus === FAIL_STATUS ? (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{
+                            flex: 1, minWidth: 0, padding: '8px 10px',
+                            border: lostBlocked ? errBorder : `1px solid ${BORDER}`,
+                            borderRadius: R.control, fontSize: 13, color: editFailReason ? TEXT : GRAY,
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          }}>
+                            {editFailReason || pickReasonHint(lostBlocked)}
+                          </div>
+                          <button type="button" onClick={() => setFailPickOpen(true)}
+                            style={{ padding: '8px 12px', border: `1px solid ${BLUE}`, borderRadius: R.control, background: '#fff', color: BLUE, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                            사유 고르기
+                          </button>
+                        </div>
+                        {lostBlocked && (
+                          <div style={{ fontSize: 11, color: GRAY, marginTop: 5, lineHeight: 1.5 }}>{ENFORCE_NOTE}</div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <textarea value={editFailReason} onChange={e => setEditFailReason(e.target.value)} rows={3}
+                          placeholder={editStatus === '취소요청' ? '삭제 요청 사유를 입력하세요' : '미수주 사유를 입력하세요'}
+                          style={{ width: '100%', padding: '8px 10px', border: reasonMissing ? errBorder : `1px solid ${BORDER}`, borderRadius: R.control, fontSize: 13, outline: 'none', resize: 'vertical', lineHeight: 1.5, boxSizing: 'border-box' }} />
+                        <FieldError message={reasonMissing ? '삭제 사유를 입력해주세요' : undefined} />
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -1426,6 +1478,27 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
               </>
             </ModalCard>
           </ModalOverlay>
+        )}
+
+        {/* 실주 사유 — 포캐스트·내 견적과 **같은 창**이다(2026-12-04).
+            고른 값을 들고 있다가 상태 변경과 **함께** 저장한다(사유만 따로 보내지 않는다). */}
+        {failPickOpen && editQuote && (
+          <LostModal
+            title={`${editQuote.quote_number} · ${editQuote.customers?.company_name || ''}`}
+            what="실패"
+            expiry={quoteExpiry(String(editQuote.quote_date ?? '').slice(0, 10))}
+            onClose={() => setFailPickOpen(false)}
+            onSave={patch => {
+              // 창이 만든 값을 **그대로** 들고 간다 — 골라 낸 칸만 보내면 글자가 사라진다.
+              setFailPicked({
+                lost_reason: patch.lost_reason, lost_reason_id: patch.lost_reason_id,
+                lost_note: patch.lost_note, competitor: patch.competitor, lost_at: patch.lost_at,
+              })
+              // fail_reason(글자)에는 사유 + 설명을 한 줄로 담는다 — 칸이 아직 없어도 뜻이 남는다.
+              setEditFailReason([patch.lost_reason, patch.competitor, patch.lost_note].filter(Boolean).join(' · '))
+              setFailPickOpen(false)
+            }}
+          />
         )}
 
         {/* 되돌리기 — 미수주 건을 견적중으로. 사유가 필수다(2026-11-25). */}
@@ -1873,11 +1946,12 @@ const visibleEngineers = sortedEngineers.filter(e => {
   // 매출 순위(①②③)는 걷었다(2026-11-26 지시) — 세는 코드도 함께 지운다.
   // 카드 차례는 그대로다(filteredEngineers 의 순서).
 
-  const handleStatusSave = async (q: Quote, status: string, failReason: string) => {
+  const handleStatusSave = async (q: Quote, status: string, failReason: string, lost?: LostPicked) => {
     // 예전에는 오류를 그냥 삼켜서, RLS 등으로 막히면 목록만 새로고침되고 아무 일도 없는 것처럼 보였다.
     // 원인은 공용 함수가 콘솔에 남기고, 여기서는 사용자에게 실패를 알린다.
     try {
-      await updateQuoteStatus({ quoteId: q.quote_id, status, reason: failReason })
+      // 실패로 바꿀 때 창에서 고른 사유를 **함께** 보낸다 — 라우트가 그 글자로 번호를 찾는다.
+      await updateQuoteStatus({ quoteId: q.quote_id, status, reason: failReason, lost })
     } catch (e) {
       console.error('[sales] status save failed', { quoteId: q.quote_id, status, error: e })
     }
@@ -2085,8 +2159,8 @@ const visibleEngineers = sortedEngineers.filter(e => {
           engineers={engineers}
           me={currentEngineer}
           onClose={() => setSelectedEngineer(null)}
-          onStatusSave={async (q, status, failReason) => {
-            await handleStatusSave(q, status, failReason)
+          onStatusSave={async (q, status, failReason, lost) => {
+            await handleStatusSave(q, status, failReason, lost)
             setSelectedEngineer(prev => prev ? { ...prev } : null)
           }}
           onDeleted={async () => {

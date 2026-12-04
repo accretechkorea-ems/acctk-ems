@@ -15,6 +15,7 @@ import { useFieldErrors, FieldError, errBorder } from '@/components/common/field
 import {
   updateQuoteStatus, uploadPurchaseOrder, requestTaxInvoice, submitQuoteDelete, deleteQuoteSelf,
   checkQuoteApprovalLines, submitQuoteApproval, saveQuoteMemo as saveQuoteMemoApi,
+  type LostPicked,
 } from '@/lib/quoteMutations'
 import MemoPopover from '@/components/common/MemoPopover'
 import { requestDeleteVerdict, selfDeleteVerdict, REJECTED_DELETE_MESSAGE } from '@/lib/quoteDeletePolicy'
@@ -26,7 +27,7 @@ import { approvalDocPath, type LineInput } from '@/lib/approval/types'
 import {
   isAutoFailed, isOrdered, isExpired,
   REVENUE_STATUS, REVERT_NOTICE, AUTO_FAIL_NOTICE,
-  STATUS_FILTER_TABS, editStatusesFor, REJECTED_STATUS, FAIL_STATUS, PENDING_STATUS,
+  STATUS_FILTER_TABS, editStatusesFor, REJECTED_STATUS, FAIL_STATUS, PENDING_STATUS, quoteExpiry,
   type QuoteStatus,
 } from '@/lib/quoteStatus'
 import QuoteReviveModal from '@/components/quote/QuoteReviveModal'
@@ -42,6 +43,8 @@ import QuoteRowIcons from '@/components/quote/QuoteRowIcons'
 import ForecastLink from '@/components/quote/ForecastLink'
 import TaskAddButton from '@/components/task/TaskAddButton'
 import LostModal from '@/components/forecast/LostModal'
+// 문턱은 라우트(/api/quote-status)와 **같은 함수**다 — 화면이 느슨하면 400 을 나중에 본다.
+import { ENFORCE_NOTE, pickReasonHint, quoteLostBlocked } from '@/lib/lostReasonPolicy'
 import { PENDING_LABEL, isReasonPending } from '@/lib/lostReason'
 import DeliveryDevices from '@/components/quote/DeliveryDevices'
 import { draftsBlocked, draftsFromItems, needsDeliveryDevices, nextMonthKey, type DeliveryDraft } from '@/lib/deliveryPending'
@@ -356,10 +359,7 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
    *   뽑아 글자를 **버렸다**. 라우트가 그 글자로 번호를 찾으므로(보낸 번호를 믿지
    *   않는다) 버리면 사유가 서버에 닿지 않는다.
    */
-  const [failPicked, setFailPicked] = useState<{
-    lost_reason: string; lost_reason_id: number | null
-    lost_note: string | null; competitor: string | null; lost_at: string
-  } | null>(null)
+  const [failPicked, setFailPicked] = useState<LostPicked | null>(null)
   const [failPickOpen, setFailPickOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   // 삭제 요청은 결재로 올라간다 — 사유를 받은 뒤 이 모달에서 결재선을 지정한다.
@@ -672,7 +672,13 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
   // ── mutation 핸들러 (공용 함수 사용 + toast + refetch) ──
   // 삭제는 사유가 있어야 한다 — 본인 삭제든 결재든 왜 지웠는지가 남아야 한다.
   const reasonRequired = editStatus === '취소요청'
-  const reasonMissing = reasonRequired && !editFailReason.trim()
+  /**
+   * 실주 사유 문턱 (2026-12-04) — 라우트의 `ENFORCE_HERE` 를 켜면서 화면도 같은
+   * 조건으로 미리 막는다. 만료일은 보낸 값이 아니라 **작성일에서 센다**(quoteExpiry).
+   */
+  const lostBlocked = editQuote != null && editStatus === FAIL_STATUS
+    && quoteLostBlocked({ expiry: quoteExpiry(String(editQuote.quote_date ?? '').slice(0, 10)), picked: failPicked != null })
+  const reasonMissing = (reasonRequired && !editFailReason.trim()) || lostBlocked
   // 아직 실적에 잡히지 않은 견적은 결재 없이 바로 지운다. 판정 기준은 서버와 같은 파일을 읽는다.
   /**
    * 본인 삭제 판정 — **서버(/api/quote-delete 의 self)와 같은 함수**다(lib/quoteDeletePolicy.ts).
@@ -1532,19 +1538,27 @@ export default function MyQuotesPanel({ engineerId, fitToHeight = false, initial
                       창은 포캐스트 실주와 **같은 창**이다. 삭제 사유는 그대로 자유 입력이다
                       (그것은 분류할 일이 아니라 결재에 적어 보내는 글이다). */}
                   {editStatus === FAIL_STATUS ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{
-                        flex: 1, minWidth: 0, padding: '8px 10px', border: `1px solid ${BORDER}`,
-                        borderRadius: R.control, fontSize: 13, color: editFailReason ? TEXT : MUTED,
-                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                      }}>
-                        {editFailReason || '사유를 고르세요 (비워 두어도 처리됩니다)'}
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div style={{
+                          flex: 1, minWidth: 0, padding: '8px 10px',
+                          border: lostBlocked ? errBorder : `1px solid ${BORDER}`,
+                          borderRadius: R.control, fontSize: 13, color: editFailReason ? TEXT : MUTED,
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        }}>
+                          {/* 「비워 두어도 처리됩니다」는 **기준일 전 건에만** 참이다 —
+                              2026-12-04 에 라우트 문턱을 켜면서 글자도 갈라 둔다. */}
+                          {editFailReason || pickReasonHint(lostBlocked)}
+                        </div>
+                        <button type="button" onClick={() => setFailPickOpen(true)}
+                          style={{ padding: '8px 12px', border: `1px solid ${BLUE}`, borderRadius: R.control, background: '#fff', color: BLUE, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                          사유 고르기
+                        </button>
                       </div>
-                      <button type="button" onClick={() => setFailPickOpen(true)}
-                        style={{ padding: '8px 12px', border: `1px solid ${BLUE}`, borderRadius: R.control, background: '#fff', color: BLUE, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                        사유 고르기
-                      </button>
-                    </div>
+                      {lostBlocked && (
+                        <div style={{ fontSize: 11, color: GRAY, marginTop: 5, lineHeight: 1.5 }}>{ENFORCE_NOTE}</div>
+                      )}
+                    </>
                   ) : (
                     <>
                       <textarea value={editFailReason} onChange={e => setEditFailReason(e.target.value)} rows={3}
