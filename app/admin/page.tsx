@@ -1265,18 +1265,39 @@ function AdminPageInner() {
     setPresetLoading(false)
   }
 
+  // 쓰기 셋은 **서버 라우트**가 한다(2026-12-04, 낮 5부). 전에는 브라우저 열쇠로
+  // 직접 담고·고치고·지웠다 — 화면의 단추는 super admin 에게만 열리지만 그것은
+  // 단추의 생김새일 뿐이고, 막는 것은 RLS 하나였다. 자격은 라우트가 본다.
+  // ⚠ display_order 도 라우트가 정한다 — 화면이 들고 있던 목록으로 셈하면
+  //   그 사이 다른 사람이 담은 줄과 **같은 수**가 된다.
+  const presetWrite = async (
+    method: 'POST' | 'PATCH' | 'DELETE',
+    body: Record<string, unknown>,
+  ): Promise<string | null> => {
+    try {
+      const res = await fetch('/api/expense-preset', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) return (json?.error as string | undefined) ?? `저장 실패 (${res.status})`
+      return null
+    } catch (e) {
+      console.error('[admin] preset write failed', method, e)
+      return '네트워크 오류로 저장하지 못했습니다'
+    }
+  }
+
   const handleAddPreset = async () => {
     if (!presetErr.validate({ itemName: newPreset.itemName.trim() ? null : '항목명을 입력해주세요' })) return
     setAddPresetLoading(true)
-    const maxOrder = presets.length > 0 ? Math.max(...presets.map(p => p.display_order)) : 0
-    const { error } = await supabase.from('expense_presets').insert({
-      item_name: newPreset.itemName.trim(),
-      unit_price: parseInt(newPreset.unitPrice) || 0,
-      display_order: maxOrder + 1,
-      is_active: true,
+    const failed = await presetWrite('POST', {
+      itemName: newPreset.itemName,
+      unitPrice: newPreset.unitPrice,
     })
     setAddPresetLoading(false)
-    if (error) { toast.error(error.message); return }
+    if (failed) { toast.error(failed); return }
     setNewPreset({ itemName: '', unitPrice: '' })
     fetchPresets()
   }
@@ -1285,12 +1306,13 @@ function AdminPageInner() {
     if (!editingPreset) return
     if (!presetEditErr.validate({ itemName: editingPreset.itemName.trim() ? null : '항목명을 입력해주세요' })) return
     setSavingPreset(true)
-    const { error } = await supabase.from('expense_presets').update({
-      item_name: editingPreset.itemName.trim(),
-      unit_price: parseInt(editingPreset.unitPrice) || 0,
-    }).eq('preset_id', editingPreset.presetId)
+    const failed = await presetWrite('PATCH', {
+      presetId: editingPreset.presetId,
+      itemName: editingPreset.itemName,
+      unitPrice: editingPreset.unitPrice,
+    })
     setSavingPreset(false)
-    if (error) { toast.error(error.message); return }
+    if (failed) { toast.error(failed); return }
     setEditingPreset(null)
     fetchPresets()
   }
@@ -1304,9 +1326,9 @@ function AdminPageInner() {
     })
     if (!ok) return
     setDeletingPreset(preset.preset_id)
-    const { error } = await supabase.from('expense_presets').delete().eq('preset_id', preset.preset_id)
+    const failed = await presetWrite('DELETE', { presetId: preset.preset_id })
     setDeletingPreset(null)
-    if (error) { toast.error(error.message); return }
+    if (failed) { toast.error(failed); return }
     fetchPresets()
   }
 
