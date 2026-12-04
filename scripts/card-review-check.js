@@ -49,7 +49,8 @@ const ok = (name, cond, hint) => {
   if (!cond) fails++
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
-const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, stripComments } = load('./lib/source')
 /** 키 차례는 뜻이 아니다 — 값만 견준다. */
 const sortKeys = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 const eqObj = (name, got, want) => eq(name, sortKeys(got), sortKeys(want))
@@ -300,10 +301,7 @@ console.log('\n── ⑧ 이 묶음 버리기 ──')
  * 거짓말이 된다 — 「버리기」를 누르지 않고 나가도 사라졌다.
  */
 // ⚠ **주석을 걷은 글**로 본다 — 「걷었다」를 적어 둔 주석이 검사에 걸리지 않게.
-ok('「이 묶음 버리기」가 없다', !REVIEW
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  .includes('이 묶음 버리기'))
+ok('「이 묶음 버리기」가 없다', !stripComments(REVIEW).includes('이 묶음 버리기'))
 ok('떠날 때 묻고 지운다', /message: leaveQuestion\(pending\)/.test(REVIEW)
   && /action: 'discard', import_batch_id: batchId/.test(REVIEW))
 ok('그 묶음만 버린다', REVIEW.includes("action: 'discard', import_batch_id: batchId"))

@@ -25,7 +25,8 @@ const load = module.require.bind(module)
 const path = load('path')
 const fs = load('fs')
 const ROOT = path.join(__dirname, '..')
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 let fails = 0
 const ok = (name, cond, hint) => {
@@ -33,14 +34,6 @@ const ok = (name, cond, hint) => {
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
 
-/**
- * **주석을 걷은** 글. 「여기에 쓰지 마라」를 주석으로 적어 두면 그 글자가 검사에 걸린다
- * (처음 돌릴 때 세 줄이 제 주석 때문에 빨개졌다). 그래서 **코드만** 본다.
- * JSX 주석 `{/* … *\/}` 도 /* … *\/ 라 같은 규칙으로 걷힌다.
- */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
 
 const LAYOUT = code('app/layout.tsx')
 const CSS = code('app/globals.css')

@@ -53,14 +53,8 @@ const ok = (name, cond, hint) => {
   if (!cond) fails++
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/**
- * 주석을 뺀 코드. 「이 글자가 **없어야** 한다」를 볼 때 쓴다 — 왜 걷었는지 적어 둔 주석에
- * 그 글자가 그대로 들어 있어서, 주석을 세면 제 설명에 걸려 실패한다(2026-11-26 실제로 걸렸다).
- */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 const TODAY = '2026-11-26'
 

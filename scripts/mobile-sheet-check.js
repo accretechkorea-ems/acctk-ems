@@ -11,18 +11,10 @@
 //
 // 키 없이 서버 없이 돈다 — 글자만 읽는다.
 
-const fs = require('fs')
-const path = require('path')
 
-const ROOT = path.join(__dirname, '..')
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, stripComments: code } = require('./lib/source')
 
-// 이 파일 자신의 주석이 검사에 걸리지 않게, 글자를 찾을 때는 주석을 걷어낸 몸통만 본다.
-const code = src => src
-  .split(/\r?\n/)
-  .map(l => l.replace(/(^|[^:])\/\/.*$/, '$1'))
-  .join('\n')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
 
 let fails = 0
 const ok = (name, good, extra) => {

@@ -47,11 +47,8 @@ Module._resolveFilename = function (req, ...rest) {
   return origResolve.call(this, req, ...rest)
 }
 
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/** 주석을 걷은 글 — 「여기 쓰지 마라」를 적어 둔 주석이 검사에 걸리지 않게. */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 let fails = 0
 const ok = (name, cond, hint) => {

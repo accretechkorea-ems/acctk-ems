@@ -42,7 +42,8 @@ const ok = (name, cond, hint) => {
   if (!cond) fails++
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, stripComments: strip } = load('./lib/source')
 console.log('── ① 금액 축약 ──')
 eq('억·만을 둘 다 적는다', B.krwShort(126000000), '1억 2,600만')
 eq('억만 있으면 억만', B.krwShort(200000000), '2억')
@@ -89,11 +90,6 @@ eq('미정도 고를 수 있다', deals.filter(d => B.inQuarter(d, '')).map(d =>
 console.log('\n── ⑤ 화면 ──')
 const PAGE = read('app/pipeline/page.tsx')
 const CARD = read('components/pipeline/OpportunityCard.tsx')
-/** 주석을 뺀 코드 — 「이 글자가 **없어야** 한다」는 제 설명에 걸리지 않게 이것으로 본다. */
-const strip = t => t
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
 const PAGE_CODE = strip(PAGE)
 ok('기간 거르개를 새로 두지 않았다(기본은 전부)', /useState<string \| null>\(null\)/.test(PAGE) && /setQuarter\(on \? null : s\.key\)/.test(PAGE))
 ok('한 번 더 누르면 전부로 돌아온다', /분기 전체/.test(PAGE))

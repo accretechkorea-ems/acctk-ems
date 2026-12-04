@@ -15,21 +15,14 @@
 //   ④ 포캐스트는 **내 담당 건만**.
 
 const load = module.require.bind(module)
-const path = load('path')
-const fs = load('fs')
-const ROOT = path.join(__dirname, '..')
 
 let fails = 0
 const ok = (name, cond, hint) => {
   if (cond) console.log(`OK   ${name}`)
   else { fails++; console.error(`FAIL ${name}${hint ? `  — ${hint}` : ''}`) }
 }
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/** 주석을 뺀 코드 — 「이 글자가 없어야 한다」는 제 설명에 걸리지 않게 이것으로 본다. */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 const MODAL = read('components/sales/EngineerChartModal.tsx')
 const MODAL_CODE = code('components/sales/EngineerChartModal.tsx')

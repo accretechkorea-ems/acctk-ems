@@ -45,9 +45,9 @@ const ok = (name, cond, hint) => {
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want),
   `got ${JSON.stringify(got)} · want ${JSON.stringify(want)}`)
 
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/** 줄 주석을 지운 코드 — 「이 낱말이 없어야 한다」가 **설명**에 걸리지 않게. */
-const stripComments = src => src.split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+// ⚠ 전에는 **줄 주석만** 걷었다 — 공용 자는 묶음 주석(/* … *\/)도 걷는다. 더 맞다.
+const { readSource: read, stripComments } = load('./lib/source')
 const RL = load(path.join(ROOT, 'lib/rateLimit.ts'))
 
 console.log('── ① 창 하나 ──')

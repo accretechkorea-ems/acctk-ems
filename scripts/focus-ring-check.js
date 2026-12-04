@@ -45,16 +45,13 @@ const eq = (name, got, want) => {
   console.log(`${good ? 'OK  ' : 'FAIL'} ${name}`)
   if (!good) console.log(`       got  ${JSON.stringify(got)}\n       want ${JSON.stringify(want)}`)
 }
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 /**
  * 색값을 **글자로 적지 않고** 이어 붙인다 — scripts/color-token-check.js 는 이 파일도
  * 읽고, 여기 적힌 값을 「토큰 값을 손으로 적은 자리」로 세기 때문이다(제 설명에 걸린다).
  */
 const HEX = v => '#' + v
-/** 주석을 뺀 코드 — 「이 글자가 없어야 한다」는 제 설명에 걸리지 않게 이것으로 본다. */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
 
 const F = load(path.join(ROOT, 'lib/focusRing.ts'))
 const CSS = read('app/globals.css')

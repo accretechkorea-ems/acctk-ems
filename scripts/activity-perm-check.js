@@ -49,17 +49,8 @@ Module._resolveFilename = function (req, ...rest) {
   return origResolve.call(this, req, ...rest)
 }
 
-/**
- * 주석을 뺀 사본 — 「이 글자가 없어야 한다」가 **제 설명에** 걸리지 않게.
- *
- * ⚠ **줄끝을 먼저 고른다.** `.` 는 `\r` 에 걸리지 않아서, CRLF 파일에서는 `//` 주석이
- *   지워지지 않고 그대로 남는다 — 2026-12-04 에 CI 가 이 때문에 죽었다
- *   (scripts/arch-check.js 머리말의 같은 ⚠).
- */
-const codeOf = src => src
-  .split('\r\n').join('\n')
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { stripComments: codeOf } = load('./lib/source')
 const code = p => codeOf(fs.readFileSync(path.join(ROOT, p), 'utf8'))
 
 let fails = 0

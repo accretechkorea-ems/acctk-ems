@@ -42,10 +42,11 @@ const files = fs.readdirSync(DIR)
 
 console.log(`── 하네스 ${files.length}개 — 실패를 종료 코드로 말하나 ──`)
 
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { stripComments } = load('./lib/source')
+
 /** 1 로 끝날 수 있는 길. 모양은 여러 가지라 **1 이 나올 수 있는가**만 본다. */
-const canFail = src => /process\s*\.\s*exit\s*\(\s*(1\b|[^)]*\?\s*0\s*:\s*1\s*)\)/.test(
-  src.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n'),
-)
+const canFail = src => /process\s*\.\s*exit\s*\(\s*(1\b|[^)]*\?\s*0\s*:\s*1\s*)\)/.test(stripComments(src))
 
 const mute = []
 for (const f of files) {
@@ -63,6 +64,27 @@ ok('건너뜀은 종료 코드 0 일 때만이다', /const skipped = r\.status =
 ok('실패는 종료 코드가 정한다', /const state = r\.status !== 0 \? '실패'/.test(RUNNER))
 // 목록을 손으로 적지 않는다 — 새 하네스가 조용히 빠지지 않게.
 ok('하네스 목록은 찾아서 만든다', /readdirSync\(DIR\)[\s\S]{0,120}endsWith\('-check\.js'\)/.test(RUNNER))
+
+/**
+ * ── 소스 읽기는 **한 곳**이다 (2026-12-04) ────────────────────────────────
+ *
+ * 하네스 마흔 개가 제각기 같은 주석 제거 정규식을 들고 있었고, 그 한 줄이 CI 를
+ * 죽였다(줄 주석의 `.` 가 `\r` 에 걸리지 않아 CRLF 파일에서 주석이 살아남았다).
+ * 다섯 개를 손으로 고쳐 봤자 서른다섯이 남는다 — 그래서 `scripts/lib/source.js`
+ * 하나로 모았다. **제 손으로 주석을 지우는 하네스는 실패**다.
+ *
+ * ⚠ 자신은 예외다(이 줄에 그 정규식의 글자가 들어 있어서다) — 그래서 주석을 걷은
+ *   글에서 찾는다. 공용 자(scripts/lib/source.js)도 하네스가 아니라 걸리지 않는다.
+ */
+const OWN_STRIPPER = /\(\^\|\[\^:\]\)\\\/\\\//
+const rolled = files.filter(f => OWN_STRIPPER.test(stripComments(fs.readFileSync(path.join(DIR, f), 'utf8'))))
+ok(`제 손으로 주석을 지우는 하네스가 없다${rolled.length ? ` — ${rolled.length}개` : ''}`,
+  rolled.length === 0, `${rolled.join(', ')} — scripts/lib/source.js 의 stripComments·sourceOf 를 써라`)
+// 공용 자가 **줄끝을 먼저 고르는지**도 본다. 그 한 줄이 빠지면 CI 가 또 죽는다.
+const SRC = fs.readFileSync(path.join(DIR, 'lib', 'source.js'), 'utf8')
+ok('공용 자가 줄끝을 먼저 고른다', /split\('\\r\\n'\)\.join\('\\n'\)/.test(SRC))
+ok('공용 자는 묶음 주석을 먼저 걷는다',
+  SRC.indexOf('\\/\\*[\\s\\S]*?\\*\\/') < SRC.indexOf('(^|[^:])\\/\\/'))
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)
 process.exit(fails === 0 ? 0 : 1)

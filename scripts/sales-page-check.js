@@ -49,12 +49,8 @@ const eq = (name, got, want) => {
 }
 /** 색값을 **글자로 적지 않는다** — scripts/color-token-check.js 가 이 파일도 세기 때문이다. */
 const HEX = v => '#' + v
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/** 주석을 뺀 코드 — 「이 글자가 없어야 한다」는 제 설명에 걸리지 않게 이것으로 본다. */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 const PAGE = read('app/sales/page.tsx')
 const W = load(path.join(ROOT, 'lib/salesWindow.ts'))

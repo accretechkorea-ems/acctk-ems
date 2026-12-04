@@ -24,12 +24,8 @@ const ok = (name, cond, hint) => {
   if (!cond) fails++
   console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${cond || !hint ? '' : `  — ${hint}`}`)
 }
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8')
-/** 주석을 뺀 코드 — 「이 글자가 없어야 한다」는 제 설명에 걸리지 않게 이것으로 본다. */
-const code = p => read(p)
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split(/\r?\n/).map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
-  .replace(/\{\s+\}/g, ' ')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { readSource: read, sourceOf: code } = load('./lib/source')
 
 console.log('── ① 공용 부품 하나 ──')
 const B = read('components/common/ExcelIconButton.tsx')

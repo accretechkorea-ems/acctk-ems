@@ -56,20 +56,8 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8')
  * 걷지 않으면 **까닭을 적은 주석에 제가 걸린다**(2026-12-03 실제로 걸렸다:
  *   useContactCrud 의 설명문에 「명함첩」과 `input_method` 가 들어 있다).
  */
-/**
- * 주석을 걷은 사본 — 설명문에 든 글자를 코드로 세지 않는다.
- *
- * ⚠ **CRLF 를 먼저 LF 로 바꾼다**(2026-12-04). `.` 은 `\r` 에 맞지 않아서,
- *   줄끝이 CRLF 인 파일에서는 `//` 주석이 **하나도 걷히지 않았다**. 그래서 같은
- *   저장소를 윈도(체크아웃이 CRLF)와 리눅스(LF)에서 재면 **다른 수**가 나왔고,
- *   GitHub Actions 가 그것으로 죽었다 — 규칙 4 가 여기서는 3, CI 에서는 6.
- *   세 파일(Sidebar·PdfViewerModal·RepairInfoModal)이 「ModalOverlay 를 쓰지
- *   않는다」고 **주석에 적어 둔** 덕에 쓰는 것으로 세어지고 있었다.
- */
-const codeOf = (src) => src
-  .split('\r\n').join('\n')
-  .replace(/\/\*[\s\S]*?\*\//g, ' ')
-  .split('\n').map(l => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n')
+// 소스 읽기·주석 걷기는 **scripts/lib/source.js 한 곳**이다(줄끝 정규화 포함).
+const { stripComments: codeOf } = load('./lib/source')
 const has = (p) => fs.existsSync(path.join(ROOT, p))
 
 const ADD = read('components/customer/modals/ContactAddModal.tsx')
