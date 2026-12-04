@@ -216,13 +216,17 @@ ok('CSP 는 그대로 있다', /Content-Security-Policy/.test(read('next.config.
   // 열 권한은 **보고 나서** 거둔다 — engineers 의 update 를 통째로 거두면 「내 정보」가 멈춘다.
   ok('열 권한 줄은 주석이다', /-- revoke insert, delete on public\.engineers/.test(SQL2)
     && /-- {3}revoke update \(role\) on public\.engineers/.test(SQL2))
-  // 코드 쪽 — 브라우저가 teams 를 쓰는 자리는 **0**이고, engineers 는 **「내 정보」 하나**뿐이다
-  //   (제 줄의 일곱 칸. 막고 있는 것은 열 단위 GRANT 이고, 위 SQL 이 정책으로 한 벌 더 좁힌다).
-  //   그 하나가 늘면 여기서 걸린다 — 늘릴 때는 라우트로 가는 것이 맞다.
+  // 코드 쪽 — 브라우저가 두 표를 쓰는 자리는 이제 **0** 이다.
+  //   2026-12-04(낮 5-1): 마지막 하나였던 「내 정보」가 /api/profile 로 갔다. 거기서는
+  //   고칠 번호를 **몸통에서 받지 않는다**(쿠키의 caller.engineer_id 로만 쓴다) —
+  //   「제 줄만」이 코드의 모양이 아니라 **구조**다(scripts/profile-write-check.js).
+  //   다시 생기면 여기서 걸린다 — 늘릴 때는 라우트로 가는 것이 맞다.
   const writers = CLIENT.filter(f => /from\('(teams|engineers)'\)[\s\S]{0,80}\.(insert|update|delete|upsert)\(/
     .test(fs.readFileSync(f, 'utf8')))
-  ok('브라우저가 두 표를 쓰는 자리는 「내 정보」 하나뿐', writers.map(rel), ['app/account/page.tsx'])
-  ok('그 자리는 **제 줄만** 고친다', /\.eq\('engineer_id', engineer\.engineer_id\)/.test(read('app/account/page.tsx')))
+  ok('브라우저가 두 표를 쓰는 자리는 없다', writers.map(rel), [])
+  ok('내 프로필은 라우트가 쓴다', /fetch\('\/api\/profile'/.test(read('app/account/page.tsx')))
+  // ⚠ 위 SQL 초안의 engineers_update_self 정책은 **그대로 둔다**. 이제 그 길로 쓰는 코드는
+  //   없지만 열 권한이 아직 열려 있어 콘솔로는 쓸 수 있다 — 정책은 한 벌 더인 셈이다.
   ok('SQL 이 그 길을 정책으로 좁힌다', /create policy engineers_update_self/.test(SQL2)
     && /using \(engineer_id = public\.current_engineer_id\(\)\)/.test(SQL2))
 }

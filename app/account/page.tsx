@@ -10,7 +10,9 @@ import {
   profileImagePath, isOwnProfileImageName,
 } from '@/lib/profileImage'
 import { useRouter } from 'next/navigation'
-import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, isInitialsUniqueViolation, normalizeInitials } from '@/lib/initials'
+import { INITIALS_TAKEN_MESSAGE, isInitialsTaken, normalizeInitials } from '@/lib/initials'
+// 저장은 /api/profile 이 한다 — 겹침을 가리는 **낱말**로 글자를 고른다(lib/profileWrite.ts).
+import { PROFILE_INITIALS_TAKEN } from '@/lib/profileWrite'
 import AddressField from '@/components/customer/modals/AddressField'
 import { geocodeAddress } from '@/lib/geocode'
 import { R } from '@/lib/radius'
@@ -188,8 +190,12 @@ export default function AccountPage() {
     setProfileMessage(null)
 
     // 본인 페이지도 이니셜을 고칠 수 있는 자리다 — 관리자 화면과 같은 규칙으로 막는다.
-    // (여기는 라우트를 거치지 않고 사용자 클라이언트로 바로 저장하므로 검사도 여기서 한다.
-    //  재직자만 세고, 자기 자신은 뺀다. 최종 판정은 아래 update 의 23505 처리다.)
+    //
+    // ⚠ 이 검사는 **사진을 올리기 전에** 있다(2026-12-04). 저장 자체는 /api/profile 이
+    //   하고 거기서도 같은 판정을 하지만, 그때는 이미 사진이 버킷에 올라가 있다 —
+    //   겹쳤을 때 고아 사진을 남기지 않으려고 여기서 **먼저** 본다.
+    //   (재직자만 세고, 자기 자신은 뺀다. 여기 조회는 RLS 가 가린 행을 못 볼 수 있다 —
+    //    최종 판정은 라우트가 service role 로 다시 본다.)
     if (initials.trim()) {
       const { data: peers, error: peerErr } = await supabase
         .from('engineers')
@@ -264,26 +270,32 @@ export default function AccountPage() {
       }
     }
 
-    const { error } = await supabase
-      .from('engineers')
-      .update({
-  name: name.trim(),
-  initials: initials.trim().toUpperCase() || null,
-  tel: tel.trim() || null,   // 선택 입력, 검증 없음
-  profile_image_url: imagePath,
-  home_address: home || null,
-  home_lat: homeLat,
-  home_lng: homeLng,
-})
-      .eq('engineer_id', engineer.engineer_id)
+    // ── 저장 — **라우트가 한다** (2026-12-04, 5부) ─────────────────────────
+    // 고칠 대상(engineer_id)을 **보내지 않는다**. 라우트가 쿠키로 알아낸 내 번호로만
+    // 쓴다 — 남의 행을 고치는 길이 코드에서 사라진다(app/api/profile/route.ts).
+    const res = await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name.trim(),
+        initials: initials.trim().toUpperCase() || null,
+        tel: tel.trim() || null,   // 선택 입력, 검증 없음
+        profile_image_url: imagePath,
+        home_address: home || null,
+        home_lat: homeLat,
+        home_lng: homeLng,
+      }),
+    })
+    const saved = await res.json().catch(() => null) as { error?: string; code?: string } | null
 
     setIsSavingProfile(false)
 
-    if (error) {
-      console.error('[account] 프로필 저장 실패', error)
+    if (!res.ok) {
+      console.error('[account] 프로필 저장 실패', saved)
+      // 글자는 그대로다 — 겹침이면 그 한 문장, 그 밖이면 종전 문장.
       setProfileMessage({
         type: 'error',
-        text: isInitialsUniqueViolation(error) ? INITIALS_TAKEN_MESSAGE : '저장 중 오류가 발생했습니다.',
+        text: saved?.code === PROFILE_INITIALS_TAKEN ? INITIALS_TAKEN_MESSAGE : '저장 중 오류가 발생했습니다.',
       })
       return
     }
