@@ -8,7 +8,7 @@ import { useToast } from '@/components/common/Toast'
 import { useFieldErrors, FieldError, errBorder } from '@/components/common/fieldErrors'
 import { usePageGuard } from '@/hooks/usePageGuard'
 import AccessGate from '@/components/common/AccessGate'
-import { canViewSalesMgmt, isSuperAdmin, type TeamPerm } from '@/lib/permissions'
+import { canViewSalesMgmt, isSuperAdmin } from '@/lib/permissions'
 import { withTeamPerms } from '@/lib/teamPerms'
 import { loadMe } from '@/lib/appData/me'
 import { loadEngineers } from '@/lib/appData/engineers'
@@ -31,79 +31,13 @@ const TEXT = '#111113'
 const GRAY = SUB
 const MUTED = '#6b7280'
 
-type InventoryItem = {
-  item_id: number
-  item_no: string | null
-  part_code: string | null
-  item_name: string | null
-  po_no: string | null
-  lot_no: string | null
-  quantity: number
-  location: string | null
-  received_date: string | null
-}
-
-type InventoryLog = {
-  log_id: number
-  item_id: number
-  engineer_id: number | null
-  requester_id: number | null
-  quantity_out: number
-  log_type: 'out' | 'in'
-  is_restocked: boolean
-  outlet_company: string | null
-  reason: string | null
-  note: string | null
-  logged_at: string
-  inventory_items?: { item_name: string | null; part_code: string | null } | null
-}
-
-type InventoryRequest = {
-  request_id: number
-  item_id: number
-  requester_id: number
-  quantity: number
-  outlet_company: string | null
-  reason: string | null
-  note: string | null
-  status: '대기중' | '승인' | '반려'
-  reject_reason: string | null
-  requested_at: string
-  processed_at: string | null
-  processed_by: number | null
-  inventory_items?: { item_name: string | null; part_code: string | null; location: string | null } | null
-}
-
-type ExcelRow = Record<string, string | number | null>
-
-// 엑셀 날짜 시리얼 → YYYY-MM-DD 변환
-const parseExcelDate = (val: string | number | null | undefined): string | null => {
-  if (val === null || val === undefined || val === '') return null
-  if (typeof val === 'number') {
-    const ms = Math.round((val - 25569) * 86400 * 1000)
-    return new Date(ms).toISOString().split('T')[0]
-  }
-  return String(val).trim() || null
-}
-
-type ExcelResult = {
-  partCode: string
-  itemName: string | null
-  qty: number
-  success: boolean
-  error?: string
-}
-
-type Engineer = {
-  engineer_id: number
-  name: string
-  position: string | null
-  teams: string | null
-  email: string | null
-  permission_level: string | null
-  resigned_date: string | null
-  perm?: TeamPerm | null
-}
+// 표 타입과 엑셀 날짜 변환은 옆 모듈에 있다(2026-12-04, 낮 6부에 옮겼다).
+// 색과 색을 쥔 것들은 **여기 남는다** — 옮기면 「직접 hex 가 있는 파일」이 하나 는다.
+import {
+  parseExcelDate,
+  type Engineer, type ExcelResult, type ExcelRow,
+  type InventoryItem, type InventoryLog, type InventoryRequest,
+} from './inventoryShared'
 
 const STATUS_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   '대기중': { bg: '#fffbeb', color: '#d97706', border: '#fde68a' },
