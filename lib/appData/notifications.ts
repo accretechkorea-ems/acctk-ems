@@ -59,23 +59,48 @@ async function loadMore(): Promise<void> {
   await store.refresh()
 }
 
+/**
+ * 읽음 처리는 **라우트가 한다** (2026-12-04, 낮 5부 — /api/notification-read).
+ *
+ * 전에는 여기서 `notifications` 를 직접 고쳤다. 한 건은 `id` 하나로, 모두 읽음은
+ * 화면이 들고 있던 `engineerId` 로 — 막는 것은 RLS 하나였다. 남의 알림을 읽음으로
+ * 바꾸는 것은 **그 사람이 못 본 알림을 묻는** 일이다. 이제 누구의 알림인지는
+ * 세션이 정한다(라우트는 `engineer_id` 를 몸통에서 받지 않는다).
+ *
+ * ⚠ 실패해도 **조용하다** — 콘솔에만 남기고 받아 둔 목록을 그대로 둔다(종전 그대로).
+ */
+async function postRead(body: { id: number } | { all: true }, what: string): Promise<boolean> {
+  try {
+    const res = await fetch('/api/notification-read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => null) as { error?: string } | null
+      console.error(`[notifications] ${what} 실패`, j)
+      return false
+    }
+    return true
+  } catch (e) {
+    console.error(`[notifications] ${what} 실패`, errorInfo(e))
+    return false
+  }
+}
+
 /** 한 건 읽음. DB 를 고치고 받아 둔 목록도 그 자리에서 고친다(배지가 바로 줄어든다). */
 async function markAsRead(id: number): Promise<void> {
   const target = store.getSnapshot().data.rows.find(n => n.id === id)
   if (!target || target.is_read) return
-  const supabase = createClient()
-  const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id)
-  if (error) { console.error('[notifications] 읽음 처리 실패', errorInfo(error)); return }
+  if (!await postRead({ id }, '읽음 처리')) return
   store.update(d => ({ ...d, rows: d.rows.map(n => (n.id === id ? { ...n, is_read: true } : n)) }))
 }
 
 /** 모두 읽음. */
 async function markAllAsRead(engineerId: number | null): Promise<void> {
+  // 번호는 **보내지 않는다**(라우트가 세션으로 안다). 로그인 전이면 부를 일도 없다.
   if (engineerId == null) return
-  const supabase = createClient()
-  const { error } = await supabase.from('notifications')
-    .update({ is_read: true }).eq('engineer_id', engineerId).eq('is_read', false)
-  if (error) { console.error('[notifications] 모두 읽음 실패', errorInfo(error)); return }
+  if (!await postRead({ all: true }, '모두 읽음')) return
   store.update(d => ({ ...d, rows: d.rows.map(n => ({ ...n, is_read: true })) }))
 }
 

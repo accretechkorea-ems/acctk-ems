@@ -63,6 +63,7 @@ const MOVED = [
   // ⚠ 옮긴 것이 아니라 **세는 자리를 고친 것**이다 — 라우트에서만 부르는 둘을
   //   lib/showroomServer.ts 로 옮겨 화면에서 닿지 않게 했다(scripts/showroom-server-check.js).
   ['showroom_devices (쇼룸 장비 설정)', 'showroom_devices', 0],
+  ['notifications (알림 읽음)', 'notifications', 0],
 ]
 for (const [what, table, allowed] of MOVED) {
   const n = countOf(table)
@@ -82,8 +83,8 @@ console.log('\n── ② 늘지 않는다 ──')
 // 기준선은 arch-baseline.json 과 같은 자리에 두지 않는다 — 저쪽은 **읽기까지** 센다.
 // 2026-12-04 (2절 ④): 74 → 64 · 20 → 18. 분류표 둘을 /api/setting-type 으로 보냈다.
 // **줄였으면 이 값도 같이 내린다** — 내리지 않으면 되돌아가도 통과한다.
-const MAX_SITES = 62
-const MAX_TABLES = 16
+const MAX_SITES = 58
+const MAX_TABLES = 15
 ok(`쓰는 자리 ${sites.length} ≤ ${MAX_SITES}`, sites.length <= MAX_SITES,
   '새 화면이 브라우저에서 직접 쓰기 시작했다 — 라우트로 보내라')
 ok(`쓰는 표 ${groups.length} ≤ ${MAX_TABLES}`, groups.length <= MAX_TABLES,
