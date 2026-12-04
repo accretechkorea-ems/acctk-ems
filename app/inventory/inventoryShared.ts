@@ -56,15 +56,9 @@ export type InventoryRequest = {
 
 export type ExcelRow = Record<string, string | number | null>
 
-// 엑셀 날짜 시리얼 → YYYY-MM-DD 변환
-export const parseExcelDate = (val: string | number | null | undefined): string | null => {
-  if (val === null || val === undefined || val === '') return null
-  if (typeof val === 'number') {
-    const ms = Math.round((val - 25569) * 86400 * 1000)
-    return new Date(ms).toISOString().split('T')[0]
-  }
-  return String(val).trim() || null
-}
+// 엑셀 날짜 시리얼 → YYYY-MM-DD 변환은 **lib/inventoryBulk.ts** 에 있다
+// (2026-12-04, 낮 5부에 옮겼다). 엑셀 일괄 처리가 라우트로 가면서 그 칸을 읽는
+// 쪽이 서버가 되었다 — 두 벌로 두면 한쪽만 고쳐진다.
 
 export type ExcelResult = {
   partCode: string

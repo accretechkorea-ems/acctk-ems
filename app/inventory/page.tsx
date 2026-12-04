@@ -20,6 +20,8 @@ import ExcelIconButton from '@/components/common/ExcelIconButton'
 import { exportListXlsx } from '@/lib/listExcel'
 import { INVENTORY_COLUMNS } from '@/lib/listExcelColumns'
 import { todayKST } from '@/lib/date'
+// 미리보기 표가 매입일자를 사람이 읽는 꼴로 보여 준다 — 규칙은 라우트와 **같은 파일**이다.
+import { parseExcelDate } from '@/lib/inventoryBulk'
 
 const BLUE = '#234ea2'
 const ORANGE = '#d97706'
@@ -34,7 +36,6 @@ const MUTED = '#6b7280'
 // 표 타입과 엑셀 날짜 변환은 옆 모듈에 있다(2026-12-04, 낮 6부에 옮겼다).
 // 색과 색을 쥔 것들은 **여기 남는다** — 옮기면 「직접 hex 가 있는 파일」이 하나 는다.
 import {
-  parseExcelDate,
   type Engineer, type ExcelResult, type ExcelRow,
   type InventoryItem, type InventoryLog, type InventoryRequest,
 } from './inventoryShared'
@@ -348,89 +349,31 @@ function InventoryPage() {
     })
   }
 
+  // ── 엑셀 일괄 ── (서버 API 경유 — 수량을 **서버가 읽고 서버가 셈한다**)
+  //
+  // 2026-12-04(낮 5부) 에 옮겼다. 전에는 여기서 bulk_uploads 를 만들고, 줄마다
+  // inventory_items.quantity 를 화면이 셈한 값으로 덮어쓰고, inventory_logs 에 줄을
+  // 넣고, 끝에 성공·실패 수를 고쳤다 — 출고는 재고를 **줄이는** 일이다.
+  // 시트를 읽는 일(xlsx)은 그대로 여기서 한다: 라우트로는 **읽어 낸 줄**이 간다.
+  // 칸을 꺼내는 규칙과 결과 문구는 lib/inventoryBulk.ts 한 곳이다.
   const handleProcessExcel = async () => {
     if (!currentEngineer || excelRows.length === 0) return
     setIsProcessingExcel(true)
-
-    const { data: bulkData } = await supabase.from('bulk_uploads').insert({
-      engineer_id: currentEngineer.engineer_id,
-      upload_type: excelType,
-      file_name: excelFileName,
-      row_count: excelRows.length,
-      success_count: 0,
-      fail_count: 0,
-    }).select().single()
-    const bulkId = bulkData?.upload_id ?? null
-
-    const { data: latestItems } = await supabase.from('inventory_items').select('*')
-    const liveItems: InventoryItem[] = (latestItems as InventoryItem[]) ?? []
-
-    const results: ExcelResult[] = []
-    let successCount = 0
-
-    for (const row of excelRows) {
-      const partCode = String(row['부품코드'] ?? '').trim()
-      const qty = Number(row['출고수량'] ?? row['입고수량'] ?? row['수량'] ?? 0)
-      const outletCompany = String(row['출고업체'] ?? '').trim() || null
-      const reason = String(row['사유'] ?? '').trim() || null
-      const dept = String(row['부서명'] ?? '').trim() || null
-      const poNo = excelType === 'in' ? (String(row['PO No.'] ?? row['PO번호'] ?? '').trim() || null) : null
-      const lotNo = excelType === 'in' ? (String(row['제번'] ?? '').trim() || null) : null
-      const location = excelType === 'in' ? (String(row['보관장소'] ?? '').trim() || null) : null
-      const receivedDate = excelType === 'in' ? parseExcelDate(row['매입일자']) : null
-
-      if (!partCode) { results.push({ partCode: '-', itemName: null, qty, success: false, error: '부품코드 없음' }); continue }
-      const item = liveItems.find(i => i.part_code === partCode)
-      if (!item) { results.push({ partCode, itemName: null, qty, success: false, error: '미등록 부품코드' }); continue }
-      if (qty <= 0) { results.push({ partCode, itemName: item.item_name, qty, success: false, error: '수량 오류' }); continue }
-      if (excelType === 'out' && item.quantity < qty) {
-        results.push({ partCode, itemName: item.item_name, qty, success: false, error: `재고 부족 (현재 ${item.quantity}개)` }); continue
-      }
-
-      const newQty = excelType === 'out' ? item.quantity - qty : item.quantity + qty
-      const updateFields: Record<string, unknown> = { quantity: newQty }
-      if (excelType === 'in') {
-        if (poNo) updateFields.po_no = poNo
-        if (lotNo) updateFields.lot_no = lotNo
-        if (location) updateFields.location = location
-        if (receivedDate) updateFields.received_date = receivedDate
-      }
-      const { error: e1 } = await supabase.from('inventory_items').update(updateFields).eq('item_id', item.item_id)
-      if (e1) { results.push({ partCode, itemName: item.item_name, qty, success: false, error: e1.message }); continue }
-
-      const noteStr = excelType === 'in'
-        ? [poNo ? `PO: ${poNo}` : '', lotNo ? `제번: ${lotNo}` : '', dept ? `부서: ${dept}` : ''].filter(Boolean).join(' / ') || null
-        : dept ? `부서: ${dept}` : null
-
-      const { error: e2 } = await supabase.from('inventory_logs').insert({
-        item_id: item.item_id,
-        engineer_id: currentEngineer.engineer_id,
-        quantity_out: qty,
-        log_type: excelType,
-        outlet_company: outletCompany,
-        reason: reason,
-        note: noteStr,
-        bulk_upload_id: bulkId,
-        logged_at: new Date().toISOString(),
+    try {
+      const res = await fetch('/api/inventory-bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: excelType, fileName: excelFileName, rows: excelRows }),
       })
-      if (e2) {
-        await supabase.from('inventory_items').update({ quantity: item.quantity }).eq('item_id', item.item_id)
-        results.push({ partCode, itemName: item.item_name, qty, success: false, error: e2.message }); continue
-      }
-
-      const idx = liveItems.findIndex(i => i.item_id === item.item_id)
-      if (idx !== -1) liveItems[idx] = { ...liveItems[idx], quantity: newQty }
-      successCount++
-      results.push({ partCode, itemName: item.item_name, qty, success: true })
+      const saved = await res.json().catch(() => ({}))
+      if (!res.ok) { toast.error(saved?.error || '일괄 처리 중 오류가 발생했습니다'); return }
+      setExcelResults((saved.results ?? []) as ExcelResult[])
+      await fetchAll()
+    } catch (err) {
+      toast.error((err as { message?: string })?.message || '일괄 처리 중 오류가 발생했습니다')
+    } finally {
+      setIsProcessingExcel(false)
     }
-
-    if (bulkId) {
-      await supabase.from('bulk_uploads').update({ success_count: successCount, fail_count: results.length - successCount }).eq('upload_id', bulkId)
-    }
-
-    setExcelResults(results)
-    setIsProcessingExcel(false)
-    await fetchAll()
   }
 
   // ── 파생 계산 ──

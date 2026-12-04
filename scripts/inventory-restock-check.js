@@ -125,12 +125,10 @@ console.log('── ④ 화면 — 이제 쓰지 않는다 ──')
   ok('깃발은 그 자리에서 켠다(fetchAll 로 다시 읽지 않는다)',
     PAGE.includes('is_restocked: true'))
 
-  // 재고 화면에 남은 쓰기는 **엑셀 일괄**뿐이다. 늘면 여기서 잡는다.
+  // 재고 화면에는 이제 직접 쓰기가 **하나도 없다** — 엑셀 일괄도 같은 날
+  // /api/inventory-bulk 으로 갔다(scripts/inventory-bulk-check.js). 늘면 여기서 잡는다.
   const sites = bw.writeSites(ROOT).filter(s => s.file === 'app/inventory/page.tsx')
-  const tables = [...new Set(sites.map(s => s.table))].sort()
-  eq('남은 표', tables, ['bulk_uploads', 'inventory_items', 'inventory_logs'])
-  ok(`남은 자리 ${sites.length}곳 = 5곳(엑셀 일괄)`, sites.length === 5,
-    sites.map(s => `${s.line} ${s.table} ${s.op}`).join(' · '))
+  eq('화면이 직접 쓰는 자리', sites.map(s => `${s.table} ${s.op}`), [])
 }
 
 console.log(fails === 0 ? '\n통과 — 재입고' : `\n${fails}건 실패`)
