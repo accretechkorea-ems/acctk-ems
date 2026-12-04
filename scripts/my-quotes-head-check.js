@@ -45,6 +45,8 @@ const code = s => s.split(/\r?\n/).filter(l => {
 const PANEL = read('components/dashboard/MyQuotesPanel.tsx')
 const BODY = code(PANEL)
 const CARD = code(read('components/dashboard/MyQuoteCard.tsx'))
+// 기간 셈은 2026-12-04(낮 6부)에 옆 모듈로 옮겼다 — 갈래 목록은 그쪽을 본다.
+const SHARED = code(read('components/dashboard/myQuotesShared.ts'))
 
 const fails = []
 let total = 0
@@ -57,41 +59,31 @@ const ok = (name, got, want = true) => {
 
 console.log('── ① 기간 — 드롭다운 하나, 다섯 갈래 ──')
 // 2026-11-28(야간5 4) — 「이번 반기」를 되살려 **여섯** 갈래다.
-ok('여섯 갈래다', (BODY.match(/\{ key: '(month|quarter|half|thisFy|prevFy|all)'/g) || []).length, 6)
+ok('여섯 갈래다', (SHARED.match(/\{ key: '(month|quarter|half|thisFy|prevFy|all)'/g) || []).length, 6)
 ok('기본은 올해다', /useState<Period>\('thisFy'\)/.test(BODY))
 ok('셀렉트는 **기간 하나**다 — 회계연도·단위·칸 셋이 걷혔다',
   !/fyOptions/.test(BODY) && !/MONTHS_FISCAL/.test(BODY) && !/setSel\(/.test(BODY) && !/changeUnit/.test(BODY))
 ok('유효 견적 모드가 남아 있지 않다', /inValidQuoteView/.test(BODY), false)
 ok('기간을 고르면 페이지가 1로 돌아간다', /const changePeriod = \(next: Period\) => \{ setPeriod\(next\); setPage\(1\) \}/.test(BODY))
 
-// 범위를 내는 함수를 그대로 돌려 본다.
-const panelJs = ts.transpileModule(PANEL, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true, jsx: ts.JsxEmit.React },
+// 범위를 내는 함수를 **그대로 돌려 본다**.
+//
+// ⚠ 2026-12-04(낮 6부) — 전에는 화면 파일을 transpile 해서 `function 이름(` 을 글자로
+//   찾아 세 함수만 떼어 냈다(cut). 함수가 옆 모듈로 **옮겨진 순간 「없음」으로 깨졌다** —
+//   코드의 생김새를 외운 검사였다. 지금은 모듈을 통째로 돌린다. 들여오는 것이 하나도
+//   없는 파일이라 그럴 수 있다(require 를 부르면 일부러 터진다).
+const sharedJs = ts.transpileModule(read('components/dashboard/myQuotesShared.ts'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText
-// 화면 부품은 부르지 않는다 — 날짜 함수 넷만 떼어 돌린다.
-const cut = (name) => {
-  const i = panelJs.indexOf(`function ${name}(`)
-  if (i < 0) throw new Error(`${name} 없음`)
-  let depth = 0, j = panelJs.indexOf('{', i)
-  for (let k = j; k < panelJs.length; k++) {
-    if (panelJs[k] === '{') depth += 1
-    else if (panelJs[k] === '}') { depth -= 1; if (depth === 0) return panelJs.slice(i, k + 1) }
-  }
-  throw new Error(`${name} 끝을 못 찾음`)
-}
-const pad = n => String(n).padStart(2, '0')
-const lastDay = (y, mm) => new Date(y, mm, 0).getDate()
-const PERIODS = [
-  { key: 'month', label: '이번 달' }, { key: 'quarter', label: '이번 분기' }, { key: 'half', label: '이번 반기' },
-  { key: 'thisFy', label: 'FY' }, { key: 'prevFy', label: 'FY' }, { key: 'all', label: '전체' },
-]
-const dates = new Function('pad', 'lastDay', 'PERIODS',
-  `${cut('periodRange')}\n${cut('periodDates')}\n${cut('periodLabel')}\nreturn { periodDates, periodLabel }`)(pad, lastDay, PERIODS)
+const shared = {}
+new Function('exports', 'require', sharedJs)(shared,
+  () => { throw new Error('이 모듈은 아무것도 들여오지 않는다') })
+const PERIODS = shared.PERIODS
 
 console.log('── ② 다섯 갈래의 범위 ──')
 // 2026-11(FY2026 3분기) 을 오늘로 둔다.
 const CUR_FY = 2026, CM = 11, CUR_Q = 3
-const r = k => dates.periodDates(k, CUR_FY, CM, CUR_Q)
+const r = k => shared.periodDates(k, CUR_FY, CM, CUR_Q)
 ok('이번 달', [r('month').start, r('month').end], ['2026-11-01', '2026-11-30'])
 ok('이번 분기(10~12월)', [r('quarter').start, r('quarter').end], ['2026-10-01', '2026-12-31'])
 ok('FY2026 = 2026-04-01 ~ 2027-03-31', [r('thisFy').start, r('thisFy').end], ['2026-04-01', '2027-03-31'])
@@ -100,7 +92,7 @@ ok('전체는 모든 날을 담는다', [r('all').start, r('all').end], ['1900-0
 // 상반기 4~9월 · 하반기 10~3월. 2026-11 은 **하반기**다.
 ok('이번 반기(10~3월)', [r('half').start, r('half').end], ['2026-10-01', '2027-03-31'])
 ok('글자는 FY 두 갈래만 해가 들어간다',
-  PERIODS.map(x => dates.periodLabel(x.key, CUR_FY)),
+  PERIODS.map(x => shared.periodLabel(x.key, CUR_FY)),
   ['이번 달', '이번 분기', '이번 반기', 'FY2026', 'FY2025', '전체'])
 
 console.log('── ③ 요약과 목록이 같은 범위 ──')
@@ -128,7 +120,7 @@ ok('품목까지 본다', /\[q\.quote_number, itemsTextOf\(q\), q\.dealer_name\]
 ok('보이는 품목과 찾히는 품목이 같은 함수다', /const itemNames = itemsTextOf\(q\) \|\| '-'/.test(BODY))
 ok('안내 글자가 셋을 말한다', /placeholder="번호 · 고객사 · 품목"/.test(BODY))
 // 품목 글자 규칙 — 할인 줄은 뺀다.
-const itemsTextOf = new Function(`${cut('itemsTextOf')}\nreturn itemsTextOf`)()
+const itemsTextOf = shared.itemsTextOf   // 같은 모듈에 있다(2026-12-04 에 옮겼다).
 ok('할인 줄은 품목에서 뺀다',
   itemsTextOf({ quote_items: [{ product_name: 'S-NEX001', row_kind: null }, { product_name: '할인', row_kind: 'discount' }] }),
   'S-NEX001')
