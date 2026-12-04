@@ -19,6 +19,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isPendingDelivery, isInUse } from './deviceStatus'
 import { PENDING_STATUS } from './quoteStatus'
+// 납입 순서는 **한 곳**에서 센다(2026-12-04) — 옛 엑셀과 같은 함수다.
+import { installSortKey } from './deviceInstall'
 import { shortSiteName } from './customerList'
 import { regionCells, type ExportAgency, type ExportCompany, type ExportContact, type ExportInput, type ExportSite, type ExportSiteDevice } from './customerExportSheets'
 
@@ -57,6 +59,9 @@ export type DeviceRow = {
   program: string | null
   install_year: string | number | null
   install_date: string | null
+  /** 2026-12-04 — 납입 시점 한 쌍. 위 조회가 `select('*')` 라 있으면 그대로 온다. */
+  install_at?: string | null
+  install_day_known?: boolean | null
   status: string | null
   disposed_at: string | null
 }
@@ -79,6 +84,8 @@ function toSiteDevice(d: DeviceRow): ExportSiteDevice {
     program: d.program ?? '',
     installYear: d.install_year ?? null,
     installDate: d.install_date ?? null,
+    installAt: d.install_at ?? null,
+    installDayKnown: d.install_day_known ?? null,
     disposedAt: d.disposed_at ?? null,
     status: d.status ?? null,
     installDueMonth: (d as { install_due_month?: string | null }).install_due_month ?? null,
@@ -87,21 +94,13 @@ function toSiteDevice(d: DeviceRow): ExportSiteDevice {
 
 /**
  * 한 사업장 안의 장비 순서 — 납입이 이른 것부터, 값이 없는 것은 뒤로.
- * 조회가 준 순서는 보장되지 않는다. 옛 엑셀(lib/customerExcel.ts)과 같은 규칙이다.
+ * 조회가 준 순서는 보장되지 않는다. 옛 엑셀(lib/customerExcel.ts)과 **같은 함수**를 쓴다 —
+ * 2026-12-04 부터 `install_at` 을 먼저 보고, 없으면 옛 두 칸으로 센다(lib/deviceInstall.ts).
+ * 전에는 같은 셈이 이 파일에도 베껴져 있었다.
  */
 function sortDevices(list: DeviceRow[]): DeviceRow[] {
-  const key = (d: DeviceRow) => {
-    const y = String(d.install_year ?? '').trim()
-    const date = String(d.install_date ?? '').trim()
-    const full = /^(\d{4})-(\d{1,2})/.exec(date)
-    const year = /^\d{4}$/.test(y) ? Number(y) : full ? Number(full[1]) : null
-    if (year == null) return Number.MAX_SAFE_INTEGER
-    const monthOnly = /^(\d{1,2})$/.exec(date)
-    const month = full ? Number(full[2]) : monthOnly ? Number(monthOnly[1]) : 0
-    return year * 100 + (month >= 1 && month <= 12 ? month : 0)
-  }
   return [...list].sort((a, b) =>
-    key(a) - key(b)
+    installSortKey(a) - installSortKey(b)
     || (a.device_name ?? '').localeCompare(b.device_name ?? '', 'ko')
     || (a.serial_number ?? '').localeCompare(b.serial_number ?? '', 'ko'))
 }

@@ -26,7 +26,8 @@
 //   옛 양식(고객사 × 장비 한 장)은 lib/customerExcel.ts 에 그대로 남아 있다. 지역·납입일
 //   계산은 그 파일 것을 여기서도 쓴다 — 화면과 두 양식이 같은 글자를 내야 한다.
 
-import { installYearMonth, regionsOf } from './customerExcel'
+import { regionsOf } from './customerExcel'
+import { installFormValue, installYearMonthOf } from './deviceInstall'
 
 /** 엑셀 한 칸에 들어갈 수 있는 값. */
 export type Cellish = string | number | Date | null
@@ -52,6 +53,9 @@ export type ExportSiteDevice = {
   program: string
   installYear: string | number | null
   installDate: string | null
+  /** 2026-12-04 — 납입 시점 한 쌍(devices.install_at · install_day_known). */
+  installAt?: string | null
+  installDayKnown?: boolean | null
   /** 폐기일. 쓰고 있으면 null — 그 칸이 비어 있으면 쓰는 장비다. */
   disposedAt: string | null
   /** 장비 상태(「사용중」·「폐기」·「납품 예정」). 2026-11-26. */
@@ -238,16 +242,28 @@ export function dateCell(value: string | null | undefined): Cellish {
 }
 
 /**
- * 납입일 — 날짜가 온전하면 Date, 연·월만 있으면 'YYYY-MM', 연만 있으면 'YYYY'.
- * 옛 자료에는 install_date 에 월 하나('3')만 들어간 줄이 1,100개 넘는다(lib/customerExcel.ts).
+ * 납입일 — 날짜까지 알면 Date, 달까지면 'YYYY-MM', 연도만이면 'YYYY', 모르면 빈 칸.
+ *
+ * 2026-12-04 부터 **`install_at`·`install_day_known` 을 먼저 본다**(lib/deviceInstall.ts).
+ * 그 칸이 없는 줄은 옛 두 칸으로 **지금까지와 똑같이** 적는다 — 옛 자료에는
+ * install_date 에 월 하나('3')만 들어간 줄이 1,100개 넘는다.
+ *
+ * ⚠ 화면 글자(`getInstallDisplay`)와 **다른 점 하나** — 아무것도 모르면 화면은 '-' 를
+ *   적고 엑셀은 **빈 칸**을 둔다. 엑셀에 '-' 를 적으면 걸러 보기가 어려워진다.
  */
-export function installCell(
-  year: string | number | null | undefined,
-  date: string | null | undefined,
-): Cellish {
-  const d = String(date ?? '').trim()
-  if (/^\d{4}-\d{2}-\d{2}/.test(d)) return dateCell(d)
-  const ym = installYearMonth(year, date)
+export function installCell(d: {
+  installYear: string | number | null
+  installDate: string | null
+  installAt?: string | null
+  installDayKnown?: boolean | null
+}): Cellish {
+  const row = {
+    install_year: d.installYear, install_date: d.installDate,
+    install_at: d.installAt, install_day_known: d.installDayKnown,
+  }
+  const day = installFormValue(row)
+  if (day) return dateCell(day)
+  const ym = installYearMonthOf(row)
   if (ym.year === '') return ''
   if (ym.month === '') return String(ym.year)
   return `${ym.year}-${String(ym.month).padStart(2, '0')}`
@@ -337,7 +353,7 @@ export function buildCustomerSheet(input: ExportInput, unit: ExportUnit, withCon
       rows.push([
         ...head,
         d.lineup, d.model, d.option, d.serial, d.program,
-        installCell(d.installYear, d.installDate), dateCell(d.disposedAt),
+        installCell(d), dateCell(d.disposedAt),
         d.status ?? '', d.installDueMonth ?? '',
         ...tail,
       ])

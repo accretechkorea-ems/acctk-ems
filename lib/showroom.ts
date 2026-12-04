@@ -493,6 +493,9 @@ export type ShowroomDeviceBase = {
   packing_list_url: string | null
   install_date: string | null
   install_year: string | number | null
+  /** 2026-12-04 — 납입 시점 한 쌍(db/devices_install_at_20261204.sql). 옛 두 칸보다 먼저 본다. */
+  install_at?: string | null
+  install_day_known?: boolean | null
   program: string | null
   image_url: string | null
   category: string | null

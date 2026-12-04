@@ -24,6 +24,7 @@ import { loadCaller } from '@/lib/apiCaller'
 import { loadTeamPerms, attachTeamPerm } from '@/lib/teamPermsServer'
 import { canViewCustomers, canViewPipeline, canViewQuote } from '@/lib/permissions'
 import { disposePatch, restorePatch, DEVICE_IN_USE } from '@/lib/deviceStatus'
+import { toInstallWrite } from '@/lib/deviceInstall'
 import { todayKST } from '@/lib/date'
 import { forecastPatch, type ForecastNow, type LinkedQuote } from '@/lib/forecastSync'
 import { recordStageChange } from '@/lib/opportunityStageHistory'
@@ -73,9 +74,27 @@ const DEVICE_COLUMNS: Record<string, string> = {
   // 납품 예정 장비(E) — 설치 예정월. 칸이 없으면 아래 dropMissingDeviceColumns 가 뺀다.
   install_due_month: '설치 예정월',
 }
+/**
+ * 납입 시점 한 쌍 — 2026-12-04(db/devices_install_at_20261204.sql).
+ *
+ * **흰 목록에는 넣고 사건의 변경 목록에는 넣지 않는다.** 아래 fieldChanges 는
+ * DEVICE_COLUMNS 를 쓰는데, 거기 더하면 장비를 등록할 때마다 사건 한 줄에
+ * 「납입 시점 2016-03-01T00:00:00+00:00」·「납입 날짜까지 true」 두 줄이 더 붙는다 —
+ * 같은 일을 `install_date`(납입일) 한 줄이 이미 적는다.
+ */
+const DEVICE_INSTALL_PAIR: Record<string, string> = {
+  install_at: '납입 시점', install_day_known: '납입 날짜까지',
+}
+
 /** 장비 표에 **아직 없을 수 있는** 칸 — SQL 적용 전에는 빼고 담는다. */
 const DEVICE_NEW: readonly string[] = ['master_pending', 'install_due_month', 'created_by']
 let deviceNewKnown: boolean | null = null
+/**
+ * 납입 시점 한 쌍은 **따로 묻는다** — 위 셋과 다른 SQL 로 생겼으므로 한쪽이 있고
+ * 다른 쪽이 없을 수 있다. `master_pending` 하나로 둘 다 판정하면 거짓말이 된다.
+ */
+const DEVICE_INSTALL_NEW: readonly string[] = ['install_at', 'install_day_known']
+let installNewKnown: boolean | null = null
 
 /**
  * 장비의 새 칸이 아직 없으면 빼고 담는다(2026-11-26) — 담당자 쪽과 같은 길이다.
@@ -92,9 +111,17 @@ async function dropMissingDeviceColumns(
       console.warn('[customer-change] 장비 새 칸이 아직 없다 — db/equipment_master_20261126.sql·devices_delivery_20261126.sql 전까지 빼고 담는다')
     }
   }
-  if (deviceNewKnown) return patch
+  if (installNewKnown == null) {
+    const { error } = await sb.from('devices').select('install_at').limit(1)
+    installNewKnown = !(error != null && (error.code === '42703' || error.code === 'PGRST204' || error.code === 'PGRST205'))
+    if (!installNewKnown) {
+      console.warn('[customer-change] 납입 시점 칸이 아직 없다 — db/devices_install_at_20261204.sql 전까지 빼고 담는다')
+    }
+  }
+  if (deviceNewKnown && installNewKnown) return patch
   const out = { ...patch }
-  for (const f of DEVICE_NEW) delete out[f]
+  if (!deviceNewKnown) for (const f of DEVICE_NEW) delete out[f]
+  if (!installNewKnown) for (const f of DEVICE_INSTALL_NEW) delete out[f]
   return out
 }
 
@@ -358,7 +385,8 @@ export async function POST(req: Request) {
 
   // ── 장비 추가·수정 ────────────────────────────────────────────────────
   if (action === 'device-add' || action === 'device-edit') {
-    const patch = await dropMissingDeviceColumns(pick(body.patch as Record<string, unknown>, DEVICE_COLUMNS), sb)
+    const patch = await dropMissingDeviceColumns(
+      pick(body.patch as Record<string, unknown>, { ...DEVICE_COLUMNS, ...DEVICE_INSTALL_PAIR }), sb)
 
     if (action === 'device-add') {
       const customerId = Number(body.customerId)
@@ -769,16 +797,15 @@ export async function POST(req: Request) {
     if (!serial) return bad('S/N 을 입력해주세요')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(installDate)) return bad('납입일을 입력해주세요')
 
-    const patch = {
-      status: DEVICE_IN_USE, serial_number: serial, install_date: installDate,
+    // 납입 시점은 **네 칸을 함께** 적는다(2026-12-04) — 옛 두 칸만 고치면 둘이 어긋난다.
+    // 없는 칸은 dropMissingDeviceColumns 가 **미리 묻고** 뺀다. 전에는 42703 을 받고
+    // 한 번 더 쓰는 되돌이길이었는데, 이제 빠질 수 있는 칸이 두 벌이라 한 자리에서 센다.
+    const patch = await dropMissingDeviceColumns({
+      status: DEVICE_IN_USE, serial_number: serial,
       install_due_month: null,
-    }
-    let { error } = await sb.from('devices').update(patch).eq('device_id', id)
-    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-      const again = await sb.from('devices')
-        .update({ status: DEVICE_IN_USE, serial_number: serial, install_date: installDate }).eq('device_id', id)
-      error = again.error
-    }
+      ...toInstallWrite(installDate),
+    }, sb)
+    const { error } = await sb.from('devices').update(patch).eq('device_id', id)
     if (error) return NextResponse.json({ error: dbMessage(error, TAG) }, { status: 500 })
 
     const { written } = await writeCustomerEvents(sb, [event(Number(before.customer_id), 'device_edited', {

@@ -1,4 +1,7 @@
 import type { Device, Quote } from './types'
+// 납입 시점은 **한 곳**에서 읽는다(2026-12-04) — 네 칸(install_at·install_day_known·
+// install_date·install_year)을 네 군데에서 따로 읽으면 화면·엑셀·정렬이 서로 다른 말을 한다.
+import { getInstallDisplay as installDisplay } from '@/lib/deviceInstall'
 
 // 이 업체 기준으로 견적이 직판인지 대리점 경유인지 가른다.
 // 상세의 quotes 조회가 customer_id 와 dealer_id 를 함께 걸어오므로 두 종류가 섞여 있다.
@@ -20,16 +23,14 @@ export function countQuoteChannels(quotes: Quote[], customerId: number) {
   return { direct, dealer, both, total: quotes.length }
 }
 
+/**
+ * 납입 — 화면 글자. 규칙과 폴백은 `lib/deviceInstall.ts` 에 있다(2026-12-04).
+ *
+ * 이 이름을 그대로 둔다 — 부르는 자리가 둘이다(장비 탭·쇼룸 장비 카드). 옛 두 칸만
+ * 보던 셈은 그 파일의 **폴백**으로 글자 하나 같게 남아 있다.
+ */
 export function getInstallDisplay(device: Device): string {
-  const rawYear = device.install_year?.toString().trim() || ''
-  const rawDate = device.install_date?.toString().trim() || ''
-  if (!rawDate && !rawYear) return '-'
-  if (rawYear && rawDate) {
-    if (rawDate.startsWith(rawYear)) return rawDate
-    return `${rawYear} - ${rawDate}`
-  }
-  if (rawDate) return rawDate
-  return rawYear
+  return installDisplay(device)
 }
 
 /**

@@ -26,6 +26,7 @@
 
 /** 장비 한 대 — 엑셀이 읽는 칸만. */
 import { isInUse } from './deviceStatus'
+import { installYearMonth, installYearMonthOf, installSortKey } from './deviceInstall'
 import { districtOf, normalizeRegion, usableRegion2 } from '@/lib/region'
 import { CUSTOMER_AGENCY_SELECT, agencyLabelOf, type AgencyJoin } from './customerAgency'
 
@@ -36,6 +37,9 @@ export type ExcelDevice = {
   serial_number: string | null
   install_year: string | number | null
   install_date: string | null
+  /** 2026-12-04 — 납입 시점 한 쌍. 옛 두 칸보다 **먼저** 본다. */
+  install_at?: string | null
+  install_day_known?: boolean | null
 }
 
 export type ExcelCustomer = {
@@ -56,7 +60,8 @@ export type ExcelCustomer = {
 export const CUSTOMER_EXCEL_SELECT =
   'customer_id, status, company_name, region1, region2, address, parent_customer_id, ' +
   CUSTOMER_AGENCY_SELECT + ',' +
-  ' devices(device_name, device_name2, option, serial_number, install_year, install_date, deleted_at, status)'
+  ' devices(device_name, device_name2, option, serial_number, install_year, install_date,'
+  + ' install_at, install_day_known, deleted_at, status)'
 
 /** 조회 결과 한 줄(임베딩 포함). deleted_at 은 걸러내는 데만 쓴다. */
 export type CustomerExcelRow = Omit<ExcelCustomer, 'devices'> & {
@@ -132,41 +137,23 @@ export function regionsOf(c: Pick<ExcelCustomer, 'region1' | 'region2' | 'addres
 }
 
 /**
- * 납입년·납입월.
+ * 납입년·납입월 — **셈은 `lib/deviceInstall.ts` 로 옮겼다**(2026-12-04).
+ * 이름을 여기서 그대로 다시 내보낸다 — 부르는 자리(lib/customerExportSheets.ts ·
+ * scripts/customer-excel-check.js)를 건드리지 않는다. 글자 한 자 그대로 옮겼다.
  *
- * devices 의 두 칸은 옛 자료가 섞여 있다(2026-10-23 집계, 살아있는 1,447행):
- *   · install_year + install_date='3' 처럼 **월만** 들어간 꼴 … 1,116행
- *   · install_date='2014-02-01' / '2016-05' 처럼 날짜인 꼴 … 248행
- * 그래서 연도는 install_year 를 먼저 보고, 없으면 날짜의 앞 네 자리를 쓴다.
- * 월은 날짜에서 뽑고, 날짜가 월 하나뿐이면 그 숫자를 그대로 쓴다.
- * 1~12 를 벗어난 월은 버린다 — 엑셀에 둘 수 없는 값을 억지로 싣지 않는다.
+ * ※ 새로 쓰는 자리는 `installYearMonthOf(row)` 를 쓴다 — 그쪽은 새 칸
+ *   (`install_at`·`install_day_known`)을 **먼저** 보고, 연도만 아는 줄의 월을 비운다.
  */
-export function installYearMonth(
-  year: string | number | null | undefined,
-  date: string | null | undefined,
-): { year: number | ''; month: number | '' } {
-  const y = String(year ?? '').trim()
-  const d = String(date ?? '').trim()
-  const full = /^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/.exec(d)
-  const monthOnly = /^(\d{1,2})$/.exec(d)
-
-  const outYear = /^\d{4}$/.test(y) ? Number(y) : full ? Number(full[1]) : ''
-  const rawMonth = full ? Number(full[2]) : monthOnly ? Number(monthOnly[1]) : NaN
-  const outMonth = Number.isFinite(rawMonth) && rawMonth >= 1 && rawMonth <= 12 ? rawMonth : ''
-  return { year: outYear, month: outMonth }
-}
+export { installYearMonth }
 
 /**
  * 장비 줄 순서 — 임베딩으로 받은 배열 순서는 보장되지 않으므로 여기서 정한다.
- * 납입년·월이 이른 것부터, 값이 없는 것은 뒤로.
+ * 납입이 이른 것부터, 값이 없는 것은 뒤로. **`install_at` 을 먼저 본다**(2026-12-04) —
+ * 옛 칸만 보면 글자 순으로 서서 `"9"` 가 `"2026"` 보다 뒤에 왔다.
  */
 function sortDevices(devices: ExcelDevice[]): ExcelDevice[] {
-  const key = (d: ExcelDevice) => {
-    const { year, month } = installYearMonth(d.install_year, d.install_date)
-    return year === '' ? Number.MAX_SAFE_INTEGER : year * 100 + (month === '' ? 0 : month)
-  }
   return [...devices].sort((a, b) =>
-    key(a) - key(b) ||
+    installSortKey(a) - installSortKey(b) ||
     (a.device_name ?? '').localeCompare(b.device_name ?? '', 'ko') ||
     (a.serial_number ?? '').localeCompare(b.serial_number ?? '', 'ko'))
 }
@@ -195,7 +182,7 @@ export function customerRowsAoA(
       continue
     }
     for (const d of devices) {
-      const { year, month } = installYearMonth(d.install_year, d.install_date)
+      const { year, month } = installYearMonthOf(d)
       body.push([
         ...head,
         d.device_name ?? '', d.device_name2 ?? '', d.option ?? '',

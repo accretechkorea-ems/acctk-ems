@@ -15,6 +15,7 @@ import { useConfirm } from '@/components/common/ConfirmDialog'
 import { downsizeImage } from '@/lib/leadCardImage'
 import type { Device, DeviceForm } from '@/components/customer/types'
 import { errMessage } from '@/lib/errMessage'
+import { toInstallWrite, installFormValue } from '@/lib/deviceInstall'
 import { isMasterPending, loadEquipmentMaster, type EquipmentMaster } from '@/lib/equipmentMaster'
 
 // ── 장비 사진 ──
@@ -161,9 +162,28 @@ const devicePatch = (form: DeviceForm, master: EquipmentMaster) => ({
   option: form.option.trim() || null,
   serial_number: form.serial_number.trim() || null,
   program: form.program,
-  install_date: form.install_date || null,
   category: form.category,
+  // 납입 — **네 칸을 함께** 적는다(2026-12-04, lib/deviceInstall.ts). 폼은 날짜 선택이라
+  // 늘 날짜까지다(install_day_known = true). 옛 두 칸의 꼴은 지금까지와 같다.
+  // 칸이 아직 없는 DB 에서는 라우트가 빼고 담는다(dropMissingDeviceColumns).
+  ...toInstallWrite(form.install_date),
 })
+
+/**
+ * 수정에서 **날짜를 건드리지 않았으면 네 칸을 아예 보내지 않는다**(2026-12-04).
+ *
+ * 까닭 — 달까지만 아는 줄(1,213줄)은 날짜 칸에 넣을 값이 없다('2016-03' 은
+ * `input type="date"` 가 받지 못한다). 그래서 수정 창의 날짜 칸이 **빈 채로** 열리는데,
+ * 그대로 저장하면 「빈 값」이 들어가 **알던 달이 지워진다**. 전에는 실제로 그랬다 —
+ * `install_date: form.install_date || null` 이 월 하나('3')를 null 로 덮었다.
+ * 값이 그대로면 보내지 않고, **일부러 비웠을 때만** 네 칸을 비운다.
+ */
+const dropUntouchedInstall = (patch: Record<string, unknown>, form: DeviceForm, before: Device) => {
+  if (form.install_date !== installFormValue(before)) return patch
+  const out = { ...patch }
+  for (const f of ['install_at', 'install_day_known', 'install_date', 'install_year']) delete out[f]
+  return out
+}
 
 export function useDeviceCrud({ customerId, fetchDetail }: Args) {
   const supabase = createClient()
@@ -217,7 +237,10 @@ export function useDeviceCrud({ customerId, fetchDetail }: Args) {
       if (packingFile) {
         newPackingPath = await uploadPackingFile(selectedDevice.device_id, packingFile)
       }
-      const r = await customerChange({ action: 'device-edit', id: selectedDevice.device_id, patch: devicePatch(form, await loadEquipmentMaster()) })
+      const r = await customerChange({
+        action: 'device-edit', id: selectedDevice.device_id,
+        patch: dropUntouchedInstall(devicePatch(form, await loadEquipmentMaster()), form, selectedDevice),
+      })
       if (!r.ok) throw new Error(r.error)
       if (newPackingPath) {
         const saved = await customerChange({ action: 'device-packing', id: selectedDevice.device_id, path: newPackingPath })

@@ -45,12 +45,16 @@ ok('슈퍼관리자 판정이 장비 자리에 남아 있지 않다',
   !/isSuperAdmin\(\{ permission_level: currentUserRole \}\)/.test(BODY))
 
 console.log('\n── ② 쓰기는 라우트가 한다 ──')
+// ⚠ 2026-12-04 — 여는 중괄호 뒤의 **줄바꿈을 허용**한다. 납입 시점 네 칸을 함께
+//   보내면서 수정 쪽 호출이 여러 줄이 되었는데, 「라우트를 부른다」는 사실은 그대로인데
+//   이 검사가 실패했다. 검사가 볼 것은 생김새가 아니라 **그 라우트를 부르는가**다
+//   (이 밤 아홉째 같은 교훈이다).
 for (const [what, re] of [
-  ['등록', /customerChange\(\{ action: 'device-add'/],
-  ['수정', /customerChange\(\{ action: 'device-edit'/],
-  ['삭제', /customerDelete\(\{ action: 'delete', target: 'device'/],
-  ['폐기', /customerChange\(\{ action: 'device-dispose'/],
-  ['폐기취소', /customerChange\(\{ action: 'device-restore'/],
+  ['등록', /customerChange\(\{\s*action: 'device-add'/],
+  ['수정', /customerChange\(\{\s*action: 'device-edit'/],
+  ['삭제', /customerDelete\(\{\s*action: 'delete', target: 'device'/],
+  ['폐기', /customerChange\(\{\s*action: 'device-dispose'/],
+  ['폐기취소', /customerChange\(\{\s*action: 'device-restore'/],
 ]) ok(`${what} 는 라우트를 부른다`, re.test(CRUD))
 // 2026-11-26 — **예외가 없어졌다.** 사진·패킹리스트의 경로 칸도 라우트가 쓴다.
 // 파일 자체는 브라우저가 저장소에 올리고, devices 의 칸은 device-photo·device-packing 이 쓴다.

@@ -35,6 +35,14 @@ export type Device = {
   packing_list_url: string | null
   install_date: string | null
   install_year: string | number | null
+  /**
+   * 납입 시점 한 쌍 — 2026-12-04 에 더했다(db/devices_install_at_20261204.sql).
+   * 화면은 `select('*')` 로 읽으므로 그대로 들어온다. 칸이 없던 때의 줄에는
+   * `undefined` 가 와서 `lib/deviceInstall.ts` 의 폴백이 옛 두 칸으로 적는다.
+   * `install_day_known` 이 **null 이면 false 로 읽는다**(그 파일 머리말의 ⚠).
+   */
+  install_at?: string | null
+  install_day_known?: boolean | null
   program: string | null
   image_url: string | null
   category: string | null

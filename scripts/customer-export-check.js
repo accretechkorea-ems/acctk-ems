@@ -178,10 +178,14 @@ console.log('\n── ⑩ 날짜·납입일 ──')
 ok('YYYY-MM-DD → Date', dateCell('2026-11-22') instanceof Date)
 eq('빈 값은 빈 칸', dateCell(null), '')
 eq('날짜가 아니면 글자 그대로', dateCell('언젠가'), '언젠가')
-ok('온전한 날짜면 Date', installCell(2019, '2019-03-04') instanceof Date)
-eq('연·월만 있으면 YYYY-MM', installCell(2014, '3'), '2014-03')
-eq('연만 있으면 YYYY', installCell(2014, null), '2014')
-eq('아무것도 없으면 빈 칸', installCell(null, null), '')
+// 2026-12-04 — installCell 이 **장비 줄을 받는다**(새 칸을 함께 보기 위해).
+//   네 칸의 규칙 전수는 scripts/device-install-check.js 가 본다. 여기 넷은 **옛 두 칸만
+//   있는 줄**(새 칸이 없거나 아직 안 옮긴 줄)이 지금까지와 똑같이 적히는지를 지킨다.
+const oldOnly = (installYear, installDate) => ({ installYear, installDate })
+ok('온전한 날짜면 Date', installCell(oldOnly(2019, '2019-03-04')) instanceof Date)
+eq('연·월만 있으면 YYYY-MM', installCell(oldOnly(2014, '3')), '2014-03')
+eq('연만 있으면 YYYY', installCell(oldOnly(2014, null)), '2014')
+eq('아무것도 없으면 빈 칸', installCell(oldOnly(null, null)), '')
 
 console.log('\n── ⑪ 파일 이름 — 단위가 들어간다 ──')
 eq('고객사_{단위}_YYYYMMDD_HHmm.xlsx',

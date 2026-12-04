@@ -7,6 +7,7 @@ import ModalCard from '@/components/common/ModalCard'
 import { useFieldErrors, FieldError } from '@/components/common/fieldErrors'
 import { useToast } from '@/components/common/Toast'
 import { getDefaultImageUrl } from '../utils'
+import { getInstallDisplay, installFormValue } from '@/lib/deviceInstall'
 import { useDeviceImageUrls } from '@/hooks/useStorageImageUrls'
 import { removeDeviceImage, uploadDeviceImage } from '@/hooks/customer/useDeviceCrud'
 import { isDisposed, disposedLabel } from '@/lib/deviceStatus'
@@ -60,7 +61,17 @@ const formOf = (d: Device): DeviceForm => ({
   option: d.option ?? '',
   serial_number: d.serial_number ?? '',
   program: d.program ?? 'ACCTee',
-  install_date: d.install_date ?? '',
+  /**
+   * 납입일 — **날짜까지 아는 줄만** 날짜 칸에 넣는다(2026-12-04).
+   *
+   * 옛 자료는 달까지만 아는 줄이 1,213개다. 그 값('2016-03' · 월 하나 '3')은
+   * `input type="date"` 가 받지 못해 **빈 칸으로 그려진다** — 전에는 그 빈 값이
+   * 그대로 저장돼 **알던 달이 지워졌다**. 지금은 빈 칸으로 열고, 아는 값을 바로
+   * 아래에 적어 주고, 건드리지 않으면 **네 칸을 보내지 않는다**
+   * (hooks/customer/useDeviceCrud.ts 의 dropUntouchedInstall).
+   * 이 값은 `dirty` 의 기준이기도 하다 — 빈 칸 그대로면 「바뀐 것 없음」이다.
+   */
+  install_date: installFormValue(d),
   category: d.category ?? '20',
 })
 
@@ -255,6 +266,12 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
             <div>
               <label style={labelStyle}>납입일자</label>
               <input type="date" className="date-fit" value={form.install_date} onChange={(e) => setForm(p => ({ ...p, install_date: e.target.value }))} style={dateStyle} />
+              {/* 달까지만 아는 줄 — 날짜 칸이 그 값을 담지 못한다. 아는 만큼 적어 둔다. */}
+              {form.install_date === '' && getInstallDisplay(device) !== '-' && (
+                <div style={{ marginTop: 4, fontSize: 11, fontWeight: 500, color: MUTED }}>
+                  지금 {getInstallDisplay(device)} — 날짜까지는 모릅니다. 비워 두면 그대로 둡니다
+                </div>
+              )}
             </div>
             <div>
               <label style={labelStyle}>구분</label>
