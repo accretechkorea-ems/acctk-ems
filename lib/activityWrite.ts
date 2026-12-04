@@ -1,38 +1,22 @@
 /**
- * 영업 활동 쓰기의 **판정과 다듬기 한 곳** (2026-12-04, 보안 2-1 ③).
+ * 영업 활동 쓰기의 **다듬기 한 곳** (2026-12-04, 보안 2-1 ③).
  *
  * 라우트(app/api/activity/route.ts)와 하네스(scripts/activity-write-check.js)가
  * **같은 함수**를 쓴다. 규칙을 글로만 두면 두 곳이 조용히 갈라진다 —
  * lib/opportunityWrite.ts 가 포캐스트에서 쓰는 것과 같은 꼴이다.
  *
+ * ⚠ **누가 고치고 지울 수 있나는 여기 없다** — `lib/activityPerm.ts` 로 옮겼다
+ *   (2026-12-04, Kevin 결정). 전에는 고치기가 「내 글 ‖ 슈퍼관리자」, 지우기가
+ *   「내 글 ‖ 관리 메뉴」로 **서로 달라서**, 지울 수는 있는데 고칠 수는 없는 사람이
+ *   있었다. 이제 둘 다 「내 글 ‖ **admin 이상**」 하나이고, 화면과 라우트 둘이
+ *   **같은 함수**(`canEditActivity`)를 부른다. 옛 이름으로 부르던 자리가 조용히
+ *   남지 않게 `canWriteActivity` 는 **지웠다**(이름을 남기면 옛 규칙이 산다).
+ *
  * 여기 있는 것은 **순수 함수뿐**이다(DB·화면을 모른다).
  */
 
-/** 고칠 수 없을 때 하는 말 — 화면도 이 글자를 받는다. */
-export const ACTIVITY_NOT_MINE = '내가 쓴 기록만 고칠 수 있습니다'
-
-export type ActivityCaller = { me: number | null; superAdmin: boolean }
-
-/**
- * **그 줄을 고칠 수 있나.**
- *
- * 내가 쓴 줄이거나 슈퍼관리자다 — 화면의 `canEditActivity` 와 같은 규칙이다
- * (components/home/list/CompanyPane.tsx).
- *
- * ⚠ 내 번호를 모르면(engineer 줄이 없는 계정) **아무것도 못 고친다**(fail-closed).
- *   주인이 비어 있는 줄도 마찬가지다 — 「모르는 사람 = 나」가 되면 안 된다.
- * ⚠ 지우기(app/api/activity-delete)는 「내 글 ‖ **관리 메뉴**」로 더 넓다.
- *   넓은 쪽으로 맞추지 않았다 — 지금 화면이 내는 단추가 이 규칙이고,
- *   넓히는 것은 **기능 변경**이다.
- */
-export function canWriteActivity(
-  caller: ActivityCaller,
-  row: { engineer_id?: number | null } | null | undefined,
-): boolean {
-  if (caller.superAdmin) return true
-  if (caller.me == null || !row) return false
-  return row.engineer_id != null && row.engineer_id === caller.me
-}
+// 판정은 한 곳이다 — 이 파일을 부르던 자리가 그대로 받을 수 있게 다시 내보낸다.
+export { ACTIVITY_NO_DELETE, ACTIVITY_NO_EDIT, canEditActivity } from './activityPerm'
 
 /** 라우트가 실제로 쓰는 칸 — 담기·고치기가 **같은 목록**을 쓴다. */
 export type ActivityPatch = {

@@ -17,7 +17,6 @@ import CompanyEditModal, { type CompanyEditForm } from '@/components/home/list/C
 import CustomerEditModal from '@/components/customer/modals/CustomerEditModal'
 import { AddIconButton, EditIconButton } from '@/components/common/IconButton'
 import SalesActivityModal from '@/components/customer/modals/SalesActivityModal'
-import { canViewMenu } from '@/lib/permissions'
 import { useConfirm } from '@/components/common/ConfirmDialog'
 import RecordAddModal, { type HoldingDraft } from '@/components/customer/modals/RecordAddModal'
 import QuoteHistoryModal from '@/components/customer/modals/QuoteHistoryModal'
@@ -35,7 +34,8 @@ import { useCompanyTimeline } from '@/hooks/useCompanyTimeline'
 import { useQuotePdf } from '@/hooks/customer/useQuotePdf'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
 import { createHolding } from '@/lib/holdingCreate'
-import { isSuperAdmin } from '@/lib/permissions'
+// 활동을 고치고 지우는 판정은 **라우트와 같은 함수** 하나다.
+import { canEditActivity as mayEditActivity } from '@/lib/activityPerm'
 import type { Holding, Quote, SalesActivity, SalesActivityForm } from '@/components/customer/types'
 import { saveCustomerEdit } from '@/lib/saveCustomerEdit'
 import { invalidateParents } from '@/components/customer/ParentPicker'
@@ -159,7 +159,8 @@ export type CompanyPaneProps = {
   focusKey?: string | null
   onFocused?: () => void
   /** 지금 사람 — 영업 기록의 작성자이고, 자기 글만 고칠 수 있다. */
-  me: { engineer_id: number | null; permission_level: string | null }
+  /** 나 — 역할(role)이 먼저고, 없으면 옛 깃발로 떨어진다(lib/roles.ts 의 rawRole). */
+  me: { engineer_id: number | null; permission_level: string | null; role?: string | null }
   /** 견적 PDF 를 열 때. 회사 전체 타임라인의 견적 줄이 쓴다. */
   onOpenQuote?: (quote: Quote) => void
   /**
@@ -384,16 +385,13 @@ export default function CompanyPane({
   /**
    * 영업 기록 **지우기** (2026-11-30).
    *
-   * 누가 — **내가 쓴 기록**이거나 **관리 권한**. 화면은 단추를 낼지만 가리고,
-   * 막는 것은 서버다(app/api/activity-delete/route.ts 가 같은 판정을 다시 한다).
+   * 누가 — **내가 쓴 기록**이거나 **admin 이상**. 고치기와 **같은 판정**이다
+   * (2026-12-04, Kevin 결정 — lib/activityPerm.ts). 화면은 단추를 낼지만 가리고,
+   * 막는 것은 서버다(app/api/activity-delete/route.ts 가 같은 함수를 다시 돌린다).
    * 되돌릴 수 없으니 **한 번 묻는다** — 기본 포커스는 「아니오」다.
    * 연결된 포캐스트·할 일은 건드리지 않는다(라우트 머리말).
    */
-  const canDeleteActivity = (a: SalesActivity | null): boolean => {
-    if (!a) return false
-    const mine = a.engineer_id != null && a.engineer_id === me.engineer_id
-    return mine || canViewMenu({ permission_level: me.permission_level }, 'admin')
-  }
+  const canDeleteActivity = (a: SalesActivity | null): boolean => mayEditActivity(a, me)
 
   const deleteActivity = async (a: SalesActivity) => {
     const ok = await confirmDialog({
@@ -502,9 +500,11 @@ export default function CompanyPane({
     onSaved()
   }
 
-  /** 자기가 쓴 기록이거나 슈퍼관리자면 고칠 수 있다(상세 화면과 같은 규칙). */
-  const canEditActivity = (a: SalesActivity) =>
-    isSuperAdmin({ permission_level: me.permission_level }) || (me.engineer_id != null && a.engineer_id === me.engineer_id)
+  /**
+   * 자기가 쓴 기록이거나 **admin 이상**이면 고칠 수 있다 — 지우기와 같은 규칙이다
+   * (2026-12-04, Kevin 결정). 화면마다 조건을 따로 적지 않는다(lib/activityPerm.ts).
+   */
+  const canEditActivity = (a: SalesActivity) => mayEditActivity(a, me)
 
   /** 고른 사업장을 다른 회사로 옮긴다. 참조는 사업장에 붙어 있어 그대로 따라간다. */
   const moveSites = async (toId: number, toName: string) => {

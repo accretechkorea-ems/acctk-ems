@@ -8,8 +8,15 @@
 //          (db/admin_events_20261127.sql — 관리자도 못 고치는 기록이라야 기록으로 쓸 수 있다).
 //
 // ── 누가 지울 수 있나 ─────────────────────────────────────────────────────
-//   **그 기록을 쓴 사람**(sales_activities.engineer_id = 나), 또는 **관리 메뉴 권한**이
-//   있는 사람. 둘 다 아니면 403 이다. 퇴사자는 들어오지 못한다(lib/apiCaller.ts 가 401).
+//   **그 기록을 쓴 사람**(sales_activities.engineer_id = 나), 또는 **admin 이상**.
+//   둘 다 아니면 403 이다. 퇴사자는 들어오지 못한다(lib/apiCaller.ts 가 401).
+//   판정은 고치기와 **같은 함수**다 — lib/activityPerm.ts 의 canEditActivity.
+//
+//   ⚠ 2026-12-04 (Kevin 결정) — 전에는 `canViewMenu(caller, 'admin')` 이었다. 그것은
+//     역할이 아니라 **팀 설정**(team_permissions)에서 오는 값이라, 팀의 메뉴를 건드리면
+//     남의 활동을 지울 권한이 **조용히 따라 움직였다.** 그리고 고치기는 「내 글 ‖
+//     슈퍼관리자」로 더 좁아서, **지울 수는 있는데 고칠 수는 없는** 사람이 있었다 —
+//     지우는 쪽이 더 센 일인데 더 넓었으니 거꾸로였다. 이제 역할 하나로 가른다.
 //
 // ── 무엇을 건드리지 않나 ──────────────────────────────────────────────────
 //   **연결된 포캐스트와 할 일은 그대로 둔다.** 활동 한 줄은 「그날 무슨 일을 했나」이고,
@@ -22,8 +29,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { dbMessage } from '@/lib/apiError'
 import { loadCaller } from '@/lib/apiCaller'
-import { canViewMenu } from '@/lib/permissions'
 import { writeAdminEvent } from '@/lib/adminEvents'
+// 판정은 고치기 라우트·화면과 **같은 함수**다.
+import { ACTIVITY_NO_DELETE, canEditActivity } from '@/lib/activityPerm'
 
 const TAG = 'activity-delete'
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
@@ -48,10 +56,7 @@ export async function POST(req: NextRequest) {
   if (!row) return bad('기록을 찾지 못했습니다', 404)
 
   const mine = row.engineer_id != null && row.engineer_id === caller.engineer_id
-  const admin = canViewMenu(caller, 'admin')
-  if (!mine && !admin) {
-    return bad('내가 쓴 기록이거나 관리 권한이 있어야 지울 수 있습니다', 403)
-  }
+  if (!canEditActivity(row, caller)) return bad(ACTIVITY_NO_DELETE, 403)
 
   /**
    * 자국이 **먼저**다. 지워진 줄의 유일한 기록이라, 적지 못하면 그 사실을 알고 지운다

@@ -11,6 +11,14 @@ export type GuardEngineer = {
   name: string | null
   teams: string | null
   permission_level: string | null
+  /**
+   * 역할 — member · admin · super_admin(engineers.role). **이것이 먼저다.**
+   * MeProvider 가 이미 읽어 오는 칸인데(lib/appData/me.ts) 이 형에 적혀 있지
+   * 않아서, 화면이 `me.role` 을 보려 하면 **타입이 막았다.** 그래서 화면들이
+   * 옛 깃발(permission_level)만 보는 판정을 따로 썼다 — role 만 있는 super admin
+   * 이 화면에서 「일반」으로 떨어지던 길이다(lib/roles.ts 의 rawRole).
+   */
+  role?: string | null
   perm?: TeamPerm | null      // 소속 팀이 켜 둔 메뉴 키 (team_permissions 에서 붙여준다)
 }
 

@@ -12,7 +12,8 @@
 //
 // ── 지키는 약속 여섯 ───────────────────────────────────────────────────────
 //   ① 화면·훅에 이 표의 **쓰기**가 하나도 없다(읽기는 그대로 둔다).
-//   ② 판정은 **공용 함수 하나**다 — 라우트와 이 하네스가 같은 것을 돌린다.
+//   ② 판정은 **공용 함수 하나**다(lib/activityPerm.ts) — 고치기·지우기가 같은
+//      규칙이고, 네 사람 치를 scripts/activity-perm-check.js 가 돌린다.
 //   ③ 라우트는 화면이 보낸 주인을 믿지 않고 **그 줄을 다시 읽어** 본다.
 //   ④ 담을 때 주인이 **재직 중인지** 본다 — 퇴사자에게 붙으면 그 줄은 아무의
 //      목록에도 뜨지 않고 조용히 사라진다.
@@ -103,17 +104,20 @@ ok('지우기는 그대로 제 라우트다', /fetch\('\/api\/activity-delete'/.
   eq('브라우저 코드 어디에도 쓰기가 없다', guilty, [])
 }
 
-console.log('\n── ② 판정 — 공용 함수를 실제로 돌린다 ──')
-const ME = { me: 7, superAdmin: false }
-const SUPER = { me: 9, superAdmin: true }
-ok('내가 쓴 줄은 고친다', W.canWriteActivity(ME, { engineer_id: 7 }))
-ok('남의 줄은 못 고친다', !W.canWriteActivity(ME, { engineer_id: 8 }))
-ok('슈퍼관리자는 남의 줄도 고친다', W.canWriteActivity(SUPER, { engineer_id: 8 }))
-// ⚠ fail-closed — 모르는 사람을 「나」로 보지 않는다.
-ok('내 번호가 없으면 못 고친다', !W.canWriteActivity({ me: null, superAdmin: false }, { engineer_id: 7 }))
-ok('주인이 빈 줄도 못 고친다', !W.canWriteActivity(ME, { engineer_id: null }))
-ok('줄이 없으면 못 고친다', !W.canWriteActivity(ME, null))
-eq('그때 하는 말', W.ACTIVITY_NOT_MINE, '내가 쓴 기록만 고칠 수 있습니다')
+/**
+ * ── ② 판정 — **scripts/activity-perm-check.js 가 맡는다** (2026-12-04) ──────
+ *
+ * 판정이 `lib/activityPerm.ts` 로 옮겨 가면서(고치기·지우기가 같은 규칙이 됐다)
+ * 네 사람(member 본인·member 타인·admin·super_admin)과 라우트 둘의 403 을 그 하네스가
+ * 한자리에서 본다. 여기 두 벌로 두면 **한쪽만 고쳐지는** 날이 온다.
+ *
+ * 다만 이 파일이 **옛 이름이 돌아오지 않는지**는 본다 — `canWriteActivity` 가 다시
+ * 생기면 「내 글 ‖ 슈퍼관리자」 규칙이 조용히 되살아난다.
+ */
+console.log('\n── ② 판정은 다른 하네스가 — 옛 이름만 막는다 ──')
+ok('옛 판정 함수가 되살아나지 않았다', typeof W.canWriteActivity === 'undefined')
+ok('옛 말도 남지 않았다', typeof W.ACTIVITY_NOT_MINE === 'undefined')
+ok('새 판정을 그대로 받아 쓸 수 있다', typeof W.canEditActivity === 'function')
 
 console.log('\n── ③ 보낸 값을 다듬는다 ──')
 const good = { activityDate: '2026-12-04', activityType: '방문미팅', content: '  다녀왔다  ', opportunityId: '12', contactId: 0 }
@@ -132,10 +136,10 @@ eq('공백만 적은 글은 안 받는다', W.activityPatch({ ...good, content: 
 console.log('\n── ④ 라우트가 다시 읽어 본다 ──')
 ok('로그인한 직원만', /loadCaller\(\{ kind: 'login' \}/.test(ROUTE))
 ok('그 줄을 다시 읽는다', /from\('sales_activities'\)[\s\S]{0,200}\.eq\('activity_id', activityId\)/.test(ROUTE))
-ok('공용 함수로 판정한다', /canWriteActivity\(/.test(ROUTE))
-ok('권한 밖이면 403', /return bad\(ACTIVITY_NOT_MINE, 403\)/.test(ROUTE))
+ok('공용 함수로 판정한다', /canEditActivity\(row, caller\)/.test(ROUTE))
+ok('권한 밖이면 403', /return bad\(ACTIVITY_NO_EDIT, 403\)/.test(ROUTE))
 // 화면이 보낸 주인으로 판정하지 않는다(규칙 6).
-ok('보낸 주인으로 판정하지 않는다', !/body\.engineerId[\s\S]{0,60}canWriteActivity/.test(ROUTE))
+ok('보낸 주인으로 판정하지 않는다', !/body\.engineerId[\s\S]{0,60}canEditActivity/.test(ROUTE))
 ok('담을 때 주인이 재직 중인지 본다', /liveEngineer\(sb, ownerId\)/.test(ROUTE))
 ok('재직 판정은 두 칸을 본다', /left_at == null && data\.resigned_date == null/.test(ROUTE))
 ok('DB 가 한 말을 그대로 뱉지 않는다',

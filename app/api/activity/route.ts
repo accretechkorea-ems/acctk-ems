@@ -14,12 +14,12 @@
  *         사람이다(포캐스트 상세의 담당 드롭다운, 2026-12-02). 보낸 번호를 믿지
  *         않고 **그 사람이 재직 중인지** 다시 본다 — 퇴사자에게 붙이면 그 줄은
  *         아무의 목록에도 뜨지 않고 조용히 사라진다.
- *   고치기 **내가 쓴 줄**이거나 **슈퍼관리자**. 화면의 `canEditActivity` 와 같은
- *         규칙이고(components/home/list/CompanyPane.tsx), 화면이 보낸 주인이 아니라
- *         **그 줄을 다시 읽어** 판정한다.
- *   ⚠ 지우기(activity-delete)는 「내 글 ‖ **관리 메뉴**」다 — 고치기보다 넓다.
- *     넓은 쪽으로 맞추지 않았다. 지금 화면이 내는 단추가 이 규칙이고,
- *     **넓히는 것은 기능 변경**이라 이 밤에 할 일이 아니다.
+ *   고치기 **내가 쓴 줄**이거나 **admin 이상**(2026-12-04, Kevin 결정). 판정은
+ *         `lib/activityPerm.ts` 의 `canEditActivity` **하나**이고 화면도 그것을
+ *         부른다. 화면이 보낸 주인이 아니라 **그 줄을 다시 읽어** 판정한다.
+ *   ✅ 지우기(activity-delete)도 **같은 규칙**이 됐다. 전에는 고치기가 「내 글 ‖
+ *     슈퍼관리자」, 지우기가 「내 글 ‖ 관리 메뉴」로 갈려서 **지울 수는 있는데
+ *     고칠 수는 없는** 사람이 있었다 — 지우는 쪽이 더 센 일인데 더 넓었다.
  *
  * ── 자국 ──────────────────────────────────────────────────────────────────
  *   **고칠 때만** `admin_events` 한 줄(`activity_edited`)이다. 바뀌기 전의 글이
@@ -37,10 +37,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadCaller } from '@/lib/apiCaller'
 import { dbMessage } from '@/lib/apiError'
-import { isSuperAdminGate } from '@/lib/roles'
 import { writeAdminEvent } from '@/lib/adminEvents'
-// 판정·다듬기는 **공용 함수**다 — 하네스가 같은 것을 돌린다.
-import { ACTIVITY_NOT_MINE, activityPatch, asActivityId, canWriteActivity } from '@/lib/activityWrite'
+// 다듬기는 **공용 함수**다 — 하네스가 같은 것을 돌린다.
+import { activityPatch, asActivityId } from '@/lib/activityWrite'
+// 판정은 화면과 **같은 함수**다(scripts/activity-perm-check.js 가 그대로 돌린다).
+import { ACTIVITY_NO_EDIT, canEditActivity } from '@/lib/activityPerm'
 
 const TAG = 'activity'
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
@@ -103,10 +104,7 @@ export async function POST(req: NextRequest) {
   if (!row) return bad('기록을 찾지 못했습니다', 404)
 
   const mine = row.engineer_id != null && row.engineer_id === caller.engineer_id
-  const may = canWriteActivity(
-    { me: caller.engineer_id, superAdmin: isSuperAdminGate(caller) }, row,
-  )
-  if (!may) return bad(ACTIVITY_NOT_MINE, 403)
+  if (!canEditActivity(row, caller)) return bad(ACTIVITY_NO_EDIT, 403)
 
   const { error } = await sb
     .from('sales_activities')

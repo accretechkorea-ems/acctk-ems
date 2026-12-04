@@ -1195,7 +1195,9 @@ useEffect(() => {
                 onOpenSite={id => openSite(id)}
                 onAddSite={() => openAddCustomer(true)}
                 canEditCompany={isSuperAdmin(me)}
-                me={{ engineer_id: me?.engineer_id ?? null, permission_level: me?.permission_level ?? null }}
+                /* 역할을 함께 넘긴다 — 활동 고치기·지우기 판정이 role 을 본다
+                   (lib/activityPerm.ts). 빠뜨리면 role 만 있는 관리자가 못 고친다. */
+                me={{ engineer_id: me?.engineer_id ?? null, permission_level: me?.permission_level ?? null, role: me?.role ?? null }}
                 focusKey={timelineFocusKey}
                 onFocused={() => setTimelineFocusKey(null)}
                 onBackToList={() => setSelectedCompanyId(null)}
