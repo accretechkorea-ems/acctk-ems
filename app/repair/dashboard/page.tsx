@@ -24,6 +24,7 @@ import {
   excludeSpecial, isAtHq, hqAvgTurnaround, hqMonthCounts,
 } from '@/lib/repairStats'
 import { R } from '@/lib/radius'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 
 // ── 색상: EMS 팔레트(lib/categoryColors.ts 기존 값)만 사용 ──
 // 차트 그래픽 전용 팔레트 (활동 현황 dot 색)
@@ -405,12 +406,9 @@ function RepeatCard({ rows, reintake, total, pct }: {
   )
 }
 
-// 금액 축약: 억/만원 (막대 라벨·축·툴팁 공용)
-const fmtKRW = (won: number): string => {
-  if (won >= 1e8) { const eok = won / 1e8; return `${eok % 1 === 0 ? eok.toFixed(0) : eok.toFixed(1)}억원` }
-  if (won >= 1e4) return `${Math.round(won / 1e4).toLocaleString('ko-KR')}만원`
-  return `${Math.round(won).toLocaleString('ko-KR')}원`
-}
+// 금액 축약은 **lib/formatMoneyShort.ts 하나**다(2026-12-04). 여기 있던 `fmtKRW` 는
+// 「7.5억원 / 750만원」으로 **단위 글자를 붙였다** — 막대 라벨과 축에서 두 글자를
+// 그냥 버리고, 다른 화면과도 글자가 달랐다.
 
 // ── 월별 매출 (출고일 기준, 최근 6개월. 막대 위 금액 축약 라벨. 이번 달 매출은 제목 옆에) ──
 function RevenueCard({ data, unlinkedCount, animate }: { data: { month: string; amount: number }[]; unlinkedCount: number; animate: boolean }) {
@@ -419,19 +417,19 @@ function RevenueCard({ data, unlinkedCount, animate }: { data: { month: string; 
     const x = Number(props.x ?? 0), y = Number(props.y ?? 0), width = Number(props.width ?? 0), index = props.index ?? 0
     const amt = data[index]?.amount ?? 0
     if (amt <= 0) return null
-    return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={TEXT}>{fmtKRW(amt)}</text>
+    return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={TEXT}>{formatMoneyShort(amt)}</text>
   }
   return (
     <div style={chartCardStyle}>
-      <CardTitle title="월별 매출" sub={`출고일 기준 · 이번 달 ${fmtKRW(thisMonth)}`} />
+      <CardTitle title="월별 매출" sub={`출고일 기준 · 이번 달 ${formatMoneyShort(thisMonth)}`} />
       <div style={chartArea}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke={BORDER} />
             <XAxis dataKey="month" tickFormatter={(m: string) => m.slice(2).replace('-', '.')} tick={AXIS_TICK} axisLine={{ stroke: BORDER }} tickLine={false} />
             <YAxis width={44} tick={AXIS_TICK} axisLine={{ stroke: BORDER }} tickLine={false}
-              tickFormatter={(v: number) => v >= 1e8 ? `${Math.round(v / 1e8)}억` : v >= 1e4 ? `${Math.round(v / 1e4)}만` : String(v)} />
-            <Tooltip cursor={{ fill: NEUTRAL_BG }} contentStyle={TOOLTIP_STYLE} formatter={(value) => [fmtKRW(Number(value)), '매출']} />
+              tickFormatter={(v: number) => formatMoneyShort(v)} />
+            <Tooltip cursor={{ fill: NEUTRAL_BG }} contentStyle={TOOLTIP_STYLE} formatter={(value) => [formatMoneyShort(Number(value)), '매출']} />
             <Bar dataKey="amount" name="매출" fill={C_GREEN} radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={animate} animationDuration={ANIM_MS} animationEasing="ease-out" animationBegin={0}>
               <LabelList content={renderAmount} />
             </Bar>

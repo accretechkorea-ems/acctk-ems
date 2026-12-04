@@ -22,7 +22,8 @@ import { useHoldingList } from '@/hooks/holding/useHoldingList'
 import { useOpportunityCrud } from '@/hooks/customer/useOpportunityCrud'
 import { useDashboard80, buildUrgentItems } from '@/hooks/dashboard/useDashboard80'
 import { prepSummaryShort } from '@/lib/installPrep'
-import { STAGES, compactKRW } from '@/components/customer/opportunity'
+import { STAGES } from '@/components/customer/opportunity'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 import { numKR } from '@/components/customer/constants'
 import type { SalesOpportunity } from '@/components/customer/types'
 import { R } from '@/lib/radius'
@@ -149,7 +150,7 @@ function Delta({ now, before, suffix }: { now: number; before: number; suffix: s
   const diff = now - before
   if (diff === 0) return <span style={{ fontSize: 11, color: MUTED }}>전월과 같음</span>
   const sign = diff > 0 ? '▲' : '▼'
-  const label = suffix === '원' ? compactKRW(Math.abs(diff)) : `${numKR(Math.abs(diff))}${suffix}`
+  const label = suffix === '원' ? formatMoneyShort(Math.abs(diff)) : `${numKR(Math.abs(diff))}${suffix}`
   return <span style={{ fontSize: 11, color: MUTED }}>전월 대비 {sign} {label}</span>
 }
 
@@ -266,7 +267,7 @@ export function Dashboard80Body() {
               {[
                 { label: '이번 달 견적', value: `${numKR(thisMonth.quoteCount)}건`, sub: <Delta now={thisMonth.quoteCount} before={lastMonth.quoteCount} suffix="건" /> },
                 { label: '이번 달 수주', value: `${numKR(thisMonth.wonCount)}건`, sub: <Delta now={thisMonth.wonCount} before={lastMonth.wonCount} suffix="건" /> },
-                { label: '이번 달 매출', value: thisMonth.revenue > 0 ? compactKRW(thisMonth.revenue) : '₩0', sub: <Delta now={thisMonth.revenue} before={lastMonth.revenue} suffix="원" /> },
+                { label: '이번 달 매출', value: formatMoneyShort(thisMonth.revenue), sub: <Delta now={thisMonth.revenue} before={lastMonth.revenue} suffix="원" /> },
                 { label: '영업 활동', value: `${numKR(salesActivity.total)}건`, sub: null },
                 { label: 'C/S 활동', value: `${numKR(serviceActivity.total)}건`, sub: null },
               ].map(m => (
@@ -315,7 +316,7 @@ export function Dashboard80Body() {
                     ))}
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 700, color: BLUE, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    {oppTotal > 0 ? compactKRW(oppTotal) : '-'}
+                    {oppTotal > 0 ? formatMoneyShort(oppTotal) : '-'}
                   </span>
                 </div>
 
@@ -344,7 +345,7 @@ export function Dashboard80Body() {
                           {o.stage}
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 600, color: TEXT, flexShrink: 0, whiteSpace: 'nowrap', minWidth: 64, textAlign: 'right' }}>
-                          {o.expected_amount ? compactKRW(o.expected_amount) : '-'}
+                          {o.expected_amount ? formatMoneyShort(o.expected_amount) : '-'}
                         </span>
                         {/* 마감은 월 단위로 잡으므로 연월까지만 보여준다 */}
                         <span style={{

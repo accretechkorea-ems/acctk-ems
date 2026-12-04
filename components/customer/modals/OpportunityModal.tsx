@@ -9,7 +9,8 @@ import ModalOverlay from '@/components/common/ModalOverlay'
 import ModalCard from '@/components/common/ModalCard'
 import { useFieldErrors, FieldError, errBorder } from '@/components/common/fieldErrors'
 import { isCurrentlyEmployed } from '@/lib/engineers'
-import { STAGES, LOST_REASONS, dateToMonth, compactKRW, isClosed } from '../opportunity'
+import { STAGES, LOST_REASONS, dateToMonth, isClosed } from '../opportunity'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 import { numKR } from '../constants'
 import type { Customer, Engineer, OpportunityForm, SalesActivity, SalesOpportunity } from '../types'
 import SearchSelect, { CompanyOption } from '@/components/common/SearchSelect'
@@ -279,7 +280,7 @@ export default function OpportunityModal({
                 onChange={(e) => setForm(p => ({ ...p, expected_amount: e.target.value.replace(/[^\d]/g, '') }))}
                 placeholder="예: 150000000" style={fieldStyle} />
               <div style={{ marginTop: 5, fontSize: 11, color: MUTED }}>
-                {amountNum > 0 ? `₩${numKR(amountNum)} · ${compactKRW(amountNum)}` : '숫자만 입력'}
+                {amountNum > 0 ? `₩${numKR(amountNum)} · ${formatMoneyShort(amountNum)}` : '숫자만 입력'}
               </div>
             </div>
             <div>

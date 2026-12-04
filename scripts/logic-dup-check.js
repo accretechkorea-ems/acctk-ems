@@ -90,27 +90,38 @@ eq('회계연도 판정은 한 곳에서 내보낸다',
   FILES.filter(r => /export (?:const|function) fiscalYearOfMonth/.test(code(r))),
   ['lib/forecast.ts'])
 
-console.log('\n── ② 금액 축약 — **늘지 않게만** 막는다(모으면 글자가 바뀐다) ──')
+console.log('\n── ② 금액 축약 — **둘뿐**이고 둘의 일이 다르다 (2026-12-04) ──')
 {
-  /** 「억」으로 줄여 적는 자리. 설명문은 세지 않는다. */
+  /**
+   * 2026-12-04 에 **넷을 하나로 모았다**(Kevin 결정 — refactor(money)).
+   * 전에는 「늘지 않게만」 막았다(네 벌 + 억을 안 쓰는 다섯째). 이제 남은 것은 둘이고
+   * **일이 갈린다**:
+   *
+   *     lib/formatMoneyShort.ts  좁은 자리 — 차트 축·막대 라벨·작은 타일. 「13.3억」
+   *     lib/forecastBoard.ts     자릿수를 정확히 — 포캐스트 판·카드·열 머리. 「13억 3,000만」
+   *
+   * 셋째가 생기면 여기서 걸린다. 자리마다 글자가 다시 갈리는 것을 막는 유일한 자다.
+   * (글자 하나하나는 scripts/money-format-check.js 가 본다.)
+   */
   const eok = FILES.filter(r => {
     const src = code(r)
     return /\/\s*(?:1e8|100000000)/.test(src) && /억/.test(src)
   })
   console.log(`       「억」을 쓰는 곳 ${eok.length}벌 — ${eok.join(' · ')}`)
-  ok(`「억」 축약이 ${eok.length}벌 이하다`, eok.length <= 4,
-    '새로 만들지 말고 lib/forecastBoard.ts 의 krwShort 를 쓰거나, 통일을 사람에게 묻는다')
-  // ⚠ 다섯째는 **억을 쓰지 않는다** — 그래서 위 자에 걸리지 않는다. 그 사실을 적어 둔다.
-  ok('억을 쓰지 않는 자리가 하나 더 있다(실주 관문)',
-    /\/ 10000\)\.toLocaleString\('ko-KR'\)\}만/.test(code('components/dashboard/LostGateModal.tsx')),
-    '그 자리가 없어졌거나 모양이 바뀌었다 — 통일했다면 이 줄과 윗 주석을 같이 고친다')
+  eq('「억」 축약은 그 둘뿐이다', eok, ['lib/forecastBoard.ts', 'lib/formatMoneyShort.ts'])
 
-  // 정본은 하나다 — 「억·만을 둘 다 적는다」. 나머지는 옛 화면의 말투다.
   const FB = load(path.join(ROOT, 'lib/forecastBoard.ts'))
-  ok('정본(krwShort)은 lib 에 있다', typeof FB.krwShort === 'function')
-  eq('그 정본은 억·만을 둘 다 적는다', FB.krwShort(126_000_000), '1억 2,600만')
-  // ⚠ 소수 한 자리로 뭉개면 1억 3,000만과 1억 2,500만이 같아 보인다 — 정본은 그러지 않는다.
-  ok('정본은 소수로 뭉개지 않는다', FB.krwShort(130_000_000) !== FB.krwShort(125_000_000))
+  const MS = load(path.join(ROOT, 'lib/formatMoneyShort.ts'))
+  ok('둘 다 lib 에 있다', typeof FB.krwShort === 'function' && typeof MS.formatMoneyShort === 'function')
+  eq('자릿수 쪽은 억·만을 둘 다 적는다', FB.krwShort(126_000_000), '1억 2,600만')
+  // ⚠ 소수 한 자리로 뭉개면 1억 3,000만과 1억 2,500만이 같아 보인다 — 그쪽은 그러지 않는다.
+  ok('자릿수 쪽은 소수로 뭉개지 않는다', FB.krwShort(130_000_000) !== FB.krwShort(125_000_000))
+  eq('좁은 쪽은 소수 한 자리다', MS.formatMoneyShort(1_330_000_000), '13.3억')
+  // ⚠ **판단 필요** — 둘을 한 쪽으로 더 줄일지는 결정이 남아 있다
+  //   (lib/formatMoneyShort.ts 머리말). 짧은 쪽으로 모으면 판이 자릿수를 잃고,
+  //   긴 쪽으로 모으면 차트 막대 라벨이 겹친다. 그래서 **둘을 그대로 둔다**.
+  ok('둘은 같은 수를 다르게 적는다 — 그래서 둘이다',
+    FB.krwShort(1_330_000_000) !== MS.formatMoneyShort(1_330_000_000))
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n${fails}건 실패`)

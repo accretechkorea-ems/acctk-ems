@@ -40,9 +40,15 @@ import {
   emptyLostForm, needsCompetitor, needsNote, type LostForm, type LostReason,
 } from '@/lib/lostReason'
 import { ENFORCE_NOTE } from '@/lib/lostReasonPolicy'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 
+/**
+ * 금액 축약은 **lib/formatMoneyShort.ts 하나**다(2026-12-04). 여기 있던 지역 함수는
+ * **늘 만 단위**였다 — 13억 3,000만 짜리 건이 「133,000만」으로 서서, 자릿수를
+ * 세어야 규모가 읽혔다. 빈 값은 종전처럼 **빈 글자**다(이 줄은 금액이 없을 수 있다).
+ */
 const money = (n: number | null | undefined): string =>
-  n == null ? '' : `${Math.round(Number(n) / 10000).toLocaleString('ko-KR')}만`
+  n == null ? '' : formatMoneyShort(n)
 
 const field = (bad: boolean): React.CSSProperties => ({
   width: '100%', height: 32, padding: '0 9px', boxSizing: 'border-box',

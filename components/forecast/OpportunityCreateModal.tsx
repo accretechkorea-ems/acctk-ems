@@ -52,7 +52,8 @@ import { sameCompanyName } from '@/lib/companyNameKey'
 import { logCustomerEvent } from '@/lib/customerEventLog'
 import { recordStageChange } from '@/lib/opportunityStageHistory'
 import { krwShort } from '@/lib/forecastBoard'
-import { STAGES, compactKRW, monthToDate } from '@/components/customer/opportunity'
+import { STAGES, monthToDate } from '@/components/customer/opportunity'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 import { numKR } from '@/components/customer/constants'
 import { isCurrentlyEmployed } from '@/lib/engineers'
 import { todayKST } from '@/lib/date'
@@ -790,7 +791,7 @@ export default function OpportunityCreateModal({
                     <span style={{
                       position: 'absolute', right: 10, top: 0, height: FIELD_H, display: 'flex',
                       alignItems: 'center', fontSize: 12, color: SUB, pointerEvents: 'none',
-                    }}>{compactKRW(amountNum)}</span>
+                    }}>{formatMoneyShort(amountNum)}</span>
                   )}
                 </div>
               </div>

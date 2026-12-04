@@ -31,6 +31,7 @@ import { layerTotal, type ForecastLayer } from '@/lib/salesForecast'
 import { CHART_COLORS } from '@/lib/categoryColors'
 import { R } from '@/lib/radius'
 import { krwShort } from '@/lib/forecastBoard'
+import { formatMoneyShort } from '@/lib/formatMoneyShort'
 import { BAND_BG, BLUE, BLUE_HOVER, CARD_BG, SUB } from '@/components/common/ui'
 
 export const CHART_BLUE = BLUE
@@ -82,13 +83,12 @@ export const FC_OPEN_OPACITY = 0.8
  */
 
 export const numKR = (n: number) => Math.round(n).toLocaleString('ko-KR')
-export const numM = (n: number) => {
-  if (n === 0) return '₩0'
-  if (n >= 100000000) return `₩${(n / 100000000).toFixed(1)}억`
-  if (n >= 10000000) return `₩${(n / 10000000).toFixed(0)}천만`
-  if (n >= 1000000) return `₩${(n / 1000000).toFixed(0)}백만`
-  return `₩${Math.round(n / 10000)}만`
-}
+/**
+ * ⚠ 여기 있던 `numM` 은 지웠다(2026-12-04) — 「₩7.5억 / ₩8천만 / ₩8백만」이었다.
+ *   같은 차트 안에서 **목표는 krwShort, 막대는 numM** 이라 한 화면이 두 글자를 썼고,
+ *   「천만」·「백만」 자리 때문에 8,000만과 8천만이 다른 수처럼 보였다.
+ *   축·막대 라벨은 이제 `formatMoneyShort` 하나다(lib/formatMoneyShort.ts).
+ */
 
 /**
  * 달성률 색 — **달성 여부만** 구분한다(100%+ 초록 / 미만 검정 / 목표 없음 회색).
@@ -114,13 +114,19 @@ const BASE_Y = PAD_T + PLOT_H     // 막대가 서는 바닥
  */
 const LABEL_ROW = 24
 
-/** 눈금 간격을 사람이 읽기 좋은 수로 — 1·2·2.5·5·10 × 10ⁿ. */
+/**
+ * 눈금 간격을 사람이 읽기 좋은 수로 — 1·2·2.5·5·10 × 10ⁿ.
+ *
+ * ⚠ **1원보다 잘게 나누지 않는다**(2026-12-04). 실적이 하나도 없는 사업부에서는
+ *   축 최대가 1 까지 내려가는데, 그때 간격이 0.25 가 되어 눈금 둘(0.5·1)이 **같은
+ *   글자**로 섰다(반올림해 둘 다 「1」). 돈은 원보다 잘게 쪼개지지 않는다.
+ */
 function niceStep(raw: number): number {
   if (!(raw > 0)) return 1
   const exp = Math.pow(10, Math.floor(Math.log10(raw)))
   const f = raw / exp
   const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10
-  return nice * exp
+  return Math.max(1, nice * exp)
 }
 
 // ── Y축 최대값 ──────────────────────────────────────────────────────────────
@@ -356,7 +362,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, headTarget, selecte
       {ticks.map(v => (
         <g key={v}>
           <line x1={PAD_L} x2={W - PAD_R} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#d1d5db' : BORDER} strokeWidth={1} />
-          <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill={MUTED}>{numM(v)}</text>
+          <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill={MUTED}>{formatMoneyShort(v)}</text>
         </g>
       ))}
 
@@ -425,7 +431,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, headTarget, selecte
                 {/* 넘친 칸 — 축 끝에서 끊겼음을 띠로, 금액 뒤의 ▲ 로 알린다. */}
                 {shape.over && <BreakBands x={actX} width={w} top={BASE_Y - barH} />}
                 <text x={actX + w / 2} y={BASE_Y - barH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={color} style={{ pointerEvents: 'none' }}>
-                  {numM(v)}{shape.over ? ' ▲' : ''}
+                  {formatMoneyShort(v)}{shape.over ? ' ▲' : ''}
                 </text>
               </>
             )}
@@ -446,7 +452,7 @@ export function ChartPanel({ kind, bars, axisMax, unitLabel, headTarget, selecte
                 )}
                 {fcShape.over && <BreakBands x={fcX} width={w} top={BASE_Y - fcH} />}
                 <text x={fcX + w / 2} y={BASE_Y - fcH - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={CHART_FORECAST}>
-                  {numM(fcTotal)}{fcShape.over ? ' ▲' : ''}
+                  {formatMoneyShort(fcTotal)}{fcShape.over ? ' ▲' : ''}
                 </text>
               </g>
             )}

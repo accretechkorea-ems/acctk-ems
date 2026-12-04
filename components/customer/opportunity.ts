@@ -1,7 +1,6 @@
 // 영업기회 공용 상수·유틸. 모달·요약 패널·훅이 함께 쓴다.
 // 값은 sales_opportunities 의 CHECK 제약과 일치해야 한다.
 
-import { numKR } from './constants'
 import type { SalesOpportunity } from './types'
 
 // '매상확정' 은 영업 단계가 아니라 회계 단계라 뺐다.
@@ -27,15 +26,9 @@ export const LOST_REASONS = [
 const ORDER = new Map(STAGES.map((s, i) => [s as string, i]))
 export const stageRank = (stage: string) => ORDER.get(stage) ?? 99
 
-// 좁은 요약 패널에 들어가도록 금액을 줄여 쓴다. 1.5억 / 8천만 / 500만
-export function compactKRW(n: number | null): string {
-  if (!n) return '-'
-  const trim = (v: number) => (v % 1 === 0 ? String(v) : v.toFixed(1))
-  if (n >= 1e8) return `₩${trim(Math.round((n / 1e8) * 10) / 10)}억`
-  if (n >= 1e7) return `₩${trim(Math.round((n / 1e7) * 10) / 10)}천만`
-  if (n >= 1e4) return `₩${numKR(Math.round(n / 1e4))}만`
-  return `₩${numKR(n)}`
-}
+// 금액 축약은 **lib/formatMoneyShort.ts 하나**다(2026-12-04). 전에 여기 있던
+// compactKRW 는 「₩1.5억 / ₩8천만 / ₩500만」이라 화면마다 다른 글자를 냈다 —
+// 「천만」 자리가 있어 같은 돈이 「₩8천만」과 「8,000만」으로 갈렸다.
 
 // expected_close 는 date 컬럼이지만 월 단위로만 입력받는다.
 //   저장: 'YYYY-MM' → 그 달의 말일 'YYYY-MM-DD'   / 표시·입력: 'YYYY-MM-DD' → 'YYYY-MM'
