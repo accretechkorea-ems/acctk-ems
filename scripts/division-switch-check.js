@@ -98,6 +98,10 @@ const ALLOWED = new Set([
   // 2026-12-04 — **생성본**이다(npx supabase gen types). 모든 칸 이름이 들어 있다 —
   //   사람이 고치는 파일이 아니므로 이 규칙을 걸지 않는다.
   'lib/db.types.ts',
+  // 2026-12-04(낮 6부) — 관리 화면의 `Team` 타입이 옆 모듈로 **옮겨 갔다**.
+  //   그 타입이 칸을 들고 있다. 위 'app/admin/page.tsx' 와 같은 한 자리이고,
+  //   판정이 아니라 **칸을 담는 꼴**이다.
+  'app/admin/adminShared.ts',
 ])
 const SKIP_DIR = new Set(['node_modules', '.next', '.next-perf', '.git', 'docs', 'db', 'scripts', 'ems-backup'])
 const users = []

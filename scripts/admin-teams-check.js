@@ -130,7 +130,8 @@ ok('사람을 읽는 자리마다 role 을 싣는다',
   // 2026-12-03 — apiCaller 의 사다리가 세 단이 됐다(깃발 칸이 가운데 들어왔다).
   //   맨 위 단에 role 이 실려 있는지를 본다 — 이름이 CALLER_COLUMNS_FLAG 로 바뀌었다.
   && /CALLER_COLUMNS_FLAG}, role/.test(read('lib/apiCaller.ts'))
-  && /ENGINEER_BASE \+ ', role'/.test(ADMIN)
+  // 2026-12-04(낮 6부) — 관리 화면의 열 목록이 옆 모듈로 **옮겨 갔다**(자리만 바뀌었다).
+  && /ENGINEER_BASE \+ ', role'/.test(read('app/admin/adminShared.ts'))
   && /\{ role, permission_level/.test(read('components/layout/Sidebar.tsx')))
 
 // 역할을 바꾸는 것은 super admin 뿐이다 — admin 이 제 역할을 올리면 세 단계가 한 단계가 된다.
@@ -226,8 +227,10 @@ ok('팀 드롭다운에 사업부 접두',
   /label: `\$\{divisionTabOfTeam\(t\.name\)\} · \$\{t\.name\}`/.test(ADMIN)
   && ADMIN.includes('<option key={t.name} value={t.name}>{t.label}</option>')
   && /visibleTeams\.map\(t => \(\{ name: t\.name/.test(ADMIN))
+// 2026-12-04(낮 6부) — 칩 개수(TEAM_CHIP_MAX)는 옆 모듈로 **옮겨 갔다**(자리만 바뀌었다).
 ok('팀 표에 사업부·인원·메뉴 칩', ADMIN.includes('>사업부</span>') && ADMIN.includes('>인원</span>')
-  && ADMIN.includes('>보이는 메뉴</span>') && /const TEAM_CHIP_MAX = 5/.test(ADMIN))
+  && ADMIN.includes('>보이는 메뉴</span>')
+  && /export const TEAM_CHIP_MAX = 5/.test(read('app/admin/adminShared.ts')))
 ok('삭제는 인원 0일 때만', /disabled=\{deletingTeam === team\.id \|\| headcount > 0\}/.test(ADMIN))
 ok('직원 표에 역할 칩·상태', ADMIN.includes('roleLabel(role, divisionOfTeam(eng.teams))')
   && ADMIN.includes("eng.resigned_date ? '비활성' : eng.email ? '활성' : '초대 대기'"))
