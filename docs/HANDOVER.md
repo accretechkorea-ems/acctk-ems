@@ -47,7 +47,7 @@
 | DB 타입 | `lib/db.types.ts` — **손으로 고치지 않는다**. `npx supabase gen types` 가 만든다 |
 | 색·치수 | `lib/textTokens.ts` · `lib/radius.ts`(`R`) · `components/common/ui.ts` · `CHART_COLORS` — **새 hex·새 토큰 금지** |
 | 공용 부품 | `components/common/` — `ModalCard`·`ModalOverlay`·`IconButton`·`SearchSelect`·`Pager`·`Toast`·`ConfirmDialog`·`MoneyInput` 등 |
-| 검사(하네스) | `scripts/*-check.js` **178개** + 러너 `scripts/run-checks.js` + 자 `scripts/browserWrites.js`·`scripts/lib/source.js` |
+| 검사(하네스) | `scripts/*-check.js` **179개** + 러너 `scripts/run-checks.js` + 자 `scripts/browserWrites.js`·`scripts/lib/source.js` |
 | 기준선 | `lint-baseline.json`(경고 천장) · `arch-baseline.json`(구조 천장) — **줄였으면 같이 내린다** |
 | SQL | `db/*.sql` + 적용 기록 `db/APPLIED.md` |
 | 문서 색인 | `docs/ARCHITECTURE.md`(불변 규칙) · `docs/decisions.md`(왜 그렇게 했나) · `docs/checks.md`(검사 목록) · `docs/restore.md`·`docs/복구절차.md`(복구) · `docs/key-rotation.md`(열쇠) · `docs/design/`(화면 시안) |
@@ -114,8 +114,8 @@
 | # | 일 | 지금 | 왜 먼저인가 |
 |---|---|---|---|
 | 1 | **백업을 한 번 되돌려 본다**(복구 연습) | 받기만 하고 **되돌려 본 적이 없다** `[확인 필요]` | 해 보지 않은 백업은 백업이 아니다. 유일한 결격 사유였던 자리다 |
-| 2 | 브라우저가 직접 쓰는 DB 를 라우트로 옮긴다 | **15개 표 · 58곳** (`node scripts/browser-writes-check.js`) | 콘솔로 남의 자료를 고치는 길이다. 0 이 된 표부터 `revoke` SQL 을 쓴다 |
-| 3 | 브라우저가 부르는 **RPC 여섯**의 권한을 확인한다 | `create_opportunity_full`·`create_quote`·`search_inquiries`·`count_inquiries_by_type`·`inquiry_list_extras`·`mark_log_restocked` | 둘은 **쓰기**인데 구조 검사가 `.rpc(` 를 **세지 않는다**. 조회 쿼리는 `db/rpc_grants_20261204.sql` 에 있다 — **Kevin 이 돌려 본다** |
+| 2 | 브라우저가 직접 쓰는 DB 를 라우트로 옮긴다 | **15개 표 · 56곳** (`node scripts/browser-writes-check.js`) | 콘솔로 남의 자료를 고치는 길이다. 0 이 된 표부터 `revoke` SQL 을 쓴다 |
+| 3 | 브라우저가 부르는 **RPC 다섯**의 권한을 확인한다 | `create_opportunity_full`·`create_quote`·`search_inquiries`·`count_inquiries_by_type`·`inquiry_list_extras` | 하나는 **쓰기**인데 구조 검사가 `.rpc(` 를 **세지 않는다**. 조회 쿼리는 `db/rpc_grants_20261204.sql` 에 있다(여섯을 다룬다 — `mark_log_restocked` 는 2026-12-04 에 라우트로 갔다) — **Kevin 이 돌려 본다** |
 | 4 | 바깥 저장소(Box) 백업을 채운다 | 단계만 있고 **코드가 비어 있다** | Artifacts 는 90일이고 GitHub **안**에 있다 |
 | 5 | lint 경고를 줄인다 | **89** (`set-state-in-effect` 77 · `exhaustive-deps` 12) | 네 규칙 모두 **효과가 도는 때**를 바꿔야 0 이 된다 — 기능·모양 불변 아래서는 0 으로 못 간다 |
 | 6 | 600줄 넘는 파일을 쪼갠다 | **39개** (`arch-baseline.json`) | 고칠 때마다 전부를 읽어야 한다 |
@@ -129,7 +129,7 @@
 ## 7. 검사를 돌리는 법 — 다섯 줄
 
 ```bash
-npm run check                      # 전부 — tsc → lint:ci → arch → 하네스 178개 → build
+npm run check                      # 전부 — tsc → lint:ci → arch → 하네스 179개 → build
 node scripts/run-checks.js quote   # 이름에 'quote' 가 든 하네스만
 npm run arch                       # 구조 네 규칙 (arch-baseline.json 천장)
 git -c core.autocrlf=false archive HEAD | tar -x -C <빈 폴더>   # CI 와 같은 줄끝(LF)으로 푼다

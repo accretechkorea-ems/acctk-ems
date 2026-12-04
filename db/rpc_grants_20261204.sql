@@ -21,7 +21,7 @@
 --   |--------------------------|---------|------------------------------------|----------------------|
 --   | create_quote             | DEFINER | hooks/quote/useQuoteSubmit.tsx:452 | **본다** — current_engineer_id() + has_team_perm('quote'), 남의 이름으로 쓰려면 has_team_perm('sales_mgmt') |
 --   | create_opportunity_full  | DEFINER | lib/opportunityCreate.ts:158       | **보지 않는다** ⚠ p_engineer_id·p_created_by 를 **호출자가 정한다** |
---   | mark_log_restocked       | DEFINER | app/inventory/page.tsx             | 리포상 **본다** — rls_tighten_batch2.sql 이 has_team_perm('sales_mgmt') 를 넣었다. ⚠ db_functions_snapshot.sql 에는 **옛 정의**(검사 없음)가 남아 있어 **지금 DB 가 어느 판인지 눈으로 봐야 한다** |
+--   | mark_log_restocked       | DEFINER | app/api/inventory-restock/route.ts | 리포상 **본다** — rls_tighten_batch2.sql 이 has_team_perm('sales_mgmt') 를 넣었다. ⚠ db_functions_snapshot.sql 에는 **옛 정의**(검사 없음)가 남아 있어 **지금 DB 가 어느 판인지 눈으로 봐야 한다**. ⚠ 2026-12-04(낮 5부)에 **브라우저에서 라우트로 옮겼다** — 이제 service role 로만 부른다 |
 --   | search_inquiries         | INVOKER | app/inquiries/page.tsx             | — INVOKER 라 RLS 가 **호출자 기준**으로 다시 막는다 |
 --   | count_inquiries_by_type  | INVOKER | app/inquiries/page.tsx             | — 같다 |
 --   | inquiry_list_extras      | INVOKER | app/inquiries/page.tsx             | — 같다 |

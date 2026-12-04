@@ -30,7 +30,7 @@ const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(
 const { readSource: read, sourceOf: code } = load('./lib/source')
 const bw = load('./browserWrites')
 
-/** 여섯 — 코드에서 찾은 것이고, 조회 파일도 이 목록을 다룬다. */
+/** 여섯 — 조회 파일(db/rpc_grants_20261204.sql)이 다루는 목록이다. */
 const SIX = [
   'count_inquiries_by_type',
   'create_opportunity_full',
@@ -39,6 +39,17 @@ const SIX = [
   'mark_log_restocked',
   'search_inquiries',
 ]
+
+/**
+ * 그중 **브라우저가 부르는 것**. 2026-12-04(낮 5부)에 `mark_log_restocked` 가
+ * 빠졌다 — 재입고가 /api/inventory-restock 으로 가면서 service role 로만 부른다.
+ * 여섯에서는 빼지 않는다: 그 함수의 권한은 **여전히 확인할 거리**다(DEFINER 인데
+ * authenticated 에게 execute 가 열려 있으면, 라우트를 지나지 않고도 부를 수 있다).
+ */
+const FROM_BROWSER = SIX.filter(n => n !== 'mark_log_restocked')
+
+/** 라우트로 간 것 — 여기서 부르는 것이 맞는지 **자리까지** 본다. */
+const MOVED = [['mark_log_restocked', 'app/api/inventory-restock/route.ts']]
 
 const SQL_REL = 'db/rpc_grants_20261204.sql'
 
@@ -76,7 +87,7 @@ console.log('── ② 그 파일이 여섯을 다 다룬다 ──')
   eq('빠진 함수', missing, [])
 }
 
-console.log('── ③ 브라우저가 부르는 RPC 는 그 여섯뿐이다 ──')
+console.log('── ③ 브라우저가 부르는 RPC 는 그 다섯뿐이다 ──')
 {
   // 「어디가 브라우저인가」는 scripts/browserWrites.js 한 곳이 정한다 —
   // 폴더 이름이 아니라 import 를 따라간다(규칙 1 이 하루에 세 번 틀린 자리다).
@@ -94,10 +105,17 @@ console.log('── ③ 브라우저가 부르는 RPC 는 그 여섯뿐이다 �
     }
   }
   const names = [...found.keys()].sort()
-  eq('부르는 RPC 이름', names, SIX)
-  ok('여섯을 세었다', names.length === 6, `${names.length}개`)
+  eq('부르는 RPC 이름', names, FROM_BROWSER)
+  ok('다섯을 세었다', names.length === FROM_BROWSER.length, `${names.length}개`)
   // 어느 파일에서 부르는지도 적어 둔다 — 보고가 이 목록을 베낀다.
   for (const n of names) console.log(`     ${n} ← ${[...new Set(found.get(n))].join(', ')}`)
+
+  // 옮긴 것은 **그 라우트에서** 부른다. 「브라우저에 없다」만 보면, 아무 데서도
+  // 부르지 않게 되었을 때도 통과한다 — 그러면 재입고가 조용히 깃발을 잃는다.
+  for (const [name, rel] of MOVED) {
+    ok(`${name} 는 ${rel} 에서 부른다`, code(rel).includes(`.rpc('${name}'`))
+    ok(`${name} 는 브라우저에 없다`, !found.has(name))
+  }
 }
 
 console.log('── ④ 쓰기 RPC 둘은 **권한을 보는지** 리포에 적혀 있다 ──')

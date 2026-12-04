@@ -296,36 +296,30 @@ function InventoryPage() {
     }
   }
 
-  // ── 재입고 ──
+  // ── 재입고 ── (서버 API 경유 — 수량을 **서버가 읽고 서버가 더한다**)
+  //
+  // 2026-12-04(낮 5부) 에 옮겼다. 전에는 여기서 inventory_items.quantity 를
+  // **화면이 셈한 값**으로 덮어쓰고, inventory_logs 에 'in' 줄을 넣고, 깃발 RPC 까지
+  // 브라우저가 불렀다. 화면이 들고 있던 수량이 낡았으면(그 사이 누가 출고했으면)
+  // 낡은 값 + 재입고분으로 덮어써서 창고 수량이 조용히 되살아났다.
+  // 지금은 라우트가 지금 수량을 읽고 더한다 — 보내는 것은 (줄 번호, 수량, 사유) 셋이다.
   const handleRestock = async () => {
     if (!selectedLog || restockQty < 1 || !currentEngineer) return
     setIsRestocking(true)
     try {
-      const item = items.find(i => i.item_id === selectedLog.item_id)
-      if (!item) throw new Error('품목 정보를 찾을 수 없습니다.')
-      const newQty = item.quantity + restockQty
-
-      const { error: e1 } = await supabase.from('inventory_items').update({ quantity: newQty }).eq('item_id', selectedLog.item_id)
-      if (e1) throw e1
-
-      const { data: newLogData, error: e2 } = await supabase.from('inventory_logs').insert([{
-        item_id: selectedLog.item_id,
-        engineer_id: currentEngineer.engineer_id,
-        quantity_out: restockQty,
-        log_type: 'in',
-        reason: restockReason.trim() || null,
-        logged_at: new Date().toISOString(),
-      }]).select('*, inventory_items(item_name, part_code)').single()
-      if (e2) throw e2
-
-      // 스키마 캐시 우회: rpc 사용
-      const { error: e3 } = await supabase.rpc('mark_log_restocked', { p_log_id: selectedLog.log_id })
-      if (e3) throw e3
+      const res = await fetch('/api/inventory-restock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ log_id: selectedLog.log_id, quantity: restockQty, reason: restockReason }),
+      })
+      const saved = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(saved?.error || '재입고 처리 중 오류가 발생했습니다')
 
       // fetchAll() 대신 로컬 state 직접 갱신 — fetchAll이 스키마 캐시 지연으로 is_restocked 값을 덮어쓰는 것을 방지
-      setItems(prev => prev.map(i => i.item_id === selectedLog.item_id ? { ...i, quantity: newQty } : i))
+      // 새 수량도 **라우트가 돌려준 값**이다(화면이 다시 셈하지 않는다).
+      setItems(prev => prev.map(i => i.item_id === selectedLog.item_id ? { ...i, quantity: saved.quantity } : i))
       setLogs(prev => [
-        newLogData as InventoryLog,
+        saved.log as InventoryLog,
         ...prev.map(l => l.log_id === selectedLog.log_id ? { ...l, is_restocked: true } : l),
       ])
 
