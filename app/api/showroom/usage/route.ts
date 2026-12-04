@@ -26,8 +26,9 @@ import { toMin, computeWorkHours, normTime, TIME_MIN, TIME_MAX } from '@/lib/wor
 import {
   isUsagePurpose, purposeNeedsCustomer, optionalOneOf, DEMO_PURPOSE,
   NDA_STATUSES, RESULT_CATEGORIES, PURPOSE_FIELDS, type UsageField,
-  ensureDeviceConfig, assertShowroomDevice,
 } from '@/lib/showroom'
+// 라우트에서만 부르는 것은 서버 전용 모듈에 있다(lib/showroomServer.ts 머리말).
+import { assertShowroomDevice, ensureDeviceConfig } from '@/lib/showroomServer'
 
 const admin = adminClient
 

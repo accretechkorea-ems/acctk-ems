@@ -10,8 +10,10 @@ import { loadCaller } from '@/lib/apiCaller'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   DEFAULT_DAILY_HOURS, DEFAULT_DEVICE_STATUS, MAX_DAILY_HOURS, DEVICE_STATUSES,
-  assertShowroomDevice,
 } from '@/lib/showroom'
+// 라우트에서만 부르는 것은 서버 전용 모듈에 있다 — 화면이 import 하는 파일에 두면
+// 세는 자가 그 쓰기를 브라우저 몫으로 센다(lib/showroomServer.ts 머리말).
+import { assertShowroomDevice } from '@/lib/showroomServer'
 
 const admin = adminClient
 

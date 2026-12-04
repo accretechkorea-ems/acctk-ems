@@ -6,7 +6,6 @@
 // 쇼룸 장비는 따로 등록하지 않는다. showroom_sites 에 지정한 사무실(customers)에 딸린
 // devices 가 곧 쇼룸 장비이고, showroom_devices 는 그 장비의 '설정'만 담는다(없으면 기본값).
 
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CustomerNameRowWithParent } from '@/lib/customerLabel'
 import { SERVICE_TYPE_COLORS, FALLBACK_COLOR, type CategoryColor } from '@/lib/categoryColors'
 import { addDays, daysBetween, ymdParts } from '@/lib/date'
@@ -758,38 +757,10 @@ export function usageApprovalView(
   return EMPTY_VIEW
 }
 
-/**
- * showroom_devices 설정 행을 확인하고, 없으면 기본값으로 만든다 — showroom_usage.device_id 가
- * showroom_devices 를 FK 로 참조하므로 설정 행이 없으면 사용 기록 insert 자체가 실패한다.
- * 사용여부가 꺼진 장비면 막는다. 통과하면 null, 막히면 화면에 띄울 메시지. 라우트(service role)에서만 부른다.
- */
-export async function ensureDeviceConfig(sb: SupabaseClient, deviceId: number): Promise<string | null> {
-  const { data: cfg, error: cfgErr } = await sb
-    .from('showroom_devices')
-    .select('device_id, is_active')
-    .eq('device_id', deviceId)
-    .maybeSingle()
-  if (cfgErr) {
-    console.error('[showroom] device config lookup failed', { deviceId, error: cfgErr })
-    return '장비 설정을 읽지 못했습니다.'
-  }
-  if (cfg) {
-    // 설정이 있는데 사용여부가 꺼져 있으면 새 기록을 넣지 않는다.
-    return cfg.is_active === false ? '사용하지 않는 장비에는 기록을 남길 수 없습니다.' : null
-  }
-  const { error: insErr } = await sb.from('showroom_devices').insert({
-    device_id: deviceId,
-    daily_hours: DEFAULT_DAILY_HOURS,
-    device_status: DEFAULT_DEVICE_STATUS,
-    is_active: true,
-    sort_order: 0,
-  })
-  if (insErr) {
-    console.error('[showroom] device config create failed', { deviceId, error: insErr })
-    return '장비 설정을 만들지 못했습니다.'
-  }
-  return null
-}
+
+// ⚠ `ensureDeviceConfig`·`assertShowroomDevice` 는 **lib/showroomServer.ts** 로 갔다
+//   (2026-12-04, 낮 5부). 라우트에서만 부르는 것인데 이 파일은 화면이 import 하므로,
+//   여기 두면 세는 자가 그 쓰기를 브라우저 몫으로 센다.
 
 /** 장비 표시명 — 고객사 상세의 장비 카드와 같은 규칙(이름 + 모델 + 옵션). */
 export const deviceTitle = (d: Pick<ShowroomDeviceBase, 'device_name' | 'device_name2' | 'option'>): string =>
@@ -801,32 +772,3 @@ export const compareDevices = (a: ShowroomDevice, b: ShowroomDevice): number => 
   return (a.device_name ?? '').localeCompare(b.device_name ?? '')
 }
 
-/**
- * 쇼룸 장비인지 확인한다 — showroom_sites 사무실 소속이고 삭제되지 않은 devices 행.
- * 라우트가 쓰기 전에 반드시 통과시킨다(화면이 보낸 device_id 를 믿지 않는다).
- * 통과하면 null, 막히면 화면에 띄울 메시지를 돌려준다.
- *
- * 클라이언트를 인자로 받으므로 서버 전용 모듈을 끌어오지 않는다(라우트에서만 부른다).
- */
-export async function assertShowroomDevice(sb: SupabaseClient, deviceId: number): Promise<string | null> {
-  const { data: sites, error: siteErr } = await sb.from('showroom_sites').select('customer_id')
-  if (siteErr) {
-    console.error('[showroom] site lookup failed', siteErr)
-    return '쇼룸 사무실 정보를 읽지 못했습니다.'
-  }
-  const siteIds = (sites ?? []).map((s: { customer_id: number }) => s.customer_id)
-  if (siteIds.length === 0) return '쇼룸 사무실이 지정되어 있지 않습니다.'
-
-  const { data: device, error: devErr } = await sb
-    .from('devices')
-    .select('device_id, customer_id, deleted_at')
-    .eq('device_id', deviceId)
-    .maybeSingle()
-  if (devErr) {
-    console.error('[showroom] device lookup failed', { deviceId, error: devErr })
-    return '장비를 확인하지 못했습니다.'
-  }
-  if (!device || device.deleted_at) return '쇼룸 장비가 아닙니다.'
-  if (!siteIds.includes(device.customer_id)) return '쇼룸 장비가 아닙니다.'
-  return null
-}

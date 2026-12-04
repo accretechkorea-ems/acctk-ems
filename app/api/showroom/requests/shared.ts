@@ -37,10 +37,12 @@ import {
 } from '@/lib/showroomOverlap'
 import {
   APPROVAL_BUCKET, NDA_STATUSES,
-  optionalOneOf, deviceTitle, isValidYmd, isRetroactiveDate, assertShowroomDevice, ensureDeviceConfig,
+  optionalOneOf, deviceTitle, isValidYmd, isRetroactiveDate,
   isUsagePurpose, purposeNeedsCustomer, requestPurpose,
   type DemoRequestPayload,
 } from '@/lib/showroom'
+// 라우트에서만 부르는 것은 서버 전용 모듈에 있다(lib/showroomServer.ts 머리말).
+import { assertShowroomDevice, ensureDeviceConfig } from '@/lib/showroomServer'
 import { approvalPdfDocument, type ApprovalPdfData, type ApprovalStamp } from '@/components/showroom/ApprovalPdfDoc'
 
 // 승인서 결재란 한 칸 — 쇼룸 결재 유형(lib/approval/showroomUsage.ts)도 같은 타입을 쓴다.
