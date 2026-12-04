@@ -163,7 +163,8 @@ export default function RepairEditModal({ repair, isSaving, onClose, onSave, onD
         .catch(() => { /* 요약 없으면 아래 폴백 UI */ })
       return () => { cancelled = true }
     }
-  }, [repair])
+  // setErrors 는 useState 가 준 손잡이라 바뀌지 않는다(components/common/fieldErrors.tsx).
+  }, [repair, setErrors])
 
   if (!repair) return null
 

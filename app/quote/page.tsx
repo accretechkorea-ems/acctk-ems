@@ -404,7 +404,8 @@ function QuotePageInner() {
       setPreviewSeq(data ? data.seq + 1 : 1)
     }
     f()
-  }, [engineer, dateStr])
+  // supabase 는 한 덩어리다(lib/supabase/client.ts) — 넣어도 다시 돌지 않는다.
+  }, [engineer, dateStr, supabase])
 
   // 견적번호 = 작성자 이니셜 + 날짜 + 순번 글자. 이니셜이 없으면 번호를 만들지 않는다(저장도 막는다).
   // 예전에는 'KJW' 로 대신해, 이니셜이 빈 사람의 번호가 4번 엔지니어(KJW)의 번호와 겹칠 수 있었다.
@@ -669,7 +670,9 @@ function QuotePageInner() {
       setExpensePresets(data.map(p => ({ item_name: p.item_name, unit_price: Number(p.unit_price) || 0 })))
     }
     f()
-  }, [])
+  // 넷 다 **바뀌지 않는다** — supabase 는 한 덩어리(lib/supabase/client.ts),
+  // 두 set* 은 useState 가 준 손잡이, toast 는 ToastProvider 가 useMemo 로 든 한 덩어리다.
+  }, [setExpensePresets, setPresetError, supabase, toast])
 
 
   /**
@@ -753,7 +756,8 @@ function QuotePageInner() {
     setRateLoading(false)
   // toast 는 <ToastProvider> 가 useMemo 로 들고 있는 한 덩어리라 바뀌지 않는다 —
   // 아래 mount 효과가 이 함수를 의존해도 다시 돌지 않는다(components/common/Toast.tsx).
-  }, [toast])
+  // supabase 도 같다(lib/supabase/client.ts).
+  }, [supabase, toast])
 
   useEffect(() => { fetchRate() }, [fetchRate])
   // 환율이 바뀌면 전 줄을 다시 계산한다 — **엔이 아직 0 이면 기다린다**(종전과 같다).

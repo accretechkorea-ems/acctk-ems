@@ -120,7 +120,8 @@ export default function ServiceEditModal({ service, contacts, engineers, isSavin
       setReportFile(null)
       setErrors({})
     }
-  }, [service])
+  // setErrors 는 useState 가 준 손잡이라 바뀌지 않는다(components/common/fieldErrors.tsx).
+  }, [service, setErrors])
 
   if (!service) return null
 

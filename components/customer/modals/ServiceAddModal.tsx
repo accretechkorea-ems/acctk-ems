@@ -102,7 +102,8 @@ export default function ServiceAddModal({ deviceId, contacts, engineers, current
       setShowExtraEngineers(false)
       setErrors({})
     }
-  }, [deviceId, currentUserEngineerId])
+  // setErrors 는 useState 가 준 손잡이라 바뀌지 않는다(components/common/fieldErrors.tsx).
+  }, [deviceId, currentUserEngineerId, setErrors])
 
   if (deviceId === null) return null
 

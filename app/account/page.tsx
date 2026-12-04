@@ -174,7 +174,8 @@ export default function AccountPage() {
     }
 
     fetchProfile()
-  }, [])
+  // supabase 는 한 덩어리다(lib/supabase/client.ts) — 넣어도 다시 돌지 않는다.
+  }, [supabase])
 
   const handleSaveProfile = async () => {
     if (!engineer) return

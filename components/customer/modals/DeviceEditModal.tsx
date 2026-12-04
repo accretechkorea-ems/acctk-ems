@@ -109,7 +109,8 @@ export default function DeviceEditModal({ device, isSaving, onClose, onSave, onD
       setConfirmRemove(false)
       setErrors({})
     }
-  }, [device])
+  // setErrors 는 useState 가 준 손잡이라 바뀌지 않는다(components/common/fieldErrors.tsx).
+  }, [device, setErrors])
 
   useEffect(() => () => { if (removeTimer.current) clearTimeout(removeTimer.current) }, [])
 

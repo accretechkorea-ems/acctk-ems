@@ -77,7 +77,8 @@ export default function CustomerEditModal({ customer, isSaving, isDeleting, onCl
       setAgencyChosen(customer.agency_customer_id != null)
       setAgencyQuery('')
     }
-  }, [customer])
+  // setErrors 는 useState 가 준 손잡이라 바뀌지 않는다(components/common/fieldErrors.tsx).
+  }, [customer, setErrors])
 
   useEffect(() => {
     let cancelled = false

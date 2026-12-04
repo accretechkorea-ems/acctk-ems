@@ -742,7 +742,8 @@ function EngineerQuoteModal({ engineer, quotes, currentEngineerId, engineers, me
       setPoAddressMode('company')
       setPoAddress('')
     })
-  }, [poQuote])
+  // supabase 는 한 덩어리다(lib/supabase/client.ts) — 넣어도 다시 돌지 않는다.
+  }, [poQuote, supabase])
 
   const handlePoUpload = async () => {
     if (!poQuote || !poFile) return
