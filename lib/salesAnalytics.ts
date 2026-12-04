@@ -440,7 +440,12 @@ export type AnalyticsRepair = {
 
 export type AnalyticsDevice = {
   device_id: number
-  install_date?: string | null
+  /**
+   * 납입 시점(timestamptz) — 2026-12-04 부터 이것으로 센다.
+   * 옛 `install_date`(text)는 **보지 않는다**: 꼴이 셋 섞여 있어(달만 '3' 이 1,101줄)
+   * 기간과 견줄 수 없었고, 그 줄들이 **어느 기간에도 잡히지 않았다**.
+   */
+  install_at?: string | null
   category?: string | null
   /** 지운 줄·폐기한 줄은 「현장에 선 대수」가 아니다. */
   deleted_at?: string | null
@@ -515,14 +520,20 @@ export const liveDevices = (rows: readonly AnalyticsDevice[]): AnalyticsDevice[]
  *
  * ⚠ 설치일이 **빈 줄은 세지 않는다**(기간을 물을 수 없는 줄이다). 몇 줄이 그런지는
  *   함께 돌려준다 — 조용히 빼면 합이 안 맞는 까닭을 아무도 모른다.
+ *
+ * ⚠ 2026-12-04 — 기준이 `install_at` 으로 바뀌었다. 전에는 `install_date` 의 앞 열
+ *   글자를 기간과 견줬는데, 그 칸은 **달 하나('3')가 1,101줄**이라 그 장비들이
+ *   **어느 기간에도 잡히지 않았다**(「2026년 설치 대수」가 조용히 적게 나왔다).
+ *   달까지만 아는 줄은 이관이 **그 달 1일**로 적어 두었으므로 이제 그 달에 잡힌다.
+ *   날짜는 UTC 자정으로 적혀 있어 앞 열 글자가 곧 그 날이다(표준시로 돌리지 않는다).
  */
 export function devicesInstalled(
   rows: readonly AnalyticsDevice[],
   inPeriod: (d: string) => boolean,
 ): { total: number; noDate: number; byCategory: Slice[] } {
   const live = liveDevices(rows)
-  const noDate = live.filter(d => !d.install_date).length
-  const hit = live.filter(d => !!d.install_date && inPeriod(String(d.install_date).slice(0, 10)))
+  const noDate = live.filter(d => !d.install_at).length
+  const hit = live.filter(d => !!d.install_at && inPeriod(String(d.install_at).slice(0, 10)))
   const map = new Map<string, Slice>()
   for (const d of hit) {
     const key = String(d.category ?? '').trim()

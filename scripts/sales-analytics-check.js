@@ -290,22 +290,47 @@ eq('달별 — 0 건인 달도 자리를 남긴다',
 eq('자료에 없는 달도 0 으로 선다',
   A.repairsByMonth([], ['2026-10', '2026-11']).map(s => s.count), [0, 0])
 
+/**
+ * ⚠ 2026-12-04 — 설치 집계의 기준이 **install_at(timestamptz)** 로 바뀌었다.
+ *   옛 `install_date` 는 text 이고 꼴이 셋 섞여 있었다 — 그 가운데 **달 하나('3')가
+ *   1,101줄**이라 `slice(0, 10)` 으로 기간과 견주면 **어느 기간에도 맞지 않았다**.
+ *   그 장비들이 「설치 대수」에서 통째로 빠져 있었다(아래 8번이 그 줄이다).
+ *   이관이 달까지만 아는 줄을 **그 달 1일**로 적어 두었으므로 이제 그 달에 잡힌다.
+ */
 const DEVS = [
-  { device_id: 1, install_date: '2026-10-11', category: 'CMM', deleted_at: null, disposed_at: null },
-  { device_id: 2, install_date: '2026-11-11', category: 'CMM', deleted_at: null, disposed_at: null },
-  { device_id: 3, install_date: '2026-11-12', category: '', deleted_at: null, disposed_at: null },
+  { device_id: 1, install_at: '2026-10-11T00:00:00+00:00', category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 2, install_at: '2026-11-11T00:00:00+00:00', category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 3, install_at: '2026-11-12T00:00:00+00:00', category: '', deleted_at: null, disposed_at: null },
   // 지운 줄·폐기한 줄은 「현장에 선 대수」가 아니다.
-  { device_id: 4, install_date: '2026-11-13', category: 'CMM', deleted_at: '2026-11-20', disposed_at: null },
-  { device_id: 5, install_date: '2026-11-14', category: 'CMM', deleted_at: null, disposed_at: '2026-11-21' },
-  // 설치일이 비었다 — 기간을 물을 수 없다. 조용히 빼지 않고 **몇 대인지 함께 돌려준다**.
-  { device_id: 6, install_date: null, category: 'CMM', deleted_at: null, disposed_at: null },
-  { device_id: 7, install_date: '2026-09-01', category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 4, install_at: '2026-11-13T00:00:00+00:00', category: 'CMM', deleted_at: '2026-11-20', disposed_at: null },
+  { device_id: 5, install_at: '2026-11-14T00:00:00+00:00', category: 'CMM', deleted_at: null, disposed_at: '2026-11-21' },
+  // 설치 시점이 비었다 — 기간을 물을 수 없다. 조용히 빼지 않고 **몇 대인지 함께 돌려준다**.
+  { device_id: 6, install_at: null, category: 'CMM', deleted_at: null, disposed_at: null },
+  { device_id: 7, install_at: '2026-09-01T00:00:00+00:00', category: 'CMM', deleted_at: null, disposed_at: null },
+  /**
+   * **달까지만 아는 장비** — 옛 자료의 1,101줄이 이 꼴이다(install_date 가 '11' 이고
+   * 연도가 install_year 에 따로 있었다). 이관이 그 달 1일로 적었고 day_known 은 false 다.
+   * 전에는 '11'.slice(0,10) = '11' 이라 **그 달에도 잡히지 않았다**.
+   */
+  { device_id: 8, install_at: '2026-11-01T00:00:00+00:00', install_day_known: false, category: 'CMM', deleted_at: null, disposed_at: null },
 ]
 const inst = A.devicesInstalled(DEVS, INP)
-eq('그 기간에 설치한 대수', inst.total, 3)
-eq('지운 줄·폐기한 줄은 빠진다', A.liveDevices(DEVS).length, 5)
-eq('설치일이 빈 대수를 함께 돌려준다', inst.noDate, 1)
-eq('분류별 — 빈 칸은 맨 뒤', inst.byCategory.map(s => [s.label, s.count]), [['CMM', 2], ['(미입력)', 1]])
+eq('그 기간에 설치한 대수', inst.total, 4)
+eq('지운 줄·폐기한 줄은 빠진다', A.liveDevices(DEVS).length, 6)
+eq('설치 시점이 빈 대수를 함께 돌려준다', inst.noDate, 1)
+eq('분류별 — 빈 칸은 맨 뒤', inst.byCategory.map(s => [s.label, s.count]), [['CMM', 3], ['(미입력)', 1]])
+// **달까지만 아는 장비가 그 달에 잡힌다** — 이 커밋의 까닭이다.
+ok('달만 아는 장비(그 달 1일)가 그 달 기간에 잡힌다',
+  A.devicesInstalled([DEVS[7]], INP).total === 1,
+  '옛 기준(install_date 의 앞 열 글자)으로는 1,101대가 어느 기간에도 안 잡혔다')
+ok('날짜까지 모르는 줄도 **대수로는** 같은 한 대다',
+  A.devicesInstalled([DEVS[7]], INP).byCategory.map(x => x.count).join() === '1')
+// 옛 칸으로는 세지 않는다 — 폴백이 없다(기준이 둘이면 합이 어긋난다).
+ok('install_date 만 있는 줄은 세지 않는다',
+  A.devicesInstalled([{ device_id: 9, install_date: '2026-11-11', category: 'CMM' }], INP).total === 0,
+  '이관이 끝났으므로 폴백을 두지 않는다 — 두 기준이 섞이면 합이 어긋난다')
+ok('조회가 install_at 을 부른다', /install_at, category, deleted_at, disposed_at/.test(LOAD))
+ok('조회가 옛 칸을 더 부르지 않는다', !/install_date/.test(LOAD))
 
 console.log('\n── ⑬ ⚠ 서비스 자료는 **「분석」을 처음 누를 때** 읽는다 ──')
 // 실적 탭만 보는 사람에게까지 두 벌의 조회를 물리지 않는다.

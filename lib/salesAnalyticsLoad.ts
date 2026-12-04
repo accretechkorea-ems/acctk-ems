@@ -33,7 +33,10 @@ export async function loadAnalyticsService(
     sb.from('repairs')
       .select('repair_id, item_type, received_date, repair_done_at, quote_id').range(0, 5000),
     sb.from('devices')
-      .select('device_id, install_date, category, deleted_at, disposed_at').range(0, 9999),
+      // 2026-12-04 — 납입 시점은 **install_at** 으로 묻는다. 옛 install_date 는 text 이고
+      // 꼴이 셋 섞여 있어(달만 1,101줄) 기간과 견줄 수가 없었다 — db/devices_install_at_20261204.sql
+      // 이관이 끝났으므로 **폴백을 두지 않는다**(폴백을 두면 두 기준이 섞인다).
+      .select('device_id, install_at, category, deleted_at, disposed_at').range(0, 9999),
   ])
   if (rRes.error) console.error('[분석] 수리 조회 실패', rRes.error)
   if (dRes.error) console.error('[분석] 장비 조회 실패', dRes.error)
