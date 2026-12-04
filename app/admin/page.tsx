@@ -359,31 +359,44 @@ function AdminPageInner() {
 
   const getTarget = (engineerId: number | null) => targets.find(t => t.engineer_id === engineerId) ?? null
 
+  /**
+   * 목표 한 줄을 그대로 둔다 — 담기·고치기·지우기를 **라우트 하나**가 한다
+   * (2026-12-04, 낮 5부). 전에는 브라우저 열쇠로 직접 고쳤다. 이 표는 실적
+   * 현황의 **달성률 분모**다 — 목표를 낮추면 모든 달성률이 올라간다.
+   *
+   * ⚠ 어느 줄인지(target_id)는 **보내지 않는다**. (사람, 해) 로 서버가 찾는다 —
+   *   화면이 들고 있던 목록으로 찾으면 그 사이 담긴 줄을 못 보고 한 사람에게
+   *   두 줄을 만든다. 금액을 가르는 규칙은 lib/salesTargetWrite.ts 한 곳이다.
+   */
   const handleSaveTarget = async () => {
     if (!editingTarget) return
     const salesRaw = editingTarget.amount.trim()
     const orderRaw = editingTarget.orderAmount.trim()
-    // 수주·매출 둘 다 비면 기존 목표 삭제
-    if (!salesRaw && !orderRaw) {
-      const existing = getTarget(editingTarget.engineerId)
-      if (existing) await supabase.from('sales_targets').delete().eq('target_id', existing.target_id)
-      setEditingTarget(null)
-      fetchTargetData()
-      return
+    // 수주·매출 둘 다 비면 기존 목표 삭제 — 그 판단도 라우트가 한다.
+    const clearing = !salesRaw && !orderRaw
+    // 보내기 전에 화면이 먼저 본다(라우트도 같은 말로 막는다).
+    if (!clearing) {
+      const bad = (raw: string) => {
+        if (!raw) return false
+        const v = Number(raw.replace(/,/g, ''))
+        return isNaN(v) || v < 0
+      }
+      if (!targetErr.validate({ amount: (bad(salesRaw) || bad(orderRaw)) ? '올바른 금액을 입력해주세요' : null })) return
+      setSavingTarget(true)
     }
-    // 비어 있으면 null, 값이 있으면 숫자. 하나만 입력해도 저장.
-    const sales = salesRaw ? Number(salesRaw.replace(/,/g, '')) : null
-    const order = orderRaw ? Number(orderRaw.replace(/,/g, '')) : null
-    const bad = (v: number | null) => v != null && (isNaN(v) || v < 0)
-    if (!targetErr.validate({ amount: (bad(sales) || bad(order)) ? '올바른 금액을 입력해주세요' : null })) return
-    setSavingTarget(true)
-    const existing = getTarget(editingTarget.engineerId)
-    if (existing) {
-      await supabase.from('sales_targets').update({ target_amount: sales, order_target_amount: order }).eq('target_id', existing.target_id)
-    } else {
-      await supabase.from('sales_targets').insert({ engineer_id: editingTarget.engineerId, year: targetYear, quarter: null, target_amount: sales, order_target_amount: order })
-    }
-    setSavingTarget(false)
+    const res = await fetch('/api/sales-target', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        engineerId: editingTarget.engineerId,
+        year: targetYear,
+        amount: salesRaw,
+        orderAmount: orderRaw,
+      }),
+    })
+    const saved = await res.json().catch(() => ({}))
+    if (!clearing) setSavingTarget(false)
+    if (!res.ok) { toast.error(saved?.error || '목표를 저장하지 못했습니다'); return }
     setEditingTarget(null)
     fetchTargetData()
   }

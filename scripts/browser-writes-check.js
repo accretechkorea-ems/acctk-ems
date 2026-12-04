@@ -83,8 +83,8 @@ console.log('\n── ② 늘지 않는다 ──')
 // 기준선은 arch-baseline.json 과 같은 자리에 두지 않는다 — 저쪽은 **읽기까지** 센다.
 // 2026-12-04 (2절 ④): 74 → 64 · 20 → 18. 분류표 둘을 /api/setting-type 으로 보냈다.
 // **줄였으면 이 값도 같이 내린다** — 내리지 않으면 되돌아가도 통과한다.
-const MAX_SITES = 48
-const MAX_TABLES = 11
+const MAX_SITES = 45
+const MAX_TABLES = 10
 ok(`쓰는 자리 ${sites.length} ≤ ${MAX_SITES}`, sites.length <= MAX_SITES,
   '새 화면이 브라우저에서 직접 쓰기 시작했다 — 라우트로 보내라')
 ok(`쓰는 표 ${groups.length} ≤ ${MAX_TABLES}`, groups.length <= MAX_TABLES,
